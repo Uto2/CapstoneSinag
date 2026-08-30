@@ -6,7 +6,7 @@ If you have just cloned this repository to your local machine, follow this exact
 
 ---
 
-## 🛠️ Phase 1: Install Software Prerequisites
+##  Phase 1: Install Software Prerequisites
 Before touching the code, ensure your computer has the "Holy Trinity" of backend development installed:
 
 1. **Python (3.10 or higher)**
@@ -24,7 +24,7 @@ Before touching the code, ensure your computer has the "Holy Trinity" of backend
 
 ---
 
-## 🐘 Phase 2: Create the Database
+##  Phase 2: Create the Database
 SINAG needs a blank database to store its data.
 1. Open the **pgAdmin 4** app you just installed.
 2. Enter your master password to log in.
@@ -35,7 +35,7 @@ SINAG needs a blank database to store its data.
 
 ---
 
-## 🐍 Phase 3: Setup the Django Backend
+##  Phase 3: Setup the Django Backend
 Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow these exact commands:
 
 1. **Navigate to the backend folder:**
@@ -83,11 +83,11 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
    ```bash
    python manage.py runserver
    ```
-   🎉 *The backend is now live at http://127.0.0.1:8000! Leave this terminal running.*
+    *The backend is now live at http://127.0.0.1:8000! Leave this terminal running.*
 
 ---
 
-## ⚛️ Phase 4: Setup the React Admin Dashboard
+##  Phase 4: Setup the React Admin Dashboard
 
 1. Open a **SECOND** terminal window (keep the backend one running!).
 2. Navigate to the admin folder:
@@ -102,13 +102,13 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
    ```bash
    npm run dev
    ```
-   🎉 *The admin dashboard is now live at http://localhost:5173!*
+    *The admin dashboard is now live at http://localhost:5173!*
 
 *(You can now log in using Username: `admin` / Password: `admin123`)*
 
 ---
 
-## 🚀 The Daily Developer Workflow
+##  The Daily Developer Workflow
 Once you have done the massive setup above, you **NEVER** have to do it again! 
 
 From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up both the backend and frontend simultaneously!

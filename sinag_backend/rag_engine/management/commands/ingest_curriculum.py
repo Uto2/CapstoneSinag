@@ -29,16 +29,23 @@ class Command(BaseCommand):
 
         client = genai.Client(api_key=gemini_api_key)
 
-        # 2. Extract Text from PDF
+        # 2. Extract Text
         self.stdout.write(f"📖 Reading {filename}...")
         text_content = ""
         try:
-            with open(pdf_path, 'rb') as file:
-                reader = PyPDF2.PdfReader(file)
-                for page in reader.pages:
-                    page_text = page.extract_text()
-                    if page_text:
-                        text_content += page_text + "\n"
+            if filename.lower().endswith('.pdf'):
+                with open(pdf_path, 'rb') as file:
+                    reader = PyPDF2.PdfReader(file)
+                    for page in reader.pages:
+                        page_text = page.extract_text()
+                        if page_text:
+                            text_content += page_text + "\n"
+            elif filename.lower().endswith('.txt'):
+                with open(pdf_path, 'r', encoding='utf-8') as file:
+                    text_content = file.read()
+            else:
+                self.stdout.write(self.style.ERROR(f"❌ Unsupported file type! Please provide a .pdf or .txt file."))
+                return
         except FileNotFoundError:
             self.stdout.write(self.style.ERROR(f"❌ Could not find file: {pdf_path}"))
             return

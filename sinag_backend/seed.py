@@ -34,7 +34,8 @@ if not SinagUser.objects.filter(username='admin').exists():
 # 3. Seed Basic Skill and QuestLine
 skill, created = Skill.objects.get_or_create(
     name="Isolating Variables",
-    grade_level="7"
+    grade_level="7",
+    term_number=1
 )
 if created:
     print(f"✅ Created Skill: {skill.name}")

@@ -1,0 +1,30 @@
+from django.urls import path, include
+from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework.routers import DefaultRouter
+from . import views
+
+# Router for ViewSets
+router = DefaultRouter()
+router.register(r'classes', views.ClassroomViewSet, basename='classes')
+router.register(r'shop', views.ShopViewSet, basename='shop')
+router.register(r'inventory', views.InventoryViewSet, basename='inventory')
+router.register(r'achievements', views.AchievementViewSet, basename='achievements')
+router.register(r'my-achievements', views.UserAchievementViewSet, basename='my-achievements')
+router.register(r'quests', views.QuestLineViewSet, basename='quests')
+router.register(r'problems', views.ProblemViewSet, basename='problems')
+
+urlpatterns = [
+    # Health Check
+    path('health/', views.HealthCheckView.as_view(), name='health-check'),
+    
+    # JWT Authentication (Login & Refresh)
+    path('auth/login/', views.SinagTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+
+    # APIViews
+    path('classes/join/', views.JoinClassView.as_view(), name='classes-join'),
+    path('shop/buy/', views.BuyItemView.as_view(), name='shop-buy'),
+
+    # ViewSets (Includes /classes/, /shop/, /inventory/, etc.)
+    path('', include(router.urls)),
+]

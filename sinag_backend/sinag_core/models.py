@@ -1,0 +1,437 @@
+import uuid
+from django.db import models
+from django.contrib.auth.models import AbstractUser
+from django.utils import timezone
+from datetime import timedelta
+
+# ==============================================================================
+# GROUP 1: IDENTITY & AUTHENTICATION
+# ==============================================================================
+
+class School(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='School_ID')
+    name = models.CharField(max_length=150, db_column='School_Name')
+    school_code = models.CharField(max_length=10, unique=True, db_column='School_Code')
+    region = models.CharField(max_length=100, db_column='School_Region')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='School_CreatedAt')
+
+    def __str__(self):
+        return f"{self.name} ({self.school_code})"
+
+    class Meta:
+        db_table = 'SCHOOLS'
+        ordering = ['name']
+
+
+class SinagUser(AbstractUser):
+    ROLE_STUDENT = 'student'
+    ROLE_TEACHER = 'teacher'
+    ROLE_ADMIN = 'admin'
+    ROLE_CHOICES = [
+        (ROLE_STUDENT, 'Student'),
+        (ROLE_TEACHER, 'Teacher'),
+        (ROLE_ADMIN, 'Admin'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='User_ID')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_STUDENT, db_column='User_Role')
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True, related_name='users', db_column='User_SchoId')
+    
+    student_id_number = models.CharField(max_length=50, blank=True, null=True, db_column='User_StudentId')
+    account_created_by = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_accounts', db_column='User_CreatedBy')
+    is_first_login = models.BooleanField(default=True, db_column='User_IsFirstLogin')
+
+    current_xp = models.IntegerField(default=0, db_column='User_CurrentXp')
+    login_streak = models.IntegerField(default=0, db_column='User_Streak')
+    last_login_date = models.DateField(null=True, blank=True, db_column='User_LastLoginDate')
+
+    assigned_grade_levels = models.JSONField(default=list, blank=True, db_column='User_AssignedGrades')
+
+    class Meta:
+        db_table = 'USERS'
+
+    def __str__(self):
+        return f"{self.username} ({self.get_role_display()})"
+
+
+class UserSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Session_ID')
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='sessions', db_column='Session_UserId')
+    login_time = models.DateTimeField(auto_now_add=True, db_column='Session_LoginTime')
+    logout_time = models.DateTimeField(null=True, blank=True, db_column='Session_LogoutTime')
+    device_type = models.CharField(max_length=50, null=True, blank=True, db_column='Session_DeviceType')
+
+    class Meta:
+        db_table = 'SESSIONS'
+
+    def __str__(self):
+        return f"{self.user.username} - {self.login_time}"
+
+
+# ==============================================================================
+# GROUP 2: CLASSROOM MANAGEMENT
+# ==============================================================================
+
+class Class(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Class_ID')
+    teacher = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='classes_taught', limit_choices_to={'role': 'teacher'}, db_column='Class_UserId')
+    name = models.CharField(max_length=100, db_column='Class_Name')
+    invite_code = models.CharField(max_length=10, unique=True, db_column='Class_InviteCode')
+    grade_level = models.IntegerField(db_column='Class_GradeLevel')
+
+    term1_locked = models.BooleanField(default=False, db_column='Class_Term1_Locked')
+    term2_locked = models.BooleanField(default=True, db_column='Class_Term2_Locked')
+    term3_locked = models.BooleanField(default=True, db_column='Class_Term3_Locked')
+
+    class Meta:
+        db_table = 'CLASSES'
+
+    def __str__(self):
+        return f"{self.name} (Grade {self.grade_level})"
+
+
+class Enrollment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Enrollment_ID')
+    enrolled_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='enrollments', db_column='Enrollment_ClasId')
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='enrollments', limit_choices_to={'role': 'student'}, db_column='Enrollment_UserId')
+    enrolled_at = models.DateTimeField(auto_now_add=True, db_column='Enrollment_CreatedAt')
+
+    class Meta:
+        db_table = 'ENROLLMENTS'
+        unique_together = ('enrolled_class', 'student')
+
+    def __str__(self):
+        return f"{self.student.username} in {self.enrolled_class.name}"
+
+
+# ==============================================================================
+# GROUP 3: CURRICULUM & RAG DATA
+# ==============================================================================
+
+class CurriculumDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Document_ID')
+    grade_level = models.IntegerField(db_column='Document_GradeLevel')
+    source_filename = models.CharField(max_length=255, db_column='Document_Source')
+    chunk_index = models.IntegerField(db_column='Document_ChunkIndex')
+    content = models.TextField(db_column='Document_Content')
+    uploaded_at = models.DateTimeField(auto_now_add=True, db_column='Document_UploadedAt')
+
+    class Meta:
+        db_table = 'CURRICULUM_DOCUMENTS'
+
+    def __str__(self):
+        return f"G{self.grade_level} - {self.source_filename} (Chunk {self.chunk_index})"
+
+
+class DocumentEmbedding(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Embedding_ID')
+    document = models.ForeignKey(CurriculumDocument, on_delete=models.CASCADE, related_name='embeddings', db_column='Embedding_CurrId')
+    
+    # Store pgvector directly as JSON for now (if not using pgvector extension explicitly)
+    # If using pgvector, this would be pgvector.django.VectorField
+    embedding = models.JSONField(help_text="1536-dimensional vector from OpenAI", db_column='Embedding_Vector')
+
+    class Meta:
+        db_table = 'DOCUMENT_EMBEDDINGS'
+
+    def __str__(self):
+        return f"Embedding for {self.document}"
+
+
+class Skill(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Skill_ID')
+    name = models.CharField(max_length=100, db_column='Skill_Name')
+    parent_skill = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='sub_skills', db_column='Skill_SkilId')
+    deped_code = models.CharField(max_length=50, null=True, blank=True, db_column='Skill_DepedCode')
+    term_number = models.IntegerField(db_column='Skill_TermNumber')
+    grade_level = models.IntegerField(db_column='Skill_GradeLevel')
+
+    class Meta:
+        db_table = 'SKILLS'
+
+    def __str__(self):
+        return self.name
+
+
+# ==============================================================================
+# GROUP 4: LEARNING CONTENT
+# ==============================================================================
+
+class QuestLine(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Quest_ID')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='quests', db_column='Quest_SkilId')
+    name = models.CharField(max_length=100, db_column='Quest_Name')
+    
+    assigned_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='quests', null=True, blank=True, db_column='Quest_ClassId')
+    due_date = models.DateTimeField(null=True, blank=True, db_column='Quest_DueDate')
+    xp_multiplier = models.FloatField(default=1.0, db_column='Quest_XpMultiplier')
+
+    class Meta:
+        db_table = 'QUEST_LINES'
+
+    def __str__(self):
+        return self.name
+
+
+class Problem(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Problem_ID')
+    quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='problems', db_column='Problem_QuesId')
+    text = models.TextField(db_column='Problem_Text')
+    is_generated = models.BooleanField(default=False, help_text="True if generated by AI, False if human-authored", db_column='Problem_IsGenerated')
+
+    class Meta:
+        db_table = 'PROBLEMS'
+
+    def __str__(self):
+        return f"Problem: {self.text[:30]}..."
+
+
+class ScaffoldedStep(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Step_ID')
+    problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name='steps', db_column='Step_ProblemId')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='steps', db_column='Step_SkilId')
+    
+    step_order = models.IntegerField(db_column='Step_Order')
+    expected_regex = models.CharField(max_length=255, db_column='Step_Expected')
+    xp_reward = models.IntegerField(default=10, db_column='Step_XpReward')
+
+    class Meta:
+        db_table = 'SCAFFOLDED_STEPS'
+        ordering = ['step_order']
+
+    def __str__(self):
+        return f"Step {self.step_order} for {self.problem.id}"
+
+
+class Hint(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Hint_ID')
+    step = models.ForeignKey(ScaffoldedStep, on_delete=models.CASCADE, related_name='hints', db_column='Hint_ScafId')
+    hint_text = models.TextField(db_column='Hint_Text')  # TextField to support long AI-generated hints
+    hint_order = models.IntegerField(db_column='Hint_Order')
+    xp_cost = models.IntegerField(default=2, db_column='Hint_XpCost')
+
+    class Meta:
+        db_table = 'HINTS'
+        ordering = ['hint_order']
+
+    def __str__(self):
+        return f"Hint {self.hint_order} for Step {self.step.id}"
+
+
+# ==============================================================================
+# GROUP 5: BKT ENGINE (TRACKING & INTERACTIONS)
+# ==============================================================================
+
+class UserMastery(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Mastery_ID')
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='masteries', db_column='Mastery_UserId')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='student_masteries', db_column='Mastery_SkilId')
+    
+    p_l = models.FloatField(default=0.3, db_column='Mastery_PL')  # Prior Knowledge P(L0)
+    p_t = models.FloatField(default=0.1, db_column='Mastery_PT')  # Learn Rate P(T)
+    p_s = models.FloatField(default=0.1, db_column='Mastery_PS')  # Slip Rate P(S)
+    p_g = models.FloatField(default=0.2, db_column='Mastery_PG')  # Guess Rate P(G)
+    
+    is_mastered = models.BooleanField(default=False, db_column='Mastery_IsMastered')
+    last_updated = models.DateTimeField(auto_now=True, db_column='Mastery_LastUpdated')
+
+    class Meta:
+        db_table = 'USER_MASTERY'
+        unique_together = ('user', 'skill')
+
+    def __str__(self):
+        return f"{self.user.username} - {self.skill.name}: {self.p_l*100:.1f}%"
+
+
+class Interaction(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Interaction_ID')
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='interactions', db_column='Interaction_UserId')
+    step = models.ForeignKey(ScaffoldedStep, on_delete=models.CASCADE, related_name='interactions', db_column='Interaction_StepId')
+    
+    is_correct = models.BooleanField(db_column='Interaction_IsCorrect')
+    used_hint = models.BooleanField(default=False, db_column='Interaction_UsedHint')
+    
+    timestamp = models.DateTimeField(auto_now_add=True, db_column='Interaction_Timestamp')
+    last_synced = models.DateTimeField(null=True, blank=True, db_column='Interaction_LastSynced')
+
+    class Meta:
+        db_table = 'INTERACTIONS'
+        indexes = [
+            models.Index(fields=['user', 'step'], name='idx_interaction_user_step'),
+        ]
+
+    def __str__(self):
+        status = "Correct" if self.is_correct else "Incorrect"
+        return f"{self.user.username} - Step {self.step.id} - {status}"
+
+
+# ==============================================================================
+# GROUP 6: AI LESSON VERIFICATION (NEW TIERED SYSTEM)
+# ==============================================================================
+
+class LessonTemplate(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Template_ID')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='lesson_templates', db_column='Template_SkilId')
+    
+    content_payload = models.JSONField(db_column='Template_Payload')
+    
+    TIER_CHOICES = [
+        ('high_confidence', 'High Confidence - Auto Approved'),
+        ('medium_confidence', 'Medium Confidence - Batch Review'),
+        ('low_confidence', 'Low Confidence - Urgent Review'),
+    ]
+    tier = models.CharField(max_length=20, choices=TIER_CHOICES, db_column='Template_Tier')
+    
+    approved_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_lessons', db_column='Template_ApprovedBy')
+    approved_at = models.DateTimeField(null=True, blank=True, db_column='Template_ApprovedAt')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='Template_CreatedAt')
+
+    class Meta:
+        db_table = 'LESSON_TEMPLATES'
+
+
+class LessonReviewQueue(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Queue_ID')
+    template = models.ForeignKey(LessonTemplate, on_delete=models.CASCADE, related_name='queue_items', db_column='Queue_TempId')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, db_column='Queue_SkilId')
+    tier = models.CharField(max_length=20, choices=LessonTemplate.TIER_CHOICES, db_column='Queue_Tier')
+    
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('needs_edit', 'Needs Edit'),
+    ]
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', db_column='Queue_Status')
+    
+    created_at = models.DateTimeField(auto_now_add=True, db_column='Queue_CreatedAt')
+    escalates_at = models.DateTimeField(null=True, blank=True, help_text="For urgent items, deadline before admin alert.", db_column='Queue_EscalatesAt')
+    
+    reviewed_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, db_column='Queue_ReviewedBy')
+
+    class Meta:
+        db_table = 'LESSON_REVIEW_QUEUE'
+
+
+# ==============================================================================
+# GROUP 7: GAMIFICATION & REWARD SHOP
+# ==============================================================================
+
+class Achievement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Achievement_ID')
+    badge_name = models.CharField(max_length=100, db_column='Achievement_BadgeName')
+    description = models.TextField(db_column='Achievement_Desc')
+    icon_asset = models.CharField(max_length=255, db_column='Achievement_Icon')
+    xp_bonus = models.IntegerField(default=50, db_column='Achievement_XpBonus')
+
+    class Meta:
+        db_table = 'ACHIEVEMENTS'
+
+    def __str__(self):
+        return self.badge_name
+
+
+class UserAchievement(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='UserAchievement_ID')
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='achievements', db_column='UserAchievement_UserId')
+    achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE, db_column='UserAchievement_AchiId')
+    awarded_at = models.DateTimeField(auto_now_add=True, db_column='UserAchievement_AwardedAt')
+
+    class Meta:
+        db_table = 'USER_ACHIEVEMENTS'
+        unique_together = ('user', 'achievement')
+
+    def __str__(self):
+        return f"{self.user.username} unlocked {self.achievement.badge_name}"
+
+
+class ShopItem(models.Model):
+    ITEM_TYPES = [
+        ('avatar', 'Avatar Cosmetic'),
+        ('theme', 'App Theme'),
+        ('title', 'Profile Title'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='ShopItem_ID')
+    name = models.CharField(max_length=100, db_column='ShopItem_Name')
+    item_type = models.CharField(max_length=20, choices=ITEM_TYPES, db_column='ShopItem_Type')
+    xp_cost = models.IntegerField(db_column='ShopItem_XpCost')
+    asset_key = models.CharField(max_length=100, help_text="Identifier for the frontend to render", db_column='ShopItem_Asset')
+
+    class Meta:
+        db_table = 'SHOP_ITEMS'
+
+    def __str__(self):
+        return f"{self.name} ({self.xp_cost} XP)"
+
+
+class UserInventory(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Inventory_ID')
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='inventory', db_column='Inventory_UserId')
+    item = models.ForeignKey(ShopItem, on_delete=models.CASCADE, db_column='Inventory_ItemId')
+    purchased_at = models.DateTimeField(auto_now_add=True, db_column='Inventory_PurchasedAt')
+    is_equipped = models.BooleanField(default=False, db_column='Inventory_IsEquipped')
+
+    class Meta:
+        db_table = 'USER_INVENTORIES'
+        unique_together = ('user', 'item')
+
+    def __str__(self):
+        return f"{self.user.username} owns {self.item.name}"
+
+
+# ==============================================================================
+# GROUP 7: RAG KNOWLEDGE BASE
+# ==============================================================================
+
+class CurriculumDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='CurrDoc_ID')
+    grade_level = models.CharField(max_length=50, db_column='CurrDoc_GradeLevel')
+    source_filename = models.CharField(max_length=255, db_column='CurrDoc_Filename')
+    chunk_index = models.IntegerField(db_column='CurrDoc_ChunkIndex')
+    content = models.TextField(db_column='CurrDoc_Content')
+    uploaded_at = models.DateTimeField(auto_now_add=True, db_column='CurrDoc_UploadedAt')
+
+    class Meta:
+        db_table = 'CURRICULUM_DOCUMENTS'
+        ordering = ['grade_level', 'source_filename', 'chunk_index']
+        indexes = [models.Index(fields=['grade_level'], name='idx_currdoc_grade')]
+
+    def __str__(self):
+        return f"{self.source_filename} chunk {self.chunk_index} (Grade {self.grade_level})"
+
+
+class DocumentEmbedding(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Embed_ID')
+    document = models.OneToOneField(CurriculumDocument, on_delete=models.CASCADE, related_name='embedding', db_column='Embed_DocId')
+    embedding_vector = models.JSONField(default=list, db_column='Embed_Vector')
+    model_version = models.CharField(max_length=100, default='gemini-embedding-2', db_column='Embed_ModelVersion')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='Embed_CreatedAt')
+
+    class Meta:
+        db_table = 'DOCUMENT_EMBEDDINGS'
+
+    def __str__(self):
+        return f"Embedding for {self.document.source_filename} chunk {self.document.chunk_index}"
+
+
+# ==============================================================================
+# GROUP 8: SYSTEM TELEMETRY
+# ==============================================================================
+
+class TelemetryLog(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Tele_ID')
+    endpoint_name = models.CharField(max_length=255, db_column='Tele_Endpoint')
+    latency_ms = models.IntegerField(db_column='Tele_LatencyMs')
+    token_count = models.IntegerField(default=0, db_column='Tele_TokenCount')
+    timestamp = models.DateTimeField(auto_now_add=True, db_column='Tele_Timestamp')
+    is_success = models.BooleanField(default=True, db_column='Tele_IsSuccess')
+    error_message = models.TextField(blank=True, null=True, db_column='Tele_ErrorMsg')
+
+    class Meta:
+        db_table = 'TELEMETRY_LOGS'
+        indexes = [
+            models.Index(fields=['timestamp'], name='idx_tele_timestamp'),
+        ]
+
+    def __str__(self):
+        return f"{self.endpoint_name} - {self.latency_ms}ms ({self.token_count} tokens)"

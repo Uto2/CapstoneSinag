@@ -4,7 +4,8 @@ warnings.filterwarnings("ignore")  # Must be FIRST before any other imports
 import os
 import time
 from google import genai
-from sinag_core.models import TelemetryLog
+from sinag_core.models import TelemetryLog, CurriculumDocument, DocumentEmbedding
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # Suppress non-critical warnings for cleaner output
 warnings.filterwarnings("ignore")
@@ -182,3 +183,62 @@ def generate_hint(problem_text, step_regex, step_order, skill_name):
             error_message=str(e)
         )
         raise
+
+def ingest_text_to_db(filename, grade_level, text_content, logger=None):
+    """
+    Core function to ingest text into the RAG database.
+    Splits text, generates embeddings with Gemini, and saves chunks.
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing from the .env file!")
+        
+    client = genai.Client(api_key=api_key)
+    
+    # 1. Clear old data for this file
+    CurriculumDocument.objects.filter(source_filename=filename).delete()
+    
+    if not text_content or not text_content.strip():
+        if logger: logger("❌ No text content provided to ingest.")
+        return 0
+
+    # 2. Chunk the text
+    if logger: logger("✂️ Chopping text into chunks...")
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+        length_function=len,
+    )
+    chunks = text_splitter.split_text(text_content)
+    if logger: logger(f"✅ Created {len(chunks)} chunks!")
+
+    # 3. Generate Embeddings & Save
+    if logger: logger("🧠 Connecting to Google Gemini to generate embeddings...")
+    for i, chunk in enumerate(chunks):
+        try:
+            result = client.models.embed_content(
+                model="gemini-embedding-2",
+                contents=chunk
+            )
+            embedding_vector = result.embeddings[0].values
+        except Exception as e:
+            if logger: logger(f"❌ Failed to embed chunk {i}: {e}")
+            continue
+
+        doc = CurriculumDocument.objects.create(
+            grade_level=grade_level,
+            source_filename=filename,
+            chunk_index=i,
+            content=chunk
+        )
+
+        DocumentEmbedding.objects.create(
+            document=doc,
+            embedding_vector=embedding_vector
+        )
+        
+        if logger and i % 10 == 0:
+            logger(f"   Saved {i} / {len(chunks)} chunks...")
+
+    if logger: logger(f"🎉 SUCCESS! Embedded and saved {len(chunks)} chunks for {filename}.")
+    return len(chunks)

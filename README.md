@@ -74,7 +74,7 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
 
 6. **Migrate and Seed the Database:**
    *(This builds all the tables in Postgres and instantly populates the Admin account and initial math problems!)*
-   ```bash
+h
    python manage.py migrate
    python seed.py
    ```

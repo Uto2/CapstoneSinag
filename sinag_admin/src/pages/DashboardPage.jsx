@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { Chart, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js';
+import { Download, RefreshCw, Users, GraduationCap, Bot } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
 import api from '../api';
@@ -62,27 +63,27 @@ export default function DashboardPage() {
           <p className="page-subtitle">Real-time metrics for SINAG infrastructure</p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-outline btn-sm" onClick={handleExport}>⬇ Export</button>
-          <button className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>↻ Sync</button>
+          <button className="btn btn-outline btn-sm" onClick={handleExport} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Download size={14} /> Export</button>
+          <button className="btn btn-primary btn-sm" onClick={() => window.location.reload()} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><RefreshCw size={14} /> Sync</button>
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="cards-row">
         <div className="kpi-card">
-          <div className="kpi-label">Total Active Students <span className="kpi-icon">👥</span></div>
+          <div className="kpi-label">Total Active Students <span className="kpi-icon"><Users size={16} /></span></div>
           <div className="kpi-value">{loading ? '—' : stats?.total_students?.toLocaleString()}</div>
           <div className={`kpi-trend ${stats?.total_students > 0 ? 'up' : 'info'}`}>
             {stats?.total_students > 0 ? '↑ Growing' : 'New Platform'}
           </div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Total Teachers <span className="kpi-icon">👨‍🏫</span></div>
+          <div className="kpi-label">Total Teachers <span className="kpi-icon"><GraduationCap size={16} /></span></div>
           <div className="kpi-value">{loading ? '—' : stats?.total_teachers}</div>
           <div className="kpi-trend info">Active accounts</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">RAG Interactions Today <span className="kpi-icon">🤖</span></div>
+          <div className="kpi-label">RAG Interactions Today <span className="kpi-icon"><Bot size={16} /></span></div>
           <div className="kpi-value">{loading ? '—' : stats?.rag_queries_today?.toLocaleString()}</div>
           <div className="kpi-trend info">Avg latency: 240ms</div>
         </div>

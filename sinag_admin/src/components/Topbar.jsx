@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Search, Book, FolderPen, Bell, Settings, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api';
 
@@ -90,7 +91,7 @@ function GlobalSearch() {
         borderRadius: 10, padding: '0 12px', transition: 'border-color 0.2s',
       }}>
         <span style={{ color: 'var(--text-muted)', fontSize: 14, flexShrink: 0 }}>
-          {loading ? '⏳' : '🔍'}
+          {loading ? '' : ''}
         </span>
         <input
           ref={inputRef}
@@ -174,8 +175,8 @@ function GlobalSearch() {
               {/* Classes */}
               {results.classes.length > 0 && (
                 <div style={{ borderTop: results.users.length > 0 ? '1px solid var(--border)' : 'none' }}>
-                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                    📚 Classes ({results.classes.length})
+                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Book size={12} /> Classes ({results.classes.length})
                   </div>
                   {results.classes.map(c => (
                     <button key={c.id} onClick={() => go('/classes')}
@@ -187,7 +188,7 @@ function GlobalSearch() {
                       onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover, rgba(255,255,255,0.04))'}
                       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
-                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(34,211,238,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>📚</div>
+                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(34,211,238,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan)', flexShrink: 0 }}><Book size={14} /></div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>{c.name}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Grade {c.grade_level} · {c.invite_code}</div>
@@ -201,8 +202,8 @@ function GlobalSearch() {
               {/* Problems */}
               {results.problems.length > 0 && (
                 <div style={{ borderTop: (results.users.length + results.classes.length) > 0 ? '1px solid var(--border)' : 'none' }}>
-                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                    🗂 Problems ({results.problems.length})
+                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <FolderPen size={12} /> Problems ({results.problems.length})
                   </div>
                   {results.problems.map(p => (
                     <button key={p.id} onClick={() => go(`/questions/${p.id}/view`)}
@@ -214,7 +215,7 @@ function GlobalSearch() {
                       onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover, rgba(255,255,255,0.04))'}
                       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
-                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>🗂</div>
+                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--purple)', flexShrink: 0 }}><FolderPen size={14} /></div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {p.text?.slice(0, 70)}{p.text?.length > 70 ? '…' : ''}
@@ -272,10 +273,10 @@ export default function Topbar({ title }) {
       </div>
 
       <div className="topbar-actions">
-        <button className="topbar-icon-btn" title="Notifications" onClick={() => toast('🔔 No new notifications.', {
+        <button className="topbar-icon-btn" title="Notifications" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => toast('No new notifications.', {
           style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 14 },
           duration: 3000,
-        })}>🔔</button>
+        })}><Bell size={18} /></button>
 
         <div style={{ position: 'relative' }} ref={menuRef}>
           <div className="topbar-avatar" title={`Logged in as ${username}`} onClick={() => setMenuOpen(!menuOpen)} style={{ cursor: 'pointer' }}>
@@ -295,16 +296,20 @@ export default function Topbar({ title }) {
               </div>
               <button
                 onClick={() => { setMenuOpen(false); navigate('/settings'); }}
-                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--text-primary)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}
-                onMouseEnter={e => e.target.style.background = 'var(--bg-card-hover)'}
-                onMouseLeave={e => e.target.style.background = 'transparent'}
-              >⚙️ Settings</button>
+                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--text-primary)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}
+                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
+                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+              >
+                <Settings size={14} /> Settings
+              </button>
               <button
                 onClick={handleLogout}
-                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--red)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}
-                onMouseEnter={e => e.target.style.background = 'var(--bg-card-hover)'}
-                onMouseLeave={e => e.target.style.background = 'transparent'}
-              >🚪 Sign out</button>
+                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--red)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}
+                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
+                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+              >
+                <LogOut size={14} /> Sign out
+              </button>
             </div>
           )}
         </div>

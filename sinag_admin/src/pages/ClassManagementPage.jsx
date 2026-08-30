@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Pencil, Trash2, UserPlus } from 'lucide-react';
 import Layout from '../components/Layout';
 import api from '../api';
 import toast from 'react-hot-toast';
@@ -169,10 +170,10 @@ export default function ClassManagementPage() {
                   <td><span className="badge badge-blue" style={{ fontFamily: 'monospace' }}>{c.invite_code}</span></td>
                   <td>{c.student_count}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 5 }}>
-                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 8px' }} onClick={() => setEnrollModal(c.id)}>+ Enroll</button>
-                      <button className="btn btn-primary btn-sm" style={{ padding: '4px 8px' }} onClick={() => navigate(`/classes/${c.id}/edit`)}>✏️ Edit</button>
-                      <button className="btn btn-danger btn-sm" style={{ padding: '4px 8px' }} onClick={() => navigate(`/classes/${c.id}/delete`)}>🗑️</button>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => setEnrollModal(c.id)}><UserPlus size={14} /> Enroll</button>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--blue)', borderColor: 'var(--blue)' }} onClick={() => navigate(`/classes/${c.id}/edit`)}><Pencil size={14} /> Edit</button>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--red)', borderColor: 'var(--red)' }} onClick={() => navigate(`/classes/${c.id}/delete`)}><Trash2 size={14} /> Delete</button>
                     </div>
                   </td>
                 </tr>

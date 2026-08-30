@@ -50,49 +50,12 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(f"❌ Could not find file: {pdf_path}"))
             return
 
-        # 3. Chunk the text
-        self.stdout.write("✂️ Chopping text into chunks...")
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
-            chunk_overlap=200,
-            length_function=len,
-        )
-        chunks = text_splitter.split_text(text_content)
-        self.stdout.write(self.style.SUCCESS(f"✅ Created {len(chunks)} chunks!"))
-
-        # 4. Generate Embeddings & Save to Database
-        self.stdout.write("🧠 Connecting to Google Gemini to generate embeddings...")
+        from rag_engine.utils import ingest_text_to_db
         
-        # Clear old data for this specific grade and file to prevent duplicates
-        CurriculumDocument.objects.filter(grade_level=grade, source_filename=filename).delete()
-
-        for i, chunk in enumerate(chunks):
-            # Send chunk to Gemini
-            try:
-                result = client.models.embed_content(
-                    model="gemini-embedding-2",
-                    contents=chunk
-                )
-                embedding_vector = result.embeddings[0].values
-            except Exception as e:
-                self.stdout.write(self.style.ERROR(f"❌ Failed to embed chunk {i}: {e}"))
-                continue
-
-            # Save Curriculum Document (Text)
-            doc = CurriculumDocument.objects.create(
-                grade_level=grade,
-                source_filename=filename,
-                chunk_index=i,
-                content=chunk
-            )
-
-            # Save Embedding (Math Vector)
-            DocumentEmbedding.objects.create(
-                document=doc,
-                embedding_vector=embedding_vector
-            )
-            
-            if i % 10 == 0:
-                self.stdout.write(f"   Saved {i} / {len(chunks)} chunks...")
-
-        self.stdout.write(self.style.SUCCESS(f"🎉 SUCCESS! Embedded and saved {len(chunks)} chunks for Grade {grade} into the database."))
+        # 3. Ingest text into database (chunks and embeds)
+        ingest_text_to_db(
+            filename=filename, 
+            grade_level=str(grade), 
+            text_content=text_content, 
+            logger=lambda msg: self.stdout.write(msg)
+        )

@@ -67,13 +67,13 @@ export default function AIReviewQueuePage() {
 
       <div className="page-header" style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start' }}>
         <div>
-          <h1 className="page-title">🤖 AI Lesson Review Queue</h1>
+          <h1 className="page-title">AI Lesson Review Queue</h1>
           <p className="page-subtitle">All AI-generated content must be reviewed before students can see it.</p>
         </div>
         <div style={{ display:'flex', gap:8, alignItems:'center' }}>
           {urgentCount > 0 && <span className="badge badge-red">● {urgentCount} Urgent</span>}
           {pendingCount > 0 && <span className="badge badge-amber">● {pendingCount} Pending</span>}
-          <button className="btn btn-outline btn-sm" onClick={loadQueue}>↻ Refresh</button>
+          <button className="btn btn-outline btn-sm" onClick={loadQueue}>Refresh</button>
         </div>
       </div>
 
@@ -86,7 +86,7 @@ export default function AIReviewQueuePage() {
 
       {!loading && sorted.length === 0 && (
         <div className="empty-state">
-          <div className="empty-state-icon">✅</div>
+          <div className="empty-state-icon"></div>
           <div className="empty-state-title">All caught up!</div>
           <div>No items pending review.</div>
         </div>
@@ -123,7 +123,7 @@ export default function AIReviewQueuePage() {
                 👁 Review
               </button>
               <button className="btn btn-danger btn-sm" onClick={() => quickReject(item.id)}>
-                ✕ Quick Reject
+                Quick Reject
               </button>
             </div>
           </div>

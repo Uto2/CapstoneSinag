@@ -31,6 +31,7 @@ urlpatterns = [
     # Curriculum
     path('curriculum/', views.CurriculumListView.as_view(), name='admin-curriculum-list'),
     path('curriculum/upload/', views.CurriculumUploadView.as_view(), name='admin-curriculum-upload'),
+    path('curriculum/<str:filename>/', views.CurriculumDetailView.as_view(), name='admin-curriculum-detail'),
 
     # Schools
     path('schools/', views.SchoolListView.as_view(), name='admin-schools-list'),

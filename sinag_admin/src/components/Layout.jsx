@@ -7,7 +7,7 @@ export default function Layout({ children }) {
       <Sidebar />
       <div className="main-content">
         <Topbar />
-        <main className="page-body">{children}</main>
+        <main className="page-body page-container">{children}</main>
       </div>
     </div>
   );

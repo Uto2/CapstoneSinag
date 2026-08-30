@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import Layout from '../components/Layout';
 import api from '../api';
 import toast from 'react-hot-toast';
@@ -123,7 +124,7 @@ export default function QuestionBankPage() {
             </div>
             <div style={{ display:'flex', gap:10 }}>
               <button type="submit" className="btn btn-primary" disabled={adding}>
-                {adding ? '⏳ Saving...' : '💾 Save to Question Bank'}
+                {adding ? 'Saving...' : 'Save to Question Bank'}
               </button>
               <button type="button" className="btn btn-danger" onClick={() => setShowAddForm(false)}>Cancel</button>
             </div>
@@ -160,10 +161,10 @@ export default function QuestionBankPage() {
                 </td>
                 <td><span className={`badge ${p.is_generated ? 'badge-blue' : 'badge-green'}`}>{p.is_generated ? 'AI' : 'Manual'}</span></td>
                   <td>
-                    <div style={{ display: 'flex', gap: 5 }}>
-                      <button className="btn btn-outline" style={{ padding: '6px', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8 }} title="View" onClick={() => navigate(`/questions/${p.id}/view`)}>👁</button>
-                      <button className="btn btn-outline" style={{ padding: '6px', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, color: 'var(--blue)', borderColor: 'var(--blue)' }} title="Edit" onClick={() => navigate(`/questions/${p.id}/edit`)}>✏️</button>
-                      <button className="btn btn-outline" style={{ padding: '6px', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, color: 'var(--red)', borderColor: 'var(--red)' }} title="Delete" onClick={() => navigate(`/questions/${p.id}/delete`)}>🗑</button>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6 }} title="View" onClick={() => navigate(`/questions/${p.id}/view`)}><Eye size={14} /> View</button>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--blue)', borderColor: 'var(--blue)' }} title="Edit" onClick={() => navigate(`/questions/${p.id}/edit`)}><Pencil size={14} /> Edit</button>
+                      <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--red)', borderColor: 'var(--red)' }} title="Delete" onClick={() => navigate(`/questions/${p.id}/delete`)}><Trash2 size={14} /> Delete</button>
                     </div>
                   </td>
               </tr>

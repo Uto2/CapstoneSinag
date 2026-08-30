@@ -1,27 +1,28 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, LineChart, Users, Library, Database, FolderPen, Sparkles, Activity, LogOut } from 'lucide-react';
 
 const NAV_GROUPS = [
   {
     label: 'Overview',
     items: [
-      { to: '/dashboard', icon: '⊞', label: 'Dashboard' },
-      { to: '/analytics', icon: '◈', label: 'BKT Analytics' },
+      { to: '/dashboard', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
+      { to: '/analytics', icon: <LineChart size={18} />, label: 'BKT Analytics' },
     ]
   },
   {
     label: 'Management',
     items: [
-      { to: '/users',      icon: '⊙', label: 'Manage Users' },
-      { to: '/classes',    icon: '⊟', label: 'Classes & Sections' },
-      { to: '/curriculum', icon: '⊕', label: 'Curriculum Base' },
-      { to: '/questions',  icon: '⊜', label: 'Question Bank' },
+      { to: '/users',      icon: <Users size={18} />, label: 'Manage Users' },
+      { to: '/classes',    icon: <Library size={18} />, label: 'Classes & Sections' },
+      { to: '/curriculum', icon: <Database size={18} />, label: 'Curriculum Base' },
+      { to: '/questions',  icon: <FolderPen size={18} />, label: 'Question Bank' },
     ]
   },
   {
     label: 'System',
     items: [
-      { to: '/review', icon: '✦', label: 'AI Review Queue' },
-      { to: '/health', icon: '◉', label: 'System Health' },
+      { to: '/review', icon: <Sparkles size={18} />, label: 'AI Review Queue' },
+      { to: '/health', icon: <Activity size={18} />, label: 'System Health' },
     ]
   },
 ];
@@ -69,7 +70,7 @@ export default function Sidebar() {
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
               >
                 <span style={{
-                  fontSize: 15, width: 22, textAlign: 'center', flexShrink: 0,
+                  width: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                   opacity: 0.85,
                 }}>{item.icon}</span>
                 {item.label}
@@ -98,12 +99,14 @@ export default function Sidebar() {
             onClick={handleLogout} title="Sign out"
             style={{
               background: 'rgba(239,68,68,0.1)', color: 'var(--red)',
-              fontSize: 13, padding: '5px 8px', border: '1px solid rgba(239,68,68,0.2)',
-              borderRadius: 8, cursor: 'pointer', transition: 'all 0.2s',
+              border: '1px solid rgba(239,68,68,0.2)', padding: '6px', borderRadius: 8,
+              cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.2)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.1)'; }}
-          >⎋</button>
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(239,68,68,0.2)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'rgba(239,68,68,0.1)'}
+          >
+            <LogOut size={16} />
+          </button>
         </div>
       </div>
     </aside>

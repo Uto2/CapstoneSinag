@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
+import { User, Key, Eye, EyeOff, AlertTriangle, Lock } from 'lucide-react';
 
 export default function LoginPage() {
   const [adminId, setAdminId] = useState('');
@@ -83,7 +84,7 @@ export default function LoginPage() {
 
           {/* Feature pills */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 28 }}>
-            {['🧠 BKT Mastery', '🤖 AI Hints', '🎮 Gamification', '📊 Analytics'].map(tag => (
+            {['🧠 BKT Mastery', 'AI Hints', '🎮 Gamification', 'Analytics'].map(tag => (
               <span key={tag} style={{
                 padding: '7px 14px', borderRadius: 99, fontSize: 13, fontWeight: 600,
                 background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
@@ -123,7 +124,7 @@ export default function LoginPage() {
                 Admin ID
               </label>
               <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 16, color: 'var(--text-muted)', pointerEvents: 'none' }}>👤</span>
+                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><User size={18} /></span>
                 <input
                   placeholder="admin.svc.001"
                   value={adminId}
@@ -149,7 +150,7 @@ export default function LoginPage() {
                 Password
               </label>
               <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 16, color: 'var(--text-muted)', pointerEvents: 'none' }}>🔑</span>
+                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><Key size={18} /></span>
                 <input
                   type={showPw ? 'text' : 'password'}
                   placeholder="••••••••••••"
@@ -177,7 +178,7 @@ export default function LoginPage() {
                 }}
                   onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
-                >{showPw ? '🙈' : '👁'}</button>
+                >{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
             </div>
 
@@ -212,7 +213,7 @@ export default function LoginPage() {
                 borderRadius: 10, fontSize: 14, color: 'var(--red)',
                 display: 'flex', alignItems: 'center', gap: 8,
               }}>
-                <span>⚠️</span> {error}
+                <AlertTriangle size={18} /> {error}
               </div>
             )}
 
@@ -237,7 +238,7 @@ export default function LoginPage() {
                   <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
                   Authenticating...
                 </>
-              ) : '🔐 Access System'}
+              ) : <><Lock size={18} /> Access System</>}
             </button>
           </form>
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 import Layout from '../components/Layout';
 import api from '../api';
 import toast from 'react-hot-toast';
@@ -14,7 +15,7 @@ function CredentialsModal({ creds, onClose }) {
   return (
     <div className="modal-overlay">
       <div className="modal">
-        <div className="modal-icon">✅</div>
+        <div className="modal-icon"></div>
         <div className="modal-title">Account Created!</div>
         <div className="modal-subtitle">
           {creds.full_name} — {creds.role.charAt(0).toUpperCase() + creds.role.slice(1)} at {creds.school}
@@ -35,10 +36,10 @@ function CredentialsModal({ creds, onClose }) {
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-outline" style={{ flex: 1 }} onClick={copyToClipboard}>
-            {copied ? '✅ Copied!' : '📋 Copy Credentials'}
+            {copied ? 'Copied!' : '📋 Copy Credentials'}
           </button>
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={onClose}>
-            ✅ Done
+            Done
           </button>
         </div>
       </div>
@@ -201,7 +202,7 @@ export default function ManageUsersPage() {
             {/* Filters & Search */}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
-              <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', fontSize: 14 }}>🔍</span>
+              <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', fontSize: 14 }}></span>
               <input
                 value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search name, username, ID, school..."
@@ -219,7 +220,7 @@ export default function ManageUsersPage() {
               {['', 'student', 'teacher'].map(r => (
                 <button key={r} className={`btn btn-sm ${roleFilter === r ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => setRoleFilter(r)}>
-                  {r === '' ? 'All' : r === 'student' ? '🎓 Students' : '👨‍🏫 Teachers'}
+                  {r === '' ? 'All' : r === 'student' ? '🎓 Students' : 'Teachers'}
                 </button>
               ))}
             </div>
@@ -262,36 +263,12 @@ export default function ManageUsersPage() {
                     <td style={{ color:'var(--text-secondary)', fontSize:12 }}>{u.school || '—'}</td>
                     <td style={{ fontFamily:'monospace', fontSize:12 }}>{u.student_id_number || '—'}</td>
                     <td style={{ color: 'var(--amber)', fontWeight: 700 }}>{u.current_xp} XP</td>
-                    <td><span className={`badge ${u.is_first_login ? 'badge-amber' : 'badge-green'}`}>{u.is_first_login ? '⏳ First Login' : '● Active'}</span></td>
+                    <td><span className={`badge ${u.is_first_login ? 'badge-amber' : 'badge-green'}`}>{u.is_first_login ? 'First Login' : '● Active'}</span></td>
                     <td>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <button title="View" style={{
-                          width: 30, height: 30, borderRadius: 8, border: '1px solid var(--border)',
-                          background: 'var(--bg-darker)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 14,
-                          display:'flex',alignItems:'center',justifyContent:'center', transition:'all 0.15s'
-                        }}
-                          onClick={() => navigate(`/users/${u.id}/view`)}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor='var(--blue)'; e.currentTarget.style.color='var(--blue)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor='var(--border)'; e.currentTarget.style.color='var(--text-secondary)'; }}
-                        >👁</button>
-                        <button title="Edit" style={{
-                          width: 30, height: 30, borderRadius: 8, border: '1px solid var(--border)',
-                          background: 'var(--bg-darker)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 14,
-                          display:'flex',alignItems:'center',justifyContent:'center', transition:'all 0.15s'
-                        }}
-                          onClick={() => navigate(`/users/${u.id}/edit`)}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor='var(--blue)'; e.currentTarget.style.color='var(--blue)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor='var(--border)'; e.currentTarget.style.color='var(--text-secondary)'; }}
-                        >✏️</button>
-                        <button title="Delete" style={{
-                          width: 30, height: 30, borderRadius: 8, border: '1px solid var(--border)',
-                          background: 'var(--bg-darker)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 14,
-                          display:'flex',alignItems:'center',justifyContent:'center', transition:'all 0.15s'
-                        }}
-                          onClick={() => navigate(`/users/${u.id}/delete`)}
-                          onMouseEnter={e => { e.currentTarget.style.borderColor='var(--red)'; e.currentTarget.style.color='var(--red)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.borderColor='var(--border)'; e.currentTarget.style.color='var(--text-secondary)'; }}
-                        >🗑️</button>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => navigate(`/users/${u.id}/view`)}><Eye size={14} /> View</button>
+                        <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--blue)', borderColor: 'var(--blue)' }} onClick={() => navigate(`/users/${u.id}/edit`)}><Pencil size={14} /> Edit</button>
+                        <button className="btn btn-outline btn-sm" style={{ padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--red)', borderColor: 'var(--red)' }} onClick={() => navigate(`/users/${u.id}/delete`)}><Trash2 size={14} /> Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -322,7 +299,7 @@ export default function ManageUsersPage() {
                       🎓 Student
                     </button>
                     <button type="button" className={`role-btn ${role === 'teacher' ? 'active' : ''}`} onClick={() => setRole('teacher')}>
-                      👨‍🏫 Teacher
+                      Teacher
                     </button>
                   </div>
                 </div>

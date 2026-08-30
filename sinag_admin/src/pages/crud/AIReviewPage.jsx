@@ -72,7 +72,7 @@ export default function AIReviewPage() {
       <div className="section-card" style={{ maxWidth: 800, margin: '0 auto' }}>
         {/* Editable problem */}
         <div className="drawer-section" style={{ marginBottom: 25 }}>
-          <div className="drawer-section-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>✏️ Problem Content</div>
+          <div className="drawer-section-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>Problem Content</div>
           <textarea
             className="form-textarea"
             value={problemText}
@@ -101,7 +101,7 @@ export default function AIReviewPage() {
 
         {/* Confidence report */}
         <div className="drawer-section" style={{ marginBottom: 25 }}>
-          <div className="drawer-section-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>📊 AI Confidence Report</div>
+          <div className="drawer-section-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>AI Confidence Report</div>
           <div className="info-card" style={{ padding: 15, background: 'var(--bg-base)', border: '1px solid var(--border)', borderRadius: 8 }}>
             <div className="info-card-title" style={{ fontWeight: 600, marginBottom: 5 }}>
               Confidence Level: {item.tier?.replace('_', ' ').toUpperCase()}
@@ -116,10 +116,10 @@ export default function AIReviewPage() {
 
         <div style={{ display: 'flex', gap: 15, marginTop: 30 }}>
           <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => submitReview('rejected')} disabled={submitting}>
-            ✕ Reject
+            Reject
           </button>
           <button className="btn btn-success" style={{ flex: 1 }} onClick={() => submitReview('approved')} disabled={submitting}>
-            {submitting ? '⏳...' : '✅ Approve & Publish'}
+            {submitting ? '...' : 'Approve & Publish'}
           </button>
         </div>
       </div>

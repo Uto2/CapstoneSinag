@@ -127,10 +127,10 @@ export function ViewUserPage() {
         {/* Actions */}
         <div style={{ display: 'flex', gap: 12 }}>
           <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/edit`)}>
-            ✏️ Edit User
+            Edit User
           </button>
           <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/delete`)}>
-            🗑️ Delete User
+            Delete User
           </button>
         </div>
       </div>
@@ -211,7 +211,7 @@ export function EditUserPage() {
         }}>
           {/* Section label */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24, paddingBottom: 16, borderBottom: '1px solid var(--border)' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>✏️</div>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}></div>
             <div>
               <div style={{ fontWeight: 700, fontSize: 15 }}>Account Information</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Edit the fields below and save.</div>
@@ -234,8 +234,8 @@ export function EditUserPage() {
               <label className="form-label">Role</label>
               <select className="form-input" value={role} onChange={e => setRole(e.target.value)} required>
                 <option value="student">🎓 Student</option>
-                <option value="teacher">👨‍🏫 Teacher</option>
-                <option value="admin">⚙️ Admin</option>
+                <option value="teacher">Teacher</option>
+                <option value="admin">Admin</option>
               </select>
             </div>
 
@@ -258,7 +258,7 @@ export function EditUserPage() {
               <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={saving}>
                 {saving
                   ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Saving...</span>
-                  : '💾 Save Changes'}
+                  : 'Save Changes'}
               </button>
             </div>
           </form>
@@ -347,7 +347,7 @@ export function DeleteUserPage() {
           borderRadius: 12, padding: '14px 18px', marginBottom: 20,
           display: 'flex', gap: 12, alignItems: 'flex-start',
         }}>
-          <span style={{ fontSize: 20, flexShrink: 0 }}>⚠️</span>
+          <span style={{ fontSize: 20, flexShrink: 0 }}></span>
           <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
             <strong>Warning: This cannot be undone.</strong> All of this user's data, mastery progress, interaction history, and enrolled classes will be permanently erased from the database.
           </div>
@@ -379,7 +379,7 @@ export function DeleteUserPage() {
           >
             {deleting
               ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Deleting...</span>
-              : '🗑️ Yes, Delete Permanently'}
+              : 'Yes, Delete Permanently'}
           </button>
         </div>
       </div>

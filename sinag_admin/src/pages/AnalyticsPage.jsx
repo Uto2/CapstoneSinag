@@ -34,7 +34,7 @@ export default function AnalyticsPage() {
           <p className="page-subtitle">Track student progress and skill acquisition in real-time</p>
         </div>
         <button className="btn btn-outline" onClick={loadAnalytics} disabled={loading}>
-          {loading ? '↻ Loading...' : '↻ Refresh Data'}
+          {loading ? 'Loading...' : 'Refresh Data'}
         </button>
       </div>
 

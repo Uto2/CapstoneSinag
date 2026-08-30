@@ -1,13 +1,47 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BrainCircuit, Bot, Gamepad2, Users, Search, BarChart3 } from 'lucide-react';
+
+const FadeInSection = ({ children, delay = 0 }) => {
+  const [isVisible, setVisible] = useState(false);
+  const domRef = useRef();
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.unobserve(domRef.current);
+        }
+      });
+    }, { threshold: 0.1 });
+    if (domRef.current) observer.observe(domRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={domRef}
+      style={{
+        opacity: isVisible ? 1 : 0,
+        transform: isVisible ? 'none' : 'translateY(24px)',
+        transition: `opacity 0.6s ease-out ${delay}s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) ${delay}s`,
+        height: '100%',
+        width: '100%'
+      }}
+    >
+      {children}
+    </div>
+  );
+};
 
 const FEATURES = [
-  { icon: '🧠', title: 'Bayesian Knowledge Tracing', desc: 'Real-time mastery tracking using 4-parameter BKT for every student-skill pair.', color: '#3b82f6' },
-  { icon: '🤖', title: 'Generative AI Hints', desc: 'Google Gemini generates personalized, curriculum-aligned hints on demand.', color: '#6366f1' },
-  { icon: '🎮', title: 'Gamification Engine', desc: 'XP, achievements, streaks, and a reward shop to keep students engaged.', color: '#22d3ee' },
-  { icon: '👨‍🏫', title: 'Teacher Dashboard', desc: 'Class management, BKT heatmaps, and AI lesson assignment in one place.', color: '#22c55e' },
-  { icon: '🔍', title: 'Human-in-the-Loop AI', desc: 'Every AI-generated problem is reviewed by a teacher before going live.', color: '#f59e0b' },
-  { icon: '📊', title: 'Learning Analytics', desc: 'Track individual and class-level mastery trends over time.', color: '#a855f7' },
+  { icon: <BrainCircuit size={24} />, title: 'Bayesian Knowledge Tracing', desc: 'Real-time mastery tracking using 4-parameter BKT for every student-skill pair.', color: '#3b82f6' },
+  { icon: <Bot size={24} />, title: 'Generative AI Hints', desc: 'Google Gemini generates personalized, curriculum-aligned hints on demand.', color: '#6366f1' },
+  { icon: <Gamepad2 size={24} />, title: 'Gamification Engine', desc: 'XP, achievements, streaks, and a reward shop to keep students engaged.', color: '#22d3ee' },
+  { icon: <Users size={24} />, title: 'Teacher Dashboard', desc: 'Class management, BKT heatmaps, and AI lesson assignment in one place.', color: '#22c55e' },
+  { icon: <Search size={24} />, title: 'Human-in-the-Loop AI', desc: 'Every AI-generated problem is reviewed by a teacher before going live.', color: '#f59e0b' },
+  { icon: <BarChart3 size={24} />, title: 'Learning Analytics', desc: 'Track individual and class-level mastery trends over time.', color: '#a855f7' },
 ];
 
 const STATS = [
@@ -102,9 +136,12 @@ export default function LandingPage() {
 
       {/* ── Hero ── */}
       <div style={{
-        maxWidth: 960, margin: '0 auto', padding: '100px 32px 80px',
-        background: 'radial-gradient(ellipse at 60% 0%, rgba(59,130,246,0.12) 0%, transparent 60%)',
+        width: '100%',
+        background: 'radial-gradient(ellipse at 50% -20%, rgba(59,130,246,0.15) 0%, transparent 60%)',
       }}>
+        <div style={{
+          maxWidth: 960, margin: '0 auto', padding: '100px 32px 80px',
+        }}>
         {/* Status pill */}
         <div style={{
           display: 'inline-flex', alignItems: 'center', gap: 8,
@@ -176,45 +213,52 @@ export default function LandingPage() {
           ))}
         </div>
       </div>
+      </div>
 
-      {/* ── Features section ── */}
       <div id="features" style={{ maxWidth: 1040, margin: '0 auto', padding: '60px 32px 80px' }}>
         <div style={{ textAlign: 'center', marginBottom: 48 }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--blue)', textTransform: 'uppercase', marginBottom: 12 }}>Platform Capabilities</div>
-          <h2 style={{ fontSize: 38, fontWeight: 900, margin: 0, letterSpacing: '-0.02em' }}>Everything you need to teach smarter</h2>
+          <FadeInSection delay={0.1}>
+            <h2 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, margin: '0 0 16px', letterSpacing: '-0.02em' }}>Everything you need to teach smarter</h2>
+          </FadeInSection>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>
-          {FEATURES.map(f => (
-            <div key={f.title} style={{
-              background: 'var(--bg-card)', border: '1px solid var(--border)',
-              borderRadius: 16, padding: '28px 24px',
-              transition: 'all 0.25s', cursor: 'default',
-            }}
-              onMouseEnter={e => {
-                e.currentTarget.style.borderColor = f.color + '66';
-                e.currentTarget.style.transform = 'translateY(-4px)';
-                e.currentTarget.style.boxShadow = `0 12px 32px ${f.color}18`;
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.borderColor = 'var(--border)';
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = 'none';
-              }}
-            >
+        <div style={{
+          display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24,
+        }}>
+          {FEATURES.map((f, i) => (
+            <FadeInSection key={f.title} delay={i * 0.1}>
               <div style={{
-                width: 48, height: 48, borderRadius: 12, marginBottom: 16,
-                background: f.color + '18', border: `1px solid ${f.color}33`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24,
-              }}>{f.icon}</div>
-              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, color: 'var(--text-primary)' }}>{f.title}</div>
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.65 }}>{f.desc}</div>
-            </div>
+                height: '100%',
+                background: 'var(--bg-card)', border: '1px solid var(--border)',
+                borderRadius: 16, padding: '28px 24px',
+                transition: 'all 0.25s', cursor: 'default',
+              }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.borderColor = f.color + '66';
+                  e.currentTarget.style.transform = 'translateY(-4px)';
+                  e.currentTarget.style.boxShadow = `0 12px 32px ${f.color}18`;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                  e.currentTarget.style.transform = 'none';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
+              >
+                <div style={{
+                  width: 48, height: 48, borderRadius: 12, marginBottom: 16,
+                  background: f.color + '18', border: `1px solid ${f.color}33`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: f.color
+                }}>{f.icon}</div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, color: 'var(--text-primary)' }}>{f.title}</div>
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.65 }}>{f.desc}</div>
+              </div>
+            </FadeInSection>
           ))}
         </div>
       </div>
 
-      {/* ── Gamification section ── */}
       <div id="gamification" style={{ maxWidth: 1040, margin: '0 auto', padding: '20px 32px 80px' }}>
+        <FadeInSection>
         <div style={{
           background: 'linear-gradient(135deg, rgba(34,211,238,0.06) 0%, rgba(99,102,241,0.06) 100%)',
           border: '1px solid rgba(34,211,238,0.15)', borderRadius: 24, padding: '48px 52px',
@@ -235,49 +279,53 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
+        </FadeInSection>
       </div>
 
-      {/* ── Analytics section ── */}
       <div id="analytics" style={{ maxWidth: 1040, margin: '0 auto', padding: '0 32px 80px' }}>
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(59,130,246,0.06) 0%, rgba(168,85,247,0.06) 100%)',
-          border: '1px solid rgba(59,130,246,0.15)', borderRadius: 24, padding: '48px 52px',
-          display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center',
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {[['Mastery Rate', '74%', 'var(--green)'], ['AI Interactions', '1,240', 'var(--blue)'], ['Active Students', '38', 'var(--purple)']].map(([label, val, color]) => (
-              <div key={label} style={{
-                background: 'var(--bg-card)', border: '1px solid var(--border)',
-                borderRadius: 12, padding: '14px 20px',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              }}>
-                <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>{label}</span>
-                <span style={{ fontSize: 20, fontWeight: 800, color }}>{val}</span>
-              </div>
-            ))}
+        <FadeInSection>
+          <div style={{
+            background: 'linear-gradient(135deg, rgba(59,130,246,0.06) 0%, rgba(168,85,247,0.06) 100%)',
+            border: '1px solid rgba(59,130,246,0.15)', borderRadius: 24, padding: '48px 52px',
+            display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 48, alignItems: 'center',
+          }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[['Mastery Rate', '74%', 'var(--green)'], ['AI Interactions', '1,240', 'var(--blue)'], ['Active Students', '38', 'var(--purple)']].map(([label, val, color]) => (
+                <div key={label} style={{
+                  background: 'var(--bg-card)', border: '1px solid var(--border)',
+                  borderRadius: 12, padding: '14px 20px',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                }}>
+                  <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>{label}</span>
+                  <span style={{ fontSize: 20, fontWeight: 800, color }}>{val}</span>
+                </div>
+              ))}
+            </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--purple)', textTransform: 'uppercase', marginBottom: 14 }}>Analytics</div>
+              <h2 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, margin: '0 0 16px', letterSpacing: '-0.02em' }}>Data-driven insights at every level</h2>
+              <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0 }}>BKT mastery heatmaps, per-skill progress charts, and AI usage telemetry give teachers and admins a complete picture of learning outcomes.</p>
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--purple)', textTransform: 'uppercase', marginBottom: 14 }}>Analytics</div>
-            <h2 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, margin: '0 0 16px', letterSpacing: '-0.02em' }}>Data-driven insights at every level</h2>
-            <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0 }}>BKT mastery heatmaps, per-skill progress charts, and AI usage telemetry give teachers and admins a complete picture of learning outcomes.</p>
-          </div>
-        </div>
+        </FadeInSection>
       </div>
 
       {/* ── Remedials section ── */}
       <div id="remedials" style={{ maxWidth: 1040, margin: '0 auto', padding: '0 32px 100px' }}>
-        <div style={{ textAlign: 'center', padding: '64px 48px', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24 }}>
-          <div style={{ fontSize: 42, marginBottom: 16 }}>🤖</div>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--blue)', textTransform: 'uppercase', marginBottom: 14 }}>AI Remedials</div>
-          <h2 style={{ fontSize: 36, fontWeight: 900, margin: '0 0 16px', letterSpacing: '-0.02em' }}>Personalized help, every time a student struggles</h2>
-          <p style={{ fontSize: 16, color: 'var(--text-secondary)', lineHeight: 1.7, maxWidth: 540, margin: '0 auto 32px' }}>When BKT detects low mastery, Gemini generates scaffolded hints and remedial problems tailored to that specific student and skill — automatically.</p>
-          <button onClick={() => navigate('/login')} style={{
-            padding: '14px 32px', fontSize: 15, fontWeight: 700,
-            background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-            border: 'none', borderRadius: 12, color: '#fff', cursor: 'pointer', fontFamily: 'inherit',
-            boxShadow: '0 4px 20px rgba(99,102,241,0.4)',
-          }}>Get Started → Enter Admin Portal</button>
-        </div>
+        <FadeInSection>
+          <div style={{ textAlign: 'center', padding: '64px 48px', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16, color: 'var(--blue)' }}><Bot size={48} /></div>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', color: 'var(--blue)', textTransform: 'uppercase', marginBottom: 14 }}>AI Remedials</div>
+            <h2 style={{ fontSize: 36, fontWeight: 900, margin: '0 0 16px', letterSpacing: '-0.02em' }}>Personalized help, every time a student struggles</h2>
+            <p style={{ fontSize: 16, color: 'var(--text-secondary)', lineHeight: 1.7, maxWidth: 540, margin: '0 auto 32px' }}>When BKT detects low mastery, Gemini generates scaffolded hints and remedial problems tailored to that specific student and skill — automatically.</p>
+            <button onClick={() => navigate('/login')} style={{
+              padding: '14px 32px', fontSize: 15, fontWeight: 700,
+              background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
+              border: 'none', borderRadius: 12, color: '#fff', cursor: 'pointer', fontFamily: 'inherit',
+              boxShadow: '0 4px 20px rgba(99,102,241,0.4)',
+            }}>Get Started → Enter Admin Portal</button>
+          </div>
+        </FadeInSection>
       </div>
 
       {/* ── Footer ── */}

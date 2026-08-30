@@ -58,7 +58,7 @@ export function ViewProblemPage() {
             <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--purple)' }}>Scenario Text</span>
             {problem.is_generated && (
               <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: 'rgba(139,92,246,0.2)', color: 'var(--purple)', border: '1px solid rgba(139,92,246,0.4)' }}>
-                🤖 AI Generated
+                AI Generated
               </span>
             )}
           </div>
@@ -122,8 +122,8 @@ export function ViewProblemPage() {
 
         {/* Actions */}
         <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate(`/questions/${id}/edit`)}>✏️ Edit Problem</button>
-          <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/questions/${id}/delete`)}>🗑️ Delete Problem</button>
+          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate(`/questions/${id}/edit`)}>Edit Problem</button>
+          <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/questions/${id}/delete`)}>Delete Problem</button>
         </div>
       </div>
     </Layout>
@@ -246,7 +246,7 @@ export function EditProblemPage() {
             <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={saving}>
               {saving
                 ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Saving...</span>
-                : '💾 Save Changes'}
+                : 'Save Changes'}
             </button>
           </div>
         </form>
@@ -318,7 +318,7 @@ export function DeleteProblemPage() {
           <div style={{ display: 'flex', gap: 16, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Skill: <strong style={{ color: 'var(--text-primary)' }}>{problem.skill_name || '—'}</strong></span>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Steps: <strong style={{ color: 'var(--cyan)' }}>{problem.steps?.length || 0}</strong></span>
-            {problem.is_generated && <span style={{ fontSize: 12, color: 'var(--purple)' }}>🤖 AI Generated</span>}
+            {problem.is_generated && <span style={{ fontSize: 12, color: 'var(--purple)' }}>AI Generated</span>}
           </div>
         </div>
 
@@ -328,7 +328,7 @@ export function DeleteProblemPage() {
           borderRadius: 12, padding: '14px 18px', marginBottom: 20,
           display: 'flex', gap: 12, alignItems: 'flex-start',
         }}>
-          <span style={{ fontSize: 20, flexShrink: 0 }}>⚠️</span>
+          <span style={{ fontSize: 20, flexShrink: 0 }}></span>
           <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
             <strong>Warning: This cannot be undone.</strong> This will permanently delete the problem and all {problem.steps?.length || 0} scaffolded steps associated with it.
           </div>
@@ -355,7 +355,7 @@ export function DeleteProblemPage() {
             onClick={handleDelete} disabled={deleting || !confirmed}>
             {deleting
               ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Deleting...</span>
-              : '🗑️ Yes, Delete Permanently'}
+              : 'Yes, Delete Permanently'}
           </button>
         </div>
       </div>

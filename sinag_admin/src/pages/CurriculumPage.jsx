@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import Layout from '../components/Layout';
 import api from '../api';
 import toast from 'react-hot-toast';
+import { Pencil, Trash2, FileText, UploadCloud, RefreshCw, X, Save } from 'lucide-react';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function CurriculumPage() {
   const [docs, setDocs] = useState([]);
@@ -17,6 +19,16 @@ export default function CurriculumPage() {
   const [testStruggle, setTestStruggle] = useState('');
   const [testResult, setTestResult] = useState(null);
   const [testing, setTesting] = useState(false);
+
+  // Edit State
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editDoc, setEditDoc] = useState(null);
+  const [editContent, setEditContent] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Delete Confirm State
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState(null);
 
   const fileRef = useRef();
 
@@ -78,7 +90,57 @@ export default function CurriculumPage() {
     if (file) uploadFile(file);
   }
 
+  function confirmDelete(filename) {
+    setDocumentToDelete(filename);
+    setDeleteConfirmOpen(true);
+  }
+
+  async function handleDelete() {
+    if (!documentToDelete) return;
+    try {
+      await api.delete(`/api/v1/admin/curriculum/${documentToDelete}/`);
+      toast.success('Document deleted successfully');
+      setDeleteConfirmOpen(false);
+      loadDocs();
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to delete document');
+      setDeleteConfirmOpen(false);
+    }
+  }
+
+  async function openEditModal(doc) {
+    setEditDoc(doc);
+    setEditContent('Loading content...');
+    setEditModalOpen(true);
+    try {
+      const res = await api.get(`/api/v1/admin/curriculum/${doc.filename}/`);
+      setEditContent(res.data.content);
+    } catch (e) {
+      toast.error('Failed to load document content');
+      setEditModalOpen(false);
+    }
+  }
+
+  async function saveEdit() {
+    if (!editDoc) return;
+    setSavingEdit(true);
+    try {
+      const res = await api.put(`/api/v1/admin/curriculum/${editDoc.filename}/`, {
+        content: editContent,
+        grade_level: editDoc.grade_level
+      });
+      toast.success(res.data.message || 'Document updated successfully');
+      setEditModalOpen(false);
+      loadDocs();
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to update document');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   return (
+    <>
     <Layout>
       <div className="page-header">
         <h1 className="page-title">Curriculum Knowledge Base</h1>
@@ -131,10 +193,10 @@ export default function CurriculumPage() {
             )}
             <input ref={fileRef} type="file" accept=".txt,.pdf,.md" style={{ display:'none' }}
               onChange={e => uploadFile(e.target.files[0])} disabled={uploading} />
-            <div className="dropzone-icon">📄</div>
+            <div className="dropzone-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12, color: 'var(--blue)' }}><UploadCloud size={48} /></div>
             <div className="dropzone-text">
               {uploading ? (
-                `⏳ Uploading... ${uploadProgress}%`
+                `Uploading... ${uploadProgress}%`
               ) : 'Drop file here or click to browse'}
             </div>
             <div className="dropzone-sub">Supports .txt, .pdf, .md</div>
@@ -188,19 +250,19 @@ export default function CurriculumPage() {
       <div className="section-card" style={{ marginTop: 20 }}>
           <div className="section-header">
             <div className="section-title">Indexed Documents</div>
-            <button className="btn btn-outline btn-sm" onClick={loadDocs}>↻ Refresh</button>
+            <button className="btn btn-outline btn-sm" onClick={loadDocs}><RefreshCw size={14} /> Refresh</button>
           </div>
           <table className="data-table">
             <thead>
-              <tr><th>Filename</th><th>Grade</th><th>Chunks</th><th>Uploaded</th></tr>
+              <tr><th>Filename</th><th>Grade</th><th>Chunks</th><th>Uploaded</th><th style={{textAlign:'right'}}>Actions</th></tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={4} style={{ textAlign:'center', color:'var(--text-muted)', padding:32 }}>Loading...</td></tr>}
+              {loading && <tr><td colSpan={5} style={{ textAlign:'center', color:'var(--text-muted)', padding:32 }}>Loading...</td></tr>}
               {!loading && docs.length === 0 && (
-                <tr><td colSpan={4}>
+                <tr><td colSpan={5}>
                   <div className="empty-state" style={{ padding:'40px 0' }}>
-                    <div className="empty-state-icon">📭</div>
-                    <div>No documents uploaded yet.</div>
+                    <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', color: 'var(--text-muted)' }}><FileText size={48} /></div>
+                    <div style={{ marginTop: 16 }}>No documents uploaded yet.</div>
                   </div>
                 </td></tr>
               )}
@@ -212,11 +274,57 @@ export default function CurriculumPage() {
                   <td style={{ color:'var(--text-secondary)', fontSize:12 }}>
                     {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : '—'}
                   </td>
+                  <td style={{textAlign:'right', whiteSpace:'nowrap'}}>
+                    <button className="btn btn-outline btn-sm" onClick={() => openEditModal(d)} style={{marginRight:8}}><Pencil size={14} /> Edit</button>
+                    <button className="btn btn-outline btn-sm" onClick={() => confirmDelete(d.filename)} style={{color:'var(--red)', borderColor:'var(--red)'}}><Trash2 size={14} /> Delete</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
     </Layout>
+      
+      {editModalOpen && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999
+        }}>
+          <div className="section-card" style={{ width: '80%', maxWidth: 800, maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+            <div className="section-header">
+              <div className="section-title">Edit Document: <span style={{color:'var(--cyan)', fontFamily:'monospace', fontSize:14}}>{editDoc?.filename}</span></div>
+              <button className="btn btn-outline btn-sm" onClick={() => setEditModalOpen(false)} disabled={savingEdit}><X size={14} /> Close</button>
+            </div>
+            
+            <textarea 
+              className="form-input" 
+              style={{ flex: 1, minHeight: 400, fontFamily: 'monospace', fontSize: 13, resize: 'vertical', marginTop: 10, padding: 15 }}
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              disabled={savingEdit || editContent === 'Loading content...'}
+            />
+            
+            <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+              <button className="btn btn-outline" onClick={() => setEditModalOpen(false)} disabled={savingEdit}>Cancel</button>
+              <button className="btn btn-primary" onClick={saveEdit} disabled={savingEdit || editContent === 'Loading content...'}>
+                {savingEdit ? '🧠 Generating AI Embeddings... Please wait' : <><Save size={16} /> Save & Re-index</>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      <ConfirmModal 
+        isOpen={deleteConfirmOpen}
+        title="Delete Document"
+        message={`Are you sure you want to delete ${documentToDelete}? This cannot be undone.`}
+        confirmText="Delete Document"
+        cancelText="Cancel"
+        type="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
+    </>
   );
 }

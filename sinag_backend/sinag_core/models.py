@@ -104,38 +104,7 @@ class Enrollment(models.Model):
         return f"{self.student.username} in {self.enrolled_class.name}"
 
 
-# ==============================================================================
-# GROUP 3: CURRICULUM & RAG DATA
-# ==============================================================================
 
-class CurriculumDocument(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Document_ID')
-    grade_level = models.IntegerField(db_column='Document_GradeLevel')
-    source_filename = models.CharField(max_length=255, db_column='Document_Source')
-    chunk_index = models.IntegerField(db_column='Document_ChunkIndex')
-    content = models.TextField(db_column='Document_Content')
-    uploaded_at = models.DateTimeField(auto_now_add=True, db_column='Document_UploadedAt')
-
-    class Meta:
-        db_table = 'CURRICULUM_DOCUMENTS'
-
-    def __str__(self):
-        return f"G{self.grade_level} - {self.source_filename} (Chunk {self.chunk_index})"
-
-
-class DocumentEmbedding(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Embedding_ID')
-    document = models.ForeignKey(CurriculumDocument, on_delete=models.CASCADE, related_name='embeddings', db_column='Embedding_CurrId')
-    
-    # Store pgvector directly as JSON for now (if not using pgvector extension explicitly)
-    # If using pgvector, this would be pgvector.django.VectorField
-    embedding = models.JSONField(help_text="1536-dimensional vector from OpenAI", db_column='Embedding_Vector')
-
-    class Meta:
-        db_table = 'DOCUMENT_EMBEDDINGS'
-
-    def __str__(self):
-        return f"Embedding for {self.document}"
 
 
 class Skill(models.Model):

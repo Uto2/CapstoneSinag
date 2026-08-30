@@ -89,7 +89,7 @@ class Command(BaseCommand):
             # Save Embedding (Math Vector)
             DocumentEmbedding.objects.create(
                 document=doc,
-                embedding=embedding_vector
+                embedding_vector=embedding_vector
             )
             
             if i % 10 == 0:

@@ -8,7 +8,7 @@ from sinag_core.models import School, SinagUser, QuestLine, Skill, Problem
 from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
 
-print("🌱 Starting SINAG database seed...")
+print(" Starting SINAG database seed...")
 
 # 1. Seed School
 school, created = School.objects.get_or_create(

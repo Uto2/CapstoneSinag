@@ -34,20 +34,17 @@ if not SinagUser.objects.filter(username='admin').exists():
 # 3. Seed Basic Skill and QuestLine
 skill, created = Skill.objects.get_or_create(
     name="Isolating Variables",
-    description="Learn how to isolate X on one side of the equation.",
-    grade_level="7",
-    difficulty=1
+    grade_level="7"
 )
 if created:
     print(f"✅ Created Skill: {skill.name}")
 
 quest, created = QuestLine.objects.get_or_create(
-    title="Algebra Basics",
-    description="The foundational quest for learning algebra.",
-    required_grade_level="7"
+    name="Algebra Basics",
+    skill=skill
 )
 if created:
-    print(f"✅ Created QuestLine: {quest.title}")
+    print(f"✅ Created QuestLine: {quest.name}")
 
 # 4. Run Gamification Seeder
 print("🎁 Running gamification seeder...")

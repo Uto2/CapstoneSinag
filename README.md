@@ -72,11 +72,11 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
    GEMINI_API_KEY=your_actual_gemini_api_key_from_google
    ```
 
-6. **Migrate and Seed the Database:**
-   *(This builds all the tables in Postgres and fills them with dummy data!)*
+6. **Migrate and Load the Database Dump:**
+   *(This builds all the tables in Postgres and instantly loads all the admin accounts, math problems, and AI Vectors!)*
    ```bash
    python manage.py migrate
-   python seed.py
+   python manage.py loaddata db_dump.json
    ```
 
 7. **Start the Backend Server:**

@@ -1,0 +1,15 @@
+{"_e":"root:init","_t":1788168428587,"format":"v0-jsonl","version":"57.0.20"}
+{"_e":"env:mode","_t":1788168428608,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1788168428632,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1788168442541,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\src\\app","serverComponents":false,"serverActions":false,"serverRendering":true,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1788168453176,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":true,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1788168459716,"plugins":[]}
+{"_e":"metro:instantiate","_t":1788168483959,"atlas":false,"workers":10,"host":"::","port":8081}
+{"_e":"metro:client_log","_t":1788168521502,"level":"error","data":["Project is incompatible with this version of Expo Go\n\nThis project requires a newer version of Expo Go.\n\nHow to fix this error:\nDownload the latest version of Expo Go from the Play Store."]}
+{"_e":"root:init","_t":1788169012718,"format":"v0-jsonl","version":"56.1.25"}
+{"_e":"env:mode","_t":1788169012721,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1788169012724,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1788169015414,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\src\\app","serverComponents":false,"serverActions":false,"serverRendering":true,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1788169017148,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":true,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"metro:instantiate","_t":1788169032642,"atlas":false,"workers":10,"host":"::","port":8081}
+{"_e":"metro:client_log","_t":1788169047940,"level":"error","data":["Project is incompatible with this version of Expo Go\n\nThis project requires a newer version of Expo Go.\n\nHow to fix this error:\nDownload the latest version of Expo Go from the Play Store."]}

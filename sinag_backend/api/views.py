@@ -32,6 +32,12 @@ class SinagTokenObtainPairView(TokenObtainPairView):
     """
     serializer_class = SinagTokenObtainPairSerializer
 
+    def post(self, request, *args, **kwargs):
+        print("======== LOGIN ATTEMPT ========")
+        print(f"Data received: {request.data}")
+        print("===============================")
+        return super().post(request, *args, **kwargs)
+
 
 class HealthCheckView(APIView):
     """

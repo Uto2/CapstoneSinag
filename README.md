@@ -2,12 +2,12 @@
 
 Welcome to the **SINAG** repository! This is the master codebase for the MATATAG-aligned, RAG + BKT powered math tutoring platform.
 
-If you have just cloned this repository to your local machine, follow this exact step-by-step guide to get everything running perfectly from 0 to 100%.
+If you have just cloned this repository to your local machine (specifically the `sinagStudent` branch), follow this exact step-by-step guide to get everything running perfectly from 0 to 100%.
 
 ---
 
-##  Phase 1: Install Software Prerequisites
-Before touching the code, ensure your computer has the "Holy Trinity" of backend development installed:
+## 🛠️ Phase 1: Install Software Prerequisites
+Before touching the code, ensure your computer has the following tools installed:
 
 1. **Python (3.10 or higher)**
    - Download from: [python.org/downloads](https://www.python.org/downloads/)
@@ -15,16 +15,19 @@ Before touching the code, ensure your computer has the "Holy Trinity" of backend
 
 2. **Node.js (v18 or higher)**
    - Download from: [nodejs.org](https://nodejs.org/) (Get the LTS version)
-   - This includes `npm`, which is required for the React frontend.
+   - This includes `npm`, which is required for the React frontend and Expo mobile app.
 
 3. **PostgreSQL**
    - Download from: [postgresql.org/download](https://www.postgresql.org/download/)
    - During installation, it will ask you to set a password for the default `postgres` user. **Write this password down!**
    - Make sure **pgAdmin 4** is checked during installation (this is the UI we use to view the database).
 
+4. **Expo Go (For testing the mobile app)**
+   - Download the **Expo Go** app from the Google Play Store (Android) or App Store (iOS) on your physical mobile phone.
+
 ---
 
-##  Phase 2: Create the Database
+## 🗄️ Phase 2: Create the Database
 SINAG needs a blank database to store its data.
 1. Open the **pgAdmin 4** app you just installed.
 2. Enter your master password to log in.
@@ -35,7 +38,7 @@ SINAG needs a blank database to store its data.
 
 ---
 
-##  Phase 3: Setup the Django Backend
+## ⚙️ Phase 3: Setup the Django Backend
 Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow these exact commands:
 
 1. **Navigate to the backend folder:**
@@ -74,20 +77,20 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
 
 6. **Migrate and Seed the Database:**
    *(This builds all the tables in Postgres and instantly populates the Admin account and initial math problems!)*
-h
+   ```bash
    python manage.py migrate
    python seed.py
    ```
 
-7. **Start the Backend Server:**
+7. **Start the Backend Server (Crucial for Mobile App):**
    ```bash
-   python manage.py runserver
+   python manage.py runserver 0.0.0.0:8000
    ```
-    *The backend is now live at http://127.0.0.1:8000! Leave this terminal running.*
+   *(Running it on `0.0.0.0:8000` is absolutely required so your physical phone on the same Wi-Fi can talk to the backend! Leave this terminal running.)*
 
 ---
 
-##  Phase 4: Setup the React Admin Dashboard
+## 💻 Phase 4: Setup the React Admin Dashboard (Web)
 
 1. Open a **SECOND** terminal window (keep the backend one running!).
 2. Navigate to the admin folder:
@@ -102,13 +105,37 @@ h
    ```bash
    npm run dev
    ```
-    *The admin dashboard is now live at http://localhost:5173!*
+   *The admin dashboard is now live at http://localhost:5173!*
 
 *(You can now log in using Username: `admin` / Password: `admin123`)*
 
 ---
 
-##  The Daily Developer Workflow
+## 📱 Phase 5: Setup the Student App (Mobile)
+
+1. Open a **THIRD** terminal window.
+2. Navigate to the student app folder:
+   ```bash
+   cd sinag_student
+   ```
+3. Install the React Native / Expo packages:
+   ```bash
+   npm install
+   ```
+4. Start the Expo Development Server:
+   ```bash
+   npx expo start -c
+   ```
+5. **Testing on your Phone:**
+   - Ensure your phone and your computer are connected to the **EXACT SAME Wi-Fi NETWORK**.
+   - Open the **Expo Go** app on your phone.
+   - Scan the large QR code that appears in your terminal.
+   - The app will build and open on your phone!
+   - Log in with `admin` / `admin123` to test the backend API connection.
+
+---
+
+## 🚀 The Daily Developer Workflow
 Once you have done the massive setup above, you **NEVER** have to do it again! 
 
 From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up both the backend and frontend simultaneously!

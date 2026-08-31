@@ -20,13 +20,9 @@ export default function JoinClassScreen() {
 
     setIsLoading(true);
     try {
-      // Assuming endpoint is /classrooms/join/ based on standard DRF action, 
-      // but let's check API. Earlier we saw JoinClassView at /api/classrooms/join/ or /api/join-class/
-      // I'll assume /classrooms/join/ or similar. We can fix if needed.
-      await api.post('/classrooms/join/', { invite_code: inviteCode });
+      await api.post('/classes/join/', { invite_code: inviteCode });
       Alert.alert('Success', 'Successfully joined the class!');
-      // Navigate to main dashboard (to be built)
-      // router.replace('/dashboard');
+      router.replace('/(tabs)' as any);
     } catch (error: any) {
       console.error(error);
       const errorMsg = error.response?.data?.error || 'Invalid invite code or already joined.';
@@ -89,7 +85,7 @@ export default function JoinClassScreen() {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity className="mt-8 self-center" onPress={() => logout()}>
+            <TouchableOpacity className="mt-8 self-center" onPress={async () => { await logout(); router.replace('/'); }}>
               <Text className="text-on-surface-variant text-sm font-bold">Log out</Text>
             </TouchableOpacity>
 

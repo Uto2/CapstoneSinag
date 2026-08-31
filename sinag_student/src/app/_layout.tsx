@@ -14,15 +14,17 @@ function RootLayoutNav() {
     const currentSegment = segments[0] as string | undefined;
     const inAuthGroup = currentSegment === '(auth)';
     
-    // If the user is not signed in and they are trying to access a protected route
     if (!user && !inAuthGroup) {
-      if (currentSegment !== 'index' && currentSegment !== 'forgot-password' && currentSegment !== 'join-class') {
+      if (currentSegment !== undefined && currentSegment !== 'index' && currentSegment !== 'forgot-password' && currentSegment !== 'join-class') {
          router.replace('/');
       }
     } else if (user) {
-      // If the user is signed in and trying to access the login page
       if (currentSegment === undefined || currentSegment === 'index') {
-        router.replace('/join-class');
+        if (user.has_class || user.school_code) {
+          router.replace('/(tabs)' as any);
+        } else {
+          router.replace('/join-class');
+        }
       }
     }
   }, [user, isLoading, segments]);
@@ -40,6 +42,7 @@ function RootLayoutNav() {
       <Stack.Screen name="index" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="join-class" />
+      <Stack.Screen name="(tabs)" />
     </Stack>
   );
 }

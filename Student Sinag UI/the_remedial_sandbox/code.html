@@ -1,0 +1,226 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>SINAG - Remedial Sandbox</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-container": "#0099ff",
+                        "surface-container-high": "#e4e9f0",
+                        "secondary": "#415f8e",
+                        "secondary-fixed-dim": "#aac8fc",
+                        "on-tertiary-fixed-variant": "#7a3000",
+                        "surface": "#f6f9ff",
+                        "inverse-primary": "#9fcaff",
+                        "tertiary-container": "#f96800",
+                        "secondary-container": "#adcaff",
+                        "tertiary": "#a04100",
+                        "error-container": "#ffdad6",
+                        "inverse-surface": "#2b3136",
+                        "on-primary-fixed": "#001d36",
+                        "surface-bright": "#f6f9ff",
+                        "surface-container": "#e9eef5",
+                        "on-tertiary-fixed": "#351000",
+                        "on-tertiary": "#ffffff",
+                        "on-secondary-container": "#375583",
+                        "on-primary": "#ffffff",
+                        "background": "#f6f9ff",
+                        "on-tertiary-container": "#521d00",
+                        "on-background": "#171c21",
+                        "tertiary-fixed-dim": "#ffb693",
+                        "primary-fixed-dim": "#9fcaff",
+                        "primary": "#0061a5",
+                        "surface-tint": "#0061a5",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface": "#171c21",
+                        "on-error": "#ffffff",
+                        "error": "#ba1a1a",
+                        "on-secondary-fixed-variant": "#284774",
+                        "tertiary-fixed": "#ffdbcc",
+                        "surface-container-low": "#eff4fb",
+                        "secondary-fixed": "#d6e3ff",
+                        "on-secondary-fixed": "#001b3c",
+                        "on-surface-variant": "#3f4753",
+                        "on-secondary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "inverse-on-surface": "#ecf1f8",
+                        "outline": "#707884",
+                        "surface-dim": "#d5dae1",
+                        "primary-fixed": "#d2e4ff",
+                        "surface-container-highest": "#dee3ea",
+                        "on-primary-container": "#002f54",
+                        "outline-variant": "#bfc7d5",
+                        "on-error-container": "#93000a",
+                        "surface-variant": "#dee3ea"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding": "24px",
+                        "card-gap": "20px",
+                        "unit": "8px",
+                        "gutter": "16px",
+                        "section-margin": "40px"
+                    },
+                    "fontFamily": {
+                        "label-md": ["Nunito Sans"],
+                        "headline-sm": ["Nunito Sans"],
+                        "headline-lg-mobile": ["Nunito Sans"],
+                        "headline-md": ["Nunito Sans"],
+                        "label-lg": ["Nunito Sans"],
+                        "body-md": ["Nunito Sans"],
+                        "body-lg": ["Nunito Sans"],
+                        "headline-lg": ["Nunito Sans"]
+                    },
+                    "fontSize": {
+                        "label-md": ["12px", { "lineHeight": "1.2", "fontWeight": "600" }],
+                        "headline-sm": ["18px", { "lineHeight": "1.2", "fontWeight": "800" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "1.2", "fontWeight": "900" }],
+                        "headline-md": ["24px", { "lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "800" }],
+                        "label-lg": ["14px", { "lineHeight": "1.2", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "0.05em", "fontWeight": "900" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .math-input-glow:focus-within {
+            box-shadow: 0 0 0 2px #0099ff, 0 0 15px rgba(0,153,255,0.4);
+            border-color: #0099ff;
+        }
+        .key-press:active {
+            transform: scale(0.95);
+            background-color: #adcaff;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen pb-32 pt-24 font-body-md">
+<!-- TopAppBar -->
+<header class="bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-md fixed top-0 w-full z-50 bg-surface dark:bg-surface-dim shadow-sm flex items-center justify-between px-container-padding py-unit w-full max-w-full">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A small, stylized avatar portrait of a student character in a high-end mobile game aesthetic, featuring clean lines, a glowing blue accent color, and a modern, confident expression set against a bright, light-mode background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBPOJUA9lReQBVGQS_Gu54h3Z2hmKcS2N1LtPgvfhP2aw0MklWmDsLqaD_Ghs-8EkY-Yx5Ut4Sv6xH_Qw9P-G0d86L36LK_gTffjwGkiYwEZB1GwJvBHp7k088n9jJJ2L3qOb5uwHzNqQrYRto3KCe1RIYLAcGic2INdjxb8UitRLrWCdxUW1HAFRKE5jFEnY3-VXJFce6VsXyOt1LIJz8wlwmqe0OmIlgDxHnmr-iSJnVYq824O6XJ">
+</div>
+<h1 class="font-headline-md text-headline-md font-black text-primary-container tracking-tighter">SINAG</h1>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-primary dark:text-primary-fixed-dim font-label-lg text-label-lg">
+                🔥 12 | ⚡ 1,240 | 🪙 85
+            </div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="max-w-4xl mx-auto px-container-padding">
+<!-- Remedial Mastery Bar -->
+<section class="mb-section-margin bg-surface-container-lowest rounded-xl p-6 shadow-[0_10px_20px_rgba(0,0,0,0.05)] border border-surface-variant flex flex-col items-center">
+<div class="w-full flex justify-between items-end mb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Factoring Polynomials</h2>
+<span class="font-label-lg text-label-lg text-primary-container">Mastery: 40/100</span>
+</div>
+<div class="w-full h-4 bg-surface-container-high rounded-full overflow-hidden shadow-inner">
+<div class="h-full bg-gradient-to-r from-primary to-primary-container rounded-full shadow-[0_0_10px_rgba(0,153,255,0.8)]" style="width: 40%;"></div>
+</div>
+</section>
+<!-- Digital Scratchpad -->
+<section class="bg-surface-container-lowest rounded-[2rem] p-8 shadow-lg border border-surface-container-high relative overflow-hidden mb-section-margin">
+<!-- Subtle Grid Background -->
+<div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#707884 1px, transparent 1px); background-size: 20px 20px;"></div>
+<div class="relative z-10">
+<div class="text-center mb-10">
+<p class="font-label-lg text-label-lg text-on-surface-variant mb-2">Current Task</p>
+<h3 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface">Find the GCF of 4x² + 8x</h3>
+</div>
+<div class="space-y-6 max-w-lg mx-auto">
+<!-- Step 1: Completed -->
+<div class="flex items-start gap-4 opacity-70">
+<div class="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold font-label-lg flex-shrink-0 mt-1 shadow-sm">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</div>
+<div class="flex-1 bg-surface rounded-xl p-4 border border-surface-variant">
+<p class="font-body-md text-on-surface mb-2">Identify the numerical coefficients:</p>
+<div class="font-headline-sm text-headline-sm text-center">4 and 8</div>
+</div>
+</div>
+<!-- Step 2: Active -->
+<div class="flex items-start gap-4">
+<div class="w-8 h-8 rounded-full bg-primary-container text-on-primary shadow-[0_0_15px_rgba(0,153,255,0.4)] flex items-center justify-center font-bold font-label-lg flex-shrink-0 mt-1">2</div>
+<div class="flex-1 bg-surface-bright rounded-xl p-5 border-2 border-primary-container shadow-[0_8px_16px_rgba(0,153,255,0.1)] math-input-glow transition-all">
+<p class="font-body-lg text-on-surface font-bold mb-4">What is the Greatest Common Factor of 4 and 8?</p>
+<div class="flex items-center justify-center gap-2">
+<span class="font-headline-md text-headline-md text-on-surface-variant">GCF = </span>
+<input autofocus="" class="w-24 h-14 bg-surface-container text-center font-headline-md text-headline-md text-primary-container rounded-lg border-none focus:ring-0 shadow-inner" placeholder="?" type="text">
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Virtual Math Keyboard -->
+<section class="max-w-md mx-auto">
+<div class="grid grid-cols-4 gap-3">
+<button class="key-press bg-surface-container h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">x</button>
+<button class="key-press bg-surface-container h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">y</button>
+<button class="key-press bg-surface-container h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">x²</button>
+<button class="key-press bg-surface-container h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">a/b</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">7</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">8</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">9</button>
+<button class="key-press bg-secondary-container/30 h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors text-error"><span class="material-symbols-outlined">backspace</span></button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">4</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">5</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">6</button>
+<button class="key-press bg-primary-container h-24 row-span-2 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-primary shadow-[0_4px_10px_rgba(0,153,255,0.4)] transition-all hover:opacity-90"><span class="material-symbols-outlined text-[32px]">keyboard_return</span></button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">1</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">2</button>
+<button class="key-press bg-surface-container-lowest h-14 rounded-xl flex items-center justify-center font-headline-sm text-headline-sm text-on-surface shadow-sm border border-surface-variant transition-colors">3</button>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="md:hidden bg-surface-container dark:bg-surface-container-high fixed bottom-0 w-full z-50 rounded-t-lg bg-surface-container dark:bg-surface-container-high shadow-[0_-4px_20px_rgba(0,153,255,0.1)] shadow-lg fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 pb-6">
+<!-- Home (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 rounded-full transition-colors active:scale-90 duration-150 ease-out p-2" href="#">
+<span class="material-symbols-outlined mb-1">home</span>
+<span class="font-label-md text-label-md">Home</span>
+</a>
+<!-- Library (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 rounded-full transition-colors active:scale-90 duration-150 ease-out p-2" href="#">
+<span class="material-symbols-outlined mb-1">import_contacts</span>
+<span class="font-label-md text-label-md">Library</span>
+</a>
+<!-- Quest (Active) -->
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-6 py-2 shadow-[0_0_15px_rgba(0,153,255,0.4)] hover:opacity-80 transition-opacity active:scale-90 duration-150 ease-out" href="#">
+<span class="material-symbols-outlined mb-1 text-on-primary" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="font-label-md text-label-md text-on-primary">Quest</span>
+</a>
+<!-- Quiz (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 rounded-full transition-colors active:scale-90 duration-150 ease-out p-2" href="#">
+<span class="material-symbols-outlined mb-1">quiz</span>
+<span class="font-label-md text-label-md">Quiz</span>
+</a>
+<!-- Shop (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 rounded-full transition-colors active:scale-90 duration-150 ease-out p-2" href="#">
+<span class="material-symbols-outlined mb-1">shopping_bag</span>
+<span class="font-label-md text-label-md">Shop</span>
+</a>
+</nav>
+</body></html>

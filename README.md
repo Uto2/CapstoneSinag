@@ -139,3 +139,13 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
 Once you have done the massive setup above, you **NEVER** have to do it again! 
 
 From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up both the backend and frontend simultaneously!
+
+---
+
+## 🛠️ Recent Updates (Phase: Student App Polish)
+We've made significant progress bridging the math logic and backend APIs!
+- **Digital Scratchpad (mathjs):** Hooked up the Scratchpad Modal to `mathjs` for real-time algebraic equivalence checking (e.g., matching $x+y$ and $y+x$).
+- **BKT & Gamification Integration:** Successfully wired the `/api/v1/bkt/interaction/` endpoint to the frontend. Submitting answers now automatically awards XP and updates student mastery parameters instantly on the dashboard!
+- **Auth Flow Overhaul:** Completely rewrote the Expo Router navigation logic for logging out to use declarative routing and safe state wiping, eliminating the notorious "white screen" and "frozen dashboard" zombie states.
+- **UI Polish:** Added elegant cross-fade transitions for the bottom tab navigation.
+- *Note for future devs: Needs improvements, functions, and maybe UI will be added kung need, pang8 pa karon.*

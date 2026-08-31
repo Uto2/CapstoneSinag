@@ -1,0 +1,211 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Student Registration &amp; Avatar Creator</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "tertiary-container": "#f96800",
+                      "surface-bright": "#f6f9ff",
+                      "primary-fixed-dim": "#9fcaff",
+                      "on-secondary-fixed-variant": "#284774",
+                      "tertiary": "#a04100",
+                      "surface-dim": "#d5dae1",
+                      "inverse-on-surface": "#ecf1f8",
+                      "surface-container-lowest": "#ffffff",
+                      "on-secondary-fixed": "#001b3c",
+                      "surface-variant": "#dee3ea",
+                      "on-secondary": "#ffffff",
+                      "primary-fixed": "#d2e4ff",
+                      "error": "#ba1a1a",
+                      "inverse-surface": "#2b3136",
+                      "outline-variant": "#bfc7d5",
+                      "tertiary-fixed": "#ffdbcc",
+                      "on-tertiary-fixed": "#351000",
+                      "on-primary-fixed": "#001d36",
+                      "on-surface": "#171c21",
+                      "secondary-fixed-dim": "#aac8fc",
+                      "tertiary-fixed-dim": "#ffb693",
+                      "surface-tint": "#0061a5",
+                      "error-container": "#ffdad6",
+                      "secondary-container": "#adcaff",
+                      "surface-container": "#e9eef5",
+                      "outline": "#707884",
+                      "background": "#f6f9ff",
+                      "on-tertiary": "#ffffff",
+                      "surface-container-low": "#eff4fb",
+                      "on-surface-variant": "#3f4753",
+                      "on-tertiary-fixed-variant": "#7a3000",
+                      "inverse-primary": "#9fcaff",
+                      "surface-container-highest": "#dee3ea",
+                      "surface-container-high": "#e4e9f0",
+                      "on-tertiary-container": "#521d00",
+                      "surface": "#f6f9ff",
+                      "on-background": "#171c21",
+                      "secondary-fixed": "#d6e3ff",
+                      "on-secondary-container": "#375583",
+                      "on-primary": "#ffffff",
+                      "primary": "#0061a5",
+                      "on-error-container": "#93000a",
+                      "primary-container": "#0099ff",
+                      "on-primary-fixed-variant": "#00497e",
+                      "secondary": "#415f8e",
+                      "on-primary-container": "#002f54",
+                      "on-error": "#ffffff"
+              },
+              "borderRadius": {
+                      "DEFAULT": "1rem",
+                      "lg": "2rem",
+                      "xl": "3rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "card-gap": "20px",
+                      "gutter": "16px",
+                      "section-margin": "40px",
+                      "unit": "8px",
+                      "container-padding": "24px"
+              },
+              "fontFamily": {
+                      "body-md": ["Nunito Sans"],
+                      "label-md": ["Nunito Sans"],
+                      "headline-lg": ["Nunito Sans"],
+                      "label-lg": ["Nunito Sans"],
+                      "headline-lg-mobile": ["Nunito Sans"],
+                      "headline-sm": ["Nunito Sans"],
+                      "body-lg": ["Nunito Sans"],
+                      "headline-md": ["Nunito Sans"]
+              },
+              "fontSize": {
+                      "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                      "label-md": ["12px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                      "headline-lg": ["32px", {"lineHeight": "1.2", "letterSpacing": "0.05em", "fontWeight": "900"}],
+                      "label-lg": ["14px", {"lineHeight": "1.2", "fontWeight": "700"}],
+                      "headline-lg-mobile": ["24px", {"lineHeight": "1.2", "fontWeight": "900"}],
+                      "headline-sm": ["18px", {"lineHeight": "1.2", "fontWeight": "800"}],
+                      "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}],
+                      "headline-md": ["24px", {"lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "800"}]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        .active-avatar-glow {
+            box-shadow: 0 0 20px rgba(0, 153, 255, 0.6), inset 0 2px 4px rgba(255,255,255,0.8);
+            border-color: #0099ff;
+        }
+        .bg-pattern {
+            background-color: #f6f9ff;
+            background-image: radial-gradient(#d2e4ff 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="bg-pattern min-h-screen font-body-md text-on-background flex flex-col bg-gradient-to-b from-surface-bright to-surface-container-low">
+<!-- Content Canvas -->
+<main class="flex-grow flex items-center justify-center p-gutter md:p-container-padding">
+<div class="glass-panel w-full max-w-lg rounded-xl p-container-padding text-center relative overflow-hidden">
+<!-- Decorative Glow Background -->
+<div class="absolute top-0 left-1/2 transform -translate-x-1/2 w-64 h-64 bg-primary-fixed rounded-full blur-3xl opacity-30 -z-10 pointer-events-none"></div>
+<!-- Title -->
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-primary uppercase mb-section-margin tracking-tight font-black">CREATE YOUR HERO</h1>
+<!-- Avatar Selection Grid -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-section-margin">
+<!-- Avatar 1 (Active) -->
+<button aria-label="Select Robot Avatar" class="group relative rounded-lg p-2 transition-all duration-300 transform hover:scale-105 bg-surface-container-lowest border-2 border-transparent active-avatar-glow focus:outline-none border-primary shadow-lg" type="button">
+<div class="aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-low mb-2">
+<img class="w-full h-full object-cover" data-alt="A cute, stylized 3D rendered robot character, friendly expression, metallic blue and silver colors, soft high-key studio lighting, light-mode aesthetic, gamified education style, white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDfPwBEjpMDqAiP5xz05yyMbHj1LNYE3r-JInDbwuOXvsM3p1xq3phU8SxX6GlK8Oqra2W-oiqMC0we1HV2ZxNxujLsbVl5cZ0_VKat9lh-LuSMwRzO5js07-LxjeYFG3XZiMz2Jt94e5BpTrx2jQUy4y7Ing-uLN3pC0iKQuZ5_g3djb5n1ssShQmbfP1HJb7nTExz8SRYF1ZkB-e56Cqsm_bZUOXWaP9mIeRoQQ6fOsaEVKVc6i_x">
+</div>
+<span class="font-label-md text-label-md text-primary font-bold block w-full text-center tracking-wide">Robot</span>
+</button>
+<!-- Avatar 2 -->
+<button aria-label="Select Astronaut Avatar" class="group relative rounded-lg p-2 transition-all duration-300 transform hover:scale-105 bg-surface-container-lowest border-2 border-transparent hover:border-primary-fixed focus:outline-none opacity-80 hover:opacity-100" type="button">
+<div class="aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-low mb-2">
+<img class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" data-alt="A stylized 3D rendered astronaut character, round helmet with a cute visor reflection, white and orange suit, soft high-key studio lighting, light-mode aesthetic, gamified education style, white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC0ivEbmdnUTXphWIcuV0iOpRNvpLCIWuyPtDYTCfbAgGzeEOkCFSc0igwaiFNgYrC2LJTHpVsvjwZYyWINE2eUFXDNRBonvn1WzGqoTVa-gby5lnG1gNAKX905b5YRBgkjrwtulZsHF400KBF0yqBUmHxKAweDozwYYcPGwZo6tOUTKX1XCsuiY2En10bVDgMwHjYYObBDTyvJjyGHQqa5wSDMtXCi1iSuLkliSYpqP6jz_O-vFu_J">
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant group-hover:text-primary transition-colors block w-full text-center tracking-wide">Astronaut</span>
+</button>
+<!-- Avatar 3 -->
+<button aria-label="Select Mage Avatar" class="group relative rounded-lg p-2 transition-all duration-300 transform hover:scale-105 bg-surface-container-lowest border-2 border-transparent hover:border-primary-fixed focus:outline-none opacity-80 hover:opacity-100" type="button">
+<div class="aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-low mb-2">
+<img class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" data-alt="A stylized 3D rendered young mage character, wearing a floppy pointed hat and robes, holding a small glowing wand, soft high-key studio lighting, light-mode aesthetic, gamified education style, white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDToHrXcyvpzBCUTIKKuiXdlQni2_ApZzlg8sGFcZu78ildcYU7XXakesjOD3Z__c5SigCI3E6GFznvc1spAK4nJdR0cyPFF1bcrvm6Xp5SwiBCj461yVAA0V0EqGPU7fgTb2tG-yX78MqoXZSGFvGnxmd3ezdRadqv_3cix0qyu-SIosHNaBSGWS3srFJSJNm4H4jaX5K_GOIGaA7VjyEqgkiFmDc9YJtT0JInyyXbVgKzHAF1xTLk">
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant group-hover:text-primary transition-colors block w-full text-center tracking-wide">Mage</span>
+</button>
+<!-- Avatar 4 -->
+<button aria-label="Select Explorer Avatar" class="group relative rounded-lg p-2 transition-all duration-300 transform hover:scale-105 bg-surface-container-lowest border-2 border-transparent hover:border-primary-fixed focus:outline-none opacity-80 hover:opacity-100" type="button">
+<div class="aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-low mb-2">
+<img class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" data-alt="A stylized 3D rendered explorer character, wearing a safari hat and holding a magnifying glass or map, eager expression, soft high-key studio lighting, light-mode aesthetic, gamified education style, white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBFauf2ZMggSB8vlEqBbBp7JY9DdBMNyEWYeZv3ne5bRo03TCLgAVnUN89XGFTQrSQ07pAVzhCoTUoKxWGl4Xia3gBscCSnH2cS4sWYgeKxkJi3Rf0sAnl-EGSpaKpdUTMmNCMz54tswcTJE7S7c00lfWcU0BDTDj2vmUeqDANXCVhBLr1AxdmkXe79CjvjtWukxCvPOtk1vuq7loh1dTsUX544qbQZvS18nyvPVbXne0Uel8rDxK0K">
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant group-hover:text-primary transition-colors block w-full text-center tracking-wide">Explorer</span>
+</button>
+</div>
+<!-- Input Field -->
+<div class="mb-section-margin relative">
+<label class="sr-only" for="hero-name">Hero Name</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 transform -translate-y-1/2 text-on-surface-variant pointer-events-none">edit</span>
+<input class="w-full pl-12 pr-4 py-4 rounded-full bg-surface-variant/50 border-transparent shadow-[inset_0_2px_4px_rgba(0,0,0,0.05)] focus:bg-surface-container-lowest focus:border-primary-container focus:ring-2 focus:ring-primary-container focus:outline-none font-body-lg text-body-lg text-on-surface placeholder-on-surface-variant transition-all duration-300 border-outline/20" id="hero-name" placeholder="Enter Hero Name..." type="text">
+</div>
+</div>
+<!-- Begin Action -->
+<button class="w-full md:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-on-primary font-label-lg text-label-lg uppercase tracking-wider shadow-[0_4px_15px_rgba(0,153,255,0.4)] hover:shadow-[0_0_20px_rgba(0,153,255,0.6)] transform hover:-translate-y-1 transition-all duration-300 flex items-center justify-center gap-2 mx-auto shadow-xl" type="button">
+                Begin Adventure
+                <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+</div>
+</main>
+<script>
+        // Simple vanilla JS to handle avatar selection visuals
+        const avatars = document.querySelectorAll('.group.relative');
+        avatars.forEach(avatar => {
+            avatar.addEventListener('click', () => {
+                // Remove active classes from all
+                avatars.forEach(a => {
+                    a.classList.remove('active-avatar-glow');
+                    a.classList.add('opacity-80', 'hover:opacity-100');
+                    const img = a.querySelector('img');
+                    if(img) {
+                        img.classList.add('grayscale');
+                        img.classList.remove('grayscale-0');
+                    }
+                    const text = a.querySelector('span:last-child');
+                    if(text) {
+                        text.classList.remove('text-primary', 'font-bold');
+                        text.classList.add('text-on-surface-variant');
+                    }
+                });
+
+                // Add active classes to clicked
+                avatar.classList.add('active-avatar-glow');
+                avatar.classList.remove('opacity-80', 'hover:opacity-100');
+                const img = avatar.querySelector('img');
+                if(img) {
+                    img.classList.remove('grayscale');
+                    img.classList.add('grayscale-0');
+                }
+                const text = avatar.querySelector('span:last-child');
+                if(text) {
+                    text.classList.add('text-primary', 'font-bold');
+                    text.classList.remove('text-on-surface-variant');
+                }
+            });
+        });
+    </script>
+
+
+</body></html>

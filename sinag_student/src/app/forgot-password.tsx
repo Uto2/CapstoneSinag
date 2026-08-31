@@ -5,83 +5,82 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 export default function ForgotPasswordScreen() {
-  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  
   const router = useRouter();
 
-  const handleReset = () => {
+  const handleUpdate = () => {
+    if (password !== confirmPassword) {
+      alert("Passwords don't match!");
+      return;
+    }
     // API logic for reset would go here
-    alert('Password reset link sent!');
-    router.back();
+    alert('Password successfully updated!');
+    router.replace('/');
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
+    <SafeAreaView className="flex-1 bg-surface">
+      
+      {/* TopAppBar */}
+      <View className="absolute top-0 w-full z-50 bg-surface/80 rounded-b-lg border-b border-outline-variant/30 px-5 h-16 flex-row justify-center items-center shadow-sm">
+        <Text className="text-2xl font-black tracking-tighter text-primary">SINAG</Text>
+      </View>
+
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1 justify-center items-center relative"
+        className="flex-1 justify-center items-center px-6 pt-16"
       >
-        <View className="absolute -top-20 -left-20 w-80 h-80 bg-primary-fixed rounded-full opacity-50" />
-        <View className="absolute -bottom-20 -right-20 w-80 h-80 bg-secondary-fixed rounded-full opacity-50" />
+        <View className="w-full max-w-[400px] z-10 flex flex-col items-center">
+          
+          <View className="text-center mb-8 mt-4 items-center">
+            <Text className="text-3xl font-black text-primary mb-2 tracking-tighter">Welcome to SINAG!</Text>
+            <Text className="text-base text-on-surface-variant">Please secure your account.</Text>
+          </View>
 
-        <View className="w-full max-w-[400px] z-10 flex flex-col items-center px-6">
-          <View style={styles.glassPanel} className="w-full rounded-3xl p-6 flex flex-col">
+          <View className="flex flex-col w-full space-y-4 gap-4">
             
-            <TouchableOpacity onPress={() => router.back()} className="mb-4">
-              <MaterialIcons name="arrow-back" size={24} color="#171c21" />
-            </TouchableOpacity>
-
-            <View className="items-center mb-6">
-              <Text className="text-xl font-bold text-on-surface mb-2">Forgot Password?</Text>
-              <Text className="text-base text-on-surface-variant text-center">
-                Enter your email address to receive a password reset link.
-              </Text>
-            </View>
-
-            <View className="flex flex-col w-full space-y-4">
-              <View className="w-full flex-row items-center bg-surface-container-high rounded-full px-4 py-1 mt-2">
-                <MaterialIcons name="mail-outline" size={22} color="#707884" />
-                <TextInput 
-                  className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="Email Address"
-                  placeholderTextColor="#bfc7d5"
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-              </View>
-
-              <TouchableOpacity 
-                style={styles.glowingBtn}
-                className="w-full py-4 mt-6 bg-primary rounded-full flex flex-row items-center justify-center opacity-90"
-                onPress={handleReset}
-              >
-                <Text className="text-on-primary font-bold text-sm uppercase tracking-wider mr-2">Send Reset Link</Text>
+            <View className="w-full flex-row items-center bg-surface-container-lowest rounded-full py-2 px-6 shadow-sm border border-surface-variant/50">
+              <TextInput 
+                className="flex-1 py-3 text-on-surface text-lg font-body"
+                placeholder="New Password"
+                placeholderTextColor="#707884"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <MaterialIcons name={showPassword ? "visibility-off" : "visibility"} size={24} color="#707884" />
               </TouchableOpacity>
             </View>
+
+            <View className="w-full flex-row items-center bg-surface-container-lowest rounded-full py-2 px-6 shadow-sm border border-surface-variant/50">
+              <TextInput 
+                className="flex-1 py-3 text-on-surface text-lg font-body"
+                placeholder="Confirm New Password"
+                placeholderTextColor="#707884"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry={!showConfirmPassword}
+              />
+              <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                <MaterialIcons name={showConfirmPassword ? "visibility-off" : "visibility"} size={24} color="#707884" />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity 
+              className="w-full py-4 mt-6 bg-primary rounded-full items-center justify-center shadow-lg shadow-primary/40"
+              onPress={handleUpdate}
+            >
+              <Text className="text-white font-bold text-lg uppercase tracking-widest">Update Security</Text>
+            </TouchableOpacity>
+            
           </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  glassPanel: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderColor: 'rgba(255, 255, 255, 1)',
-    borderWidth: 1,
-    shadowColor: '#0061a5',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 4,
-  },
-  glowingBtn: {
-    shadowColor: '#0099ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
-  }
-});

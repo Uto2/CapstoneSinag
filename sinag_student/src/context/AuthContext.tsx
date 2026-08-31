@@ -9,6 +9,7 @@ type UserData = {
   first_name: string;
   last_name: string;
   school_code: string | null;
+  has_class?: boolean;
   username?: string;
   exp?: number;
 };
@@ -60,8 +61,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await SecureStore.deleteItemAsync('access_token');
-    await SecureStore.deleteItemAsync('refresh_token');
+    try {
+      await SecureStore.deleteItemAsync('access_token');
+      await SecureStore.deleteItemAsync('refresh_token');
+    } catch (e) {
+      console.warn("Error deleting tokens", e);
+    }
     setUser(null);
   };
 

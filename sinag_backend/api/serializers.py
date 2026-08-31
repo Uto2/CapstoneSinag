@@ -20,6 +20,9 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
         else:
             token['school_code'] = None
 
+        if user.role == 'student':
+            token['has_class'] = Enrollment.objects.filter(student=user).exists()
+
         return token
 
 from rest_framework import serializers

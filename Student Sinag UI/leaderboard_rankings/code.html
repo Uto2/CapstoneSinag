@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SINAG - Leaderboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-container": "#375583",
+                        "primary": "#0061a5",
+                        "on-error": "#ffffff",
+                        "background": "#f6f9ff",
+                        "on-primary-container": "#002f54",
+                        "tertiary": "#a04100",
+                        "on-primary-fixed": "#001d36",
+                        "inverse-on-surface": "#ecf1f8",
+                        "secondary-fixed-dim": "#aac8fc",
+                        "surface-variant": "#dee3ea",
+                        "inverse-surface": "#2b3136",
+                        "surface-container": "#e9eef5",
+                        "on-secondary": "#ffffff",
+                        "surface": "#f6f9ff",
+                        "surface-container-high": "#e4e9f0",
+                        "primary-fixed-dim": "#9fcaff",
+                        "on-surface": "#171c21",
+                        "inverse-primary": "#9fcaff",
+                        "primary-container": "#0099ff",
+                        "secondary-container": "#adcaff",
+                        "on-tertiary-container": "#521d00",
+                        "outline": "#707884",
+                        "surface-container-highest": "#dee3ea",
+                        "on-primary-fixed-variant": "#00497e",
+                        "error": "#ba1a1a",
+                        "secondary": "#415f8e",
+                        "surface-bright": "#f6f9ff",
+                        "on-tertiary-fixed": "#351000",
+                        "tertiary-fixed-dim": "#ffb693",
+                        "on-tertiary-fixed-variant": "#7a3000",
+                        "outline-variant": "#bfc7d5",
+                        "on-error-container": "#93000a",
+                        "primary-fixed": "#d2e4ff",
+                        "on-background": "#171c21",
+                        "secondary-fixed": "#d6e3ff",
+                        "surface-container-lowest": "#ffffff",
+                        "tertiary-fixed": "#ffdbcc",
+                        "surface-dim": "#d5dae1",
+                        "on-secondary-fixed": "#001b3c",
+                        "tertiary-container": "#f96800",
+                        "surface-tint": "#0061a5",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed-variant": "#284774",
+                        "on-tertiary": "#ffffff",
+                        "on-surface-variant": "#3f4753",
+                        "surface-container-low": "#eff4fb",
+                        "error-container": "#ffdad6"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "card-gap": "20px",
+                        "container-padding": "24px",
+                        "section-margin": "40px",
+                        "gutter": "16px",
+                        "unit": "8px"
+                    },
+                    "fontFamily": {
+                        "headline-sm": ["Nunito Sans"],
+                        "headline-md": ["Nunito Sans"],
+                        "body-md": ["Nunito Sans"],
+                        "headline-lg": ["Nunito Sans"],
+                        "headline-lg-mobile": ["Nunito Sans"],
+                        "body-lg": ["Nunito Sans"],
+                        "label-md": ["Nunito Sans"],
+                        "label-lg": ["Nunito Sans"]
+                    },
+                    "fontSize": {
+                        "headline-sm": ["18px", { "lineHeight": "1.2", "fontWeight": "800" }],
+                        "headline-md": ["24px", { "lineHeight": "1.2", "letterSpacing": "0.02em", "fontWeight": "800" }],
+                        "body-md": ["16px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "letterSpacing": "0.05em", "fontWeight": "900" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "1.2", "fontWeight": "900" }],
+                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "label-md": ["12px", { "lineHeight": "1.2", "fontWeight": "600" }],
+                        "label-lg": ["14px", { "lineHeight": "1.2", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 1;
+        }
+        
+        .podium-glow-1st { box-shadow: 0 0 30px rgba(255, 215, 0, 0.4), inset 0 4px 15px rgba(255,255,255,0.8); }
+        .podium-glow-2nd { box-shadow: 0 0 20px rgba(192, 192, 192, 0.4), inset 0 4px 15px rgba(255,255,255,0.8); }
+        .podium-glow-3rd { box-shadow: 0 0 20px rgba(205, 127, 50, 0.4), inset 0 4px 15px rgba(255,255,255,0.8); }
+        
+        .user-highlight {
+            border: 2px solid theme('colors.primary');
+            box-shadow: 0 0 15px theme('colors.primary-fixed-dim'), inset 0 0 10px rgba(0, 153, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen text-on-surface font-sans selection:bg-primary-container selection:text-on-primary-container pb-24 md:pb-0">
+<!-- Top App Bar -->
+<header class="w-full sticky top-0 z-50 bg-surface/80 backdrop-blur-md shadow-sm">
+<div class="flex items-center justify-between px-container-padding h-20">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden border-2 border-primary-container shrink-0">
+<img class="w-full h-full object-cover" data-alt="A detailed close up portrait of an anime style student avatar with blue spiky hair and glowing orange glasses against a pristine white background. The image should have a modern, high-end 3D mobile game aesthetic with soft lighting and vibrant colors." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbvWY6CI-HKAMq18wNB7fksDdkiA8PGcpA4tEXwahNESTh4jl5yHTpR-_Er6z1xSx3bU4UA0nSoj9bXtiH77-zzCw_iR5FByuzfvEGplA8jNIO9KgFrx_SVR4oTbK8NGk9lZ5nDcP_g9BsUCM4sVchClIuYqWpVipG2wQW5gkYtWJig7PYlEwta4ahygTaN_W7Vy25Wo2sMHt4Tz35-L6MGTnTNvve7m2qvrzB4nMbpNOjH7HJ6t-X"/>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-primary tracking-wider">MathQuest</h1>
+</div>
+<div class="bg-surface-container-high px-4 py-2 rounded-full font-label-lg text-label-lg text-on-surface flex items-center gap-1 shadow-inner">
+<span class="material-symbols-outlined text-tertiary-container text-lg">hotel_class</span>
+                1,250 XP
+            </div>
+</div>
+</header>
+<main class="max-w-md mx-auto px-container-padding pt-6 space-y-8 md:hidden block">
+<!-- Tabs -->
+<div class="bg-surface-container rounded-full p-1 flex shadow-inner">
+<button class="flex-1 py-3 px-6 rounded-full bg-surface shadow-sm font-label-lg text-label-lg text-primary text-center transition-all duration-300">
+                My Class
+            </button>
+<button class="flex-1 py-3 px-6 rounded-full font-label-lg text-label-lg text-on-surface-variant text-center hover:bg-surface-container-high transition-colors">
+                Global
+            </button>
+</div>
+<!-- Podium Section -->
+<section class="bg-surface-container-lowest rounded-[2rem] p-6 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.08)] relative mt-16">
+<div class="flex justify-between items-end h-48 relative">
+<!-- 2nd Place -->
+<div class="flex flex-col items-center w-1/3 relative z-10 translate-y-4">
+<div class="absolute -top-6 text-2xl text-slate-400 drop-shadow-md">🥈</div>
+<div class="w-16 h-16 rounded-full overflow-hidden border-4 border-slate-300 podium-glow-2nd z-20 bg-surface">
+<img class="w-full h-full object-cover" data-alt="A highly stylized 3D avatar of a young female student wearing a silver futuristic visor and a blue jacket. Soft, studio lighting against a bright white background, premium mobile game quality." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBYY5Qe70Na5_Rdr1d052dwqosyyd950ck11ZdWCJxqUiEps_UvxCNLZlkgHLNwZCwZ6rOLGfRms49V7nRCnsyNJuH-I4uPEGRxMfpPKYDMd_hJwpO8raGtitXaWf2ciHw6H5n2_x4ohKaI7V9eso5ZOn8VjBE_4KqW10GlL74hhdBh1aOukD2nEf5gIW_9hfh4nZcZaeklzWcAG3Q_S3Ovc2mtMB1xoFrucraN5rnGQiZaX-5NCopi"/>
+</div>
+<div class="mt-3 bg-surface-container-high w-full rounded-t-xl pt-4 pb-2 flex flex-col items-center border-t border-x border-white shadow-inner">
+<span class="font-label-lg text-label-lg text-on-surface truncate w-full text-center px-1">SarahL</span>
+<span class="font-label-md text-label-md text-secondary mt-1">11,200 XP</span>
+</div>
+</div>
+<!-- 1st Place -->
+<div class="flex flex-col items-center w-1/3 relative z-20 -translate-y-4">
+<div class="absolute -top-8 text-4xl text-yellow-400 drop-shadow-lg animate-bounce" style="animation-duration: 3s;">👑</div>
+<div class="w-20 h-20 rounded-full overflow-hidden border-4 border-yellow-400 podium-glow-1st z-20 bg-surface relative">
+<img class="w-full h-full object-cover" data-alt="A highly stylized 3D avatar of a young male student with messy dark hair, wearing a sleek gold and blue headset. Bright, cheerful lighting, premium mobile game UI style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuE0kGgpciCdA-DnQcBt9z8U2LIPgZYNlZWnOlHxq7RpE7g0YOHfALFcvGHO7HqJkliSiZocVxtLcS4eWPUzc2FOLzG0rUw_Xp2zZ5wgJch-JxgVENsjDYJglexcBx5h5T1B7NvmUusRAdIQ53DwfVxnb8skWaIwPQLECck6FPcXeQ7j3GwDQdoi4kxBT69joiUeapVYFzmo6XbI0meWQYNqtcdWz25VTrwnvI-ExaGrqTuoAr9eKD"/>
+</div>
+<div class="mt-4 bg-primary-container/10 w-full rounded-t-xl pt-6 pb-4 flex flex-col items-center border border-primary/20 shadow-lg relative overflow-hidden">
+<div class="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent"></div>
+<span class="font-headline-sm text-headline-sm text-on-surface relative z-10 truncate w-full text-center px-1">MasterAris</span>
+<span class="font-label-lg text-label-lg text-primary mt-1 relative z-10">12,450 XP</span>
+</div>
+</div>
+<!-- 3rd Place -->
+<div class="flex flex-col items-center w-1/3 relative z-10 translate-y-8">
+<div class="absolute -top-6 text-2xl text-amber-700 drop-shadow-md">🥉</div>
+<div class="w-14 h-14 rounded-full overflow-hidden border-4 border-amber-600 podium-glow-3rd z-20 bg-surface">
+<img class="w-full h-full object-cover" data-alt="A highly stylized 3D avatar of a young student with bright pink pigtails and a green tech-scarf. Soft ambient lighting on a stark white background, high resolution 3D render." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCLtRUdd5OHYo5mGoVkYpGKwnS202jlkUWre8nnSb0qA_xbhPsNuz5BRpqV_1316hlUuwtgyk_trX5dnGmqEO96JYLnEl2Nnw1BrUw0ZIr872ZRAujlzCTemxxhJGl910Xphoe_pHZzzUluitAGh_5bEdE_JxLJiIZAUR6VwWQgL1Si-b00L3xOi-m7s42mrrSHFCfgh0BIYVpsqIshZ-q6ILiJIP_zTjODlocvgsqO96zOOl7XdAPv"/>
+</div>
+<div class="mt-2 bg-surface-container-high w-full rounded-t-xl pt-3 pb-2 flex flex-col items-center border-t border-x border-white shadow-inner">
+<span class="font-label-lg text-label-lg text-on-surface truncate w-full text-center px-1">Alex99</span>
+<span class="font-label-md text-label-md text-secondary mt-1">10,800 XP</span>
+</div>
+</div>
+</div>
+<!-- Podium Base Base -->
+<div class="h-4 bg-gradient-to-r from-surface-variant via-surface-container to-surface-variant rounded-b-xl w-full shadow-inner opacity-50 mt-1"></div>
+</section>
+<!-- List Section -->
+<section class="space-y-3 pb-8">
+<!-- Rank 4 -->
+<div class="flex items-center bg-surface-container-lowest p-3 rounded-2xl shadow-sm border border-surface-variant/50">
+<span class="font-headline-md text-headline-md text-outline-variant w-8 text-center shrink-0">4</span>
+<div class="w-10 h-10 rounded-full overflow-hidden ml-3 bg-surface-container shrink-0">
+<img class="w-full h-full object-cover" data-alt="A stylized 3D avatar icon of a generic student with short brown hair, wearing simple modern clothing. High-end mobile UI aesthetic, bright lighting, white background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuADsjpDMi6_bA54WODUk_2SvHE_rD_6EIb8U6pSdg3uc0dnWlPqAp_t3w3bf63BVGxcuzeGXmqIA2E7NTPfALjoHY-pph3cofOhUykfmY63g0sEDZ9oX5oLV_82A5m4rMmQJRKsqFKbY1wMIMycUPwYXbrjmZxd0OiKcdCeHU8l6kttxiUeApXlMn5dhNmOTZIQGX1Wx_AN_y6B7494qNt58bU80RNHm29ako1wnQ7NgQfSIBgmezu2"/>
+</div>
+<div class="ml-4 flex-1">
+<h3 class="font-body-md text-body-md font-bold text-on-surface">ElenaV</h3>
+</div>
+<div class="font-label-lg text-label-lg text-secondary bg-surface-container px-3 py-1 rounded-full">
+                    9,400 XP
+                </div>
+</div>
+<!-- Rank 5 -->
+<div class="flex items-center bg-surface-container-lowest p-3 rounded-2xl shadow-sm border border-surface-variant/50">
+<span class="font-headline-md text-headline-md text-outline-variant w-8 text-center shrink-0">5</span>
+<div class="w-10 h-10 rounded-full overflow-hidden ml-3 bg-surface-container shrink-0">
+<img class="w-full h-full object-cover" data-alt="A stylized 3D avatar icon of a student with curly blonde hair and glasses. Clean minimalist rendering, brightly lit studio style, perfect for a gaming profile picture." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOUKp-FbWk7EiWZ4R65IVBc8GLWJvWmU15Ylw2ZZAETzRPDnGU72FMomIiKUXhkwZ_dOeaQ4pgPptL50N5JniyV87-P5fa8uOZnBX5p7p9HN-GXJ6w2nadMFyD07P2e9jKhzj_RbY-awM3bbdh3yjT-0XJWtcSGL9Q8v4rsmalZJHi3q-ivPWEqKpvXzavTfSFhIKHV7ZgqrvakzTR8hqtESWxH00spalMR4kmIpesoN2vSMN4aV3B"/>
+</div>
+<div class="ml-4 flex-1">
+<h3 class="font-body-md text-body-md font-bold text-on-surface">TomMath</h3>
+</div>
+<div class="font-label-lg text-label-lg text-secondary bg-surface-container px-3 py-1 rounded-full">
+                    8,950 XP
+                </div>
+</div>
+<!-- Rank 6 -->
+<div class="flex items-center bg-surface-container-lowest p-3 rounded-2xl shadow-sm border border-surface-variant/50 opacity-90">
+<span class="font-headline-md text-headline-md text-outline-variant w-8 text-center shrink-0">6</span>
+<div class="w-10 h-10 rounded-full overflow-hidden ml-3 bg-surface-container shrink-0">
+<span class="material-symbols-outlined text-outline-variant text-4xl w-full h-full flex items-center justify-center">face</span>
+</div>
+<div class="ml-4 flex-1">
+<h3 class="font-body-md text-body-md font-bold text-on-surface">JazzyG</h3>
+</div>
+<div class="font-label-lg text-label-lg text-secondary bg-surface-container px-3 py-1 rounded-full">
+                    8,200 XP
+                </div>
+</div>
+<!-- Current User (Rank 7) -->
+<div class="flex items-center bg-surface-container-lowest p-3 rounded-2xl user-highlight transform hover:scale-[1.02] transition-transform duration-200">
+<span class="font-headline-md text-headline-md text-primary w-8 text-center shrink-0">7</span>
+<div class="w-10 h-10 rounded-full overflow-hidden ml-3 border-2 border-primary shrink-0 relative">
+<img class="w-full h-full object-cover" data-alt="A detailed close up portrait of an anime style student avatar with blue spiky hair and glowing orange glasses against a pristine white background. The image should have a modern, high-end 3D mobile game aesthetic with soft lighting and vibrant colors." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDT-QTfk70l9e4utFkNYrIGDoMYLdhmaUM-SuDZr5r9sP7thuK4KW7YveNIe74ALrqorMaAGkLF_9vB5pfNrttqQQbSYiV5pMysOWXh0NBtXg05MNNcTE8FvKrFv9xh57WqRyxvaob4Kr_XpwK2IhHzQUngNKe1-HrKqxRIHM7RLCf7cadZ7FlfO2EZxpGl8W5dRbpKj5Y8t4mQt-rGcme5JEn5Ggb0sy1nRL6tROHjUNJs2-77dPEw"/>
+<!-- Online dot indicator -->
+<div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+</div>
+<div class="ml-4 flex-1">
+<h3 class="font-body-md text-body-md font-bold text-on-surface">You</h3>
+</div>
+<div class="font-label-lg text-label-lg text-white bg-primary px-3 py-1 rounded-full shadow-md">
+                    7,850 XP
+                </div>
+</div>
+<!-- Rank 8 -->
+<div class="flex items-center bg-surface-container-lowest p-3 rounded-2xl shadow-sm border border-surface-variant/50 opacity-75">
+<span class="font-headline-md text-headline-md text-outline-variant w-8 text-center shrink-0">8</span>
+<div class="w-10 h-10 rounded-full overflow-hidden ml-3 bg-surface-container shrink-0">
+<span class="material-symbols-outlined text-outline-variant text-4xl w-full h-full flex items-center justify-center">face_3</span>
+</div>
+<div class="ml-4 flex-1">
+<h3 class="font-body-md text-body-md font-bold text-on-surface">NinaCode</h3>
+</div>
+<div class="font-label-lg text-label-lg text-secondary bg-surface-container px-3 py-1 rounded-full">
+                    6,100 XP
+                </div>
+</div>
+</section>
+</main>
+<!-- Desktop View Message -->
+<div class="hidden md:flex flex-col items-center justify-center min-h-screen text-center px-container-padding">
+<span class="material-symbols-outlined text-primary text-6xl mb-4">smartphone</span>
+<h2 class="font-headline-md text-headline-md text-on-surface">Mobile Only View</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-2 max-w-md">Please view this Leaderboard design on a mobile device or responsive emulator.</p>
+</div>
+<!-- Bottom Nav Bar -->
+<nav class="fixed bottom-0 w-full z-50 rounded-t-lg bg-surface-container dark:bg-surface-container-highest shadow-[0_-4px_20px_0_rgba(0,0,0,0.05)] md:hidden">
+<div class="flex justify-around items-center h-20 px-4 pb-2">
+<button class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 active:scale-90 transition-all duration-200 p-2 rounded-xl">
+<span class="material-symbols-outlined mb-1">home</span>
+<span class="font-label-md text-label-md">Home</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 active:scale-90 transition-all duration-200 p-2 rounded-xl">
+<span class="material-symbols-outlined mb-1">menu_book</span>
+<span class="font-label-md text-label-md">Library</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 active:scale-90 transition-all duration-200 p-2 rounded-xl">
+<span class="material-symbols-outlined mb-1">map</span>
+<span class="font-label-md text-label-md">Quest</span>
+</button>
+<button class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-xl px-4 py-1 shadow-[0_0_15px_rgba(0,153,255,0.4)] active:scale-90 transition-all duration-200">
+<span class="material-symbols-outlined mb-1">emoji_events</span>
+<span class="font-label-md text-label-md">Leaderboard</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-secondary-container opacity-70 hover:bg-secondary-container/50 active:scale-90 transition-all duration-200 p-2 rounded-xl">
+<span class="material-symbols-outlined mb-1">storefront</span>
+<span class="font-label-md text-label-md">Shop</span>
+</button>
+</div>
+</nav>
+</body></html>

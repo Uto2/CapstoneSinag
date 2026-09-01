@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { User, Key, Eye, EyeOff, AlertTriangle, Lock } from 'lucide-react';
+import logo from '../assets/logo.png';
 
 export default function LoginPage() {
   const [adminId, setAdminId] = useState('');
@@ -47,13 +48,7 @@ export default function LoginPage() {
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 11,
-            background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 900, color: '#fff', fontSize: 20,
-            boxShadow: '0 4px 20px rgba(99,102,241,0.5)',
-          }}>S</div>
+          <img src={logo} alt="SINAG" style={{ width: 40, height: 40, borderRadius: 11, objectFit: 'contain' }} />
           <span style={{ fontWeight: 800, fontSize: 20, letterSpacing: '-0.02em' }}>SINAG</span>
         </div>
 

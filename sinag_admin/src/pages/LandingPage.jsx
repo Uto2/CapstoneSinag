@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { BrainCircuit, Bot, Gamepad2, Users, Search, BarChart3 } from 'lucide-react';
+import logo from '../assets/logo.png';
 
 const FadeInSection = ({ children, delay = 0 }) => {
   const [isVisible, setVisible] = useState(false);
@@ -96,13 +97,7 @@ export default function LandingPage() {
         transition: 'background 0.3s, backdrop-filter 0.3s, border-color 0.3s',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{
-            width: 34, height: 34, borderRadius: 9,
-            background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 900, color: '#fff', fontSize: 16,
-            boxShadow: '0 4px 14px rgba(99,102,241,0.45)',
-          }}>S</div>
+          <img src={logo} alt="SINAG" style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'contain' }} />
           <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: '-0.02em' }}>SINAG</span>
         </div>
 
@@ -335,7 +330,7 @@ export default function LandingPage() {
         background: 'rgba(255,255,255,0.01)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 24, height: 24, borderRadius: 6, background: 'linear-gradient(135deg,#3b82f6,#6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#fff', fontSize: 12 }}>S</div>
+          <img src={logo} alt="SINAG" style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'contain' }} />
           <span style={{ fontWeight: 700, fontSize: 14 }}>SINAG</span>
           <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 6 }}>© 2025 All rights reserved.</span>
         </div>

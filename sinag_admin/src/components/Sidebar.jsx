@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LineChart, Users, Library, Database, FolderPen, Sparkles, Activity, LogOut } from 'lucide-react';
+import logo from '../assets/logo.png';
 
 const NAV_GROUPS = [
   {
@@ -41,13 +42,7 @@ export default function Sidebar() {
     <aside className="sidebar">
       {/* Logo */}
       <div className="sidebar-logo">
-        <div style={{
-          width: 36, height: 36, borderRadius: 10,
-          background: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 17, fontWeight: 900, color: '#fff',
-          boxShadow: '0 4px 14px rgba(99,102,241,0.4)',
-        }}>S</div>
+        <img src={logo} alt="SINAG" />
         <div>
           <div className="sidebar-logo-text">SINAG</div>
           <div className="sidebar-logo-sub">Admin Console</div>

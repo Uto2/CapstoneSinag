@@ -14,6 +14,7 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['role'] = user.role
         token['first_name'] = user.first_name
         token['last_name'] = user.last_name
+        token['username'] = user.username
         
         if user.school:
             token['school_code'] = user.school.school_code
@@ -23,6 +24,7 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
 from rest_framework import serializers
+from django.contrib.auth.password_validation import validate_password
 from sinag_core.models import (
     SinagUser, School, Class, Enrollment,
     Achievement, UserAchievement, ShopItem, UserInventory,
@@ -34,6 +36,41 @@ class TeacherSerializer(serializers.ModelSerializer):
     class Meta:
         model = SinagUser
         fields = ['id', 'first_name', 'last_name']
+
+class ProfileSerializer(serializers.ModelSerializer):
+    school_code = serializers.CharField(source='school.school_code', read_only=True, allow_null=True)
+
+    class Meta:
+        model = SinagUser
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code']
+        read_only_fields = ['id', 'role', 'school_code']
+
+    def validate_username(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Username cannot be empty.')
+        queryset = SinagUser.objects.filter(username__iexact=value).exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError('This username is already in use.')
+        return value
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate_current_password(self, value):
+        if not self.context['request'].user.check_password(value):
+            raise serializers.ValidationError('Your current password is incorrect.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': 'The new passwords do not match.'})
+        if attrs['current_password'] == attrs['new_password']:
+            raise serializers.ValidationError({'new_password': 'Choose a password different from your current password.'})
+        validate_password(attrs['new_password'], self.context['request'].user)
+        return attrs
 
 class ClassSerializer(serializers.ModelSerializer):
     teacher = TeacherSerializer(read_only=True)

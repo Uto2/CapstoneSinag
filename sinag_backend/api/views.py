@@ -5,6 +5,8 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from django.shortcuts import get_object_or_404
 from django.db.models import Q  # Imported at top level, not inside functions
+from django.utils import timezone
+from datetime import timedelta
 
 import random
 import string
@@ -15,6 +17,8 @@ from sinag_core.models import (
 )
 from .serializers import (
     SinagTokenObtainPairSerializer,
+    ProfileSerializer,
+    ChangePasswordSerializer,
     ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer
@@ -31,6 +35,30 @@ class SinagTokenObtainPairView(TokenObtainPairView):
     This replaces the default SimpleJWT login view.
     """
     serializer_class = SinagTokenObtainPairSerializer
+
+
+class ProfileView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response(ProfileSerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = ProfileSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data['new_password'])
+        request.user.save(update_fields=['password'])
+        return Response({'message': 'Password changed successfully.'})
 
 
 class HealthCheckView(APIView):
@@ -139,6 +167,51 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         classroom.invite_code = code
         classroom.save(update_fields=['invite_code'])
         return Response({'invite_code': code})
+
+    @action(detail=True, methods=['patch'], url_path='curriculum-terms')
+    def curriculum_terms(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        term_number = request.data.get('term_number')
+        locked = request.data.get('locked')
+        if term_number not in [1, 2, 3] or not isinstance(locked, bool):
+            return Response(
+                {'error': 'term_number must be 1, 2, or 3 and locked must be true or false.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        field = f'term{term_number}_locked'
+        setattr(classroom, field, locked)
+        classroom.save(update_fields=[field])
+        return Response(ClassSerializer(classroom).data)
+
+    @action(detail=True, methods=['get'], url_path='educational-quests')
+    def educational_quests(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        assigned = QuestLine.objects.filter(assigned_class=classroom).select_related('skill').prefetch_related('problems__steps__hints')
+        available = QuestLine.objects.filter(assigned_class__isnull=True, skill__grade_level=classroom.grade_level).select_related('skill').prefetch_related('problems__steps__hints')
+        return Response({
+            'assigned': QuestLineSerializer(assigned, many=True).data,
+            'available': QuestLineSerializer(available, many=True).data,
+        })
+
+    @action(detail=True, methods=['post'], url_path='assign-quest')
+    def assign_quest(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        quest = get_object_or_404(QuestLine, id=request.data.get('quest_id'), assigned_class__isnull=True)
+        if quest.skill.grade_level != classroom.grade_level:
+            return Response({'error': 'This quest is for a different grade level.'}, status=status.HTTP_400_BAD_REQUEST)
+        quest.assigned_class = classroom
+        quest.due_date = request.data.get('due_date') or (timezone.now() + timedelta(days=7))
+        quest.save(update_fields=['assigned_class', 'due_date'])
+        return Response(QuestLineSerializer(quest).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path=r'unassign-quest/(?P<quest_id>[^/.]+)')
+    def unassign_quest(self, request, pk=None, quest_id=None):
+        classroom = self._teacher_class(request, pk)
+        quest = get_object_or_404(QuestLine, id=quest_id, assigned_class=classroom)
+        quest.assigned_class = None
+        quest.due_date = None
+        quest.save(update_fields=['assigned_class', 'due_date'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class JoinClassView(APIView):

@@ -13,6 +13,8 @@ type Student = {
   student_id_number: string | null; school_code: string | null;
 };
 type Enrollment = { id: string; student: Student; enrolled_at: string };
+type WorkspaceTab = 'roster' | 'curriculum' | 'quests' | 'analytics';
+type EducationalQuest = { id: string; name: string; skill_name: string; due_date: string | null; problems: unknown[] };
 
 export default function ClassWorkspaceScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
@@ -26,6 +28,10 @@ export default function ClassWorkspaceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('roster');
+  const [assignedQuests, setAssignedQuests] = useState<EducationalQuest[]>([]);
+  const [availableQuests, setAvailableQuests] = useState<EducationalQuest[]>([]);
+  const [questsLoading, setQuestsLoading] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     if (!classId) return;
@@ -93,29 +99,73 @@ export default function ClassWorkspaceScreen() {
     } },
   ]);
 
+  const loadQuests = async () => {
+    if (!classId) return;
+    setQuestsLoading(true);
+    try {
+      const response = await api.get(`/classes/${classId}/educational-quests/`);
+      setAssignedQuests(response.data.assigned);
+      setAvailableQuests(response.data.available);
+    } catch { Alert.alert('Could not load quests', 'Please try again.'); }
+    finally { setQuestsLoading(false); }
+  };
+
+  const selectTab = (tab: WorkspaceTab) => {
+    setActiveTab(tab);
+    if (tab === 'quests') loadQuests();
+  };
+
+  const toggleTerm = async (termNumber: 1 | 2 | 3) => {
+    if (!classroom) return;
+    const field = `term${termNumber}_locked` as 'term1_locked' | 'term2_locked' | 'term3_locked';
+    const nextLocked = !classroom[field];
+    try {
+      const response = await api.patch(`/classes/${classId}/curriculum-terms/`, { term_number: termNumber, locked: nextLocked });
+      setClassroom(response.data);
+    } catch { Alert.alert('Could not update term', 'Please try again.'); }
+  };
+
+  const assignQuest = (quest: EducationalQuest) => Alert.alert('Assign as homework?', `${quest.name} will be assigned now and due in 7 days.`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Assign', onPress: async () => {
+      try { await api.post(`/classes/${classId}/assign-quest/`, { quest_id: quest.id }); await loadQuests(); }
+      catch (error: any) { Alert.alert('Could not assign quest', error.response?.data?.error ?? 'Please try again.'); }
+    } },
+  ]);
+
+  const unassignQuest = (quest: EducationalQuest) => Alert.alert('Remove homework?', `${quest.name} will return to the available quest library.`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Remove', style: 'destructive', onPress: async () => {
+      try { await api.post(`/classes/${classId}/unassign-quest/${quest.id}/`); await loadQuests(); }
+      catch { Alert.alert('Could not remove quest', 'Please try again.'); }
+    } },
+  ]);
+
   if (loading || !classroom) return <View style={styles.loading}><ActivityIndicator size="large" color="#0061A5" /></View>;
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topbar}>
-        <Pressable onPress={() => router.back()} style={styles.iconButton}><MaterialIcons name="arrow-back" size={23} color="#0061A5" /></Pressable>
+        <Pressable onPress={() => router.back()} style={styles.iconButton}><MaterialIcons name="arrow-back" size={23} color="#172B4D" /></Pressable>
         <View style={styles.topbarCopy}><Text numberOfLines={1} style={styles.className}>{classroom.name}</Text><Text style={styles.grade}>Grade {classroom.grade_level}</Text></View>
         <Pressable onPress={openAddStudents} style={styles.addButton}><MaterialIcons name="person-add" size={20} color="#FFFFFF" /><Text style={styles.addText}>Add</Text></Pressable>
       </View>
 
       <View style={styles.inviteCard}>
-        <View style={styles.inviteIcon}><MaterialIcons name="vpn-key" size={24} color="#7A5900" /></View>
+        <View style={styles.inviteGlow} />
+        <View style={styles.inviteIcon}><MaterialIcons name="vpn-key" size={25} color="#075F9C" /></View>
         <View style={styles.inviteCopy}><Text style={styles.inviteLabel}>STUDENT INVITE CODE</Text><Text selectable style={styles.inviteCode}>{classroom.invite_code}</Text></View>
-        <Pressable onPress={regenerateCode} style={styles.regenerate}><MaterialIcons name="refresh" size={21} color="#0061A5" /><Text style={styles.regenerateText}>New code</Text></Pressable>
+        <Pressable onPress={regenerateCode} style={styles.regenerate}><MaterialIcons name="refresh" size={21} color="#FFFFFF" /><Text style={styles.regenerateText}>New code</Text></Pressable>
       </View>
 
       <View style={styles.tabs}>
-        <View style={[styles.tab, styles.activeTab]}><MaterialIcons name="groups" size={19} color="#0061A5" /><Text style={styles.activeTabText}>Roster</Text></View>
-        {['Curriculum', 'Quests', 'Analytics'].map((tab) => <Pressable key={tab} onPress={() => Alert.alert('Coming next', `${tab} will be added after the roster workflow.`)} style={styles.tab}><Text style={styles.tabText}>{tab}</Text></Pressable>)}
+        <Pressable onPress={() => selectTab('roster')} style={[styles.tab, activeTab === 'roster' && styles.activeTab]}><MaterialIcons name="groups" size={17} color={activeTab === 'roster' ? '#0878BD' : '#6F7B89'} /><Text style={activeTab === 'roster' ? styles.activeTabText : styles.tabText}>Roster</Text></Pressable>
+        <Pressable onPress={() => selectTab('curriculum')} style={[styles.tab, activeTab === 'curriculum' && styles.activeTab]}><Text style={activeTab === 'curriculum' ? styles.activeTabText : styles.tabText}>Terms</Text></Pressable>
+        <Pressable onPress={() => selectTab('quests')} style={[styles.tab, activeTab === 'quests' && styles.activeTab]}><Text style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Homework</Text></Pressable>
+        <Pressable onPress={() => selectTab('analytics')} style={[styles.tab, activeTab === 'analytics' && styles.activeTab]}><Text style={activeTab === 'analytics' ? styles.activeTabText : styles.tabText}>Analytics</Text></Pressable>
       </View>
 
-      <View style={styles.rosterHeading}><View><Text style={styles.rosterTitle}>Class Roster</Text><Text style={styles.rosterCount}>{roster.length} enrolled students</Text></View></View>
-      <FlatList
+      {activeTab === 'roster' && <><View style={styles.rosterHeading}><View><Text style={styles.rosterTitle}>Class Roster</Text><Text style={styles.rosterCount}>{roster.length} {roster.length === 1 ? 'student' : 'students'} enrolled</Text></View><View style={styles.countBadge}><Text style={styles.countBadgeText}>{roster.length}</Text></View></View><FlatList
         contentContainerStyle={roster.length ? styles.rosterList : styles.emptyList}
         data={roster}
         keyExtractor={(item) => item.id}
@@ -129,8 +179,30 @@ export default function ClassWorkspaceScreen() {
             <Pressable accessibilityLabel={`Remove ${fullName}`} onPress={() => confirmRemove(item)} style={styles.remove}><MaterialIcons name="person-remove" size={21} color="#B3261E" /></Pressable>
           </View>;
         }}
-        ListEmptyComponent={<View style={styles.empty}><MaterialIcons name="group-add" size={49} color="#0061A5" /><Text style={styles.emptyTitle}>Your roster is empty</Text><Text style={styles.emptyText}>Add students manually or share the invite code above.</Text><Pressable onPress={openAddStudents} style={styles.emptyButton}><Text style={styles.addText}>ADD STUDENTS</Text></Pressable></View>}
-      />
+        ListEmptyComponent={<View style={styles.empty}><View style={styles.emptyIcon}><MaterialIcons name="group-add" size={44} color="#0878BD" /></View><Text style={styles.emptyTitle}>Build your class roster</Text><Text style={styles.emptyText}>Add students from your school, or share the invite code above so they can join.</Text><Pressable onPress={openAddStudents} style={styles.emptyButton}><MaterialIcons name="person-add" size={19} color="#FFFFFF" /><Text style={styles.addText}>ADD STUDENTS</Text></Pressable></View>}
+      /></>}
+
+      {activeTab === 'curriculum' && <ScrollView contentContainerStyle={styles.workspaceContent}>
+        <Text style={styles.workspaceTitle}>Curriculum Access</Text><Text style={styles.workspaceSubtitle}>Control which curriculum terms students can open. Changes take effect immediately.</Text>
+        {([1, 2, 3] as const).map((term) => {
+          const locked = classroom[`term${term}_locked` as const];
+          return <View key={term} style={styles.termCard}><View style={[styles.termIcon, !locked && styles.termIconOpen]}><MaterialIcons name={locked ? 'lock' : 'lock-open'} size={24} color={locked ? '#8A5A00' : '#0878BD'} /></View><View style={styles.termCopy}><Text style={styles.termTitle}>Term {term}</Text><Text style={styles.termStatus}>{locked ? 'Locked for students' : 'Open for learning'}</Text></View><Pressable onPress={() => toggleTerm(term)} style={[styles.termButton, !locked && styles.termButtonLock]}><Text style={[styles.termButtonText, !locked && styles.termButtonTextLock]}>{locked ? 'UNLOCK' : 'LOCK'}</Text></Pressable></View>;
+        })}
+        <View style={styles.tipCard}><MaterialIcons name="info-outline" size={21} color="#0878BD" /><Text style={styles.tipText}>Unlock terms as your class progresses through the school year.</Text></View>
+      </ScrollView>}
+
+      {activeTab === 'quests' && <ScrollView contentContainerStyle={styles.workspaceContent} refreshControl={<RefreshControl refreshing={questsLoading} onRefresh={loadQuests} />}>
+        <Text style={styles.workspaceTitle}>Educational Homework</Text><Text style={styles.workspaceSubtitle}>Assign grade-level math quests for students to complete outside class.</Text>
+        <Text style={styles.questSectionTitle}>ASSIGNED HOMEWORK</Text>
+        {!assignedQuests.length && !questsLoading && <View style={styles.smallEmpty}><MaterialIcons name="assignment" size={30} color="#89A0B5" /><Text style={styles.smallEmptyTitle}>No homework assigned</Text><Text style={styles.smallEmptyText}>Choose a quest from the library below.</Text></View>}
+        {assignedQuests.map((quest) => <View key={quest.id} style={styles.questCard}><View style={styles.questIcon}><MaterialIcons name="assignment-turned-in" size={23} color="#0878BD" /></View><View style={styles.questCopy}><Text style={styles.questName}>{quest.name}</Text><Text style={styles.questMeta}>{quest.skill_name} · {quest.problems.length} problems</Text><Text style={styles.dueText}>Due {quest.due_date ? new Date(quest.due_date).toLocaleDateString() : 'not set'}</Text><View style={styles.assignedPill}><Text style={styles.assignedPillText}>ASSIGNED</Text></View></View><Pressable accessibilityLabel={`Remove ${quest.name}`} onPress={() => unassignQuest(quest)} style={styles.questRemove}><MaterialIcons name="close" size={20} color="#B33E43" /></Pressable></View>)}
+        <Text style={styles.questSectionTitle}>QUEST LIBRARY</Text>
+        {!availableQuests.length && !questsLoading && <View style={styles.smallEmpty}><Text style={styles.smallEmptyTitle}>No grade-level quests available</Text><Text style={styles.smallEmptyText}>Ask an administrator to add quests for Grade {classroom.grade_level}.</Text></View>}
+        {availableQuests.map((quest) => <Pressable key={quest.id} onPress={() => assignQuest(quest)} style={({ pressed }) => [styles.questCard, pressed && styles.pressed]}><View style={[styles.questIcon, styles.questIconAvailable]}><MaterialIcons name="auto-stories" size={23} color="#7A5900" /></View><View style={styles.questCopy}><Text style={styles.questName}>{quest.name}</Text><Text style={styles.questMeta}>{quest.skill_name} · {quest.problems.length} problems</Text></View><View style={styles.assignButton}><MaterialIcons name="add" size={20} color="#FFFFFF" /></View></Pressable>)}
+        {questsLoading && <ActivityIndicator style={styles.questLoader} color="#0878BD" />}
+      </ScrollView>}
+
+      {activeTab === 'analytics' && <View style={styles.analyticsEmpty}><View style={styles.emptyIcon}><MaterialIcons name="insights" size={42} color="#0878BD" /></View><Text style={styles.emptyTitle}>Analytics coming soon</Text><Text style={styles.emptyText}>Student progress and homework performance will appear here.</Text></View>}
 
       <Modal animationType="slide" transparent visible={showAdd} onRequestClose={() => setShowAdd(false)}>
         <View style={styles.overlay}><View style={styles.sheet}>
@@ -156,14 +228,17 @@ export default function ClassWorkspaceScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F9FC', paddingHorizontal: 18 }, loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  topbar: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16 }, iconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#E3F1FF', alignItems: 'center', justifyContent: 'center' },
-  topbarCopy: { flex: 1, marginHorizontal: 12 }, className: { color: '#17212B', fontSize: 20, fontWeight: '800' }, grade: { color: '#66717F', fontSize: 12, marginTop: 2 },
-  addButton: { backgroundColor: '#0061A5', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }, addText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', letterSpacing: 0.4 },
-  inviteCard: { backgroundColor: '#FFF7D9', borderRadius: 18, padding: 15, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#F4E5AD' }, inviteIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFEDAE', alignItems: 'center', justifyContent: 'center' }, inviteCopy: { flex: 1, marginLeft: 12 }, inviteLabel: { color: '#7A5900', fontSize: 9, fontWeight: '800', letterSpacing: 1 }, inviteCode: { color: '#3F350F', fontSize: 21, fontWeight: '900', letterSpacing: 3, marginTop: 2 }, regenerate: { alignItems: 'center', padding: 7 }, regenerateText: { color: '#0061A5', fontSize: 10, fontWeight: '700', marginTop: 2 },
-  tabs: { flexDirection: 'row', marginTop: 18, borderBottomWidth: 1, borderColor: '#DCE3EA' }, tab: { flex: 1, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }, activeTab: { borderBottomWidth: 3, borderColor: '#0061A5' }, activeTabText: { color: '#0061A5', fontSize: 12, fontWeight: '800' }, tabText: { color: '#6F7B89', fontSize: 11, fontWeight: '700' },
-  rosterHeading: { paddingVertical: 17 }, rosterTitle: { color: '#17212B', fontSize: 19, fontWeight: '800' }, rosterCount: { color: '#66717F', fontSize: 12, marginTop: 2 }, rosterList: { paddingBottom: 20 }, emptyList: { flexGrow: 1 },
-  studentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 13, marginBottom: 9, borderWidth: 1, borderColor: '#E6EBF0' }, avatar: { width: 45, height: 45, borderRadius: 23, backgroundColor: '#DCEEFF', alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#0061A5', fontWeight: '900' }, studentCopy: { flex: 1, marginLeft: 11 }, studentName: { color: '#17212B', fontSize: 15, fontWeight: '800' }, studentMeta: { color: '#6E7A88', fontSize: 11, marginTop: 3 }, remove: { padding: 10 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, emptyTitle: { color: '#17212B', fontSize: 18, fontWeight: '800', marginTop: 12 }, emptyText: { color: '#66717F', fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 6 }, emptyButton: { backgroundColor: '#0061A5', borderRadius: 23, paddingHorizontal: 18, paddingVertical: 13, marginTop: 18 },
+  screen: { flex: 1, backgroundColor: '#F8FAFD' }, loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFD' },
+  topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, backgroundColor: '#FFFFFF' }, iconButton: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#F0F4F8', alignItems: 'center', justifyContent: 'center' },
+  topbarCopy: { flex: 1, marginHorizontal: 13 }, className: { color: '#152033', fontSize: 21, fontWeight: '900' }, grade: { color: '#778292', fontSize: 12, fontWeight: '600', marginTop: 3 },
+  addButton: { height: 44, backgroundColor: '#0878BD', borderRadius: 16, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 6, shadowColor: '#0878BD', shadowOpacity: .22, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 }, addText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: .5 },
+  inviteCard: { height: 116, marginHorizontal: 20, marginTop: 8, backgroundColor: '#0878BD', borderRadius: 26, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', shadowColor: '#0878BD', shadowOpacity: .2, shadowRadius: 13, shadowOffset: { width: 0, height: 6 }, elevation: 5 }, inviteGlow: { position: 'absolute', width: 170, height: 170, borderRadius: 85, right: -45, top: -75, backgroundColor: '#159DE7', opacity: .72 }, inviteIcon: { width: 52, height: 52, borderRadius: 17, backgroundColor: '#DFF3FF', alignItems: 'center', justifyContent: 'center' }, inviteCopy: { flex: 1, marginLeft: 13 }, inviteLabel: { color: '#D7F0FF', fontSize: 9, fontWeight: '900', letterSpacing: 1.3 }, inviteCode: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', letterSpacing: 3.5, marginTop: 4 }, regenerate: { minWidth: 56, alignItems: 'center', padding: 7 }, regenerateText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', marginTop: 3 },
+  tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: 22, padding: 5, borderRadius: 18, backgroundColor: '#EAF0F6' }, tab: { flex: 1, minHeight: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 }, activeTab: { backgroundColor: '#FFFFFF', shadowColor: '#617286', shadowOpacity: .12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 }, activeTabText: { color: '#0878BD', fontSize: 11, fontWeight: '900' }, tabText: { color: '#6F7B89', fontSize: 10, fontWeight: '700' },
+  rosterHeading: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, rosterTitle: { color: '#17212B', fontSize: 20, fontWeight: '900' }, rosterCount: { color: '#788391', fontSize: 12, marginTop: 3 }, countBadge: { minWidth: 35, height: 35, borderRadius: 18, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E1F2FC' }, countBadgeText: { color: '#0878BD', fontSize: 13, fontWeight: '900' }, rosterList: { paddingHorizontal: 20, paddingBottom: 24 }, emptyList: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  studentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 19, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#E9EEF4', shadowColor: '#52677A', shadowOpacity: .06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 }, avatar: { width: 47, height: 47, borderRadius: 16, backgroundColor: '#DFF2FE', alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#0878BD', fontWeight: '900' }, studentCopy: { flex: 1, marginLeft: 12 }, studentName: { color: '#17212B', fontSize: 15, fontWeight: '900' }, studentMeta: { color: '#768291', fontSize: 11, marginTop: 3 }, remove: { width: 39, height: 39, borderRadius: 13, backgroundColor: '#FFF0F0', alignItems: 'center', justifyContent: 'center' },
+  empty: { flex: 1, minHeight: 300, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 40 }, emptyIcon: { width: 88, height: 88, borderRadius: 28, backgroundColor: '#E1F3FE', alignItems: 'center', justifyContent: 'center' }, emptyTitle: { color: '#17212B', fontSize: 20, fontWeight: '900', marginTop: 18 }, emptyText: { color: '#6D7886', fontSize: 13, maxWidth: 310, textAlign: 'center', lineHeight: 20, marginTop: 7 }, emptyButton: { height: 48, backgroundColor: '#0878BD', borderRadius: 17, paddingHorizontal: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 22, shadowColor: '#0878BD', shadowOpacity: .22, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  workspaceContent: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 36 }, workspaceTitle: { color: '#17212B', fontSize: 21, fontWeight: '900' }, workspaceSubtitle: { color: '#6D7886', fontSize: 13, lineHeight: 20, marginTop: 5, marginBottom: 20 },
+  termCard: { minHeight: 86, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 14, marginBottom: 11, borderWidth: 1, borderColor: '#E8EDF3' }, termIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF0C9' }, termIconOpen: { backgroundColor: '#DFF3FE' }, termCopy: { flex: 1, marginLeft: 13 }, termTitle: { color: '#17212B', fontSize: 16, fontWeight: '900' }, termStatus: { color: '#778392', fontSize: 11, marginTop: 3 }, termButton: { height: 35, borderRadius: 12, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0878BD' }, termButtonLock: { backgroundColor: '#FFF0F0' }, termButtonText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900', letterSpacing: .4 }, termButtonTextLock: { color: '#B33E43' }, tipCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#EAF6FD', borderRadius: 17, padding: 15, marginTop: 8 }, tipText: { flex: 1, color: '#466578', fontSize: 12, lineHeight: 18 },
+  questSectionTitle: { color: '#697686', fontSize: 10, fontWeight: '900', letterSpacing: 1.2, marginTop: 9, marginBottom: 10 }, questCard: { minHeight: 87, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 14, marginBottom: 11, borderWidth: 1, borderColor: '#E7EDF3' }, questIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#DFF3FE', alignItems: 'center', justifyContent: 'center' }, questIconAvailable: { backgroundColor: '#FFF1C9' }, questCopy: { flex: 1, marginLeft: 12 }, questName: { color: '#17212B', fontSize: 15, fontWeight: '900' }, questMeta: { color: '#788493', fontSize: 11, marginTop: 4 }, dueText: { color: '#B06A00', fontSize: 10, fontWeight: '800', marginTop: 4 }, assignedPill: { alignSelf: 'flex-start', backgroundColor: '#DDF5E8', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, marginTop: 7 }, assignedPillText: { color: '#25784B', fontSize: 8, fontWeight: '900', letterSpacing: .5 }, questRemove: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#FFF0F0', alignItems: 'center', justifyContent: 'center' }, assignButton: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#0878BD', alignItems: 'center', justifyContent: 'center' }, smallEmpty: { alignItems: 'center', backgroundColor: '#F0F4F8', borderRadius: 19, padding: 20, marginBottom: 16 }, smallEmptyTitle: { color: '#344251', fontSize: 14, fontWeight: '800', marginTop: 7 }, smallEmptyText: { color: '#7B8794', fontSize: 11, textAlign: 'center', marginTop: 4 }, questLoader: { paddingVertical: 30 }, analyticsEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 }, pressed: { opacity: .76 },
   overlay: { flex: 1, backgroundColor: 'rgba(18,31,43,0.5)', justifyContent: 'flex-end' }, sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '82%', padding: 20 }, sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }, sheetTitle: { color: '#17212B', fontSize: 21, fontWeight: '800' }, sheetSubtitle: { color: '#66717F', fontSize: 12, marginTop: 3 }, search: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0F3F6', borderRadius: 16, paddingHorizontal: 14, marginBottom: 13 }, searchInput: { flex: 1, height: 49, marginLeft: 8, color: '#17212B' }, pickRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderColor: '#EDF0F3' }, confirmButton: { height: 52, borderRadius: 26, backgroundColor: '#0061A5', alignItems: 'center', justifyContent: 'center', marginTop: 12 }, disabled: { opacity: 0.45 },
 });

@@ -20,6 +20,8 @@ urlpatterns = [
     # JWT Authentication (Login & Refresh)
     path('auth/login/', views.SinagTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('auth/profile/', views.ProfileView.as_view(), name='auth-profile'),
+    path('auth/change-password/', views.ChangePasswordView.as_view(), name='auth-change-password'),
 
     # APIViews
     path('classes/join/', views.JoinClassView.as_view(), name='classes-join'),

@@ -17,6 +17,7 @@ type AuthContextValue = {
   isLoading: boolean;
   login: (accessToken: string, refreshToken: string) => Promise<Teacher>;
   logout: () => Promise<void>;
+  updateTeacher: (changes: Partial<Teacher>) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -65,8 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return decoded;
   };
 
+  const updateTeacher = (changes: Partial<Teacher>) => {
+    setTeacher((current) => current ? { ...current, ...changes } : current);
+  };
+
   return (
-    <AuthContext.Provider value={{ teacher, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ teacher, isLoading, login, logout, updateTeacher }}>
       {children}
     </AuthContext.Provider>
   );

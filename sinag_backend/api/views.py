@@ -10,12 +10,12 @@ import random
 import string
 
 from sinag_core.models import (
-    Class, Enrollment, Achievement, UserAchievement,
+    SinagUser, Class, Enrollment, Achievement, UserAchievement,
     ShopItem, UserInventory, QuestLine, Problem
 )
 from .serializers import (
     SinagTokenObtainPairSerializer,
-    ClassSerializer, EnrollmentSerializer, AchievementSerializer,
+    ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer
 )
@@ -63,17 +63,82 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.role == 'teacher':
-            return Class.objects.filter(teacher=user)
+            return Class.objects.filter(teacher=user).select_related('teacher').prefetch_related('enrollments')
         elif user.role == 'student':
             enrolled_class_ids = Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True)
             return Class.objects.filter(id__in=enrolled_class_ids)
         return Class.objects.none()
 
     def perform_create(self, serializer):
+        if self.request.user.role != 'teacher':
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only teachers can create classes.')
         code = generate_invite_code()
         while Class.objects.filter(invite_code=code).exists():
             code = generate_invite_code()
         serializer.save(teacher=self.request.user, invite_code=code)
+
+    def _teacher_class(self, request, pk):
+        if request.user.role != 'teacher':
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only teachers can manage class rosters.')
+        return get_object_or_404(Class, id=pk, teacher=request.user)
+
+    @action(detail=True, methods=['get'])
+    def roster(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        enrollments = classroom.enrollments.select_related('student', 'student__school').order_by(
+            'student__last_name', 'student__first_name', 'student__username'
+        )
+        return Response(EnrollmentSerializer(enrollments, many=True).data)
+
+    @action(detail=True, methods=['get'], url_path='eligible-students')
+    def eligible_students(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        enrolled_ids = classroom.enrollments.values_list('student_id', flat=True)
+        students = SinagUser.objects.filter(role='student', is_active=True).exclude(id__in=enrolled_ids)
+        if request.user.school_id:
+            students = students.filter(school_id=request.user.school_id)
+        students = students.select_related('school').order_by('last_name', 'first_name', 'username')
+        return Response(RosterStudentSerializer(students, many=True).data)
+
+    @action(detail=True, methods=['post'])
+    def enroll(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        student_ids = request.data.get('student_ids', [])
+        if not isinstance(student_ids, list) or not student_ids:
+            return Response({'error': 'student_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        students = SinagUser.objects.filter(id__in=student_ids, role='student', is_active=True)
+        if request.user.school_id:
+            students = students.filter(school_id=request.user.school_id)
+        found_ids = {str(student.id) for student in students}
+        invalid_ids = [student_id for student_id in student_ids if str(student_id) not in found_ids]
+        if invalid_ids:
+            return Response({'error': 'One or more students are invalid or belong to another school.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        created_count = 0
+        for student in students:
+            _, created = Enrollment.objects.get_or_create(enrolled_class=classroom, student=student)
+            created_count += int(created)
+        return Response({'message': f'{created_count} student(s) added.', 'added': created_count}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'roster/(?P<student_id>[^/.]+)')
+    def remove_student(self, request, pk=None, student_id=None):
+        classroom = self._teacher_class(request, pk)
+        enrollment = get_object_or_404(Enrollment, enrolled_class=classroom, student_id=student_id)
+        enrollment.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='regenerate-invite-code')
+    def regenerate_invite_code(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        code = generate_invite_code()
+        while Class.objects.filter(invite_code=code).exists():
+            code = generate_invite_code()
+        classroom.invite_code = code
+        classroom.save(update_fields=['invite_code'])
+        return Response({'invite_code': code})
 
 
 class JoinClassView(APIView):

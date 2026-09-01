@@ -37,15 +37,24 @@ class TeacherSerializer(serializers.ModelSerializer):
 
 class ClassSerializer(serializers.ModelSerializer):
     teacher = TeacherSerializer(read_only=True)
+    student_count = serializers.IntegerField(source='enrollments.count', read_only=True)
     
     class Meta:
         model = Class
-        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
+        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'student_count', 'term1_locked', 'term2_locked', 'term3_locked']
         read_only_fields = ['id', 'invite_code', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
+
+class RosterStudentSerializer(serializers.ModelSerializer):
+    school_code = serializers.CharField(source='school.school_code', read_only=True, allow_null=True)
+
+    class Meta:
+        model = SinagUser
+        fields = ['id', 'username', 'first_name', 'last_name', 'student_id_number', 'school_code']
+
 
 class EnrollmentSerializer(serializers.ModelSerializer):
     enrolled_class = ClassSerializer(read_only=True)
-    student = serializers.StringRelatedField(read_only=True)
+    student = RosterStudentSerializer(read_only=True)
 
     class Meta:
         model = Enrollment

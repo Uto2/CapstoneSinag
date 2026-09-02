@@ -143,7 +143,7 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
 ## 🚀 The Daily Developer Workflow
 Once you have done the massive setup above, you **NEVER** have to do it again! 
 
-From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up both the backend and frontend simultaneously!
+From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up **FOUR** windows simultaneously: the Django backend, the Admin web dashboard, the Student mobile app (Port 8081), and the Teacher mobile app (Port 8082)!
 
 ---
 
@@ -154,4 +154,5 @@ We've made significant progress bridging the math logic and backend APIs!
 - **Auth Flow Overhaul:** Completely rewrote the Expo Router navigation logic for logging out to use declarative routing and safe state wiping, eliminating the notorious "white screen" and "frozen dashboard" zombie states.
 - **UI Polish:** Added elegant cross-fade transitions for the bottom tab navigation.
 - **Secure Password Reset:** Implemented a full 3-step OTP email-based "Forgot Password" flow for both the Admin Web Dashboard and the Student Mobile App, complete with dynamic SMTP configuration and an expiring 6-digit verification code.
+- **Teacher Integration:** Successfully merged the `sinagTeacher` branch. The Teacher mobile app and its profile endpoints are now fully integrated. The Teacher app also shares the new 3-step OTP "Forgot Password" flow.
 - *Note for future devs: Needs improvements, functions, and maybe UI will be added kung need, pang8 pa karon.*

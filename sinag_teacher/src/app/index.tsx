@@ -37,8 +37,8 @@ export default function TeacherLoginScreen() {
         username: username.trim(),
         password,
       });
-      await login(response.data.access, response.data.refresh);
-      router.replace('/dashboard');
+      const signedInTeacher = await login(response.data.access, response.data.refresh);
+      router.replace(signedInTeacher.is_first_login ? '/change-password' : '/dashboard');
     } catch (error: unknown) {
       const message = axios.isAxiosError(error)
         ? error.response?.data?.detail || 'Invalid username or password.'

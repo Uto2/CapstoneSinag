@@ -12,7 +12,11 @@ function RootNavigator() {
     if (isLoading) return;
     const route = segments[0];
 
-    if (teacher && route === undefined) router.replace('/dashboard');
+    if (teacher?.is_first_login && route !== 'change-password') {
+      router.replace('/change-password');
+      return;
+    }
+    if (teacher && !teacher.is_first_login && (route === undefined || route === 'change-password')) router.replace('/dashboard');
     if (!teacher && route !== undefined && route !== 'forgot-password') router.replace('/');
   }, [isLoading, segments, teacher, router]);
 

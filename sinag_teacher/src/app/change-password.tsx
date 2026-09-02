@@ -14,7 +14,7 @@ function PasswordField({ label, value, onChangeText, visible, onToggle }: Passwo
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
-  const { logout } = useAuth();
+  const { teacher, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -36,7 +36,7 @@ export default function ChangePasswordScreen() {
   };
 
   return <SafeAreaView style={styles.screen}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-    <View style={styles.header}><Pressable onPress={() => router.back()} style={styles.back}><MaterialIcons name="arrow-back" size={24} color="#26323E" /></Pressable><Text style={styles.headerTitle}>Change Password</Text><View style={styles.back} /></View>
+    <View style={styles.header}>{teacher?.is_first_login ? <View style={styles.back} /> : <Pressable onPress={() => router.back()} style={styles.back}><MaterialIcons name="arrow-back" size={24} color="#26323E" /></Pressable>}<Text style={styles.headerTitle}>{teacher?.is_first_login ? 'Secure Your Account' : 'Change Password'}</Text><View style={styles.back} /></View>
     <View style={styles.heroIcon}><MaterialIcons name="lock-reset" size={38} color="#0878BD" /></View><Text style={styles.title}>Create a new password</Text><Text style={styles.subtitle}>Use at least eight characters and avoid personal information or commonly used passwords.</Text>
     <View style={styles.card}>
       <PasswordField label="Current password" value={currentPassword} onChangeText={setCurrentPassword} visible={visibleField === 'current'} onToggle={() => setVisibleField((value) => value === 'current' ? null : 'current')} />

@@ -8,6 +8,7 @@ export type Teacher = {
   first_name: string;
   last_name: string;
   school_code: string | null;
+  is_first_login: boolean;
   username?: string;
   exp?: number;
 };

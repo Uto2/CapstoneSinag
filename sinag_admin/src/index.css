@@ -44,7 +44,12 @@
 html, body { height: 100%; }
 body {
   font-family: 'Inter', system-ui, sans-serif;
-  background: var(--bg-base);
+  background-color: var(--bg-base);
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center top;
   color: var(--text-primary);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;

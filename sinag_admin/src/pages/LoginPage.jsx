@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { User, Key, Eye, EyeOff, AlertTriangle, Lock } from 'lucide-react';
+import logo from '../assets/logo.png';
 
 export default function LoginPage() {
   const [adminId, setAdminId] = useState('');
@@ -31,7 +32,7 @@ export default function LoginPage() {
   return (
     <div style={{
       minHeight: '100vh', display: 'flex',
-      background: 'var(--bg-base)', fontFamily: 'Inter, sans-serif',
+      background: 'transparent', fontFamily: 'Inter, sans-serif',
     }}>
       {/* ── Left Brand Panel ── */}
       <div style={{
@@ -47,13 +48,7 @@ export default function LoginPage() {
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 11,
-            background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 900, color: '#fff', fontSize: 20,
-            boxShadow: '0 4px 20px rgba(99,102,241,0.5)',
-          }}>S</div>
+          <img src={logo} alt="SINAG" style={{ width: 40, height: 40, borderRadius: 11, objectFit: 'contain', boxShadow: '0 4px 20px rgba(99,102,241,0.5), 0 0 30px rgba(99,102,241,0.25)' }} />
           <span style={{ fontWeight: 800, fontSize: 20, letterSpacing: '-0.02em' }}>SINAG</span>
         </div>
 
@@ -146,9 +141,14 @@ export default function LoginPage() {
 
             {/* Password */}
             <div style={{ marginBottom: 18 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                Password
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                  Password
+                </label>
+                <button type="button" onClick={() => navigate('/forgot-password')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                  Forgot password?
+                </button>
+              </div>
               <div style={{ position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><Key size={18} /></span>
                 <input
@@ -180,29 +180,6 @@ export default function LoginPage() {
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
                 >{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
-            </div>
-
-            {/* 2FA */}
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18, marginBottom: 8 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                2FA Code
-                <span style={{ fontSize: 10, color: 'var(--amber)', background: 'var(--amber-glow)', padding: '2px 8px', borderRadius: 4, fontWeight: 700, letterSpacing: '0.05em' }}>OPTIONAL</span>
-              </label>
-              <input
-                placeholder="000000"
-                value={twoFa}
-                onChange={e => setTwoFa(e.target.value)}
-                maxLength={6}
-                style={{
-                  width: '100%', padding: '13px 14px',
-                  background: 'var(--bg-card)', border: '1px solid var(--border)',
-                  borderRadius: 12, color: 'var(--text-primary)', fontSize: 18,
-                  fontFamily: 'JetBrains Mono, monospace', outline: 'none', boxSizing: 'border-box',
-                  letterSpacing: '0.4em', textAlign: 'center', transition: 'border-color 0.2s',
-                }}
-                onFocus={e => e.target.style.borderColor = 'var(--blue)'}
-                onBlur={e => e.target.style.borderColor = 'var(--border)'}
-              />
             </div>
 
             {/* Error */}

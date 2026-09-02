@@ -22,6 +22,8 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         if user.role == 'student':
             token['has_class'] = Enrollment.objects.filter(student=user).exists()
+            
+        token['is_first_login'] = user.is_first_login
 
         return token
 

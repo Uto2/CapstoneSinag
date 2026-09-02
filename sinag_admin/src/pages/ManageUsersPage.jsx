@@ -61,6 +61,7 @@ export default function ManageUsersPage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [idNumber, setIdNumber] = useState('');
+  const [email, setEmail] = useState('');
   const [schoolId, setSchoolId] = useState('');
   const [gradeLevel, setGradeLevel] = useState('7');
   const [assignedGrades, setAssignedGrades] = useState([]);
@@ -97,12 +98,12 @@ export default function ManageUsersPage() {
     try {
       const payload = {
         role, first_name: firstName, last_name: lastName,
-        id_number: idNumber, school_id: schoolId,
+        id_number: idNumber, school_id: schoolId, email,
         ...(role === 'student' ? { grade_level: parseInt(gradeLevel) } : { assigned_grades: assignedGrades }),
       };
       const res = await api.post('/api/v1/admin/users/create/', payload);
       setNewCreds(res.data);
-      setFirstName(''); setLastName(''); setIdNumber(''); setSchoolId(''); setGradeLevel('7');
+      setFirstName(''); setLastName(''); setIdNumber(''); setEmail(''); setSchoolId(''); setGradeLevel('7');
       loadUsers();
     } catch (err) {
       setCreateError(err.response?.data?.error || 'Failed to create account.');
@@ -131,8 +132,8 @@ export default function ManageUsersPage() {
       const created = res.data.created_users;
       
       // Auto-download credentials CSV
-      const csvContent = 'First Name,Last Name,ID Number,Role,Username,Default Password\n' + 
-        created.map(c => `${c.first_name},${c.last_name},${c.id_number},${c.role},${c.username},${c.default_password}`).join('\n');
+      const csvContent = 'First Name,Last Name,ID Number,Role,Email,Username,Default Password\n' + 
+        created.map(c => `${c.first_name},${c.last_name},${c.id_number},${c.role},${c.email || ''},${c.username},${c.default_password}`).join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -317,17 +318,22 @@ export default function ManageUsersPage() {
 
                 <div className="form-row">
                   <div className="form-group">
+                    <label className="form-label">Email</label>
+                    <input className="form-input" type="email" placeholder="Required for password reset" value={email} onChange={e => setEmail(e.target.value)} required />
+                  </div>
+                  <div className="form-group">
                     <label className="form-label">ID Number</label>
                     <input className="form-input" placeholder="e.g. 2024-0001" value={idNumber} onChange={e => setIdNumber(e.target.value)} required />
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">School</label>
-                    <select className="form-select" value={schoolId} onChange={e => setSchoolId(e.target.value)} required>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">School</label>
+                  <select className="form-select" value={schoolId} onChange={e => setSchoolId(e.target.value)} required>
                       <option value="">Select school...</option>
                       {schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </div>
-                </div>
 
                 {role === 'student' && (
                   <div className="form-group">
@@ -379,10 +385,10 @@ export default function ManageUsersPage() {
               
               <div style={{ marginBottom: 20, padding: 12, background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
                 <strong>Expected CSV Format (No headers needed, or must start with "First Name"):</strong><br/>
-                <code>First Name, Last Name, ID Number, Role</code><br/>
+                <code>First Name, Last Name, ID Number, Role, Email</code><br/>
                 <em>Example:</em><br/>
-                <code>Jane, Doe, 2024-001, student</code><br/>
-                <code>John, Smith, 2024-002, teacher</code>
+                <code>Jane, Doe, 2024-001, student, jane@example.com</code><br/>
+                <code>John, Smith, 2024-002, teacher, john@school.edu</code>
               </div>
 
               <form onSubmit={handleBulkUpload}>

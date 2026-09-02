@@ -11,7 +11,8 @@ import string
 
 from sinag_core.models import (
     Class, Enrollment, Achievement, UserAchievement,
-    ShopItem, UserInventory, QuestLine, Problem
+    ShopItem, UserInventory, QuestLine, Problem,
+    SinagUser, PasswordResetOTP
 )
 from .serializers import (
     SinagTokenObtainPairSerializer,
@@ -37,6 +38,112 @@ class SinagTokenObtainPairView(TokenObtainPairView):
         print(f"Data received: {request.data}")
         print("===============================")
         return super().post(request, *args, **kwargs)
+
+
+class ChangePasswordView(APIView):
+    """
+    Allows a logged-in user to change their password.
+    Also clears the is_first_login flag.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        new_password = request.data.get('new_password')
+        if not new_password:
+            return Response({"error": "new_password is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        user.set_password(new_password)
+        user.is_first_login = False
+        user.save()
+
+        return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
+
+
+class RequestPasswordResetView(APIView):
+    """
+    POST /api/v1/auth/request-password-reset/
+    Generates a 6-digit OTP and sends it to the user's email.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email', '').strip()
+        if not email:
+            return Response({"error": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Find user by email
+        user = SinagUser.objects.filter(email=email).first()
+        if not user:
+            # For security, don't reveal if email exists, just pretend it succeeded
+            return Response({"message": "If an account exists, an OTP has been sent."}, status=status.HTTP_200_OK)
+
+        # Generate 6-digit OTP
+        otp_code = f"{random.randint(100000, 999999)}"
+        
+        # Invalidate old OTPs for this user
+        PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+
+        # Save new OTP (expires in 15 mins)
+        from django.utils import timezone
+        import datetime
+        expires_at = timezone.now() + datetime.timedelta(minutes=15)
+        PasswordResetOTP.objects.create(user=user, otp_code=otp_code, expires_at=expires_at)
+
+        # Send Email
+        from django.core.mail import send_mail
+        from django.conf import settings
+        
+        try:
+            send_mail(
+                subject='Your SINAG Password Reset Code',
+                message=f'Your 6-digit password reset code is: {otp_code}\n\nThis code will expire in 15 minutes.',
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+        except Exception as e:
+            print(f"Failed to send email: {e}")
+            return Response({"error": "Failed to send email. Check SMTP settings."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        return Response({"message": "If an account exists, an OTP has been sent."}, status=status.HTTP_200_OK)
+
+
+class ConfirmPasswordResetView(APIView):
+    """
+    POST /api/v1/auth/confirm-password-reset/
+    Verifies the OTP and resets the user's password.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email', '').strip()
+        otp_code = request.data.get('otp', '').strip()
+        new_password = request.data.get('new_password')
+
+        if not all([email, otp_code, new_password]):
+            return Response({"error": "email, otp, and new_password are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = SinagUser.objects.filter(email=email).first()
+        if not user:
+            return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Check OTP
+        from django.utils import timezone
+        otp_record = PasswordResetOTP.objects.filter(user=user, otp_code=otp_code, is_used=False).order_by('-created_at').first()
+        
+        if not otp_record or not otp_record.is_valid():
+            return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Mark as used and update password
+        otp_record.is_used = True
+        otp_record.save()
+
+        user.set_password(new_password)
+        user.is_first_login = False
+        user.save()
+
+        return Response({"message": "Password reset successful!"}, status=status.HTTP_200_OK)
 
 
 class HealthCheckView(APIView):

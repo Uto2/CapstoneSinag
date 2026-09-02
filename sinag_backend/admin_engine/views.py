@@ -109,13 +109,14 @@ class CreateUserView(APIView):
         last_name = request.data.get('last_name', '').strip()
         id_number = request.data.get('id_number', '').strip()
         school_id = request.data.get('school_id')
+        email = request.data.get('email', '').strip()
         grade_level = request.data.get('grade_level')  # for students
         assigned_grades = request.data.get('assigned_grades', [])  # for teachers
 
         # Validation
-        if not all([role, first_name, last_name, id_number, school_id]):
+        if not all([role, first_name, last_name, id_number, school_id, email]):
             return Response(
-                {"error": "role, first_name, last_name, id_number, and school_id are all required."},
+                {"error": "role, first_name, last_name, id_number, school_id, and email are all required."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -142,6 +143,7 @@ class CreateUserView(APIView):
         user = SinagUser.objects.create_user(
             username=username,
             password=default_password,
+            email=email,
             first_name=first_name,
             last_name=last_name,
             role=role,
@@ -205,10 +207,12 @@ class BulkCreateUserView(APIView):
                 last_name = row[1].strip()
                 id_number = row[2].strip()
                 role = row[3].strip().lower() if len(row) > 3 else 'student'
+                email = row[4].strip() if len(row) > 4 else ''
+                
                 if role not in ['student', 'teacher']:
                     role = 'student'
 
-                if not first_name or not last_name:
+                if not first_name or not last_name or not email:
                     continue
 
                 username = generate_username(first_name, last_name, id_number)
@@ -223,6 +227,7 @@ class BulkCreateUserView(APIView):
                 user = SinagUser.objects.create_user(
                     username=username,
                     password=default_password,
+                    email=email,
                     first_name=first_name,
                     last_name=last_name,
                     role=role,
@@ -237,6 +242,7 @@ class BulkCreateUserView(APIView):
                     "last_name": last_name,
                     "id_number": id_number,
                     "role": role,
+                    "email": email,
                     "username": username,
                     "default_password": default_password
                 })

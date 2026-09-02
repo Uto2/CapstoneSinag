@@ -10,6 +10,7 @@ type UserData = {
   last_name: string;
   school_code: string | null;
   has_class?: boolean;
+  is_first_login?: boolean;
   username?: string;
   exp?: number;
 };

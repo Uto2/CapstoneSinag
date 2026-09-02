@@ -12,18 +12,25 @@ function RootLayoutNav() {
     if (isLoading) return;
 
     const currentSegment = segments[0] as string | undefined;
-    const inAuthGroup = currentSegment === '(auth)';
-    
-    if (!user && !inAuthGroup) {
-      if (currentSegment !== undefined && currentSegment !== 'index' && currentSegment !== 'forgot-password' && currentSegment !== 'join-class') {
-         router.replace('/');
-      }
+    // Check if the current segment is one of the "logged out" screens
+    const isAuthScreen = currentSegment === 'index' || currentSegment === 'join-class' || currentSegment === 'forgot-password' || currentSegment === 'force-password-change' || !currentSegment;
+
+    if (!user && !isAuthScreen) {
+      // User is logged out but trying to access the app. Kick them to the login screen.
+      router.replace('/');
     } else if (user) {
-      if (currentSegment === undefined || currentSegment === 'index') {
+      // If user is forced to change password, redirect them to force-password-change
+      if (user.is_first_login && currentSegment !== 'force-password-change') {
+        setTimeout(() => router.replace('/force-password-change'), 10);
+        return;
+      }
+
+      // If user is on an auth screen but IS logged in (and not forced to change password)
+      if (currentSegment === undefined || currentSegment === 'index' || currentSegment === 'forgot-password' || (currentSegment === 'force-password-change' && !user.is_first_login)) {
         if (user.has_class || user.school_code) {
-          router.replace('/(tabs)' as any);
+          setTimeout(() => router.replace('/(tabs)' as any), 10);
         } else {
-          router.replace('/join-class');
+          setTimeout(() => router.replace('/join-class'), 10);
         }
       }
     }
@@ -41,6 +48,7 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="forgot-password" />
+      <Stack.Screen name="force-password-change" />
       <Stack.Screen name="join-class" />
       <Stack.Screen name="(tabs)" />
     </Stack>

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import AdminForgotPasswordPage from './pages/AdminForgotPasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import ManageUsersPage from './pages/ManageUsersPage';
 import AIReviewQueuePage from './pages/AIReviewQueuePage';
@@ -40,6 +41,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<AdminForgotPasswordPage />} />
         <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
         <Route path="/users" element={<PrivateRoute><ManageUsersPage /></PrivateRoute>} />
         <Route path="/review" element={<PrivateRoute><AIReviewQueuePage /></PrivateRoute>} />

@@ -10,9 +10,11 @@ export default function HomeDashboardScreen() {
   const router = useRouter();
 
   const handleLogout = () => {
-    router.push('/');
-    setTimeout(() => {
-      logout();
+    // Navigate strictly to the root layout FIRST before clearing state
+    router.replace('/');
+    // Clear state after routing so the Layout Guard doesn't drop the transition
+    setTimeout(async () => {
+      await logout();
     }, 100);
   };
 

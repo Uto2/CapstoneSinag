@@ -73,6 +73,11 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
    DB_HOST=localhost
    DB_PORT=5432
    GEMINI_API_KEY=your_actual_gemini_api_key_from_google
+   
+   # SMTP Settings (Required for Forgot Password flow)
+   # Create a Gmail App Password: https://myaccount.google.com/apppasswords
+   EMAIL_HOST_USER=your_email@gmail.com
+   EMAIL_HOST_PASSWORD=your_16_character_app_password
    ```
 
 6. **Migrate and Seed the Database:**
@@ -148,4 +153,5 @@ We've made significant progress bridging the math logic and backend APIs!
 - **BKT & Gamification Integration:** Successfully wired the `/api/v1/bkt/interaction/` endpoint to the frontend. Submitting answers now automatically awards XP and updates student mastery parameters instantly on the dashboard!
 - **Auth Flow Overhaul:** Completely rewrote the Expo Router navigation logic for logging out to use declarative routing and safe state wiping, eliminating the notorious "white screen" and "frozen dashboard" zombie states.
 - **UI Polish:** Added elegant cross-fade transitions for the bottom tab navigation.
+- **Secure Password Reset:** Implemented a full 3-step OTP email-based "Forgot Password" flow for both the Admin Web Dashboard and the Student Mobile App, complete with dynamic SMTP configuration and an expiring 6-digit verification code.
 - *Note for future devs: Needs improvements, functions, and maybe UI will be added kung need, pang8 pa karon.*

@@ -11,13 +11,7 @@ urlpatterns = [
     path('users/create/', views.CreateUserView.as_view(), name='admin-create-user'),
     path('users/bulk-create/', views.BulkCreateUserView.as_view(), name='admin-bulk-create-user'),
     path('users/<uuid:user_id>/', views.UserDetailUpdateView.as_view(), name='admin-user-detail-update'),
-    path('users/<uuid:user_id>/delete/', views.DeleteUserView.as_view(), name='admin-delete-user'),
-
-    # Classes
-    path('classes/', views.ClassListView.as_view(), name='admin-classes'),
-    path('classes/<uuid:class_id>/', views.ClassDetailUpdateView.as_view(), name='admin-class-detail-update'),
-    path('classes/<uuid:class_id>/delete/', views.ClassDeleteView.as_view(), name='admin-class-delete'),
-    path('classes/enroll/', views.EnrollStudentView.as_view(), name='admin-classes-enroll'),
+    path('users/<uuid:user_id>/status/', views.UserArchiveView.as_view(), name='admin-user-status'),
 
     # Analytics
     path('analytics/mastery/', views.StudentMasteryView.as_view(), name='admin-analytics-mastery'),

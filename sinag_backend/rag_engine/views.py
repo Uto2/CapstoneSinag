@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny
 
 from sinag_core.models import ScaffoldedStep, Hint
 
-from .utils import generate_remedial_lesson, generate_hint
+from .utils import generate_remedial_lesson, generate_hint, NoCurriculumContextError
 
 
 class GenerateLessonView(APIView):
@@ -29,6 +29,8 @@ class GenerateLessonView(APIView):
         try:
             lesson_content = generate_remedial_lesson(topic, struggle)
             return Response({"topic": topic, "lesson": lesson_content}, status=status.HTTP_200_OK)
+        except NoCurriculumContextError as e:
+            return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
         except Exception as e:
             return Response(
                 {"error": f"AI Engine Failed: {str(e)}"},
@@ -88,6 +90,8 @@ class GenerateHintView(APIView):
                 "current_xp": request.user.current_xp
             }, status=status.HTTP_201_CREATED)
 
+        except NoCurriculumContextError as e:
+            return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
         except Exception as e:
             return Response(
                 {"error": f"AI Hint Engine Failed: {str(e)}"},

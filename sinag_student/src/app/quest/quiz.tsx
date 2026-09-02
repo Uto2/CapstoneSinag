@@ -56,16 +56,18 @@ export default function QuizScreen() {
   const handleNext = async () => {
     if (!selectedOption) return;
 
-    const isCorrect = selectedOption === 'A';
+    const selectedAnswer = mockOptions.find(option => option.id === selectedOption)?.text ?? '';
+    let isCorrect = selectedOption === 'A';
     const currentStepId = currentQuestion?.steps?.[0]?.id;
 
     if (currentStepId) {
       try {
         const res = await api.post('/bkt/interaction/', {
           step_id: currentStepId,
-          is_correct: isCorrect,
+          answer: selectedAnswer,
           used_hint: false
         });
+        isCorrect = Boolean(res.data.is_correct);
         console.log("BKT Interaction:", res.data);
       } catch (e) {
         console.error("Failed to log interaction", e);

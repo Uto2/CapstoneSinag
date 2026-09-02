@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "SINAG Teacher",
+    "slug": "sinag-teacher",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sinagteacher",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": true }
+  }
+}

@@ -14,11 +14,15 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['role'] = user.role
         token['first_name'] = user.first_name
         token['last_name'] = user.last_name
+        token['username'] = user.username
+        token['account_status'] = user.account_status
         
         if user.school:
             token['school_code'] = user.school.school_code
+            token['school_name'] = user.school.name
         else:
             token['school_code'] = None
+            token['school_name'] = None
 
         if user.role == 'student':
             token['has_class'] = Enrollment.objects.filter(student=user).exists()
@@ -40,17 +44,50 @@ class TeacherSerializer(serializers.ModelSerializer):
         model = SinagUser
         fields = ['id', 'first_name', 'last_name']
 
+class ProfileSerializer(serializers.ModelSerializer):
+    school_code = serializers.CharField(source='school.school_code', read_only=True, allow_null=True)
+
+    class Meta:
+        model = SinagUser
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code']
+        read_only_fields = ['id', 'role', 'school_code']
+
+    def validate_username(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Username cannot be empty.')
+        if SinagUser.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError('This username is already in use.')
+        return value
+
+class RosterStudentSerializer(serializers.ModelSerializer):
+    school_code = serializers.CharField(source='school.school_code', read_only=True, allow_null=True)
+
+    class Meta:
+        model = SinagUser
+        fields = ['id', 'username', 'first_name', 'last_name', 'student_id_number', 'school_code']
+
 class ClassSerializer(serializers.ModelSerializer):
     teacher = TeacherSerializer(read_only=True)
+    student_count = serializers.IntegerField(source='enrollments.count', read_only=True)
     
     class Meta:
         model = Class
-        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
+        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'student_count', 'term1_locked', 'term2_locked', 'term3_locked']
         read_only_fields = ['id', 'invite_code', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
 
 class EnrollmentSerializer(serializers.ModelSerializer):
     enrolled_class = ClassSerializer(read_only=True)
-    student = serializers.StringRelatedField(read_only=True)
+    student = serializers.SerializerMethodField()
+
+    def get_student(self, obj):
+        student = obj.student
+        return {
+            'id': str(student.id), 'username': student.username,
+            'first_name': student.first_name, 'last_name': student.last_name,
+            'student_id_number': student.student_id_number,
+            'school_code': student.school.school_code if student.school else None,
+        }
 
     class Meta:
         model = Enrollment
@@ -105,7 +142,8 @@ class ScaffoldedStepSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = ScaffoldedStep
-        fields = ['id', 'step_order', 'expected_regex', 'xp_reward', 'hints']
+        # expected_regex is deliberately excluded so clients cannot read answers.
+        fields = ['id', 'step_order', 'xp_reward', 'hints']
 
 class ProblemSerializer(serializers.ModelSerializer):
     steps = ScaffoldedStepSerializer(many=True, read_only=True)

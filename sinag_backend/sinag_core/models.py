@@ -32,14 +32,26 @@ class SinagUser(AbstractUser):
         (ROLE_TEACHER, 'Teacher'),
         (ROLE_ADMIN, 'Admin'),
     ]
+    STATUS_PENDING = 'pending'
+    STATUS_ACTIVE = 'active'
+    STATUS_INACTIVE = 'inactive'
+    STATUS_ARCHIVED = 'archived'
+    STATUS_CHOICES = [
+        (STATUS_PENDING, 'Pending first login'),
+        (STATUS_ACTIVE, 'Active'),
+        (STATUS_INACTIVE, 'Inactive'),
+        (STATUS_ARCHIVED, 'Archived'),
+    ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='User_ID')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_STUDENT, db_column='User_Role')
     school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True, related_name='users', db_column='User_SchoId')
     
     student_id_number = models.CharField(max_length=50, blank=True, null=True, db_column='User_StudentId')
+    teacher_id_number = models.CharField(max_length=6, blank=True, null=True, unique=True, db_column='User_TeacherId')
     account_created_by = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_accounts', db_column='User_CreatedBy')
     is_first_login = models.BooleanField(default=True, db_column='User_IsFirstLogin')
+    account_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_column='User_Status')
 
     current_xp = models.IntegerField(default=0, db_column='User_CurrentXp')
     login_streak = models.IntegerField(default=0, db_column='User_Streak')
@@ -71,10 +83,12 @@ class UserSession(models.Model):
 class PasswordResetOTP(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='otp_requests')
-    otp_code = models.CharField(max_length=6)
+    # Store a one-way hash, never the six-digit code itself.
+    otp_code = models.CharField(max_length=128)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     is_used = models.BooleanField(default=False)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
 
     def is_valid(self):
         return not self.is_used and timezone.now() < self.expires_at

@@ -15,6 +15,7 @@ urlpatterns = [
     
     # RAG Engine Endpoints
     path('rag/', include('rag_engine.urls')),
+    path('api/v1/rag/', include('rag_engine.urls')),
 
     # Admin Engine Endpoints
     path('api/v1/admin/', include('admin_engine.urls')),

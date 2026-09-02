@@ -3,8 +3,15 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.throttling import ScopedRateThrottle
 from django.shortcuts import get_object_or_404
-from django.db.models import Q  # Imported at top level, not inside functions
+from django.db import IntegrityError, transaction
+from django.db.models import Q, F
+from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from datetime import timedelta
 
 import random
 import string
@@ -16,7 +23,7 @@ from sinag_core.models import (
 )
 from .serializers import (
     SinagTokenObtainPairSerializer,
-    ClassSerializer, EnrollmentSerializer, AchievementSerializer,
+    ProfileSerializer, ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer
 )
@@ -33,13 +40,6 @@ class SinagTokenObtainPairView(TokenObtainPairView):
     """
     serializer_class = SinagTokenObtainPairSerializer
 
-    def post(self, request, *args, **kwargs):
-        print("======== LOGIN ATTEMPT ========")
-        print(f"Data received: {request.data}")
-        print("===============================")
-        return super().post(request, *args, **kwargs)
-
-
 class ChangePasswordView(APIView):
     """
     Allows a logged-in user to change their password.
@@ -53,9 +53,21 @@ class ChangePasswordView(APIView):
             return Response({"error": "new_password is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         user = request.user
+        current_password = request.data.get('current_password')
+        confirm_password = request.data.get('confirm_password')
+        if confirm_password is not None and confirm_password != new_password:
+            return Response({"confirm_password": ["The new passwords do not match."]}, status=status.HTTP_400_BAD_REQUEST)
+        if not user.is_first_login and not user.check_password(current_password or ''):
+            return Response({"current_password": ["Current password is incorrect."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(new_password, user=user)
+        except ValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(new_password)
         user.is_first_login = False
-        user.save()
+        user.account_status = SinagUser.STATUS_ACTIVE
+        user.is_active = True
+        user.save(update_fields=['password', 'is_first_login', 'account_status', 'is_active'])
 
         return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
 
@@ -66,6 +78,8 @@ class RequestPasswordResetView(APIView):
     Generates a 6-digit OTP and sends it to the user's email.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset_request'
 
     def post(self, request):
         email = request.data.get('email', '').strip()
@@ -88,7 +102,7 @@ class RequestPasswordResetView(APIView):
         from django.utils import timezone
         import datetime
         expires_at = timezone.now() + datetime.timedelta(minutes=15)
-        PasswordResetOTP.objects.create(user=user, otp_code=otp_code, expires_at=expires_at)
+        PasswordResetOTP.objects.create(user=user, otp_code=make_password(otp_code), expires_at=expires_at)
 
         # Send Email
         from django.core.mail import send_mail
@@ -115,6 +129,8 @@ class ConfirmPasswordResetView(APIView):
     Verifies the OTP and resets the user's password.
     """
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset_confirm'
 
     def post(self, request):
         email = request.data.get('email', '').strip()
@@ -128,12 +144,21 @@ class ConfirmPasswordResetView(APIView):
         if not user:
             return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Check OTP
-        from django.utils import timezone
-        otp_record = PasswordResetOTP.objects.filter(user=user, otp_code=otp_code, is_used=False).order_by('-created_at').first()
+        # Check only the newest active OTP and cap guessing attempts.
+        otp_record = PasswordResetOTP.objects.filter(user=user, is_used=False).order_by('-created_at').first()
         
-        if not otp_record or not otp_record.is_valid():
+        if not otp_record or not otp_record.is_valid() or otp_record.failed_attempts >= 5:
             return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not check_password(otp_code, otp_record.otp_code):
+            otp_record.failed_attempts = F('failed_attempts') + 1
+            otp_record.save(update_fields=['failed_attempts'])
+            return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            validate_password(new_password, user=user)
+        except ValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         # Mark as used and update password
         otp_record.is_used = True
@@ -141,9 +166,24 @@ class ConfirmPasswordResetView(APIView):
 
         user.set_password(new_password)
         user.is_first_login = False
-        user.save()
+        user.account_status = SinagUser.STATUS_ACTIVE
+        user.is_active = True
+        user.save(update_fields=['password', 'is_first_login', 'account_status', 'is_active'])
 
         return Response({"message": "Password reset successful!"}, status=status.HTTP_200_OK)
+
+
+class ProfileView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response(ProfileSerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = ProfileSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class HealthCheckView(APIView):
@@ -165,13 +205,20 @@ def generate_invite_code():
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
 
+class IsTeacherForClassMutation(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if not request.user.is_authenticated:
+            return False
+        return request.method in permissions.SAFE_METHODS or request.user.role == 'teacher'
+
+
 class ClassroomViewSet(viewsets.ModelViewSet):
     """
     Teachers can create, view, and manage classes.
     Students can view the classes they are enrolled in.
     """
     serializer_class = ClassSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsTeacherForClassMutation]
 
     def get_queryset(self):
         user = self.request.user
@@ -187,6 +234,99 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         while Class.objects.filter(invite_code=code).exists():
             code = generate_invite_code()
         serializer.save(teacher=self.request.user, invite_code=code)
+
+    def _teacher_class(self, request, pk):
+        return get_object_or_404(Class, id=pk, teacher=request.user)
+
+    @action(detail=True, methods=['get'])
+    def roster(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        enrollments = classroom.enrollments.select_related('student', 'student__school').order_by(
+            'student__last_name', 'student__first_name', 'student__username'
+        )
+        return Response(EnrollmentSerializer(enrollments, many=True).data)
+
+    @action(detail=True, methods=['get'], url_path='eligible-students')
+    def eligible_students(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        enrolled_ids = classroom.enrollments.values_list('student_id', flat=True)
+        students = SinagUser.objects.filter(role='student', is_active=True).exclude(id__in=enrolled_ids)
+        if request.user.school_id:
+            students = students.filter(school_id=request.user.school_id)
+        return Response(RosterStudentSerializer(students.select_related('school'), many=True).data)
+
+    @action(detail=True, methods=['post'])
+    def enroll(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        student_ids = request.data.get('student_ids', [])
+        if not isinstance(student_ids, list) or not student_ids:
+            return Response({'error': 'student_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
+        students = SinagUser.objects.filter(id__in=student_ids, role='student', is_active=True)
+        if request.user.school_id:
+            students = students.filter(school_id=request.user.school_id)
+        found_ids = {str(student.id) for student in students}
+        if any(str(student_id) not in found_ids for student_id in student_ids):
+            return Response({'error': 'One or more students are invalid or belong to another school.'}, status=status.HTTP_400_BAD_REQUEST)
+        created_count = 0
+        for student in students:
+            _, created = Enrollment.objects.get_or_create(enrolled_class=classroom, student=student)
+            created_count += int(created)
+        return Response({'message': f'{created_count} student(s) added.', 'added': created_count}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'roster/(?P<student_id>[^/.]+)')
+    def remove_student(self, request, pk=None, student_id=None):
+        classroom = self._teacher_class(request, pk)
+        get_object_or_404(Enrollment, enrolled_class=classroom, student_id=student_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='regenerate-invite-code')
+    def regenerate_invite_code(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        code = generate_invite_code()
+        while Class.objects.filter(invite_code=code).exists():
+            code = generate_invite_code()
+        classroom.invite_code = code
+        classroom.save(update_fields=['invite_code'])
+        return Response({'invite_code': code})
+
+    @action(detail=True, methods=['patch'], url_path='curriculum-terms')
+    def curriculum_terms(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        term_number = request.data.get('term_number')
+        locked = request.data.get('locked')
+        if term_number not in [1, 2, 3] or not isinstance(locked, bool):
+            return Response({'error': 'term_number must be 1, 2, or 3 and locked must be true or false.'}, status=status.HTTP_400_BAD_REQUEST)
+        field = f'term{term_number}_locked'
+        setattr(classroom, field, locked)
+        classroom.save(update_fields=[field])
+        return Response(ClassSerializer(classroom).data)
+
+    @action(detail=True, methods=['get'], url_path='educational-quests')
+    def educational_quests(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        assigned = QuestLine.objects.filter(assigned_class=classroom).select_related('skill').prefetch_related('problems__steps__hints')
+        available = QuestLine.objects.filter(assigned_class__isnull=True, skill__grade_level=classroom.grade_level).select_related('skill').prefetch_related('problems__steps__hints')
+        return Response({'assigned': QuestLineSerializer(assigned, many=True).data, 'available': QuestLineSerializer(available, many=True).data})
+
+    @action(detail=True, methods=['post'], url_path='assign-quest')
+    def assign_quest(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        quest = get_object_or_404(QuestLine, id=request.data.get('quest_id'), assigned_class__isnull=True)
+        if quest.skill.grade_level != classroom.grade_level:
+            return Response({'error': 'This quest is for a different grade level.'}, status=status.HTTP_400_BAD_REQUEST)
+        quest.assigned_class = classroom
+        quest.due_date = request.data.get('due_date') or (timezone.now() + timedelta(days=7))
+        quest.save(update_fields=['assigned_class', 'due_date'])
+        return Response(QuestLineSerializer(quest).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path=r'unassign-quest/(?P<quest_id>[^/.]+)')
+    def unassign_quest(self, request, pk=None, quest_id=None):
+        classroom = self._teacher_class(request, pk)
+        quest = get_object_or_404(QuestLine, id=quest_id, assigned_class=classroom)
+        quest.assigned_class = None
+        quest.due_date = None
+        quest.save(update_fields=['assigned_class', 'due_date'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class JoinClassView(APIView):
@@ -233,21 +373,24 @@ class BuyItemView(APIView):
         if request.user.role != 'student':
             return Response({"error": "Only students can buy shop items."}, status=status.HTTP_403_FORBIDDEN)
 
-        item_id = request.data.get('item_id')
-        item = get_object_or_404(ShopItem, id=item_id)
+        item = get_object_or_404(ShopItem, id=request.data.get('item_id'))
 
-        if UserInventory.objects.filter(user=request.user, item=item).exists():
+        try:
+            with transaction.atomic():
+                user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
+                if UserInventory.objects.filter(user=user, item=item).exists():
+                    return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
+                if user.current_xp < item.xp_cost:
+                    return Response(
+                        {"error": f"Not enough XP! You need {item.xp_cost} XP but only have {user.current_xp} XP."},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                user.current_xp -= item.xp_cost
+                user.save(update_fields=['current_xp'])
+                UserInventory.objects.create(user=user, item=item)
+                request.user.current_xp = user.current_xp
+        except IntegrityError:
             return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
-
-        if request.user.current_xp < item.xp_cost:
-            return Response(
-                {"error": f"Not enough XP! You need {item.xp_cost} XP but only have {request.user.current_xp} XP."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        request.user.current_xp -= item.xp_cost
-        request.user.save(update_fields=['current_xp'])
-        UserInventory.objects.create(user=request.user, item=item)
         return Response({"message": f"Successfully purchased {item.name}!"}, status=status.HTTP_201_CREATED)
 
 
@@ -316,4 +459,13 @@ class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Problem.objects.all().prefetch_related('steps__hints')
+        user = self.request.user
+        queryset = Problem.objects.select_related('quest__assigned_class').prefetch_related('steps__hints')
+        if user.role == 'student':
+            enrolled_classes = Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True)
+            return queryset.filter(Q(quest__assigned_class__in=enrolled_classes) | Q(quest__assigned_class__isnull=True))
+        if user.role == 'teacher':
+            return queryset.filter(Q(quest__assigned_class__teacher=user) | Q(quest__assigned_class__isnull=True))
+        if user.role == 'admin' or user.is_superuser:
+            return queryset
+        return queryset.none()

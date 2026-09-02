@@ -6,7 +6,6 @@ from .models import (
     CurriculumDocument, DocumentEmbedding, Skill,
     QuestLine, Problem, ScaffoldedStep, Hint,
     UserMastery, Interaction,
-    LessonTemplate, LessonReviewQueue,
     Achievement, UserAchievement,
     ShopItem, UserInventory,
 )
@@ -18,11 +17,11 @@ class SchoolAdmin(admin.ModelAdmin):
 
 @admin.register(SinagUser)
 class SinagUserAdmin(UserAdmin):
-    list_display = ('username', 'first_name', 'last_name', 'role', 'school', 'current_xp', 'login_streak', 'is_first_login')
-    list_filter = ('role', 'school', 'is_first_login')
+    list_display = ('username', 'first_name', 'last_name', 'role', 'school', 'account_status', 'current_xp', 'login_streak', 'is_first_login')
+    list_filter = ('role', 'school', 'account_status', 'is_first_login')
     search_fields = ('username', 'first_name', 'last_name', 'email')
     fieldsets = UserAdmin.fieldsets + (
-        ('SINAG Fields', {'fields': ('role', 'school', 'student_id_number', 'account_created_by', 'is_first_login', 'current_xp', 'login_streak', 'last_login_date', 'assigned_grade_levels')}),
+        ('SINAG Fields', {'fields': ('role', 'school', 'student_id_number', 'teacher_id_number', 'account_status', 'account_created_by', 'is_first_login', 'current_xp', 'login_streak', 'last_login_date', 'assigned_grade_levels')}),
     )
 
 @admin.register(UserSession)
@@ -82,16 +81,6 @@ class InteractionAdmin(admin.ModelAdmin):
     list_display = ('user', 'step', 'is_correct', 'used_hint', 'timestamp', 'last_synced')
     list_filter = ('is_correct', 'used_hint')
     search_fields = ('user__username',)
-
-@admin.register(LessonTemplate)
-class LessonTemplateAdmin(admin.ModelAdmin):
-    list_display = ('skill', 'tier', 'approved_by', 'approved_at')
-    list_filter = ('tier',)
-
-@admin.register(LessonReviewQueue)
-class LessonReviewQueueAdmin(admin.ModelAdmin):
-    list_display = ('skill', 'tier', 'status', 'created_at', 'escalates_at', 'reviewed_by')
-    list_filter = ('status', 'tier')
 
 @admin.register(Achievement)
 class AchievementAdmin(admin.ModelAdmin):

@@ -118,10 +118,10 @@ export function ViewUserPage() {
 
         {/* Stats grid */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
-          <StatPill label="Student ID" value={user.student_id_number || '—'} mono />
+          <StatPill label="LRN / Student ID" value={user.student_id_number || '—'} mono />
           <StatPill label="Login Streak" value={`${user.login_streak || 0} 🔥`} color="var(--amber)" />
           <StatPill label="Date Joined" value={user.date_joined ? new Date(user.date_joined).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'} />
-          <StatPill label="Account Status" value={user.is_active !== false ? '● Active' : '○ Inactive'} color={user.is_active !== false ? 'var(--green)' : 'var(--red)'} />
+          <StatPill label="Account Status" value={user.account_status || 'unknown'} color={user.account_status === 'active' ? 'var(--green)' : 'var(--amber)'} />
         </div>
 
         {/* Actions */}
@@ -129,8 +129,8 @@ export function ViewUserPage() {
           <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/edit`)}>
             Edit User
           </button>
-          <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/delete`)}>
-            Delete User
+          <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/archive`)}>
+            {user.account_status === 'archived' ? 'Restore User' : 'Archive User'}
           </button>
         </div>
       </div>
@@ -145,7 +145,6 @@ export function EditUserPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
-  const [schools, setSchools] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -153,20 +152,19 @@ export function EditUserPage() {
   const [lastName, setLastName] = useState('');
   const [role, setRole] = useState('student');
   const [studentId, setStudentId] = useState('');
-  const [schoolId, setSchoolId] = useState('');
+  const [email, setEmail] = useState('');
+  const [accountStatus, setAccountStatus] = useState('active');
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      api.get(`/api/v1/admin/users/${id}/`),
-      api.get('/api/v1/admin/schools/')
-    ]).then(([uRes, sRes]) => {
+    api.get(`/api/v1/admin/users/${id}/`).then(uRes => {
       setUser(uRes.data);
       setFirstName(uRes.data.first_name || '');
       setLastName(uRes.data.last_name || '');
       setRole(uRes.data.role || 'student');
       setStudentId(uRes.data.student_id_number || '');
-      setSchoolId(uRes.data.school_id || '');
-      setSchools(sRes.data);
+      setEmail(uRes.data.email || '');
+      setAccountStatus(uRes.data.account_status || 'active');
     }).catch(() => toast.error('Failed to load data.'))
       .finally(() => setLoading(false));
   }, [id]);
@@ -177,12 +175,14 @@ export function EditUserPage() {
     try {
       await api.put(`/api/v1/admin/users/${id}/`, {
         first_name: firstName, last_name: lastName,
-        role, student_id_number: studentId, school_id: schoolId
+        role, email, account_status: accountStatus,
+        student_id_number: role === 'student' ? studentId : '',
+        ...(newPassword ? { new_password: newPassword } : {})
       });
       toast.success('User updated successfully!');
       navigate('/users');
     } catch (err) {
-      toast.error('Failed to update user.');
+      toast.error(err.response?.data?.new_password?.[0] || err.response?.data?.error || 'Failed to update user.');
     } finally {
       setSaving(false);
     }
@@ -235,21 +235,42 @@ export function EditUserPage() {
               <select className="form-input" value={role} onChange={e => setRole(e.target.value)} required>
                 <option value="student">🎓 Student</option>
                 <option value="teacher">Teacher</option>
-                <option value="admin">Admin</option>
               </select>
             </div>
 
-            <div className="form-row" style={{ marginBottom: 28 }}>
-              <div className="form-group">
-                <label className="form-label">ID Number</label>
-                <input className="form-input" value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="ID number..." style={{ fontFamily: 'monospace' }} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">School</label>
-                <select className="form-input" value={schoolId} onChange={e => setSchoolId(e.target.value)}>
-                  <option value="">Select school...</option>
-                  {schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+            <div className="form-group" style={{ marginBottom: 18 }}>
+              <label className="form-label">Account Status</label>
+              <select className="form-input" value={accountStatus} onChange={e => setAccountStatus(e.target.value)} required>
+                <option value="active">Active</option>
+                {user.is_first_login && <option value="pending">Pending</option>}
+                <option value="inactive">Inactive</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 18 }}>
+              <label className="form-label">Email {role === 'student' && '(optional)'}</label>
+              <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} required={role === 'teacher'} />
+            </div>
+
+            {role === 'student' && <div className="form-group" style={{ marginBottom: 28 }}>
+              <label className="form-label">LRN / Student ID</label>
+              <input className="form-input" value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="Learner reference number" required style={{ fontFamily: 'monospace' }} />
+            </div>}
+
+            <div className="form-group" style={{ marginBottom: 28 }}>
+              <label className="form-label">Set temporary password (optional)</label>
+              <input
+                className="form-input"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={e => setNewPassword(e.target.value)}
+                placeholder="Leave blank to keep the current password"
+                minLength={8}
+              />
+              <div style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 12 }}>
+                The current password and its hash are never shown. Entering a value replaces it securely.
               </div>
             </div>
 
@@ -269,14 +290,14 @@ export function EditUserPage() {
 }
 
 /* ══════════════════════════════════════════════
-   DELETE USER
+   ARCHIVE USER
 ══════════════════════════════════════════════ */
-export function DeleteUserPage() {
+export function ArchiveUserPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
@@ -286,15 +307,16 @@ export function DeleteUserPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  async function handleDelete() {
-    setDeleting(true);
+  async function handleArchive() {
+    setSaving(true);
     try {
-      await api.delete(`/api/v1/admin/users/${id}/delete/`);
-      toast.success('User deleted successfully!');
+      const restoring = user.account_status === 'archived';
+      await api.patch(`/api/v1/admin/users/${id}/status/`, { status: restoring ? (user.is_first_login ? 'pending' : 'active') : 'archived' });
+      toast.success(restoring ? 'User restored successfully!' : 'User archived successfully!');
       navigate('/users');
     } catch (e) {
-      toast.error('Failed to delete user.');
-      setDeleting(false);
+      toast.error(e.response?.data?.error || 'Failed to update account status.');
+      setSaving(false);
     }
   }
 
@@ -311,8 +333,8 @@ export function DeleteUserPage() {
           borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontSize: 14
         }}>← Back</button>
         <div>
-          <h1 className="page-title" style={{ margin: 0, color: 'var(--red)' }}>Delete User</h1>
-          <p className="page-subtitle" style={{ margin: 0 }}>This action is permanent and cannot be undone.</p>
+          <h1 className="page-title" style={{ margin: 0, color: 'var(--amber)' }}>{user.account_status === 'archived' ? 'Restore User' : 'Archive User'}</h1>
+          <p className="page-subtitle" style={{ margin: 0 }}>Account history and related records will be preserved.</p>
         </div>
       </div>
 
@@ -349,7 +371,7 @@ export function DeleteUserPage() {
         }}>
           <span style={{ fontSize: 20, flexShrink: 0 }}></span>
           <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
-            <strong>Warning: This cannot be undone.</strong> All of this user's data, mastery progress, interaction history, and enrolled classes will be permanently erased from the database.
+            {user.account_status !== 'archived' ? 'Archiving prevents this user from signing in. Their progress, interactions, and enrollments remain available.' : 'Restoring allows this user to sign in again.'}
           </div>
         </div>
 
@@ -364,22 +386,22 @@ export function DeleteUserPage() {
           <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}
             style={{ width: 18, height: 18, accentColor: 'var(--red)', cursor: 'pointer' }} />
           <span style={{ fontSize: 14, fontWeight: 500 }}>
-            I understand this will permanently delete <strong>{user.first_name} {user.last_name}</strong>'s account.
+            I confirm that I want to {user.account_status === 'archived' ? 'restore' : 'archive'} <strong>{user.first_name} {user.last_name}</strong>'s account.
           </span>
         </label>
 
         {/* Actions */}
         <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate('/users')} disabled={deleting}>
+          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate('/users')} disabled={saving}>
             Cancel
           </button>
           <button
             className="btn btn-danger" style={{ flex: 1, opacity: confirmed ? 1 : 0.4, transition: 'opacity 0.2s' }}
-            onClick={handleDelete} disabled={deleting || !confirmed}
+            onClick={handleArchive} disabled={saving || !confirmed}
           >
-            {deleting
-              ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Deleting...</span>
-              : 'Yes, Delete Permanently'}
+            {saving
+              ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Saving...</span>
+              : (user.account_status === 'archived' ? 'Restore Account' : 'Archive Account')}
           </button>
         </div>
       </div>

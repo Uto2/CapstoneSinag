@@ -6,9 +6,17 @@ import time
 from google import genai
 from sinag_core.models import TelemetryLog, CurriculumDocument, DocumentEmbedding
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from django.db import transaction
 
 # Suppress non-critical warnings for cleaner output
 warnings.filterwarnings("ignore")
+
+
+class NoCurriculumContextError(ValueError):
+    """Raised when no sufficiently relevant indexed curriculum supports a request."""
+
+
+MIN_RELEVANCE_SCORE = float(os.getenv("RAG_MIN_RELEVANCE_SCORE", "0.35"))
 
 def get_embedding(text):
     """Generates a text embedding vector using Google Gemini API."""
@@ -46,6 +54,8 @@ def retrieve_relevant_chunks(query_text, top_k=3):
 
     # Fetch all embeddings (in-memory search for prototype)
     embeddings = DocumentEmbedding.objects.select_related('document').all()
+    if not embeddings.exists():
+        raise NoCurriculumContextError("No curriculum files have been indexed yet.")
     
     scored_chunks = []
     for emb in embeddings:
@@ -55,7 +65,11 @@ def retrieve_relevant_chunks(query_text, top_k=3):
         scored_chunks.append((sim, emb.document.content))
         
     scored_chunks.sort(key=lambda x: x[0], reverse=True)
-    top_chunks = scored_chunks[:top_k]
+    top_chunks = [item for item in scored_chunks[:top_k] if item[0] >= MIN_RELEVANCE_SCORE]
+    if not top_chunks:
+        raise NoCurriculumContextError(
+            "No indexed curriculum file is relevant enough to this topic. Upload the appropriate file first."
+        )
     
     context = "\n\n---\n\n".join([c[1] for c in top_chunks])
     return context
@@ -74,7 +88,7 @@ def generate_remedial_lesson(topic_name, student_struggle_description):
     client = genai.Client(api_key=api_key)
 
     # Retrieve RAG context
-    context = retrieve_relevant_chunks(f"{topic_name} {student_struggle_description}")
+    context = retrieve_relevant_chunks(topic_name)
     
     # 2. Build the exact prompt (This is where you control HOW the AI talks)
     prompt = f"""
@@ -195,12 +209,8 @@ def ingest_text_to_db(filename, grade_level, text_content, logger=None):
         
     client = genai.Client(api_key=api_key)
     
-    # 1. Clear old data for this file
-    CurriculumDocument.objects.filter(source_filename=filename).delete()
-    
     if not text_content or not text_content.strip():
-        if logger: logger("❌ No text content provided to ingest.")
-        return 0
+        raise ValueError("No text content was provided to ingest.")
 
     # 2. Chunk the text
     if logger: logger("✂️ Chopping text into chunks...")
@@ -212,8 +222,10 @@ def ingest_text_to_db(filename, grade_level, text_content, logger=None):
     chunks = text_splitter.split_text(text_content)
     if logger: logger(f"✅ Created {len(chunks)} chunks!")
 
-    # 3. Generate Embeddings & Save
+    # Generate all embeddings before replacing existing data, so a failed
+    # re-upload cannot destroy the last usable index.
     if logger: logger("🧠 Connecting to Google Gemini to generate embeddings...")
+    embedded_chunks = []
     for i, chunk in enumerate(chunks):
         try:
             result = client.models.embed_content(
@@ -225,20 +237,22 @@ def ingest_text_to_db(filename, grade_level, text_content, logger=None):
             if logger: logger(f"❌ Failed to embed chunk {i}: {e}")
             continue
 
-        doc = CurriculumDocument.objects.create(
-            grade_level=grade_level,
-            source_filename=filename,
-            chunk_index=i,
-            content=chunk
-        )
+        embedded_chunks.append((i, chunk, embedding_vector))
 
-        DocumentEmbedding.objects.create(
-            document=doc,
-            embedding_vector=embedding_vector
-        )
-        
-        if logger and i % 10 == 0:
-            logger(f"   Saved {i} / {len(chunks)} chunks...")
+    if not embedded_chunks:
+        raise RuntimeError("No chunks could be embedded; the existing curriculum index was preserved.")
 
-    if logger: logger(f"🎉 SUCCESS! Embedded and saved {len(chunks)} chunks for {filename}.")
-    return len(chunks)
+    with transaction.atomic():
+        CurriculumDocument.objects.filter(source_filename=filename).delete()
+        for index, chunk, embedding_vector in embedded_chunks:
+            doc = CurriculumDocument.objects.create(
+                grade_level=grade_level,
+                source_filename=filename,
+                chunk_index=index,
+                content=chunk,
+            )
+            DocumentEmbedding.objects.create(document=doc, embedding_vector=embedding_vector)
+
+    saved_count = len(embedded_chunks)
+    if logger: logger(f"Successfully embedded and saved {saved_count} chunks for {filename}.")
+    return saved_count

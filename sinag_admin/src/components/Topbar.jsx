@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Book, FolderPen, Bell, Settings, LogOut } from 'lucide-react';
+import { FolderPen, Bell, Settings, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api';
 
@@ -62,12 +62,10 @@ function GlobalSearch() {
     const q = encodeURIComponent(debouncedQuery);
     Promise.allSettled([
       api.get(`/api/v1/admin/users/?search=${q}`),
-      api.get(`/api/v1/admin/classes/?search=${q}`),
       api.get(`/api/v1/admin/problems/?search=${q}`),
-    ]).then(([usersRes, classesRes, problemsRes]) => {
+    ]).then(([usersRes, problemsRes]) => {
       setResults({
         users:    usersRes.status    === 'fulfilled' ? (usersRes.value.data    || []).slice(0, 4) : [],
-        classes:  classesRes.status  === 'fulfilled' ? (classesRes.value.data  || []).slice(0, 4) : [],
         problems: problemsRes.status === 'fulfilled' ? (problemsRes.value.data || []).slice(0, 4) : [],
       });
     }).finally(() => setLoading(false));
@@ -80,7 +78,7 @@ function GlobalSearch() {
     setResults(null);
   }
 
-  const hasResults = results && (results.users.length + results.classes.length + results.problems.length) > 0;
+  const hasResults = results && (results.users.length + results.problems.length) > 0;
 
   return (
     <div style={{ position: 'relative', flex: 1, maxWidth: 480 }}>
@@ -98,7 +96,7 @@ function GlobalSearch() {
           value={query}
           onChange={e => { setQuery(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
-          placeholder="Search users, classes, problems… (Ctrl+K)"
+          placeholder="Search users and problems… (Ctrl+K)"
           style={{
             flex: 1, background: 'transparent', border: 'none', outline: 'none',
             color: 'var(--text-primary)', fontSize: 13, padding: '9px 0',
@@ -172,36 +170,9 @@ function GlobalSearch() {
                 </div>
               )}
 
-              {/* Classes */}
-              {results.classes.length > 0 && (
-                <div style={{ borderTop: results.users.length > 0 ? '1px solid var(--border)' : 'none' }}>
-                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Book size={12} /> Classes ({results.classes.length})
-                  </div>
-                  {results.classes.map(c => (
-                    <button key={c.id} onClick={() => go('/classes')}
-                      style={{
-                        width: '100%', textAlign: 'left', padding: '10px 16px',
-                        background: 'transparent', border: 'none', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: 12, transition: 'background 0.1s',
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover, rgba(255,255,255,0.04))'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(34,211,238,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan)', flexShrink: 0 }}><Book size={14} /></div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>{c.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Grade {c.grade_level} · {c.invite_code}</div>
-                      </div>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>Open →</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {/* Problems */}
               {results.problems.length > 0 && (
-                <div style={{ borderTop: (results.users.length + results.classes.length) > 0 ? '1px solid var(--border)' : 'none' }}>
+                <div style={{ borderTop: results.users.length > 0 ? '1px solid var(--border)' : 'none' }}>
                   <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <FolderPen size={12} /> Problems ({results.problems.length})
                   </div>

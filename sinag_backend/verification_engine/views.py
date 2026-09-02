@@ -9,10 +9,10 @@ from sinag_core.models import (
 )
 from api.serializers import LessonReviewQueueSerializer
 
-class IsTeacherOrAdmin(permissions.BasePermission):
-    """Custom permission to only allow teachers and admins to access verification tools."""
+class IsTeacher(permissions.BasePermission):
+    """Only teachers may access lesson verification tools."""
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.role in ['teacher', 'admin']
+        return request.user.is_authenticated and request.user.role == 'teacher'
 
 class AISubmitView(APIView):
     """
@@ -54,7 +54,7 @@ class LessonReviewViewSet(viewsets.ReadOnlyModelViewSet):
     Teachers use this to view the pending queue.
     """
     serializer_class = LessonReviewQueueSerializer
-    permission_classes = [IsTeacherOrAdmin]
+    permission_classes = [IsTeacher]
 
     def get_queryset(self):
         # Return pending items, prioritized by urgency (low_confidence = urgent/red)
@@ -64,7 +64,7 @@ class ReviewActionView(APIView):
     """
     Teachers use this to Approve, Reject, or Edit AI content.
     """
-    permission_classes = [IsTeacherOrAdmin]
+    permission_classes = [IsTeacher]
 
     def post(self, request, queue_id):
         queue_item = get_object_or_404(LessonReviewQueue, id=queue_id)

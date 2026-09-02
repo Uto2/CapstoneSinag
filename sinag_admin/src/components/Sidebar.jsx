@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LineChart, Users, Library, Database, FolderPen, Sparkles, Activity, LogOut } from 'lucide-react';
+import { LayoutDashboard, LineChart, Users, Database, FolderPen, Activity, LogOut } from 'lucide-react';
 import logo from '../assets/logo.png';
 
 const NAV_GROUPS = [
@@ -14,7 +14,6 @@ const NAV_GROUPS = [
     label: 'Management',
     items: [
       { to: '/users', icon: <Users size={18} />, label: 'Manage Users' },
-      { to: '/classes', icon: <Library size={18} />, label: 'Classes & Sections' },
       { to: '/curriculum', icon: <Database size={18} />, label: 'Curriculum Base' },
       { to: '/questions', icon: <FolderPen size={18} />, label: 'Question Bank' },
     ]
@@ -22,7 +21,6 @@ const NAV_GROUPS = [
   {
     label: 'System',
     items: [
-      { to: '/review', icon: <Sparkles size={18} />, label: 'AI Review Queue' },
       { to: '/health', icon: <Activity size={18} />, label: 'System Health' },
     ]
   },

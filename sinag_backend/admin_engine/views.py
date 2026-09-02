@@ -1,10 +1,18 @@
 import uuid
 import random
 import string
+import re
+import secrets
+import unicodedata
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.conf import settings
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
@@ -39,30 +47,26 @@ class AdminStatsView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        total_students = SinagUser.objects.filter(role='student').count()
-        total_teachers = SinagUser.objects.filter(role='teacher').count()
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+
+        school_users = SinagUser.objects.filter(school=school)
+        total_students = school_users.filter(role='student', account_status=SinagUser.STATUS_ACTIVE).count()
+        total_teachers = school_users.filter(role='teacher', account_status=SinagUser.STATUS_ACTIVE).count()
         total_problems = Problem.objects.count()
         total_curriculum_chunks = CurriculumDocument.objects.count()
-        total_schools = School.objects.count()
-
-        # Secretly dump the database to db_dump.json whenever this stats endpoint is hit!
-        import os
-        from django.core.management import call_command
-        try:
-            with open('db_dump.json', 'w', encoding='utf-8') as f:
-                call_command('dumpdata', exclude=['auth.permission', 'contenttypes'], stdout=f)
-        except Exception as e:
-            print(f"Failed to dump database: {e}")
+        total_schools = 1
 
         # Daily active users: users who logged in today
         today = timezone.now().date()
-        active_today = SinagUser.objects.filter(last_login_date=today).count()
+        active_today = school_users.filter(last_login_date=today).count()
 
         # Simple daily active users history (last 7 days)
         dau_history = []
         for i in range(6, -1, -1):
             day = today - timezone.timedelta(days=i)
-            count = SinagUser.objects.filter(last_login_date=day).count()
+            count = school_users.filter(last_login_date=day).count()
             dau_history.append({"date": str(day), "count": count})
 
         return Response({
@@ -84,16 +88,50 @@ class AdminStatsView(APIView):
 # USER MANAGEMENT
 # ==============================================================================
 
-def generate_username(first_name, last_name, id_number):
-    """Generates a username from name + ID: jdelacruz2024-0001"""
-    first = first_name.lower().replace(" ", "")[:1]
-    last = last_name.lower().replace(" ", "")
-    return f"{first}{last}{id_number}"
+def admin_school(request):
+    """Return the administrator's single school scope."""
+    return request.user.school
 
 
-def generate_default_password(school, id_number):
-    """Default password = school_code + id_number e.g. UC2024-0001"""
-    return f"{school.school_code}{id_number}"
+def normalize_identifier(value):
+    normalized = unicodedata.normalize('NFKD', value).encode('ascii', 'ignore').decode('ascii')
+    return re.sub(r'[^a-z0-9]', '', normalized.lower())
+
+
+def generate_teacher_identity():
+    while True:
+        teacher_id = f"{secrets.randbelow(1_000_000):06d}"
+        username = f"edu-{teacher_id}"
+        if not SinagUser.objects.filter(Q(username__iexact=username) | Q(teacher_id_number=teacher_id)).exists():
+            return teacher_id, username
+
+
+def generate_student_username(lrn):
+    normalized_lrn = normalize_identifier(lrn)
+    return f"lrn-{normalized_lrn}"
+
+
+def generate_temporary_password(last_name):
+    surname = normalize_identifier(last_name) or 'sinag'
+    return f"{surname}-{secrets.randbelow(10_000):04d}"
+
+
+def email_credentials(user, temporary_password):
+    if not user.email:
+        return False
+    send_mail(
+        subject='Your SINAG temporary credentials',
+        message=(
+            f'Hello {user.first_name},\n\n'
+            f'Username: {user.username}\n'
+            f'Temporary password: {temporary_password}\n\n'
+            'You will be required to create a new private password when you first sign in.'
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+    return True
 
 
 class CreateUserView(APIView):
@@ -108,59 +146,66 @@ class CreateUserView(APIView):
         first_name = request.data.get('first_name', '').strip()
         last_name = request.data.get('last_name', '').strip()
         id_number = request.data.get('id_number', '').strip()
-        school_id = request.data.get('school_id')
         email = request.data.get('email', '').strip()
         grade_level = request.data.get('grade_level')  # for students
         assigned_grades = request.data.get('assigned_grades', [])  # for teachers
 
-        # Validation
-        if not all([role, first_name, last_name, id_number, school_id, email]):
-            return Response(
-                {"error": "role, first_name, last_name, id_number, school_id, and email are all required."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school before creating users."}, status=status.HTTP_403_FORBIDDEN)
 
         if role not in ['student', 'teacher']:
             return Response({"error": "role must be 'student' or 'teacher'."}, status=status.HTTP_400_BAD_REQUEST)
 
+        required = [first_name, last_name]
+        if role == 'teacher':
+            required.append(email)
+        else:
+            required.append(id_number)
+        if not all(required):
+            return Response(
+                {"error": "First name and last name are required. Teachers require email; students require an LRN / Student ID."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if email and SinagUser.objects.filter(email__iexact=email).exists():
+            return Response({"error": "An account with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
+        if role == 'student' and SinagUser.objects.filter(
+            school=school, role='student', student_id_number__iexact=id_number
+        ).exists():
+            return Response({"error": "This LRN / Student ID already exists in your school."}, status=status.HTTP_400_BAD_REQUEST)
+
+        teacher_id = None
+        if role == 'teacher':
+            teacher_id, username = generate_teacher_identity()
+        else:
+            username = generate_student_username(id_number)
+            if SinagUser.objects.filter(username__iexact=username).exists():
+                username = f"{username}-{school.school_code.lower()}"
+        temporary_password = generate_temporary_password(last_name)
+
         try:
-            school = School.objects.get(id=school_id)
-        except School.DoesNotExist:
-            return Response({"error": "School not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        # Generate credentials
-        username = generate_username(first_name, last_name, id_number)
-        default_password = generate_default_password(school, id_number)
-
-        # Ensure username is unique
-        base_username = username
-        counter = 1
-        while SinagUser.objects.filter(username=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
-
-        # Create user
-        user = SinagUser.objects.create_user(
-            username=username,
-            password=default_password,
-            email=email,
-            first_name=first_name,
-            last_name=last_name,
-            role=role,
-            school=school,
-            student_id_number=id_number,
-            account_created_by=request.user,
-            is_first_login=True,
-            assigned_grade_levels=assigned_grades if role == 'teacher' else []
-        )
+            with transaction.atomic():
+                user = SinagUser.objects.create_user(
+                    username=username, password=temporary_password, email=email,
+                    first_name=first_name, last_name=last_name, role=role, school=school,
+                    student_id_number=id_number if role == 'student' else None,
+                    teacher_id_number=teacher_id,
+                    account_created_by=request.user, is_first_login=True,
+                    account_status=SinagUser.STATUS_PENDING, is_active=True,
+                    assigned_grade_levels=assigned_grades if role == 'teacher' else [],
+                )
+                delivered = email_credentials(user, temporary_password)
+        except Exception:
+            return Response({"error": "Account was not created because the credentials email could not be sent."}, status=status.HTTP_502_BAD_GATEWAY)
 
         return Response({
-            "message": "Account created successfully.",
             "username": username,
-            "default_password": default_password,
             "role": role,
             "full_name": f"{first_name} {last_name}",
             "school": school.name,
+            "credentials_delivered": delivered,
+            "message": "Account created and credentials emailed." if delivered else "Account created. Set a temporary password in Edit User before providing access.",
         }, status=status.HTTP_201_CREATED)
 
 import csv
@@ -174,16 +219,13 @@ class BulkCreateUserView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        school_id = request.data.get('school_id')
         uploaded_file = request.FILES.get('file')
+        school = admin_school(request)
 
-        if not school_id or not uploaded_file:
-            return Response({"error": "school_id and file are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            school = School.objects.get(id=school_id)
-        except School.DoesNotExist:
-            return Response({"error": "School not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        if not uploaded_file:
+            return Response({"error": "A CSV file is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             # Read CSV
@@ -212,30 +254,42 @@ class BulkCreateUserView(APIView):
                 if role not in ['student', 'teacher']:
                     role = 'student'
 
-                if not first_name or not last_name or not email:
+                if not first_name or not last_name or (role == 'teacher' and not email) or (role == 'student' and not id_number):
                     continue
 
-                username = generate_username(first_name, last_name, id_number)
-                default_password = generate_default_password(school, id_number)
+                if email and SinagUser.objects.filter(email__iexact=email).exists():
+                    continue
+                if role == 'student' and SinagUser.objects.filter(
+                    school=school, role='student', student_id_number__iexact=id_number
+                ).exists():
+                    continue
 
-                base_username = username
-                counter = 1
-                while SinagUser.objects.filter(username=username).exists():
-                    username = f"{base_username}{counter}"
-                    counter += 1
+                teacher_id = None
+                if role == 'teacher':
+                    teacher_id, username = generate_teacher_identity()
+                else:
+                    username = generate_student_username(id_number)
+                    if SinagUser.objects.filter(username__iexact=username).exists():
+                        username = f"{username}-{school.school_code.lower()}"
+                temporary_password = generate_temporary_password(last_name)
 
-                user = SinagUser.objects.create_user(
-                    username=username,
-                    password=default_password,
-                    email=email,
-                    first_name=first_name,
-                    last_name=last_name,
-                    role=role,
-                    school=school,
-                    student_id_number=id_number,
-                    account_created_by=request.user,
-                    is_first_login=True
-                )
+                with transaction.atomic():
+                    user = SinagUser.objects.create_user(
+                        username=username,
+                        password=temporary_password,
+                        email=email,
+                        first_name=first_name,
+                        last_name=last_name,
+                        role=role,
+                        school=school,
+                        student_id_number=id_number if role == 'student' else None,
+                        teacher_id_number=teacher_id,
+                        account_created_by=request.user,
+                        is_first_login=True,
+                        account_status=SinagUser.STATUS_PENDING,
+                        is_active=True,
+                    )
+                    delivered = email_credentials(user, temporary_password)
                 
                 created_users.append({
                     "first_name": first_name,
@@ -244,7 +298,7 @@ class BulkCreateUserView(APIView):
                     "role": role,
                     "email": email,
                     "username": username,
-                    "default_password": default_password
+                    "credentials_delivered": delivered,
                 })
 
             return Response({
@@ -264,17 +318,25 @@ class UserListView(APIView):
 
     def get(self, request):
         role_filter = request.query_params.get('role')
+        status_filter = request.query_params.get('status')
         search = request.query_params.get('search', '').strip()
-        users = SinagUser.objects.exclude(role='admin').select_related('school')
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        users = SinagUser.objects.filter(school=school).exclude(role='admin')
         if role_filter:
             users = users.filter(role=role_filter)
+        if status_filter:
+            if status_filter not in dict(SinagUser.STATUS_CHOICES):
+                return Response({"error": "Invalid account status."}, status=status.HTTP_400_BAD_REQUEST)
+            users = users.filter(account_status=status_filter)
         if search:
             users = users.filter(
                 Q(first_name__icontains=search) |
                 Q(last_name__icontains=search) |
                 Q(username__icontains=search) |
                 Q(student_id_number__icontains=search) |
-                Q(school__name__icontains=search)
+                Q(email__icontains=search)
             )
 
         data = []
@@ -284,32 +346,42 @@ class UserListView(APIView):
                 "username": u.username,
                 "full_name": f"{u.first_name} {u.last_name}",
                 "role": u.role,
-                "school": u.school.name if u.school else None,
+                "email": u.email,
                 "student_id_number": u.student_id_number,
+                "teacher_id_number": u.teacher_id_number,
                 "current_xp": u.current_xp,
                 "date_joined": u.date_joined,
                 "is_first_login": u.is_first_login,
+                "is_active": u.is_active,
+                "account_status": u.account_status,
             })
 
         return Response(data, status=status.HTTP_200_OK)
 
 
-class DeleteUserView(APIView):
+class UserArchiveView(APIView):
     """
-    Admin deletes a user account.
-    DELETE /api/v1/admin/users/<user_id>/
+    Archive or restore a user without deleting related history.
     """
     permission_classes = [IsAdmin]
 
-    def delete(self, request, user_id):
-        try:
-            user = SinagUser.objects.get(id=user_id)
-            if user.role == 'admin':
-                return Response({"error": "Cannot delete admin accounts."}, status=status.HTTP_403_FORBIDDEN)
-            user.delete()
-            return Response({"message": "User deleted successfully."}, status=status.HTTP_200_OK)
-        except SinagUser.DoesNotExist:
-            return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+    def patch(self, request, user_id):
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        user = get_object_or_404(SinagUser, id=user_id, school=school)
+        if user.role == 'admin' or user.is_superuser:
+            return Response({"error": "Admin accounts cannot be archived here."}, status=status.HTTP_403_FORBIDDEN)
+        requested_status = request.data.get('status')
+        allowed_statuses = [SinagUser.STATUS_ACTIVE, SinagUser.STATUS_INACTIVE, SinagUser.STATUS_ARCHIVED]
+        if user.is_first_login:
+            allowed_statuses.append(SinagUser.STATUS_PENDING)
+        if requested_status not in allowed_statuses:
+            return Response({"error": "Invalid status transition."}, status=status.HTTP_400_BAD_REQUEST)
+        user.account_status = requested_status
+        user.is_active = requested_status in [SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING]
+        user.save(update_fields=['account_status', 'is_active'])
+        return Response({"message": f"User status changed to {requested_status}.", "account_status": requested_status})
 
 
 # ==============================================================================
@@ -567,9 +639,13 @@ class SchoolListView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        schools = School.objects.all().order_by('name')
-        data = [{"id": str(s.id), "name": s.name, "school_code": s.school_code, "region": s.region} for s in schools]
-        return Response(data, status=status.HTTP_200_OK)
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        return Response([{
+            "id": str(school.id), "name": school.name,
+            "school_code": school.school_code, "region": school.region,
+        }], status=status.HTTP_200_OK)
 
 
 class SchoolCreateView(APIView):
@@ -790,33 +866,76 @@ class UserDetailUpdateView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request, user_id):
-        user = get_object_or_404(SinagUser, id=user_id)
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        user = get_object_or_404(SinagUser, id=user_id, school=school)
         data = {
             "id": str(user.id),
             "username": user.username,
             "first_name": user.first_name,
             "last_name": user.last_name,
             "role": user.role,
+            "email": user.email,
             "student_id_number": user.student_id_number,
-            "school_id": str(user.school.id) if user.school else None,
+            "teacher_id_number": user.teacher_id_number,
             "school_name": user.school.name if user.school else "Unassigned",
             "current_xp": user.current_xp,
             "login_streak": user.login_streak,
             "date_joined": user.date_joined,
-            "is_active": user.is_active
+            "is_active": user.is_active,
+            "account_status": user.account_status,
         }
         return Response(data)
 
     def put(self, request, user_id):
-        user = get_object_or_404(SinagUser, id=user_id)
+        school = admin_school(request)
+        if not school:
+            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
+        user = get_object_or_404(SinagUser, id=user_id, school=school)
         user.first_name = request.data.get('first_name', user.first_name)
         user.last_name = request.data.get('last_name', user.last_name)
-        user.role = request.data.get('role', user.role)
+        requested_role = request.data.get('role', user.role)
+        if requested_role not in ['student', 'teacher']:
+            return Response({"error": "role must be student or teacher."}, status=status.HTTP_400_BAD_REQUEST)
+        user.role = requested_role
         user.student_id_number = request.data.get('student_id_number', user.student_id_number)
-        
-        school_id = request.data.get('school_id')
-        if school_id:
-            user.school = get_object_or_404(School, id=school_id)
+        email = request.data.get('email', user.email).strip()
+        if requested_role == 'teacher' and not email:
+            return Response({"error": "Email is required for teachers."}, status=status.HTTP_400_BAD_REQUEST)
+        if email and SinagUser.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            return Response({"error": "An account with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
+        if requested_role == 'student' and user.student_id_number and SinagUser.objects.filter(
+            school=school, role='student', student_id_number__iexact=user.student_id_number
+        ).exclude(pk=user.pk).exists():
+            return Response({"error": "This LRN / Student ID already exists in your school."}, status=status.HTTP_400_BAD_REQUEST)
+        user.email = email
+
+        requested_status = request.data.get('account_status')
+        if requested_status is not None:
+            allowed_statuses = {
+                SinagUser.STATUS_ACTIVE,
+                SinagUser.STATUS_PENDING,
+                SinagUser.STATUS_INACTIVE,
+                SinagUser.STATUS_ARCHIVED,
+            }
+            if requested_status not in allowed_statuses:
+                return Response({"error": "Invalid account status."}, status=status.HTTP_400_BAD_REQUEST)
+            if requested_status == SinagUser.STATUS_PENDING and not user.is_first_login:
+                return Response({"error": "Pending is only valid for accounts awaiting their first password change."}, status=status.HTTP_400_BAD_REQUEST)
+            user.account_status = requested_status
+            user.is_active = requested_status in {SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING}
+
+        new_password = request.data.get('new_password', '')
+        if new_password:
+            try:
+                validate_password(new_password, user=user)
+            except ValidationError as exc:
+                return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+            user.set_password(new_password)
+            user.is_first_login = True
+            user.account_status = SinagUser.STATUS_PENDING
+            user.is_active = True
             
         user.save()
         return Response({"message": "User updated successfully"})

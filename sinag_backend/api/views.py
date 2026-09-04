@@ -23,6 +23,7 @@ from sinag_core.models import (
 )
 from .serializers import (
     SinagTokenObtainPairSerializer,
+    StudentRegistrationSerializer,
     ProfileSerializer, ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer
@@ -39,6 +40,21 @@ class SinagTokenObtainPairView(TokenObtainPairView):
     This replaces the default SimpleJWT login view.
     """
     serializer_class = SinagTokenObtainPairSerializer
+
+
+class StudentRegistrationView(APIView):
+    """Create an active student account without an LRN or administrator."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = StudentRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {"message": "Account created successfully. You can now log in."},
+            status=status.HTTP_201_CREATED,
+        )
 
 class ChangePasswordView(APIView):
     """
@@ -349,7 +365,96 @@ class JoinClassView(APIView):
             return Response({"error": "You are already enrolled in this class."}, status=status.HTTP_400_BAD_REQUEST)
 
         Enrollment.objects.create(student=request.user, enrolled_class=target_class)
+        if request.user.school_id is None and target_class.teacher.school_id is not None:
+            request.user.school_id = target_class.teacher.school_id
+            request.user.save(update_fields=['school'])
         return Response({"message": f"Successfully joined {target_class.name}!"}, status=status.HTTP_201_CREATED)
+
+
+class MyClassLeaderboardView(APIView):
+    """Rank real students by XP within the requesting student's class."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != SinagUser.ROLE_STUDENT:
+            return Response({"error": "Only students can view class rankings."}, status=status.HTTP_403_FORBIDDEN)
+
+        enrollment = (
+            Enrollment.objects.filter(student=request.user)
+            .select_related('enrolled_class')
+            .order_by('-enrolled_at')
+            .first()
+        )
+        if enrollment is None:
+            return Response({"error": "Join a class to view its ranking."}, status=status.HTTP_404_NOT_FOUND)
+
+        classmates = (
+            SinagUser.objects.filter(
+                role=SinagUser.ROLE_STUDENT,
+                is_active=True,
+                enrollments__enrolled_class=enrollment.enrolled_class,
+            )
+            .distinct()
+            .order_by('-current_xp', 'first_name', 'last_name', 'username')
+        )
+
+        rankings = []
+        previous_xp = None
+        displayed_rank = 0
+        for position, student in enumerate(classmates, start=1):
+            if student.current_xp != previous_xp:
+                displayed_rank = position
+                previous_xp = student.current_xp
+            rankings.append({
+                "user_id": str(student.id),
+                "rank": displayed_rank,
+                "first_name": student.first_name,
+                "last_name": student.last_name,
+                "username": student.username,
+                "xp": student.current_xp,
+                "is_me": student.id == request.user.id,
+            })
+
+        return Response({
+            "class_id": str(enrollment.enrolled_class_id),
+            "class_name": enrollment.enrolled_class.name,
+            "rankings": rankings,
+        })
+
+
+class MyClassModulesView(APIView):
+    """Return only modules matching the requesting student's class grade."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != SinagUser.ROLE_STUDENT:
+            return Response({"error": "Only students can view class modules."}, status=status.HTTP_403_FORBIDDEN)
+
+        enrollment = (
+            Enrollment.objects.filter(student=request.user)
+            .select_related('enrolled_class')
+            .order_by('-enrolled_at')
+            .first()
+        )
+        if enrollment is None:
+            return Response({"error": "Join a class to view your modules."}, status=status.HTTP_404_NOT_FOUND)
+
+        classroom = enrollment.enrolled_class
+        modules = (
+            QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
+            .filter(Q(assigned_class=classroom) | Q(assigned_class__isnull=True))
+            .select_related('skill', 'assigned_class')
+            .prefetch_related('problems__steps__hints')
+            .order_by('skill__term_number', 'name')
+        )
+        return Response({
+            "class_id": str(classroom.id),
+            "class_name": classroom.name,
+            "grade_level": classroom.grade_level,
+            "modules": QuestLineSerializer(modules, many=True).data,
+        })
 
 
 # ==============================================================================
@@ -438,9 +543,12 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.role == 'student':
-            enrolled_classes = Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True)
+            enrollments = Enrollment.objects.filter(student=user).select_related('enrolled_class')
+            enrolled_classes = [item.enrolled_class_id for item in enrollments]
+            grade_levels = [item.enrolled_class.grade_level for item in enrollments]
             return QuestLine.objects.filter(
-                Q(assigned_class__in=enrolled_classes) | Q(assigned_class__isnull=True)
+                Q(assigned_class__in=enrolled_classes)
+                | Q(assigned_class__isnull=True, skill__grade_level__in=grade_levels)
             ).prefetch_related('problems__steps__hints')
         elif user.role == 'teacher':
             return QuestLine.objects.filter(

@@ -62,15 +62,6 @@ export default function HomeDashboardScreen() {
           </TouchableOpacity>
           
           <TouchableOpacity 
-            className="flex-1 bg-white rounded-2xl items-center py-4 mr-2"
-            style={styles.card}
-            onPress={() => router.push('/mistake-vault')}
-          >
-            <MaterialIcons name="lock-outline" size={28} color="#0061a5" />
-            <Text className="text-on-surface-variant text-xs font-bold mt-2">Vault</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
             className="flex-1 bg-white rounded-2xl items-center py-4"
             style={styles.card}
             onPress={() => router.push('/leaderboard')}

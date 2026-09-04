@@ -19,6 +19,7 @@ urlpatterns = [
     
     # JWT Authentication (Login & Refresh)
     path('auth/login/', views.SinagTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('auth/register/student/', views.StudentRegistrationView.as_view(), name='student-register'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/profile/', views.ProfileView.as_view(), name='auth-profile'),
     path('auth/change-password/', views.ChangePasswordView.as_view(), name='change_password'),
@@ -27,6 +28,8 @@ urlpatterns = [
 
     # APIViews
     path('classes/join/', views.JoinClassView.as_view(), name='classes-join'),
+    path('classes/my-leaderboard/', views.MyClassLeaderboardView.as_view(), name='class-leaderboard'),
+    path('classes/my-modules/', views.MyClassModulesView.as_view(), name='class-modules'),
     path('shop/buy/', views.BuyItemView.as_view(), name='shop-buy'),
 
     # ViewSets (Includes /classes/, /shop/, /inventory/, etc.)

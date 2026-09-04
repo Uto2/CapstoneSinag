@@ -8,7 +8,55 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from rag_engine.utils import NoCurriculumContextError, retrieve_relevant_chunks
-from sinag_core.models import Class, Enrollment, School, SinagUser
+from sinag_core.models import Class, Enrollment, QuestLine, School, SinagUser, Skill
+
+
+class StudentSelfRegistrationTests(APITestCase):
+    def test_student_can_register_without_lrn(self):
+        response = self.client.post(reverse('student-register'), {
+            'first_name': 'Ana',
+            'last_name': 'Reyes',
+            'email': 'ana@example.com',
+            'password': 'StrongStudent!123',
+            'confirm_password': 'StrongStudent!123',
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        student = SinagUser.objects.get(email='ana@example.com')
+        self.assertEqual(student.username, 'ana.reyes')
+        self.assertEqual(student.role, SinagUser.ROLE_STUDENT)
+        self.assertIsNone(student.student_id_number)
+        self.assertIsNone(student.school)
+        self.assertFalse(student.is_first_login)
+        self.assertEqual(student.account_status, SinagUser.STATUS_ACTIVE)
+        self.assertTrue(student.check_password('StrongStudent!123'))
+
+        login = self.client.post(reverse('token_obtain_pair'), {
+            'username': 'ANA@example.com',
+            'password': 'StrongStudent!123',
+        }, format='json')
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+        self.assertIn('access', login.data)
+
+    def test_same_name_gets_a_unique_generated_username(self):
+        SinagUser.objects.create_user(username='ana.reyes', password='StrongStudent!123')
+        response = self.client.post(reverse('student-register'), {
+            'first_name': 'Ana', 'last_name': 'Reyes', 'email': 'another@example.com',
+            'password': 'StrongStudent!123', 'confirm_password': 'StrongStudent!123',
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(SinagUser.objects.get(email='another@example.com').username, 'ana.reyes2')
+
+    def test_duplicate_email_is_rejected_case_insensitively(self):
+        SinagUser.objects.create_user(
+            username='existing', email='existing@example.com', password='StrongStudent!123'
+        )
+        response = self.client.post(reverse('student-register'), {
+            'first_name': 'Ana', 'last_name': 'Reyes',
+            'email': 'EXISTING@example.com',
+            'password': 'StrongStudent!123', 'confirm_password': 'StrongStudent!123',
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class AdminUserSecurityTests(APITestCase):
@@ -108,6 +156,73 @@ class TeacherClassScopeTests(APITestCase):
         self.client.force_authenticate(self.teacher)
         allowed = self.client.post(reverse('classes-list'), {'name': 'Math 8', 'grade_level': 8})
         self.assertEqual(allowed.status_code, status.HTTP_201_CREATED)
+
+
+class ClassLeaderboardTests(APITestCase):
+    def setUp(self):
+        school = School.objects.create(name='Ranking School', school_code='RNK', region='VII')
+        teacher = SinagUser.objects.create_user(
+            username='rank_teacher', password='StrongTeacher!123', role='teacher', school=school
+        )
+        self.classroom = Class.objects.create(
+            teacher=teacher, name='Math 8', invite_code='RANK01', grade_level=8
+        )
+        self.student = SinagUser.objects.create_user(
+            username='rank_student', password='StrongStudent!123', role='student',
+            school=school, first_name='Current', last_name='Student', current_xp=300,
+        )
+        self.classmate = SinagUser.objects.create_user(
+            username='real_classmate', password='StrongStudent!123', role='student',
+            school=school, first_name='Real', last_name='Classmate', current_xp=500,
+        )
+        outsider = SinagUser.objects.create_user(
+            username='global_outsider', password='StrongStudent!123', role='student',
+            school=school, current_xp=99999,
+        )
+        other_class = Class.objects.create(
+            teacher=teacher, name='Math 9', invite_code='RANK02', grade_level=9
+        )
+        Enrollment.objects.create(student=self.student, enrolled_class=self.classroom)
+        Enrollment.objects.create(student=self.classmate, enrolled_class=self.classroom)
+        Enrollment.objects.create(student=outsider, enrolled_class=other_class)
+
+    def test_rankings_only_include_real_students_from_the_same_class(self):
+        self.client.force_authenticate(self.student)
+        response = self.client.get(reverse('class-leaderboard'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['class_name'], 'Math 8')
+        self.assertEqual([row['username'] for row in response.data['rankings']], [
+            'real_classmate', 'rank_student'
+        ])
+        self.assertEqual([row['rank'] for row in response.data['rankings']], [1, 2])
+        self.assertTrue(response.data['rankings'][1]['is_me'])
+
+
+class ClassModuleLibraryTests(APITestCase):
+    def test_student_only_receives_modules_for_their_class_grade(self):
+        school = School.objects.create(name='Module School', school_code='MOD', region='VII')
+        teacher = SinagUser.objects.create_user(
+            username='module_teacher', password='StrongTeacher!123', role='teacher', school=school
+        )
+        classroom = Class.objects.create(
+            teacher=teacher, name='Grade 8 Math', invite_code='MOD008', grade_level=8
+        )
+        student = SinagUser.objects.create_user(
+            username='module_student', password='StrongStudent!123', role='student', school=school
+        )
+        Enrollment.objects.create(student=student, enrolled_class=classroom)
+        grade_7 = Skill.objects.create(name='Grade 7 Skill', term_number=1, grade_level=7)
+        grade_8 = Skill.objects.create(name='Grade 8 Skill', term_number=1, grade_level=8)
+        QuestLine.objects.create(skill=grade_7, name='Hidden Grade 7 Module')
+        QuestLine.objects.create(skill=grade_8, name='Visible Grade 8 Module')
+
+        self.client.force_authenticate(student)
+        response = self.client.get(reverse('class-modules'))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['grade_level'], 8)
+        self.assertEqual([module['name'] for module in response.data['modules']], ['Visible Grade 8 Module'])
 
 
 class RagGuardTests(APITestCase):

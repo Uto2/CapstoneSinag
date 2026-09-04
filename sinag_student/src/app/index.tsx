@@ -1,37 +1,43 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons, FontAwesome } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
+import { jwtDecode } from 'jwt-decode';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
 
   const handleLogin = async () => {
-    if (!username || !password) {
-      Alert.alert('Error', 'Please enter your username and password.');
+    if (!email || !password) {
+      Alert.alert('Error', 'Please enter your email and password.');
       return;
     }
 
     setIsLoading(true);
     try {
       const response = await api.post('/auth/login/', {
-        username: username.trim(),
+        username: email.trim().toLowerCase(),
         password: password.trim()
       });
 
       const { access, refresh } = response.data;
+      const account = jwtDecode<{ role: string }>(access);
+      if (account.role !== 'student') {
+        Alert.alert('Student Account Required', 'Please use a student account to log in to this app.');
+        return;
+      }
       await login(access, refresh);
       // The router will automatically redirect to /join-class via _layout.tsx
     } catch (error: any) {
       console.error(error);
-      const errorMsg = error.response?.data?.detail || 'Invalid username or password.';
+      const errorMsg = error.response?.data?.detail || 'Invalid email or password.';
       Alert.alert('Login Failed', errorMsg);
     } finally {
       setIsLoading(false);
@@ -78,11 +84,13 @@ export default function LoginScreen() {
                 <MaterialIcons name="mail-outline" size={22} color="#707884" />
                 <TextInput
                   className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="Username"
+                  placeholder="Email address"
                   placeholderTextColor="#bfc7d5"
-                  value={username}
-                  onChangeText={setUsername}
+                  value={email}
+                  onChangeText={setEmail}
                   autoCapitalize="none"
+                  keyboardType="email-address"
+                  autoComplete="email"
                 />
               </View>
 
@@ -140,13 +148,12 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Google Sign In */}
-            <TouchableOpacity
-              className="w-full py-3 bg-transparent border-2 border-primary rounded-full flex flex-row items-center justify-center"
-            >
-              <FontAwesome name="google" size={18} color="#0061a5" />
-              <Text className="text-primary font-bold text-sm ml-3">Sign In with Google</Text>
-            </TouchableOpacity>
+            <Link href={'/register' as any} asChild>
+              <TouchableOpacity className="w-full py-3 bg-transparent border-2 border-primary rounded-full flex-row items-center justify-center">
+                <MaterialIcons name="person-add" size={19} color="#0061a5" />
+                <Text className="text-primary font-bold text-sm ml-3">Create Student Account</Text>
+              </TouchableOpacity>
+            </Link>
           </View>
 
         </View>

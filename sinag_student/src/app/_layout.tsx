@@ -13,7 +13,7 @@ function RootLayoutNav() {
 
     const currentSegment = segments[0] as string | undefined;
     // Check if the current segment is one of the "logged out" screens
-    const isAuthScreen = currentSegment === 'index' || currentSegment === 'join-class' || currentSegment === 'forgot-password' || currentSegment === 'force-password-change' || !currentSegment;
+    const isAuthScreen = currentSegment === 'index' || currentSegment === 'register' || currentSegment === 'forgot-password' || currentSegment === 'force-password-change' || !currentSegment;
 
     if (!user && !isAuthScreen) {
       // User is logged out but trying to access the app. Kick them to the login screen.
@@ -26,8 +26,8 @@ function RootLayoutNav() {
       }
 
       // If user is on an auth screen but IS logged in (and not forced to change password)
-      if (currentSegment === undefined || currentSegment === 'index' || currentSegment === 'forgot-password' || (currentSegment === 'force-password-change' && !user.is_first_login)) {
-        if (user.has_class || user.school_code) {
+      if (currentSegment === undefined || currentSegment === 'index' || currentSegment === 'register' || currentSegment === 'forgot-password' || (currentSegment === 'force-password-change' && !user.is_first_login)) {
+        if (user.has_class) {
           setTimeout(() => router.replace('/(tabs)' as any), 10);
         } else {
           setTimeout(() => router.replace('/join-class'), 10);
@@ -47,6 +47,7 @@ function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="register" />
       <Stack.Screen name="forgot-password" />
       <Stack.Screen name="force-password-change" />
       <Stack.Screen name="join-class" />

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -23,6 +24,10 @@ class InviteAdminView(APIView):
     permission_classes = [IsOnboardingStaff]
 
     def post(self, request):
+        if settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and (
+            not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD
+        ):
+            return Response({'error': 'Email delivery is not configured. Set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD in the backend .env file, then restart the backend.'}, status=503)
         data = request.data
         email = str(data.get('email', '')).strip().lower()
         name = str(data.get('school_name', '')).strip()
@@ -49,9 +54,13 @@ class InviteAdminView(APIView):
                     token_hash=hashlib.sha256(token.encode()).hexdigest(),
                     expires_at=timezone.now() + timedelta(hours=48), created_by=request.user)
                 link = settings.ADMIN_WEB_URL.rstrip('/') + '/accept-invitation#token=' + token
-                send_mail('SINAG school administrator invitation',
-                    f'You are invited to administer {school.name}. Open this single-use link within 48 hours:\n{link}',
-                    settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+                context = {'school_name': school.name, 'invited_email': email, 'invitation_url': link}
+                send_mail(
+                    'You are invited to join SINAG as a School Admin',
+                    render_to_string('admin_engine/email/school_invitation.txt', context),
+                    settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False,
+                    html_message=render_to_string('admin_engine/email/school_invitation.html', context),
+                )
         except (ValidationError, ValueError) as exc:
             return Response({'error': str(exc)}, status=400)
         except Exception:

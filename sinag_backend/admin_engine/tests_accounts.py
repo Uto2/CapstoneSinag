@@ -89,7 +89,21 @@ class InvitationTests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self.client.post(reverse('admin-invite'), self.payload, format='json')
         self.assertEqual(response.status_code, 201)
-        return mail.outbox[-1].body.split('#token=')[1]
+        return mail.outbox[-1].body.split('#token=')[1].split()[0]
+
+    def test_invitation_has_html_and_plain_text_and_escapes_school(self):
+        self.payload['school_name'] = '<School & Learning>'
+        token = self.invite()
+        message = mail.outbox[-1]
+        self.assertIn('School Admin', message.subject)
+        self.assertIn('#token=' + token, message.body)
+        self.assertIn('48 hours', message.body)
+        self.assertEqual(message.alternatives[0].mimetype, 'text/html')
+        html = message.alternatives[0].content
+        self.assertIn('Set Up School Admin Account', html)
+        self.assertIn('&lt;School &amp; Learning&gt;', html)
+        self.assertNotIn('<School & Learning>', html)
+        self.assertIn('https://admin.example.com/accept-invitation#token=' + token, html)
 
     def test_single_use_invite_fixed_identity_and_login(self):
         token = self.invite()
@@ -154,3 +168,18 @@ class SeparateAdminLoginTests(APITestCase):
         login = self.login('school-admin-login', self.school_admin.username)
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
         self.assertEqual(self.client.post(reverse('admin-invite'), {}).status_code, 403)
+
+
+class MissingEmailConfigurationTests(APITestCase):
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend', EMAIL_HOST_USER='', EMAIL_HOST_PASSWORD='')
+    def test_missing_sender_configuration_does_not_create_invitation(self):
+        admin = SinagUser.objects.create_superuser(username='mailconfigadmin', password='Admin!83256')
+        self.client.force_authenticate(admin)
+        response = self.client.post(reverse('admin-invite'), {
+            'school_name': 'School', 'school_code': 'MAIL', 'region': 'VII',
+            'email': 'school@example.com', 'email_confirmed': True,
+        }, format='json')
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('EMAIL_HOST_USER', response.data['error'])
+        self.assertFalse(AdminInvitation.objects.exists())
+        self.assertFalse(School.objects.exists())

@@ -436,7 +436,8 @@ class TelemetryLog(models.Model):
 
 
 class AdminInvitation(models.Model):
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
+    school_name = models.CharField(max_length=150)
     email = models.EmailField()
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()

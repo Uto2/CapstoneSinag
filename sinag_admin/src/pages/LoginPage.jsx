@@ -144,13 +144,10 @@ export default function LoginPage() {
 
             {/* Password */}
             <div style={{ marginBottom: 18 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+              <div style={{ marginBottom: 8 }}>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
                   Password
                 </label>
-                <button type="button" onClick={() => navigate('/forgot-password')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                  Forgot password?
-                </button>
               </div>
               <div style={{ position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><Key size={18} /></span>
@@ -182,6 +179,11 @@ export default function LoginPage() {
                   onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
                 >{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 9 }}>
+                <button type="button" onClick={() => navigate('/forgot-password')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                  Forgot password?
+                </button>
               </div>
             </div>
 

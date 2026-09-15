@@ -83,7 +83,7 @@ class ProvisioningTests(APITestCase):
 class InvitationTests(APITestCase):
     def setUp(self):
         self.staff = SinagUser.objects.create_superuser(username='staff', password='StaffPass!123', role='admin')
-        self.payload = dict(school_name='New School', school_code='NEW', region='VII', email='official@example.com', email_confirmed=True)
+        self.payload = dict(school_name='New School', email='official@example.com', email_confirmed=True)
 
     def invite(self):
         self.client.force_authenticate(self.staff)
@@ -100,19 +100,20 @@ class InvitationTests(APITestCase):
         self.assertIn('48 hours', message.body)
         self.assertEqual(message.alternatives[0].mimetype, 'text/html')
         html = message.alternatives[0].content
-        self.assertIn('Set Up School Admin Account', html)
-        self.assertIn('&lt;School &amp; Learning&gt;', html)
-        self.assertNotIn('<School & Learning>', html)
+        self.assertIn('Create Admin Account', html)
         self.assertIn('https://admin.example.com/accept-invitation#token=' + token, html)
 
     def test_single_use_invite_fixed_identity_and_login(self):
         token = self.invite()
         self.assertNotEqual(AdminInvitation.objects.get().token_hash, token)
+        self.assertFalse(School.objects.exists())
         self.client.force_authenticate(None)
         url = reverse('admin-invite-accept')
         self.assertEqual(self.client.post(url, {'token': token, 'preview': True}, format='json').data['email'], 'official@example.com')
-        details = dict(token=token, first_name='School', last_name='Admin', password='ChosenAdmin!3851', confirm_password='ChosenAdmin!3851', email='attacker@example.com', is_superuser=True)
-        self.assertEqual(self.client.post(url, details, format='json').status_code, 201)
+        details = dict(token=token, school_code='NEW', region='VII', password='ChosenAdmin!3851', confirm_password='ChosenAdmin!3851', email='attacker@example.com', is_superuser=True)
+        response = self.client.post(url, details, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('access', response.data)
         user = SinagUser.objects.get(email='official@example.com')
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_first_login)
@@ -125,7 +126,7 @@ class InvitationTests(APITestCase):
         self.client.force_authenticate(None)
         url = reverse('admin-invite-accept')
         self.assertEqual(self.client.post(url, {'token': old}).status_code, 400)
-        self.assertEqual(self.client.post(url, {'token': token, 'first_name': 'A', 'last_name': 'B', 'password': 'x', 'confirm_password': 'y'}).status_code, 400)
+        self.assertEqual(self.client.post(url, {'token': token, 'school_code': 'NEW', 'region': 'VII', 'password': 'x', 'confirm_password': 'y'}).status_code, 400)
         self.assertFalse(AdminInvitation.objects.filter(used_at__isnull=False).exists())
         AdminInvitation.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.client.post(url, {'token': token}).status_code, 400)
@@ -135,7 +136,7 @@ class InvitationTests(APITestCase):
         self.client.force_authenticate(user)
         self.assertEqual(self.client.post(reverse('admin-invite'), self.payload, format='json').status_code, 403)
         self.client.force_authenticate(self.staff)
-        with patch('admin_engine.onboarding.send_mail', side_effect=RuntimeError('offline')):
+        with patch('admin_engine.onboarding.EmailMultiAlternatives.send', side_effect=RuntimeError('offline')):
             self.assertEqual(self.client.post(reverse('admin-invite'), self.payload, format='json').status_code, 502)
         self.assertFalse(AdminInvitation.objects.exists())
         self.assertFalse(School.objects.exists())

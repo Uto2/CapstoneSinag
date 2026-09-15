@@ -1,16 +1,15 @@
-SINAG Learning | School Admin Invitation
+Welcome to SINAG
 
-Welcome to SINAG.
+You've been invited to join {{ school_name }} as a School Administrator.
 
-You have been invited to manage {{ school_name }} as a School Administrator.
-Invited email: {{ invited_email }}
+Set up your admin account
 
-Set up your account using the link below. Enter your name and choose a private password; your school and invited email are already assigned.
+Get started by entering your school code and region, then create a private password. Your school name and invited email are already assigned. Once your account is ready, you can manage teacher and student access for your school.
 
-{{ invitation_url }}
+Create Admin Account: {{ invitation_url }}
 
-This invitation expires in 48 hours and can be used once. Please do not forward it.
+Link valid for 48 hours · Single use
 
-If you were not expecting this invitation, you can ignore this email. Contact your App Admin for a replacement if the link expires.
+Not expecting this invitation? You can safely ignore this email. If your link expires, contact your App Admin for a new invitation.
 
-SINAG Learning
+© {% now "Y" %} SINAG. All rights reserved.

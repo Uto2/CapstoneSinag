@@ -4,7 +4,7 @@ import { jwtDecode } from 'jwt-decode';
 import { Archive, Eye, Pencil } from 'lucide-react';
 import Layout from '../components/Layout';
 import api from '../api';
-import toast from 'react-hot-toast';
+import StudentImport from '../components/StudentImport';
 
 function CredentialsModal({ creds, onClose }) {
   return (
@@ -21,8 +21,9 @@ function CredentialsModal({ creds, onClose }) {
             <span className="credentials-value">{creds.username}</span>
           </div>
         </div>
+        {creds.temporary_password && <div className="credentials-box">Temporary password: <strong>{creds.temporary_password}</strong></div>}
         <div className="warn-text">
-          Passwords are stored as one-way hashes and are never displayed. Use Edit User to set a temporary password, or ask the user to use Forgot Password.
+          {creds.temporary_password ? 'Give these credentials to the student. They must choose a new password on first login. No credentials were emailed.' : 'Temporary credentials were sent to the teacher email. A password change is required on first login.'}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn btn-primary" style={{ flex: 1 }} onClick={onClose}>
@@ -54,10 +55,6 @@ export default function ManageUsersPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [newCreds, setNewCreds] = useState(null);
-
-  const [bulkFile, setBulkFile] = useState(null);
-  const [bulkUploading, setBulkUploading] = useState(false);
-  const [bulkError, setBulkError] = useState('');
 
   const [sortConfig, setSortConfig] = useState({ key: 'role', direction: 'asc' });
 
@@ -91,41 +88,6 @@ export default function ManageUsersPage() {
       setCreateError(err.response?.data?.error || 'Failed to create account.');
     } finally {
       setCreating(false);
-    }
-  }
-
-  async function handleBulkUpload(e) {
-    e.preventDefault();
-    setBulkError('');
-    if (!bulkFile) return setBulkError('Please select a CSV file.');
-
-    setBulkUploading(true);
-    const form = new FormData();
-    form.append('file', bulkFile);
-
-    try {
-      const res = await api.post('/api/v1/admin/users/bulk-create/', form);
-      const created = res.data.created_users;
-      
-      // Passwords are intentionally excluded from exports.
-      const csvContent = 'First Name,Last Name,ID Number,Role,Email,Username\n' +
-        created.map(c => `${c.first_name},${c.last_name},${c.id_number},${c.role},${c.email || ''},${c.username}`).join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.setAttribute('download', `sinag_bulk_credentials.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      toast.success(res.data.message || 'Accounts created successfully!');
-      setBulkFile(null);
-      setTab('list');
-      loadUsers();
-    } catch (err) {
-      setBulkError(err.response?.data?.error || 'Failed to upload CSV.');
-    } finally {
-      setBulkUploading(false);
     }
   }
 
@@ -271,7 +233,7 @@ export default function ManageUsersPage() {
             <div className="section-card">
               <h2 style={{ fontSize:20, fontWeight:800, marginBottom:4 }}>Create New Account</h2>
               <p style={{ fontSize:13, color:'var(--text-secondary)', marginBottom:24 }}>
-                The username will be shown after creation. Passwords are never displayed.
+                Student credentials are shown after creation. Teacher credentials are delivered by email.
               </p>
 
               <form onSubmit={handleCreate}>
@@ -299,13 +261,13 @@ export default function ManageUsersPage() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Email {role === 'student' && '(optional)'}</label>
-                  <input className="form-input" type="email" placeholder={role === 'teacher' ? 'Required for credential delivery' : 'Optional for students'} value={email} onChange={e => setEmail(e.target.value)} required={role === 'teacher'} />
+                  <label className="form-label">Email</label>
+                  <input className="form-input" type="email" placeholder="Required email address" value={email} onChange={e => setEmail(e.target.value)} required />
                 </div>
 
                 {role === 'student' && <div className="form-group">
                   <label className="form-label">LRN / Student ID</label>
-                  <input className="form-input" placeholder="Enter the learner reference number" value={idNumber} onChange={e => setIdNumber(e.target.value)} required />
+                  <input className="form-input" placeholder="Enter the learner reference number" value={idNumber} onChange={e => setIdNumber(e.target.value)} inputMode="numeric" pattern="[0-9]{12}" maxLength={12} title="Enter exactly 12 digits" required />
                 </div>}
 
                 {createError && (
@@ -323,49 +285,7 @@ export default function ManageUsersPage() {
         </div>
       )}
 
-      {tab === 'bulk' && (
-        <div style={{ display:'flex', justifyContent:'center' }}>
-          <div style={{ width: 560 }}>
-            <div className="section-card">
-              <h2 style={{ fontSize:20, fontWeight:800, marginBottom:4 }}>Bulk Account Creation</h2>
-              <p style={{ fontSize:13, color:'var(--text-secondary)', marginBottom:24 }}>
-                Upload a CSV file to automatically generate multiple accounts. A username-only summary will download after success; temporary passwords are delivered by email when available.
-              </p>
-              
-              <div style={{ marginBottom: 20, padding: 12, background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
-                <strong>Expected CSV Format (No headers needed, or must start with "First Name"):</strong><br/>
-                <code>First Name, Last Name, LRN / Student ID, Role, Email</code><br/>
-                <em>Example:</em><br/>
-                <code>Jane, Doe, 2024-001, student, jane@example.com</code><br/>
-                <code>John, Smith, 2024-002, teacher, john@school.edu</code>
-              </div>
-
-              <form onSubmit={handleBulkUpload}>
-                <div className="form-group">
-                  <label className="form-label">CSV File</label>
-                  <input 
-                    type="file" 
-                    accept=".csv"
-                    onChange={e => setBulkFile(e.target.files[0])}
-                    style={{ width: '100%', padding: '10px', background: 'var(--bg-darker)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-primary)' }}
-                    required
-                  />
-                </div>
-
-                {bulkError && (
-                  <div style={{ marginBottom:14, padding:'10px 14px', background:'var(--red-glow)', border:'1px solid rgba(239,68,68,0.3)', borderRadius:8, fontSize:13, color:'var(--red)' }}>
-                    {bulkError}
-                  </div>
-                )}
-
-                <button type="submit" className="btn btn-primary btn-full" style={{ padding:'12px', fontSize:15 }} disabled={bulkUploading}>
-                  {bulkUploading ? 'Uploading & Generating...' : '⚡ Bulk Create Accounts'}
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === 'bulk' && <StudentImport onCreated={loadUsers} />}
     </Layout>
   );
 }

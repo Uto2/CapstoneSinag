@@ -22,8 +22,7 @@ from sinag_core.models import (
     SinagUser, PasswordResetOTP
 )
 from .serializers import (
-    SinagTokenObtainPairSerializer,
-    StudentRegistrationSerializer,
+    SinagTokenObtainPairSerializer, AppAdminTokenSerializer, SchoolAdminTokenSerializer,
     ProfileSerializer, ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer
@@ -42,19 +41,21 @@ class SinagTokenObtainPairView(TokenObtainPairView):
     serializer_class = SinagTokenObtainPairSerializer
 
 
-class StudentRegistrationView(APIView):
-    """Create an active student account without an LRN or administrator."""
+class AppAdminLoginView(SinagTokenObtainPairView):
+    serializer_class = AppAdminTokenSerializer
 
+
+class SchoolAdminLoginView(SinagTokenObtainPairView):
+    serializer_class = SchoolAdminTokenSerializer
+
+
+class StudentRegistrationView(APIView):
+    """Self-registration is disabled; school administrators provision students."""
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
 
     def post(self, request):
-        serializer = StudentRegistrationSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(
-            {"message": "Account created successfully. You can now log in."},
-            status=status.HTTP_201_CREATED,
-        )
+        return Response({'error': 'Contact your school administrator to get a student account.'}, status=403)
 
 class ChangePasswordView(APIView):
     """
@@ -75,6 +76,8 @@ class ChangePasswordView(APIView):
             return Response({"confirm_password": ["The new passwords do not match."]}, status=status.HTTP_400_BAD_REQUEST)
         if not user.is_first_login and not user.check_password(current_password or ''):
             return Response({"current_password": ["Current password is incorrect."]}, status=status.HTTP_400_BAD_REQUEST)
+        if user.check_password(new_password):
+            return Response({"new_password": ["Choose a different password from your temporary password."]}, status=400)
         try:
             validate_password(new_password, user=user)
         except ValidationError as exc:

@@ -43,7 +43,7 @@ export default function Sidebar() {
         <img src={logo} alt="SINAG" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain', boxShadow: '0 4px 14px rgba(99,102,241,0.5), 0 0 20px rgba(99,102,241,0.2)' }} />
         <div>
           <div className="sidebar-logo-text">SINAG</div>
-          <div className="sidebar-logo-sub">Admin Console</div>
+          <div className="sidebar-logo-sub">School Admin</div>
         </div>
       </div>
 
@@ -84,7 +84,7 @@ export default function Sidebar() {
             <div>
               <div className="sidebar-user-name">{username}</div>
               <div className="sidebar-user-role">
-                <span className="status-dot" />Superuser
+                <span className="status-dot" />School Admin
               </div>
             </div>
           </div>

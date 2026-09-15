@@ -1,3 +1,4 @@
+import AcceptInvitationPage from './pages/AcceptInvitationPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -19,7 +20,7 @@ function PrivateRoute({ children }) {
   if (!token) return <Navigate to="/login" replace />;
   try {
     const decoded = jwtDecode(token);
-    if (decoded.role !== 'admin' || decoded.exp * 1000 < Date.now()) {
+    if ((decoded.role !== 'admin' || decoded.is_superuser) || decoded.exp * 1000 < Date.now()) {
       localStorage.removeItem('sinag_admin_token');
       localStorage.removeItem('sinag_admin_username');
       return <Navigate to="/login" replace />;
@@ -35,6 +36,7 @@ export default function App() {
     <BrowserRouter>
       <Toaster position="top-right" toastOptions={{ style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' } }} />
       <Routes>
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<AdminForgotPasswordPage />} />

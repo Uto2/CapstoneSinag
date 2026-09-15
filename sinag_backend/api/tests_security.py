@@ -12,51 +12,13 @@ from sinag_core.models import Class, Enrollment, QuestLine, School, SinagUser, S
 
 
 class StudentSelfRegistrationTests(APITestCase):
-    def test_student_can_register_without_lrn(self):
+    def test_public_registration_is_disabled(self):
         response = self.client.post(reverse('student-register'), {
-            'first_name': 'Ana',
-            'last_name': 'Reyes',
-            'email': 'ana@example.com',
-            'password': 'StrongStudent!123',
-            'confirm_password': 'StrongStudent!123',
-        }, format='json')
-
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        student = SinagUser.objects.get(email='ana@example.com')
-        self.assertEqual(student.username, 'ana.reyes')
-        self.assertEqual(student.role, SinagUser.ROLE_STUDENT)
-        self.assertIsNone(student.student_id_number)
-        self.assertIsNone(student.school)
-        self.assertFalse(student.is_first_login)
-        self.assertEqual(student.account_status, SinagUser.STATUS_ACTIVE)
-        self.assertTrue(student.check_password('StrongStudent!123'))
-
-        login = self.client.post(reverse('token_obtain_pair'), {
-            'username': 'ANA@example.com',
-            'password': 'StrongStudent!123',
-        }, format='json')
-        self.assertEqual(login.status_code, status.HTTP_200_OK)
-        self.assertIn('access', login.data)
-
-    def test_same_name_gets_a_unique_generated_username(self):
-        SinagUser.objects.create_user(username='ana.reyes', password='StrongStudent!123')
-        response = self.client.post(reverse('student-register'), {
-            'first_name': 'Ana', 'last_name': 'Reyes', 'email': 'another@example.com',
+            'first_name': 'Ana', 'last_name': 'Reyes', 'email': 'ana@example.com',
             'password': 'StrongStudent!123', 'confirm_password': 'StrongStudent!123',
         }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(SinagUser.objects.get(email='another@example.com').username, 'ana.reyes2')
-
-    def test_duplicate_email_is_rejected_case_insensitively(self):
-        SinagUser.objects.create_user(
-            username='existing', email='existing@example.com', password='StrongStudent!123'
-        )
-        response = self.client.post(reverse('student-register'), {
-            'first_name': 'Ana', 'last_name': 'Reyes',
-            'email': 'EXISTING@example.com',
-            'password': 'StrongStudent!123', 'confirm_password': 'StrongStudent!123',
-        }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(SinagUser.objects.filter(email='ana@example.com').exists())
 
 
 class AdminUserSecurityTests(APITestCase):
@@ -115,11 +77,11 @@ class AdminUserSecurityTests(APITestCase):
         self.assertTrue(teacher.check_password(temporary_password))
         self.assertNotEqual(teacher.password, temporary_password)
 
-    def test_student_email_is_optional_and_school_is_not_client_selected(self):
+    def test_student_school_is_not_client_selected(self):
         other_school = School.objects.create(name='Other School', school_code='OTH', region='VII')
         response = self.client.post(reverse('admin-create-user'), {
             'role': 'student', 'first_name': 'Juan', 'last_name': 'Santos',
-            'id_number': '123456789012', 'school_id': str(other_school.id),
+            'id_number': '123456789012', 'school_id': str(other_school.id), 'email': 'juan@example.com',
         }, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)

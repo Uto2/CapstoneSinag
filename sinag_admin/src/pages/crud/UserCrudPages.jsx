@@ -249,8 +249,8 @@ export function EditUserPage() {
             </div>
 
             <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label">Email {role === 'student' && '(optional)'}</label>
-              <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} required={role === 'teacher'} />
+              <label className="form-label">Email</label>
+              <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
             </div>
 
             {role === 'student' && <div className="form-group" style={{ marginBottom: 28 }}>

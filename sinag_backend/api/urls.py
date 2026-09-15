@@ -14,6 +14,8 @@ router.register(r'quests', views.QuestLineViewSet, basename='quests')
 router.register(r'problems', views.ProblemViewSet, basename='problems')
 
 urlpatterns = [
+    path('auth/app-admin/login/', views.AppAdminLoginView.as_view(), name='app-admin-login'),
+    path('auth/school-admin/login/', views.SchoolAdminLoginView.as_view(), name='school-admin-login'),
     # Health Check
     path('health/', views.HealthCheckView.as_view(), name='health-check'),
     

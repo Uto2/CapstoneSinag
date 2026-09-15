@@ -15,6 +15,6 @@ class FirstLoginJWTAuthentication(JWTAuthentication):
         if result is None:
             return None
         user, token = result
-        if user.role != 'admin' and user.is_first_login and request.path not in self.ALLOWED_FIRST_LOGIN_PATHS:
+        if not user.is_superuser and user.role != 'admin' and user.is_first_login and request.path not in self.ALLOWED_FIRST_LOGIN_PATHS:
             raise PermissionDenied('Password change required before accessing this resource.', code='password_change_required')
         return user, token

@@ -433,3 +433,13 @@ class TelemetryLog(models.Model):
 
     def __str__(self):
         return f"{self.endpoint_name} - {self.latency_ms}ms ({self.token_count} tokens)"
+
+
+class AdminInvitation(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    email = models.EmailField()
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(SinagUser, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

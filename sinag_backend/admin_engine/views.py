@@ -107,8 +107,7 @@ def generate_teacher_identity():
 
 
 def generate_student_username(lrn):
-    normalized_lrn = normalize_identifier(lrn)
-    return f"lrn-{normalized_lrn}"
+    return f"LRN-{lrn}"
 
 
 def generate_temporary_password(last_name):
@@ -134,180 +133,121 @@ def email_credentials(user, temporary_password):
     return True
 
 
-class CreateUserView(APIView):
-    """
-    Admin creates a new Teacher or Student account.
-    POST /api/v1/admin/create-user/
-    """
-    permission_classes = [IsAdmin]
-
-    def post(self, request):
-        role = request.data.get('role')  # 'student' or 'teacher'
-        first_name = request.data.get('first_name', '').strip()
-        last_name = request.data.get('last_name', '').strip()
-        id_number = request.data.get('id_number', '').strip()
-        email = request.data.get('email', '').strip()
-        grade_level = request.data.get('grade_level')  # for students
-        assigned_grades = request.data.get('assigned_grades', [])  # for teachers
-
-        school = admin_school(request)
-        if not school:
-            return Response({"error": "Your admin account must be assigned to a school before creating users."}, status=status.HTTP_403_FORBIDDEN)
-
-        if role not in ['student', 'teacher']:
-            return Response({"error": "role must be 'student' or 'teacher'."}, status=status.HTTP_400_BAD_REQUEST)
-
-        required = [first_name, last_name]
-        if role == 'teacher':
-            required.append(email)
-        else:
-            required.append(id_number)
-        if not all(required):
-            return Response(
-                {"error": "First name and last name are required. Teachers require email; students require an LRN / Student ID."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        if email and SinagUser.objects.filter(email__iexact=email).exists():
-            return Response({"error": "An account with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
-        if role == 'student' and SinagUser.objects.filter(
-            school=school, role='student', student_id_number__iexact=id_number
-        ).exists():
-            return Response({"error": "This LRN / Student ID already exists in your school."}, status=status.HTTP_400_BAD_REQUEST)
-
-        teacher_id = None
-        if role == 'teacher':
-            teacher_id, username = generate_teacher_identity()
-        else:
-            username = generate_student_username(id_number)
-            if SinagUser.objects.filter(username__iexact=username).exists():
-                username = f"{username}-{school.school_code.lower()}"
-        temporary_password = generate_temporary_password(last_name)
-
-        try:
-            with transaction.atomic():
-                user = SinagUser.objects.create_user(
-                    username=username, password=temporary_password, email=email,
-                    first_name=first_name, last_name=last_name, role=role, school=school,
-                    student_id_number=id_number if role == 'student' else None,
-                    teacher_id_number=teacher_id,
-                    account_created_by=request.user, is_first_login=True,
-                    account_status=SinagUser.STATUS_PENDING, is_active=True,
-                    assigned_grade_levels=assigned_grades if role == 'teacher' else [],
-                )
-                delivered = email_credentials(user, temporary_password)
-        except Exception:
-            return Response({"error": "Account was not created because the credentials email could not be sent."}, status=status.HTTP_502_BAD_GATEWAY)
-
-        return Response({
-            "username": username,
-            "role": role,
-            "full_name": f"{first_name} {last_name}",
-            "school": school.name,
-            "credentials_delivered": delivered,
-            "message": "Account created and credentials emailed." if delivered else "Account created. Set a temporary password in Edit User before providing access.",
-        }, status=status.HTTP_201_CREATED)
-
+from django.core.validators import validate_email
+from django.db import IntegrityError
 import csv
 import io
 
-class BulkCreateUserView(APIView):
-    """
-    Admin bulk creates accounts via CSV upload.
-    POST /api/v1/admin/users/bulk-create/
-    """
+
+def validate_account(data):
+    role = data.get('role', 'student')
+    first = str(data.get('first_name', '')).strip()
+    last = str(data.get('last_name', '')).strip()
+    email = str(data.get('email', '')).strip().lower()
+    lrn = str(data.get('lrn', data.get('id_number', ''))).strip()
+    if role not in ('student', 'teacher'):
+        raise ValueError('Role must be student or teacher.')
+    if not first or not last or len(first) > 150 or len(last) > 150:
+        raise ValueError('First and last names are required (maximum 150 characters each).')
+    if len(email) > 254:
+        raise ValueError('Email must be at most 254 characters.')
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise ValueError('A valid email is required.')
+    if SinagUser.objects.filter(email__iexact=email).exists():
+        raise ValueError('Email already belongs to an account.')
+    if role == 'student':
+        if not re.fullmatch(r'[0-9]{12}', lrn):
+            raise ValueError('LRN must contain exactly 12 digits.')
+        if SinagUser.objects.filter(Q(student_id_number=lrn) | Q(username__iexact=f'LRN-{lrn}')).exists():
+            raise ValueError('LRN already belongs to an account.')
+    return dict(role=role, first_name=first, last_name=last, email=email, lrn=lrn)
+
+
+def create_account(data, request):
+    teacher_id, username = generate_teacher_identity() if data['role'] == 'teacher' else (None, f"LRN-{data['lrn']}")
+    password = generate_temporary_password(data['last_name']) if teacher_id else f"sinag@{data['lrn'][-4:]}"
+    user = SinagUser.objects.create_user(
+        username=username, password=password, email=data['email'],
+        first_name=data['first_name'], last_name=data['last_name'], role=data['role'],
+        school=admin_school(request), student_id_number=data['lrn'] if not teacher_id else None,
+        teacher_id_number=teacher_id, account_created_by=request.user,
+        is_first_login=True, account_status=SinagUser.STATUS_PENDING, is_active=True,
+        assigned_grade_levels=request.data.get('assigned_grades', []) if teacher_id else [],
+    )
+    delivered = email_credentials(user, password) if teacher_id else False
+    result = dict(data, username=username, full_name=user.get_full_name(), school=user.school.name,
+                  credentials_delivered=delivered)
+    if not teacher_id:
+        result['temporary_password'] = password
+    return result
+
+
+class CreateUserView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        uploaded_file = request.FILES.get('file')
-        school = admin_school(request)
-
-        if not school:
-            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
-        if not uploaded_file:
-            return Response({"error": "A CSV file is required."}, status=status.HTTP_400_BAD_REQUEST)
-
+        if not admin_school(request):
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
         try:
-            # Read CSV
-            csv_file = uploaded_file.read().decode('utf-8')
-            io_string = io.StringIO(csv_file)
-            reader = csv.reader(io_string, delimiter=',')
-            
-            created_users = []
-            
-            # Skip header if it exists
-            first_row = next(reader, None)
-            if first_row and 'First Name' not in first_row[0]:
-                io_string.seek(0)
-                reader = csv.reader(io_string, delimiter=',')
+            with transaction.atomic():
+                School.objects.select_for_update().get(pk=admin_school(request).pk)
+                data = validate_account(request.data)
+                result = create_account(data, request)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=400)
+        except IntegrityError:
+            return Response({'error': 'An account with these details already exists.'}, status=400)
+        except Exception:
+            return Response({'error': 'Account creation failed. Check teacher email delivery configuration.'}, status=502)
+        return Response(result, status=201, headers={'Cache-Control': 'no-store'})
 
-            for row in reader:
-                if len(row) < 3:
-                    continue  # Skip invalid rows
-                
-                first_name = row[0].strip()
-                last_name = row[1].strip()
-                id_number = row[2].strip()
-                role = row[3].strip().lower() if len(row) > 3 else 'student'
-                email = row[4].strip() if len(row) > 4 else ''
-                
-                if role not in ['student', 'teacher']:
-                    role = 'student'
 
-                if not first_name or not last_name or (role == 'teacher' and not email) or (role == 'student' and not id_number):
-                    continue
+class BulkCreateUserView(APIView):
+    permission_classes = [IsAdmin]
 
-                if email and SinagUser.objects.filter(email__iexact=email).exists():
-                    continue
-                if role == 'student' and SinagUser.objects.filter(
-                    school=school, role='student', student_id_number__iexact=id_number
-                ).exists():
-                    continue
+    def post(self, request):
+        school = admin_school(request)
+        uploaded = request.FILES.get('file')
+        if not school:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
+        if not uploaded or uploaded.size > 2 * 1024 * 1024:
+            return Response({'error': 'Upload a CSV file no larger than 2 MB.'}, status=400)
+        try:
+            reader = csv.DictReader(io.StringIO(uploaded.read().decode('utf-8-sig')), strict=True)
+            if reader.fieldnames != ['lrn', 'first_name', 'last_name', 'email']:
+                raise ValueError('Headers must be: lrn,first_name,last_name,email')
+            rows = list(reader)
+            if not rows or len(rows) > 1000:
+                raise ValueError('The file must contain between 1 and 1000 students.')
+            with transaction.atomic():
+                School.objects.select_for_update().get(pk=school.pk)
+                preview, errors, seen_lrns, seen_emails = [], [], set(), set()
+                for number, row in enumerate(rows, 2):
+                    try:
+                        if None in row or any(value is None for value in row.values()):
+                            raise ValueError('Every row must have exactly four columns.')
+                        data = validate_account(row)
+                        if data['lrn'] in seen_lrns or data['email'] in seen_emails:
+                            raise ValueError('Duplicate LRN or email within this file.')
+                        seen_lrns.add(data['lrn'])
+                        seen_emails.add(data['email'])
+                        preview.append(dict(data, row=number))
+                    except ValueError as exc:
+                        errors.append({'row': number, 'error': str(exc)})
+                if errors:
+                    return Response({'error': 'Fix the listed rows before creating accounts.', 'errors': errors}, status=400)
+                if request.data.get('preview') == 'true':
+                    return Response({'students': preview, 'count': len(preview)})
+                created = [create_account(data, request) for data in preview]
+            return Response({'created_users': created, 'message': f'Created {len(created)} student accounts.'},
+                            status=201, headers={'Cache-Control': 'no-store'})
+        except (ValueError, UnicodeDecodeError, csv.Error) as exc:
+            return Response({'error': str(exc)}, status=400)
+        except IntegrityError:
+            return Response({'error': 'Account details changed during import. Preview the file again.'}, status=400)
 
-                teacher_id = None
-                if role == 'teacher':
-                    teacher_id, username = generate_teacher_identity()
-                else:
-                    username = generate_student_username(id_number)
-                    if SinagUser.objects.filter(username__iexact=username).exists():
-                        username = f"{username}-{school.school_code.lower()}"
-                temporary_password = generate_temporary_password(last_name)
-
-                with transaction.atomic():
-                    user = SinagUser.objects.create_user(
-                        username=username,
-                        password=temporary_password,
-                        email=email,
-                        first_name=first_name,
-                        last_name=last_name,
-                        role=role,
-                        school=school,
-                        student_id_number=id_number if role == 'student' else None,
-                        teacher_id_number=teacher_id,
-                        account_created_by=request.user,
-                        is_first_login=True,
-                        account_status=SinagUser.STATUS_PENDING,
-                        is_active=True,
-                    )
-                    delivered = email_credentials(user, temporary_password)
-                
-                created_users.append({
-                    "first_name": first_name,
-                    "last_name": last_name,
-                    "id_number": id_number,
-                    "role": role,
-                    "email": email,
-                    "username": username,
-                    "credentials_delivered": delivered,
-                })
-
-            return Response({
-                "message": f"Successfully created {len(created_users)} accounts.",
-                "created_users": created_users
-            }, status=status.HTTP_201_CREATED)
-
-        except Exception as e:
-            return Response({"error": f"Failed to process CSV: {str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
 
 class UserListView(APIView):
     """
@@ -901,8 +841,11 @@ class UserDetailUpdateView(APIView):
         user.role = requested_role
         user.student_id_number = request.data.get('student_id_number', user.student_id_number)
         email = request.data.get('email', user.email).strip()
-        if requested_role == 'teacher' and not email:
-            return Response({"error": "Email is required for teachers."}, status=status.HTTP_400_BAD_REQUEST)
+        if 'email' in request.data or requested_role == 'teacher':
+            try:
+                validate_email(email)
+            except ValidationError:
+                return Response({'error': 'A valid email is required.'}, status=400)
         if email and SinagUser.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
             return Response({"error": "An account with this email already exists."}, status=status.HTTP_400_BAD_REQUEST)
         if requested_role == 'student' and user.student_id_number and SinagUser.objects.filter(

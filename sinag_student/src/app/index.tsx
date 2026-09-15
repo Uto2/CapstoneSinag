@@ -8,23 +8,23 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please enter your email and password.');
+    if (!identifier || !password) {
+      Alert.alert('Error', 'Please enter your username or email and password.');
       return;
     }
 
     setIsLoading(true);
     try {
       const response = await api.post('/auth/login/', {
-        username: email.trim().toLowerCase(),
-        password: password.trim()
+        username: identifier.trim(),
+        password: password
       });
 
       const { access, refresh } = response.data;
@@ -37,7 +37,7 @@ export default function LoginScreen() {
       // The router will automatically redirect to /join-class via _layout.tsx
     } catch (error: any) {
       console.error(error);
-      const errorMsg = error.response?.data?.detail || 'Invalid email or password.';
+      const errorMsg = error.response?.data?.detail || 'Invalid username, email, or password.';
       Alert.alert('Login Failed', errorMsg);
     } finally {
       setIsLoading(false);
@@ -84,13 +84,13 @@ export default function LoginScreen() {
                 <MaterialIcons name="mail-outline" size={22} color="#707884" />
                 <TextInput
                   className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="Email address"
+                  placeholder="LRN username or email"
                   placeholderTextColor="#bfc7d5"
-                  value={email}
-                  onChangeText={setEmail}
+                  value={identifier}
+                  onChangeText={setIdentifier}
                   autoCapitalize="none"
-                  keyboardType="email-address"
-                  autoComplete="email"
+                  keyboardType="default"
+                  autoComplete="username"
                 />
               </View>
 
@@ -140,20 +140,7 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Divider */}
-            <View className="flex flex-row items-center justify-center w-full my-6 relative">
-              <View className="absolute w-full h-[1px] bg-[#dee3ea]" />
-              <View className="bg-surface-bright px-3">
-                <Text className="text-sm font-bold text-on-surface-variant">OR</Text>
-              </View>
-            </View>
-
-            <Link href={'/register' as any} asChild>
-              <TouchableOpacity className="w-full py-3 bg-transparent border-2 border-primary rounded-full flex-row items-center justify-center">
-                <MaterialIcons name="person-add" size={19} color="#0061a5" />
-                <Text className="text-primary font-bold text-sm ml-3">Create Student Account</Text>
-              </TouchableOpacity>
-            </Link>
+            <Text className="text-center text-on-surface-variant mt-6">Contact your school administrator to get a student account.</Text>
           </View>
 
         </View>

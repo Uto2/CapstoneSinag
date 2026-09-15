@@ -1,3 +1,4 @@
+import { jwtDecode } from 'jwt-decode';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
@@ -18,7 +19,9 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await api.post('/api/v1/auth/login/', { username: adminId, password });
+      const res = await api.post('/api/v1/auth/school-admin/login/', { username: adminId, password });
+      const claims = jwtDecode(res.data.access);
+      if (claims.role !== 'admin' || claims.is_superuser) { setError('Use a School Admin account here.'); return; }
       localStorage.setItem('sinag_admin_token', res.data.access);
       localStorage.setItem('sinag_admin_username', adminId);
       navigate('/dashboard');
@@ -91,7 +94,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <div style={{ fontSize: 12, color: 'var(--text-muted)', position: 'relative' }}>
-          © 2025 SINAG Math Education · Secured Admin Portal
+          © 2025 SINAG Math Education · School Admin Portal
         </div>
       </div>
 
@@ -107,21 +110,21 @@ export default function LoginPage() {
               Welcome back
             </h2>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0 }}>
-              Sign in to your admin account to continue.
+              Sign in to your School Admin account to continue.
             </p>
           </div>
 
           {/* Form */}
           <form onSubmit={handleLogin}>
-            {/* Admin ID */}
+            {/* Email or username */}
             <div style={{ marginBottom: 18 }}>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                Admin ID
+                Email or username
               </label>
               <div style={{ position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><User size={18} /></span>
                 <input
-                  placeholder="admin.svc.001"
+                  placeholder="Official email or username"
                   value={adminId}
                   onChange={e => setAdminId(e.target.value)}
                   autoComplete="username"
@@ -220,7 +223,7 @@ export default function LoginPage() {
           </form>
 
           <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', marginTop: 24 }}>
-            Need access? Contact your system administrator.
+            Need access? Ask your App Admin for a school invitation.
           </p>
         </div>
       </div>

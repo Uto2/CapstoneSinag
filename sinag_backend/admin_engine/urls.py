@@ -1,7 +1,10 @@
 from django.urls import path
 from . import views
+from .onboarding import InviteAdminView, AcceptAdminInvitationView
 
 urlpatterns = [
+    path('invitations/', InviteAdminView.as_view(), name='admin-invite'),
+    path('invitations/accept/', AcceptAdminInvitationView.as_view(), name='admin-invite-accept'),
     # Stats & Health
     path('stats/', views.AdminStatsView.as_view(), name='admin-stats'),
     path('health/', views.SystemHealthView.as_view(), name='admin-health'),

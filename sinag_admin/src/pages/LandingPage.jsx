@@ -126,7 +126,7 @@ export default function LandingPage() {
         }}
           onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(99,102,241,0.5)'; }}
           onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 14px rgba(99,102,241,0.35)'; }}
-        >Enter Admin Portal →</button>
+        >Enter School Admin Portal →</button>
       </nav>
 
       {/* ── Hero ── */}
@@ -180,7 +180,7 @@ export default function LandingPage() {
             }}
               onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 28px rgba(99,102,241,0.55)'; }}
               onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(99,102,241,0.4)'; }}
-            >Enter Admin Portal →</button>
+            >Enter School Admin Portal →</button>
             <button onClick={() => scrollTo('#features')} style={{
               padding: '14px 28px', fontSize: 15, fontWeight: 600,
               background: 'rgba(255,255,255,0.04)', border: '1px solid var(--border)',
@@ -318,7 +318,7 @@ export default function LandingPage() {
               background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
               border: 'none', borderRadius: 12, color: '#fff', cursor: 'pointer', fontFamily: 'inherit',
               boxShadow: '0 4px 20px rgba(99,102,241,0.4)',
-            }}>Get Started → Enter Admin Portal</button>
+            }}>Get Started → Enter School Admin Portal</button>
           </div>
         </FadeInSection>
       </div>

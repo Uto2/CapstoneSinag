@@ -25,6 +25,18 @@ function RootLayoutNav() {
         return;
       }
 
+      if (user.role === 'teacher') {
+        if (currentSegment !== 'teacher' && currentSegment !== 'force-password-change') {
+          setTimeout(() => router.replace('/teacher/dashboard' as any), 10);
+        }
+        return;
+      }
+
+      if (currentSegment === 'teacher') {
+        setTimeout(() => router.replace(user.has_class ? '/(tabs)' as any : '/join-class'), 10);
+        return;
+      }
+
       // If user is on an auth screen but IS logged in (and not forced to change password)
       if (currentSegment === undefined || currentSegment === 'index' || currentSegment === 'register' || currentSegment === 'forgot-password' || (currentSegment === 'force-password-change' && !user.is_first_login)) {
         if (user.has_class) {
@@ -52,6 +64,7 @@ function RootLayoutNav() {
       <Stack.Screen name="force-password-change" />
       <Stack.Screen name="join-class" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="teacher" />
     </Stack>
   );
 }

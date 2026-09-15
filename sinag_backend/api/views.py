@@ -105,13 +105,15 @@ class RequestPasswordResetView(APIView):
         role = str(request.data.get('role', '')).strip().lower()
         if not email:
             return Response({"error": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
-        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT):
+        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Only the account type for the current portal may request a reset.
-        user = SinagUser.objects.filter(email__iexact=email, role=role).first()
+        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
+        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
+        user = matches.first() if matches.count() == 1 else None
         if not user:
-            return Response({"error": f"This email is not registered to a {role} account."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "This email is not registered to a Student or Teacher account." if role == 'mobile' else f"This email is not registered to a {role} account."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Generate 6-digit OTP
         otp_code = f"{random.randint(100000, 999999)}"
@@ -161,10 +163,12 @@ class ConfirmPasswordResetView(APIView):
 
         if not all([email, otp_code, new_password, role]):
             return Response({"error": "email, role, otp, and new_password are required."}, status=status.HTTP_400_BAD_REQUEST)
-        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT):
+        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        user = SinagUser.objects.filter(email__iexact=email, role=role).first()
+        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
+        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
+        user = matches.first() if matches.count() == 1 else None
         if not user:
             return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
 

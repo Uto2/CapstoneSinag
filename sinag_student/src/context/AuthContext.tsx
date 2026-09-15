@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
 import api from '../lib/api';
 
-type UserData = {
+export type UserData = {
   user_id: string;
   role: string;
   first_name: string;
@@ -17,9 +17,11 @@ type UserData = {
 
 type AuthContextType = {
   user: UserData | null;
+  teacher: UserData | null;
   isLoading: boolean;
-  login: (token: string, refreshToken: string) => Promise<void>;
+  login: (token: string, refreshToken: string) => Promise<UserData>;
   logout: () => Promise<void>;
+  updateTeacher: (changes: Partial<UserData>) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -43,7 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Token expired
           await logout();
         } else {
-          setUser(decoded);
+          if (decoded.role === 'student' || decoded.role === 'teacher') setUser(decoded);
+          else await logout();
         }
       }
     } catch (e) {
@@ -55,10 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login = async (token: string, refreshToken: string) => {
+    const decoded = jwtDecode<UserData>(token);
+    if (decoded.role !== 'student' && decoded.role !== 'teacher') throw new Error('A Student or Teacher account is required.');
     await SecureStore.setItemAsync('access_token', token);
     await SecureStore.setItemAsync('refresh_token', refreshToken);
-    const decoded = jwtDecode<UserData>(token);
     setUser(decoded);
+    return decoded;
   };
 
   const logout = async () => {
@@ -71,8 +76,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const updateTeacher = (changes: Partial<UserData>) => setUser((current) => current ? { ...current, ...changes } : current);
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, teacher: user?.role === 'teacher' ? user : null, isLoading, login, logout, updateTeacher }}>
       {children}
     </AuthContext.Provider>
   );

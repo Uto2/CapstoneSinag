@@ -3,7 +3,6 @@ import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet, KeyboardAvo
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
-import { jwtDecode } from 'jwt-decode';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -28,13 +27,8 @@ export default function LoginScreen() {
       });
 
       const { access, refresh } = response.data;
-      const account = jwtDecode<{ role: string }>(access);
-      if (account.role !== 'student') {
-        Alert.alert('Student Account Required', 'Please use a student account to log in to this app.');
-        return;
-      }
       await login(access, refresh);
-      // The router will automatically redirect to /join-class via _layout.tsx
+      // The root layout opens the Student or Teacher area from the token role.
     } catch (error: any) {
       console.error(error);
       const errorMsg = error.response?.data?.detail || 'Invalid username, email, or password.';
@@ -73,8 +67,8 @@ export default function LoginScreen() {
           {/* Login Card */}
           <View style={styles.glassPanel} className="w-full rounded-3xl p-6 flex flex-col">
             <View className="items-center mb-6">
-              <Text className="text-xl font-bold text-on-surface mb-2">Welcome Back, Explorer!</Text>
-              <Text className="text-base text-on-surface-variant text-center">Ready to continue your math quest?</Text>
+            <Text className="text-xl font-bold text-on-surface mb-2">Welcome Back!</Text>
+              <Text className="text-base text-on-surface-variant text-center">Sign in to continue to SINAG.</Text>
             </View>
 
             <View className="flex flex-col w-full space-y-4">
@@ -84,7 +78,7 @@ export default function LoginScreen() {
                 <MaterialIcons name="mail-outline" size={22} color="#707884" />
                 <TextInput
                   className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="LRN username or email"
+                  placeholder="LRN, username, or email"
                   placeholderTextColor="#bfc7d5"
                   value={identifier}
                   onChangeText={setIdentifier}
@@ -140,7 +134,7 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text className="text-center text-on-surface-variant mt-6">Contact your school administrator to get a student account.</Text>
+            <Text className="text-center text-on-surface-variant mt-6">For Student and Teacher accounts</Text>
           </View>
 
         </View>

@@ -8,7 +8,33 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from rag_engine.utils import NoCurriculumContextError, retrieve_relevant_chunks
-from sinag_core.models import Class, Enrollment, QuestLine, School, SinagUser, Skill
+from sinag_core.models import Class, Enrollment, PasswordResetOTP, QuestLine, School, SinagUser, Skill
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class RoleAwarePasswordResetTests(APITestCase):
+    def setUp(self):
+        self.teacher = SinagUser.objects.create_user(username='teacher-reset', email='teacher@example.com', role='teacher')
+        self.student = SinagUser.objects.create_user(username='student-reset', email='student@example.com', role='student')
+
+    def test_unknown_email_does_not_create_or_send_otp(self):
+        response = self.client.post(reverse('request_password_reset'), {'email': 'missing@example.com', 'role': 'teacher'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('not registered', response.data['error'])
+        self.assertFalse(PasswordResetOTP.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_wrong_portal_role_does_not_create_or_send_otp(self):
+        response = self.client.post(reverse('request_password_reset'), {'email': self.teacher.email, 'role': 'student'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PasswordResetOTP.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_registered_role_receives_otp(self):
+        response = self.client.post(reverse('request_password_reset'), {'email': self.student.email.upper(), 'role': 'student'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(PasswordResetOTP.objects.filter(user=self.student).exists())
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class StudentSelfRegistrationTests(APITestCase):

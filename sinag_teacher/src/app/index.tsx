@@ -1,4 +1,4 @@
-import { FontAwesome, MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -115,14 +115,6 @@ export default function TeacherLoginScreen() {
               )}
             </Pressable>
 
-            <View style={styles.dividerRow}>
-              <View style={styles.divider} /><Text style={styles.or}>OR</Text><View style={styles.divider} />
-            </View>
-
-            <Pressable onPress={() => Alert.alert('Coming soon', 'Google sign-in is not connected yet.')} style={styles.googleButton}>
-              <FontAwesome name="google" size={18} color="#0061A5" />
-              <Text style={styles.googleText}>Sign In with Google</Text>
-            </Pressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -152,9 +144,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.86 },
   buttonContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.5 },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 20 },
-  divider: { flex: 1, height: 1, backgroundColor: '#DEE3EA' },
-  or: { color: '#707884', fontSize: 12, fontWeight: '700', marginHorizontal: 12 },
-  googleButton: { minHeight: 50, borderRadius: 25, borderWidth: 2, borderColor: '#0061A5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11 },
-  googleText: { color: '#0061A5', fontSize: 14, fontWeight: '700' },
 });

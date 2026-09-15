@@ -33,8 +33,8 @@ export default function DashboardScreen() {
 
   const createClass = async () => {
     const gradeNumber = Number(grade);
-    if (!name.trim() || !Number.isInteger(gradeNumber) || gradeNumber < 1 || gradeNumber > 12) {
-      Alert.alert('Invalid class', 'Enter a class name and a grade level from 1 to 12.'); return;
+    if (!name.trim() || ![7, 8, 9, 10].includes(gradeNumber)) {
+      Alert.alert('Invalid class', 'Enter a class name and choose a grade level from 7 to 10.'); return;
     }
     setSaving(true);
     try { await api.post('/classes/', { name: name.trim(), grade_level: gradeNumber }); setName(''); setGrade(''); setShowCreate(false); await loadClasses(true); }
@@ -94,7 +94,10 @@ export default function DashboardScreen() {
     <Modal animationType="fade" transparent visible={showCreate} onRequestClose={() => setShowCreate(false)}><View style={styles.overlay}><ScrollView contentContainerStyle={styles.modalCenter} keyboardShouldPersistTaps="handled"><View style={styles.modalCard}>
       <View style={styles.modalHeader}><View><Text style={styles.modalTitle}>Create a class</Text><Text style={styles.modalText}>A unique invite code will be generated.</Text></View><Pressable onPress={() => setShowCreate(false)}><MaterialIcons name="close" size={24} color="#66717F" /></Pressable></View>
       <Text style={styles.label}>Class name</Text><TextInput placeholder="e.g. Grade 8 - Rizal" placeholderTextColor="#9AA4B2" style={styles.input} value={name} onChangeText={setName} />
-      <Text style={styles.label}>Grade level</Text><TextInput keyboardType="number-pad" maxLength={2} placeholder="1–12" placeholderTextColor="#9AA4B2" style={styles.input} value={grade} onChangeText={setGrade} />
+      <Text style={styles.label}>Grade level</Text>
+      <View style={styles.gradeOptions}>
+        {[7, 8, 9, 10].map((level) => <Pressable key={level} accessibilityRole="radio" accessibilityState={{ selected: grade === String(level) }} onPress={() => setGrade(String(level))} style={({ pressed }) => [styles.gradeOption, grade === String(level) && styles.gradeOptionSelected, pressed && styles.pressed]}><Text style={[styles.gradeOptionText, grade === String(level) && styles.gradeOptionTextSelected]}>Grade {level}</Text></Pressable>)}
+      </View>
       <Pressable disabled={saving} onPress={createClass} style={styles.createButton}>{saving ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryButtonText}>CREATE CLASS</Text>}</Pressable>
     </View></ScrollView></View></Modal>
   </SafeAreaView>;
@@ -116,4 +119,9 @@ const styles = StyleSheet.create({
   empty: { marginHorizontal: 20, padding: 28, alignItems: 'center', backgroundColor: '#F7FAFD', borderRadius: 28 }, emptyTitle: { color: '#17212B', fontSize: 18, fontWeight: '900' }, emptyText: { color: '#66717F', fontSize: 14, textAlign: 'center', marginTop: 7 },
   addCard: { height: 205, marginHorizontal: 20, marginTop: 2, borderRadius: 38, borderWidth: 2, borderStyle: 'dashed', borderColor: '#B8C8DB', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF' }, addIcon: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#EBF1F8', alignItems: 'center', justifyContent: 'center' }, addCardTitle: { color: '#20242A', fontSize: 18, fontWeight: '900', marginTop: 17 }, addCardText: { color: '#6D7785', fontSize: 14, marginTop: 6 },
   overlay: { flex: 1, backgroundColor: 'rgba(18,31,43,0.55)' }, modalCenter: { flexGrow: 1, justifyContent: 'center', padding: 22 }, modalCard: { width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: '#FFF', borderRadius: 28, padding: 23 }, modalHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 }, modalTitle: { color: '#17212B', fontSize: 21, fontWeight: '900' }, modalText: { color: '#66717F', fontSize: 13, marginTop: 4 }, label: { color: '#354150', fontSize: 13, fontWeight: '700', marginBottom: 7, marginTop: 10 }, input: { height: 52, backgroundColor: '#F0F3F6', borderRadius: 15, paddingHorizontal: 15, color: '#17212B', fontSize: 15 }, createButton: { height: 52, backgroundColor: '#0798ED', borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  gradeOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  gradeOption: { minWidth: '47%', flexGrow: 1, height: 48, borderRadius: 15, borderWidth: 1, borderColor: '#D7E0E9', backgroundColor: '#F0F3F6', alignItems: 'center', justifyContent: 'center' },
+  gradeOptionSelected: { backgroundColor: '#E1F4FE', borderColor: '#0798ED', borderWidth: 2 },
+  gradeOptionText: { color: '#536170', fontSize: 14, fontWeight: '800' },
+  gradeOptionTextSelected: { color: '#0878BD' },
 });

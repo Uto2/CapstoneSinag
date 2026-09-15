@@ -101,15 +101,17 @@ class RequestPasswordResetView(APIView):
     throttle_scope = 'password_reset_request'
 
     def post(self, request):
-        email = request.data.get('email', '').strip()
+        email = str(request.data.get('email', '')).strip().lower()
+        role = str(request.data.get('role', '')).strip().lower()
         if not email:
             return Response({"error": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT):
+            return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Find user by email
-        user = SinagUser.objects.filter(email=email).first()
+        # Only the account type for the current portal may request a reset.
+        user = SinagUser.objects.filter(email__iexact=email, role=role).first()
         if not user:
-            # For security, don't reveal if email exists, just pretend it succeeded
-            return Response({"message": "If an account exists, an OTP has been sent."}, status=status.HTTP_200_OK)
+            return Response({"error": f"This email is not registered to a {role} account."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Generate 6-digit OTP
         otp_code = f"{random.randint(100000, 999999)}"
@@ -139,7 +141,7 @@ class RequestPasswordResetView(APIView):
             print(f"Failed to send email: {e}")
             return Response({"error": "Failed to send email. Check SMTP settings."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        return Response({"message": "If an account exists, an OTP has been sent."}, status=status.HTTP_200_OK)
+        return Response({"message": "A password reset code has been sent to your email."}, status=status.HTTP_200_OK)
 
 
 class ConfirmPasswordResetView(APIView):
@@ -152,14 +154,17 @@ class ConfirmPasswordResetView(APIView):
     throttle_scope = 'password_reset_confirm'
 
     def post(self, request):
-        email = request.data.get('email', '').strip()
+        email = str(request.data.get('email', '')).strip().lower()
+        role = str(request.data.get('role', '')).strip().lower()
         otp_code = request.data.get('otp', '').strip()
         new_password = request.data.get('new_password')
 
-        if not all([email, otp_code, new_password]):
-            return Response({"error": "email, otp, and new_password are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not all([email, otp_code, new_password, role]):
+            return Response({"error": "email, role, otp, and new_password are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT):
+            return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        user = SinagUser.objects.filter(email=email).first()
+        user = SinagUser.objects.filter(email__iexact=email, role=role).first()
         if not user:
             return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
 

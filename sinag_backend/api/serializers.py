@@ -91,6 +91,11 @@ class ClassSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'student_count', 'term1_locked', 'term2_locked', 'term3_locked']
         read_only_fields = ['id', 'invite_code', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
 
+    def validate_grade_level(self, value):
+        if value not in (7, 8, 9, 10):
+            raise serializers.ValidationError('Grade level must be between 7 and 10.')
+        return value
+
 class EnrollmentSerializer(serializers.ModelSerializer):
     enrolled_class = ClassSerializer(read_only=True)
     student = serializers.SerializerMethodField()

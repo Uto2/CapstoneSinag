@@ -23,7 +23,7 @@ export default function ForgotPasswordScreen() {
     
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/request-password-reset/', { email });
+      const res = await api.post('/auth/request-password-reset/', { email: email.trim(), role: 'teacher' });
       setMessage({ text: res.data.message, type: 'success' });
       setStep(2);
     } catch (error: any) {
@@ -41,7 +41,7 @@ export default function ForgotPasswordScreen() {
     
     setIsLoading(true);
     try {
-      const res = await api.post('/auth/confirm-password-reset/', { email, otp, new_password: newPassword });
+      const res = await api.post('/auth/confirm-password-reset/', { email: email.trim(), role: 'teacher', otp, new_password: newPassword });
       setMessage({ text: res.data.message, type: 'success' });
       setStep(3);
     } catch (error: any) {

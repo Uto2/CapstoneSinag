@@ -64,7 +64,10 @@ function RootLayoutNav() {
       <Stack.Screen name="force-password-change" />
       <Stack.Screen name="join-class" />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="teacher" />
+      <Stack.Screen name="teacher/dashboard" />
+      <Stack.Screen name="teacher/profile" />
+      <Stack.Screen name="teacher/change-password" />
+      <Stack.Screen name="teacher/class/[classId]" />
     </Stack>
   );
 }

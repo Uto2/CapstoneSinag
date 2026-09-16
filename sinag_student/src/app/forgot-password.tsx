@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -19,7 +19,7 @@ export default function ForgotPasswordScreen() {
 
   const handleRequestOTP = async () => {
     setMessage({ text: '', type: '' });
-    if (!email) return setMessage({ text: "Please enter your email.", type: 'error' });
+    if (!email.trim()) return setMessage({ text: "Please enter your email.", type: 'error' });
     
     setIsLoading(true);
     try {
@@ -55,19 +55,20 @@ export default function ForgotPasswordScreen() {
     <SafeAreaView className="flex-1 bg-surface">
       
       {/* TopAppBar */}
-      <View className="absolute top-0 w-full z-50 bg-surface/80 rounded-b-lg border-b border-outline-variant/30 px-5 h-16 flex-row justify-between items-center shadow-sm">
-        <TouchableOpacity onPress={() => router.replace('/')} className="p-2">
+      <View className="bg-surface rounded-b-lg border-b border-outline-variant/30 px-5 h-16 flex-row justify-between items-center shadow-sm">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to login" onPress={() => router.replace('/')} className="p-2">
           <MaterialIcons name="arrow-back" size={24} color="#0061a5" />
         </TouchableOpacity>
         <Text className="text-xl font-black tracking-tighter text-primary">Reset Password</Text>
         <View className="w-10" />
       </View>
 
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1 justify-center items-center px-6 pt-16"
+        className="flex-1"
       >
-        <View className="w-full max-w-[400px] z-10 flex flex-col items-center">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
+        <View className="w-full max-w-[400px] flex flex-col items-center">
           
           <View className="text-center mb-8 mt-4 items-center">
             <Text className="text-2xl font-black text-primary mb-2 tracking-tighter">
@@ -91,10 +92,10 @@ export default function ForgotPasswordScreen() {
             ) : null}
             
             {step === 1 && (
-              <>
+              <View className="w-full">
                 <View className="w-full flex-row items-center bg-surface-container-lowest rounded-full py-2 px-6 shadow-sm border border-surface-variant/50">
                   <MaterialIcons name="email" size={20} color="#707884" className="mr-2" />
-                  <TextInput 
+                  <TextInput
                     className="flex-1 py-3 ml-2 text-on-surface text-base font-body"
                     placeholder="Enter your email"
                     placeholderTextColor="#707884"
@@ -102,23 +103,24 @@ export default function ForgotPasswordScreen() {
                     onChangeText={setEmail}
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoComplete="email"
                   />
                 </View>
 
                 <TouchableOpacity 
-                  className={`w-full py-4 mt-6 rounded-full items-center justify-center shadow-lg ${isLoading || !email ? 'bg-surface-variant' : 'bg-primary shadow-primary/40'}`}
+                  className={`w-full py-4 mt-6 rounded-full items-center justify-center shadow-lg ${isLoading || !email.trim() ? 'bg-surface-variant' : 'bg-primary shadow-primary/40'}`}
                   onPress={handleRequestOTP}
-                  disabled={isLoading || !email}
+                  disabled={isLoading || !email.trim()}
                 >
-                  <Text className={`font-bold text-lg uppercase tracking-widest ${isLoading || !email ? 'text-on-surface-variant' : 'text-white'}`}>
+                  <Text className={`font-bold text-lg uppercase tracking-widest ${isLoading || !email.trim() ? 'text-on-surface-variant' : 'text-white'}`}>
                     {isLoading ? 'Sending...' : 'Send Code'}
                   </Text>
                 </TouchableOpacity>
-              </>
+              </View>
             )}
 
             {step === 2 && (
-              <>
+              <View className="w-full">
                 <View className="w-full flex-row items-center bg-surface-container-lowest rounded-full py-2 px-6 shadow-sm border border-surface-variant/50">
                   <MaterialIcons name="pin" size={20} color="#707884" className="mr-2" />
                   <TextInput 
@@ -156,7 +158,7 @@ export default function ForgotPasswordScreen() {
                     {isLoading ? 'Resetting...' : 'Reset Password'}
                   </Text>
                 </TouchableOpacity>
-              </>
+              </View>
             )}
 
             {step === 3 && (
@@ -172,6 +174,7 @@ export default function ForgotPasswordScreen() {
             
           </View>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

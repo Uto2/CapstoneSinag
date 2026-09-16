@@ -16,6 +16,11 @@ type Enrollment = { id: string; student: Student; enrolled_at: string };
 type WorkspaceTab = 'roster' | 'curriculum' | 'quests' | 'analytics';
 type EducationalQuest = { id: string; name: string; skill_name: string; due_date: string | null; problems: unknown[] };
 
+const studentLabel = (student: Student) => {
+  const lrn = student.student_id_number?.trim();
+  return `@${student.username}${lrn && student.username.toLowerCase() !== `lrn-${lrn}`.toLowerCase() ? `  ·  LRN ${lrn}` : ''}`;
+};
+
 export default function ClassWorkspaceScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const router = useRouter();
@@ -175,7 +180,7 @@ export default function ClassWorkspaceScreen() {
           const initials = `${item.student.first_name?.[0] ?? ''}${item.student.last_name?.[0] ?? ''}` || item.student.username.slice(0, 2);
           return <View style={styles.studentRow}>
             <View style={styles.avatar}><Text style={styles.avatarText}>{initials.toUpperCase()}</Text></View>
-            <View style={styles.studentCopy}><Text style={styles.studentName}>{fullName}</Text><Text style={styles.studentMeta}>@{item.student.username}{item.student.student_id_number ? `  â€¢  ${item.student.student_id_number}` : ''}</Text></View>
+            <View style={styles.studentCopy}><Text style={styles.studentName}>{fullName}</Text><Text style={styles.studentMeta}>{studentLabel(item.student)}</Text></View>
             <Pressable accessibilityLabel={`Remove ${fullName}`} onPress={() => confirmRemove(item)} style={styles.remove}><MaterialIcons name="person-remove" size={21} color="#B3261E" /></Pressable>
           </View>;
         }}
@@ -215,7 +220,7 @@ export default function ClassWorkspaceScreen() {
               const name = `${item.first_name} ${item.last_name}`.trim() || item.username;
               return <Pressable onPress={() => setSelected((current) => checked ? current.filter((id) => id !== item.id) : [...current, item.id])} style={styles.pickRow}>
                 <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={25} color={checked ? '#0061A5' : '#8793A1'} />
-                <View style={styles.studentCopy}><Text style={styles.studentName}>{name}</Text><Text style={styles.studentMeta}>@{item.username}{item.student_id_number ? `  â€¢  ${item.student_id_number}` : ''}</Text></View>
+                <View style={styles.studentCopy}><Text style={styles.studentName}>{name}</Text><Text style={styles.studentMeta}>{studentLabel(item)}</Text></View>
               </Pressable>;
             }}
             ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>No eligible students</Text><Text style={styles.emptyText}>All available students may already be enrolled.</Text></View>}

@@ -30,8 +30,9 @@ export default function LoginScreen() {
       await login(access, refresh);
       // The root layout opens the Student or Teacher area from the token role.
     } catch (error: any) {
-      console.error(error);
-      const errorMsg = error.response?.data?.detail || 'Invalid username, email, or password.';
+      const errorMsg = error.response?.data?.detail || (error.response?.status === 401
+        ? 'Invalid username, email, or password.'
+        : 'Could not log in. Please check your connection and try again.');
       Alert.alert('Login Failed', errorMsg);
     } finally {
       setIsLoading(false);

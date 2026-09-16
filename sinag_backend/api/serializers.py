@@ -9,6 +9,10 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         identifier = attrs.get(self.username_field, '').strip()
         attrs[self.username_field] = identifier
+        if identifier.isdigit():
+            user = SinagUser.objects.filter(student_id_number=identifier, role='student').first()
+            if user:
+                attrs[self.username_field] = user.username
         if identifier.lower().startswith('lrn-'):
             user = SinagUser.objects.filter(username__iexact=identifier, role='student').first()
             if user:

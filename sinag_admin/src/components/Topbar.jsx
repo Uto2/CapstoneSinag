@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FolderPen, Bell, Settings, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api from '../api';
+import api, { logoutAdminSession } from '../api';
 
 /* ── Debounce helper ── */
 function useDebounce(value, delay) {
@@ -228,9 +228,8 @@ export default function Topbar({ title }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [menuRef]);
 
-  function handleLogout() {
-    localStorage.removeItem('sinag_admin_token');
-    localStorage.removeItem('sinag_admin_username');
+  async function handleLogout() {
+    await logoutAdminSession();
     navigate('/login');
   }
 

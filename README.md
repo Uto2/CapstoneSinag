@@ -85,7 +85,17 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow 
    ```bash
    python manage.py migrate
    python seed.py
+   python manage.py seed_demo_accounts
    ```
+
+   `seed_demo_accounts` creates the shared App Admin, School Admin, Teacher, and Student demo accounts and enrolls the student in the demo classroom. It can be run again after pulling updates. The fixture stores password hashes. Each developer runs this command against their own local PostgreSQL database.
+
+   | Local demo account | Username | Password |
+   | --- | --- | --- |
+   | App Admin | `appadmin` | `SinagAppAdmin!2026` |
+   | School Admin | `demo_schooladmin` | `SinagSchoolAdmin!2026` |
+   | Teacher | `edu-990001` | `pazzword` |
+   | Student | `LRN-999999998795` | `pazzword` |
 
 7. **Start the Backend Server (Crucial for Mobile App):**
    ```bash

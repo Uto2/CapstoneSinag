@@ -24,7 +24,7 @@ export default function AdminForgotPasswordPage() {
     setMessage('');
     setLoading(true);
     try {
-      const res = await api.post('/api/v1/auth/request-password-reset/', { email });
+      const res = await api.post('/api/v1/auth/request-password-reset/', { email, role: 'admin' });
       setMessage(res.data.message);
       setStep(2);
     } catch (err) {
@@ -40,7 +40,7 @@ export default function AdminForgotPasswordPage() {
     setMessage('');
     setLoading(true);
     try {
-      const res = await api.post('/api/v1/auth/confirm-password-reset/', { email, otp, new_password: newPassword });
+      const res = await api.post('/api/v1/auth/confirm-password-reset/', { email, role: 'admin', otp, new_password: newPassword });
       setMessage(res.data.message);
       setStep(3);
     } catch (err) {

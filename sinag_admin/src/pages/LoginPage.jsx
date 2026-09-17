@@ -23,6 +23,7 @@ export default function LoginPage() {
       const claims = jwtDecode(res.data.access);
       if (claims.role !== 'admin' || claims.is_superuser) { setError('Use a School Admin account here.'); return; }
       localStorage.setItem('sinag_admin_token', res.data.access);
+      localStorage.setItem('sinag_admin_refresh_token', res.data.refresh);
       localStorage.setItem('sinag_admin_username', adminId);
       navigate('/dashboard');
     } catch {

@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
-import api from '../lib/api';
+import { logoutStoredSession, isTokenValid, refreshAccessToken, setSessionExpiredHandler } from '../lib/api';
 
 export type UserData = {
   user_id: string;
@@ -31,23 +31,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    setSessionExpiredHandler(() => setUser(null));
     loadToken();
+    return () => setSessionExpiredHandler(null);
   }, []);
 
   const loadToken = async () => {
     try {
       const token = await SecureStore.getItemAsync('access_token');
-      if (token) {
-        const decoded = jwtDecode<UserData>(token);
-        
-        // Basic expiry check
-        if (decoded.exp && Date.now() >= decoded.exp * 1000) {
-          // Token expired
-          await logout();
-        } else {
-          if (decoded.role === 'student' || decoded.role === 'teacher') setUser(decoded);
-          else await logout();
+      const refresh = await SecureStore.getItemAsync('refresh_token');
+      if (!token && !refresh) return;
+      if (!isTokenValid(token) && !refresh) {
+        await logout();
+        return;
+      }
+      let activeToken = token;
+      if (!isTokenValid(token)) {
+        try {
+          activeToken = await refreshAccessToken();
+        } catch {
+          // Keep the saved login during a network outage and retry on the next request.
+          if (!(await SecureStore.getItemAsync('refresh_token'))) return;
         }
+      }
+      if (activeToken) {
+        const decoded = jwtDecode<UserData>(activeToken);
+        if (decoded.role === 'student' || decoded.role === 'teacher') setUser(decoded);
+        else await logout();
       }
     } catch (e) {
       console.error('Failed to load token', e);
@@ -68,8 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await SecureStore.deleteItemAsync('access_token');
-      await SecureStore.deleteItemAsync('refresh_token');
+      await logoutStoredSession();
     } catch (e) {
       console.warn("Error deleting tokens", e);
     }

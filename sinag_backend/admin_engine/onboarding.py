@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from sinag_core.models import AdminInvitation, School, SinagUser
 from api.serializers import SinagTokenObtainPairSerializer
+from api.device_sessions import create_device_session
 
 
 class IsOnboardingStaff(permissions.BasePermission):
@@ -104,9 +105,10 @@ class AcceptAdminInvitationView(APIView):
                 invitation.used_at = timezone.now()
                 invitation.school = school
                 invitation.save(update_fields=['used_at', 'school'])
-                access = str(SinagTokenObtainPairSerializer.get_token(user).access_token)
+                access = str(SinagTokenObtainPairSerializer.get_access_token(user))
+                refresh = create_device_session(user)
         except (ValidationError, ValueError) as exc:
             return Response({'error': ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc)}, status=400)
         except IntegrityError:
             return Response({'error': 'An account with these details already exists.'}, status=400)
-        return Response({'message': 'School Admin account created.', 'access': access}, status=201)
+        return Response({'message': 'School Admin account created.', 'access': access, 'refresh': refresh}, status=201)

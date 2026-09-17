@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LineChart, Users, Database, FolderPen, Activity, LogOut } from 'lucide-react';
 import logo from '../assets/logo.png';
+import { logoutAdminSession } from '../api';
 
 const NAV_GROUPS = [
   {
@@ -30,9 +31,8 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const username = localStorage.getItem('sinag_admin_username') || 'admin_root';
 
-  function handleLogout() {
-    localStorage.removeItem('sinag_admin_token');
-    localStorage.removeItem('sinag_admin_username');
+  async function handleLogout() {
+    await logoutAdminSession();
     navigate('/login');
   }
 

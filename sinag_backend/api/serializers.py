@@ -1,4 +1,8 @@
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
+from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework.exceptions import AuthenticationFailed
+
+from .device_sessions import create_device_session
 
 class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
@@ -21,11 +25,26 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
             user = SinagUser.objects.filter(email__iexact=identifier).first()
             if user:
                 attrs[self.username_field] = user.username
-        return super().validate(attrs)
+        data = TokenObtainSerializer.validate(self, attrs)
+        self.validate_account_type(self.user)
+        data['access'] = str(self.get_access_token(self.user))
+        data['refresh'] = create_device_session(self.user)
+        return data
+
+    def validate_account_type(self, user):
+        pass
 
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
+        return cls.add_claims(token, user)
+
+    @classmethod
+    def get_access_token(cls, user):
+        return cls.add_claims(AccessToken.for_user(user), user)
+
+    @classmethod
+    def add_claims(cls, token, user):
 
         # Add custom claims
         token['role'] = user.role
@@ -48,6 +67,7 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['is_first_login'] = user.is_first_login
 
         return token
+
 
 from rest_framework import serializers
 from sinag_core.models import (
@@ -187,18 +207,12 @@ class QuestLineSerializer(serializers.ModelSerializer):
 
 
 class AppAdminTokenSerializer(SinagTokenObtainPairSerializer):
-    def validate(self, attrs):
-        data = super().validate(attrs)
-        if not self.user.is_superuser:
-            from rest_framework.exceptions import AuthenticationFailed
+    def validate_account_type(self, user):
+        if not user.is_superuser:
             raise AuthenticationFailed('An App Admin account is required.')
-        return data
 
 
 class SchoolAdminTokenSerializer(SinagTokenObtainPairSerializer):
-    def validate(self, attrs):
-        data = super().validate(attrs)
-        if self.user.role != 'admin' or self.user.is_superuser:
-            from rest_framework.exceptions import AuthenticationFailed
+    def validate_account_type(self, user):
+        if user.role != 'admin' or user.is_superuser:
             raise AuthenticationFailed('A School Admin account is required. App Admins use the App Admin portal.')
-        return data

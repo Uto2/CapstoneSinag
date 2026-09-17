@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { logoutTeacherSession, refreshTeacherAccess, setTeacherSessionExpiredHandler } from '../lib/api';
 
 export type Teacher = {
   user_id: string;
@@ -28,23 +29,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const logout = async () => {
-    await Promise.all([
-      SecureStore.deleteItemAsync('teacher_access_token'),
-      SecureStore.deleteItemAsync('teacher_refresh_token'),
-    ]);
+    await logoutTeacherSession();
     setTeacher(null);
   };
 
   useEffect(() => {
+    setTeacherSessionExpiredHandler(() => setTeacher(null));
     const restoreSession = async () => {
       try {
         const token = await SecureStore.getItemAsync('teacher_access_token');
-        if (!token) return;
-
-        const decoded = jwtDecode<Teacher>(token);
-        const expired = decoded.exp && Date.now() >= decoded.exp * 1000;
-        if (decoded.role !== 'teacher' || expired) await logout();
-        else setTeacher(decoded);
+        const refresh = await SecureStore.getItemAsync('teacher_refresh_token');
+        if (!token && !refresh) return;
+        let activeToken = token;
+        if (!token || (jwtDecode<Teacher>(token).exp ?? 0) * 1000 <= Date.now()) {
+          if (!refresh) { await logout(); return; }
+          try {
+            activeToken = await refreshTeacherAccess();
+          } catch {
+            if (!await SecureStore.getItemAsync('teacher_refresh_token')) return;
+          }
+        }
+        if (activeToken) {
+          const decoded = jwtDecode<Teacher>(activeToken);
+          if (decoded.role === 'teacher') setTeacher(decoded);
+          else await logout();
+        }
       } catch {
         await logout();
       } finally {
@@ -53,6 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     restoreSession();
+    return () => setTeacherSessionExpiredHandler(null);
   }, []);
 
   const login = async (accessToken: string, refreshToken: string) => {

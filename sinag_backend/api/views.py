@@ -16,10 +16,12 @@ from datetime import timedelta
 import random
 import string
 
+from .device_sessions import token_hash
+
 from sinag_core.models import (
     Class, Enrollment, Achievement, UserAchievement,
     ShopItem, UserInventory, QuestLine, Problem,
-    SinagUser, PasswordResetOTP
+    SinagUser, PasswordResetOTP, RememberedDevice
 )
 from .serializers import (
     SinagTokenObtainPairSerializer, AppAdminTokenSerializer, SchoolAdminTokenSerializer,
@@ -47,6 +49,34 @@ class AppAdminLoginView(SinagTokenObtainPairView):
 
 class SchoolAdminLoginView(SinagTokenObtainPairView):
     serializer_class = SchoolAdminTokenSerializer
+
+
+class RememberedDeviceRefreshView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        credential = str(request.data.get('refresh', '')).strip()
+        session = RememberedDevice.objects.select_related('user').filter(token_hash=token_hash(credential)).first() if credential else None
+        if session:
+            user = session.user
+            if not user.is_active or user.password != session.password_hash:
+                session.delete()
+                return Response({'detail': 'Session is no longer valid.'}, status=401)
+            return Response({'access': str(SinagTokenObtainPairSerializer.get_access_token(user))})
+
+        return Response({'detail': 'Session is no longer valid. Please sign in again.'}, status=401)
+
+
+class RememberedDeviceLogoutView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        credential = str(request.data.get('refresh', '')).strip()
+        if credential:
+            RememberedDevice.objects.filter(token_hash=token_hash(credential)).delete()
+        return Response(status=200)
 
 
 class StudentRegistrationView(APIView):
@@ -105,7 +135,7 @@ class RequestPasswordResetView(APIView):
         role = str(request.data.get('role', '')).strip().lower()
         if not email:
             return Response({"error": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
-        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
+        if role not in (SinagUser.ROLE_ADMIN, SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Only the account type for the current portal may request a reset.
@@ -128,17 +158,20 @@ class RequestPasswordResetView(APIView):
         PasswordResetOTP.objects.create(user=user, otp_code=make_password(otp_code), expires_at=expires_at)
 
         # Send Email
-        from django.core.mail import send_mail
+        from django.core.mail import EmailMultiAlternatives
         from django.conf import settings
+        from django.template.loader import render_to_string
         
         try:
-            send_mail(
-                subject='Your SINAG Password Reset Code',
-                message=f'Your 6-digit password reset code is: {otp_code}\n\nThis code will expire in 15 minutes.',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-                fail_silently=False,
+            context = {'otp_code': otp_code}
+            message = EmailMultiAlternatives(
+                'Reset your SINAG password',
+                render_to_string('api/email/password_reset.txt', context),
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
             )
+            message.attach_alternative(render_to_string('api/email/password_reset.html', context), 'text/html')
+            message.send(fail_silently=False)
         except Exception as e:
             print(f"Failed to send email: {e}")
             return Response({"error": "Failed to send email. Check SMTP settings."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -163,7 +196,7 @@ class ConfirmPasswordResetView(APIView):
 
         if not all([email, otp_code, new_password, role]):
             return Response({"error": "email, role, otp, and new_password are required."}, status=status.HTTP_400_BAD_REQUEST)
-        if role not in (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
+        if role not in (SinagUser.ROLE_ADMIN, SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)

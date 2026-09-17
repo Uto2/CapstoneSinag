@@ -13,19 +13,11 @@ import { ViewUserPage, EditUserPage, ArchiveUserPage } from './pages/crud/UserCr
 import { ViewProblemPage, EditProblemPage, DeleteProblemPage } from './pages/crud/ProblemCrudPages';
 import SettingsPage from './pages/SettingsPage';
 import { Toaster } from 'react-hot-toast';
-import { jwtDecode } from 'jwt-decode';
+import { clearAdminSession, hasAdminSession } from './api';
 
 function PrivateRoute({ children }) {
-  const token = localStorage.getItem('sinag_admin_token');
-  if (!token) return <Navigate to="/login" replace />;
-  try {
-    const decoded = jwtDecode(token);
-    if ((decoded.role !== 'admin' || decoded.is_superuser) || decoded.exp * 1000 < Date.now()) {
-      localStorage.removeItem('sinag_admin_token');
-      localStorage.removeItem('sinag_admin_username');
-      return <Navigate to="/login" replace />;
-    }
-  } catch (e) {
+  if (!hasAdminSession()) {
+    clearAdminSession();
     return <Navigate to="/login" replace />;
   }
   return children;

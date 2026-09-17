@@ -15,6 +15,7 @@ export default function AcceptInvitationPage() {
     try {
       const { data } = await api.post('/api/v1/admin/invitations/accept/', { ...Object.fromEntries(new FormData(event.currentTarget)), token });
       localStorage.setItem('sinag_admin_token', data.access);
+      localStorage.setItem('sinag_admin_refresh_token', data.refresh);
       localStorage.setItem('sinag_admin_username', invitation.email);
       window.history.replaceState(null, '', window.location.pathname);
       navigate('/dashboard', { replace: true });

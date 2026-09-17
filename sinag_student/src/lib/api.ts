@@ -1,6 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { jwtDecode } from 'jwt-decode';
 
 // Dynamically grab the local IP address of your computer running the Expo server
 // so physical phones can reach the Django backend automatically.
@@ -18,26 +19,103 @@ const api = axios.create({
   },
 });
 
-// Request interceptor to automatically attach the JWT token
-api.interceptors.request.use(
-  async (config) => {
-    const token = await SecureStore.getItemAsync('access_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+let refreshPromise: Promise<string> | null = null;
+let onSessionExpired: (() => void) | null = null;
 
-// Basic response interceptor to handle 401s (token refresh would go here)
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpired = handler;
+}
+
+export function isTokenValid(token: string | null): boolean {
+  if (!token) return false;
+  try {
+    return (jwtDecode<{ exp?: number }>(token).exp ?? 0) * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export async function clearStoredSession() {
+  await SecureStore.deleteItemAsync('access_token');
+  await SecureStore.deleteItemAsync('refresh_token');
+}
+
+export async function logoutStoredSession() {
+  const refresh = await SecureStore.getItemAsync('refresh_token');
+  await clearStoredSession();
+  if (refresh) {
+    try {
+      await axios.post(`${API_URL}/auth/logout/`, { refresh }, { timeout: 3000 });
+    } catch {
+      // The saved login is still removed from this device when offline.
+    }
+  }
+}
+
+async function expireSession() {
+  await clearStoredSession();
+  onSessionExpired?.();
+}
+
+export function refreshAccessToken(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const refresh = await SecureStore.getItemAsync('refresh_token');
+      if (!refresh) {
+        await expireSession();
+        throw new Error('Session expired');
+      }
+      try {
+        const { data } = await axios.post(`${API_URL}/auth/refresh/`, { refresh });
+        // A logout or new login while the request was pending must win.
+        if (await SecureStore.getItemAsync('refresh_token') !== refresh) {
+          throw new Error('Session changed');
+        }
+        await SecureStore.setItemAsync('access_token', data.access);
+        if (data.refresh) await SecureStore.setItemAsync('refresh_token', data.refresh);
+        return data.access as string;
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 401 &&
+            await SecureStore.getItemAsync('refresh_token') === refresh) {
+          await expireSession();
+        }
+        throw error;
+      }
+    })().finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+}
+
+function isPublicRequest(url = '') {
+  return /\/auth\/(login|register\/student|request-password-reset|confirm-password-reset)\//.test(url);
+}
+
+api.interceptors.request.use(async (config) => {
+  if (isPublicRequest(config.url)) return config;
+  let token = await SecureStore.getItemAsync('access_token');
+  if (!isTokenValid(token) && (token || await SecureStore.getItemAsync('refresh_token'))) {
+    token = await refreshAccessToken();
+  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // If we receive a 401 Unauthorized, we should ideally refresh the token here.
-    // For now, we reject the error so the UI can handle the logout.
+    const config = error.config;
+    if (error.response?.status === 401 && config?._retry) {
+      await expireSession();
+    }
+    if (error.response?.status === 401 && config?.headers?.Authorization && !config._retry) {
+      config._retry = true;
+      try {
+        config.headers.Authorization = `Bearer ${await refreshAccessToken()}`;
+        return api(config);
+      } catch (refreshError) {
+        return Promise.reject(refreshError);
+      }
+    }
     return Promise.reject(error);
   }
 );

@@ -80,6 +80,13 @@ class UserSession(models.Model):
         return f"{self.user.username} - {self.login_time}"
 
 
+class RememberedDevice(models.Model):
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='remembered_devices')
+    token_hash = models.CharField(max_length=64, unique=True)
+    password_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class PasswordResetOTP(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='otp_requests')

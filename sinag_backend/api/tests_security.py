@@ -1,14 +1,17 @@
 from unittest.mock import patch
 import re
+from datetime import timedelta
 
 from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from rag_engine.utils import NoCurriculumContextError, retrieve_relevant_chunks
-from sinag_core.models import Class, Enrollment, PasswordResetOTP, QuestLine, School, SinagUser, Skill
+from api.serializers import SinagTokenObtainPairSerializer
+from sinag_core.models import Class, Enrollment, PasswordResetOTP, QuestLine, RememberedDevice, School, SinagUser, Skill
 
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
@@ -16,6 +19,7 @@ class RoleAwarePasswordResetTests(APITestCase):
     def setUp(self):
         self.teacher = SinagUser.objects.create_user(username='teacher-reset', email='teacher@example.com', role='teacher')
         self.student = SinagUser.objects.create_user(username='student-reset', email='student@example.com', role='student')
+        self.admin = SinagUser.objects.create_user(username='admin-reset', email='admin@example.com', role='admin')
 
     def test_unknown_email_does_not_create_or_send_otp(self):
         response = self.client.post(reverse('request_password_reset'), {'email': 'missing@example.com', 'role': 'teacher'}, format='json')
@@ -35,6 +39,61 @@ class RoleAwarePasswordResetTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(PasswordResetOTP.objects.filter(user=self.student).exists())
         self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, 'Reset your SINAG password')
+        self.assertEqual(len(message.alternatives), 1)
+        html = message.alternatives[0][0]
+        self.assertEqual(message.alternatives[0][1], 'text/html')
+        code = re.search(r'\b\d{6}\b', message.body).group()
+        self.assertIn(code, html)
+        self.assertIn('15 minutes', message.body)
+        self.assertIn('15 minutes', html)
+
+    def test_admin_can_request_reset_code(self):
+        response = self.client.post(reverse('request_password_reset'), {'email': self.admin.email, 'role': 'admin'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(PasswordResetOTP.objects.filter(user=self.admin).exists())
+
+
+class RememberedLoginTests(APITestCase):
+    def test_remembered_device_has_no_inactivity_expiry_and_logout_revokes_it(self):
+        accounts = (
+            ('student', False),
+            ('admin', False),
+            ('teacher', False),
+            ('admin', True),
+        )
+        for index, (role, is_superuser) in enumerate(accounts):
+            with self.subTest(role=role, is_superuser=is_superuser):
+                user = SinagUser.objects.create_user(
+                    username=f'remember-{index}', password='RememberPass!123', role=role, is_superuser=is_superuser,
+                )
+                login = self.client.post(reverse('token_obtain_pair'), {
+                    'username': user.username, 'password': 'RememberPass!123',
+                }, format='json')
+                self.assertEqual(login.status_code, 200)
+                credential = login.data['refresh']
+                self.assertNotIn('.', credential)
+                RememberedDevice.objects.filter(user=user).update(created_at=timezone.now() - timedelta(days=36500))
+                self.assertEqual(self.client.post(reverse('token_refresh'), {'refresh': credential}, format='json').status_code, 200)
+                self.assertEqual(self.client.post(reverse('token_blacklist'), {'refresh': credential}, format='json').status_code, 200)
+                self.assertEqual(self.client.post(reverse('token_refresh'), {'refresh': credential}, format='json').status_code, 401)
+
+    def test_password_change_invalidates_remembered_device(self):
+        user = SinagUser.objects.create_user(username='remember-password', password='OldPass!123', role='student')
+        login = self.client.post(reverse('token_obtain_pair'), {
+            'username': user.username, 'password': 'OldPass!123',
+        }, format='json')
+        user.set_password('NewPass!456')
+        user.save(update_fields=['password'])
+        self.assertEqual(self.client.post(reverse('token_refresh'), {'refresh': login.data['refresh']}, format='json').status_code, 401)
+        self.assertFalse(RememberedDevice.objects.filter(user=user).exists())
+
+    def test_previous_jwt_refresh_requires_new_login(self):
+        user = SinagUser.objects.create_user(username='remember-upgrade', role='student')
+        old_refresh = str(SinagTokenObtainPairSerializer.get_token(user))
+        self.assertEqual(self.client.post(reverse('token_refresh'), {'refresh': old_refresh}, format='json').status_code, 401)
 
 
 class StudentSelfRegistrationTests(APITestCase):

@@ -1,5 +1,4 @@
 from django.urls import path, include
-from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework.routers import DefaultRouter
 from . import views
 
@@ -22,7 +21,8 @@ urlpatterns = [
     # JWT Authentication (Login & Refresh)
     path('auth/login/', views.SinagTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/register/student/', views.StudentRegistrationView.as_view(), name='student-register'),
-    path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('auth/refresh/', views.RememberedDeviceRefreshView.as_view(), name='token_refresh'),
+    path('auth/logout/', views.RememberedDeviceLogoutView.as_view(), name='token_blacklist'),
     path('auth/profile/', views.ProfileView.as_view(), name='auth-profile'),
     path('auth/change-password/', views.ChangePasswordView.as_view(), name='change_password'),
     path('auth/request-password-reset/', views.RequestPasswordResetView.as_view(), name='request_password_reset'),

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Image, ImageBackground, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -10,15 +11,27 @@ export default function LoginScreen() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const { login } = useAuth();
 
+  useEffect(() => {
+    SecureStore.getItemAsync('remembered_identifier').then((savedIdentifier) => {
+      if (savedIdentifier) {
+        setIdentifier(savedIdentifier);
+        setRememberMe(true);
+      }
+    }).catch(() => undefined);
+  }, []);
+
   const handleLogin = async () => {
-    if (!identifier || !password) {
-      Alert.alert('Error', 'Please enter your username or email and password.');
+    if (!identifier.trim() || !password) {
+      setLoginError('Enter your Student ID and password to continue.');
       return;
     }
 
+    setLoginError('');
     setIsLoading(true);
     try {
       const response = await api.post('/auth/login/', {
@@ -27,139 +40,107 @@ export default function LoginScreen() {
       });
 
       const { access, refresh } = response.data;
+      if (rememberMe) {
+        await SecureStore.setItemAsync('remembered_identifier', identifier.trim());
+      } else {
+        await SecureStore.deleteItemAsync('remembered_identifier');
+      }
       await login(access, refresh);
       // The root layout opens the Student or Teacher area from the token role.
     } catch (error: any) {
-      const errorMsg = error.response?.data?.detail || (error.response?.status === 401
-        ? 'Invalid username, email, or password.'
-        : 'Could not log in. Please check your connection and try again.');
-      Alert.alert('Login Failed', errorMsg);
+      const status = error.response?.status;
+      setLoginError(status === 400 || status === 401
+        ? 'That Student ID or password doesn’t match. Please try again.'
+        : 'Unable to sign in right now. Check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1 justify-center items-center relative"
-      >
-        {/* Ambient Background Elements (Fixed to be perfect circles) */}
-        <View className="absolute -top-20 -left-20 w-80 h-80 bg-primary-fixed rounded-full opacity-50" />
-        <View className="absolute -bottom-20 -right-20 w-80 h-80 bg-secondary-fixed rounded-full opacity-50" />
+    <ImageBackground source={require('../../assets/images/sinag-splash-background.png')} resizeMode="cover" style={styles.background}>
+      <View pointerEvents="none" style={styles.backgroundTint} />
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={styles.sunGlowTop} />
+            <View style={styles.sunGlowBottom} />
+            <View style={styles.main}>
+              <Image source={require('../../assets/images/sinag-logo.png')} style={styles.logo} resizeMode="contain" />
+              <View style={styles.glassPanel}>
+                <View style={styles.heading}>
+                  <Text style={styles.title}>Welcome Back!</Text>
+                  <Text style={styles.subtitle}>Sign in to continue your learning journey.</Text>
+                </View>
 
-        {/* Main Content */}
-        <View className="w-full max-w-[400px] z-10 flex flex-col items-center px-6">
+                <View style={styles.inputContainer}>
+                  <MaterialIcons name="badge" size={22} color="#7A304A" />
+                  <TextInput style={styles.input} placeholder="Student ID" placeholderTextColor="#A78272" value={identifier}
+                    onChangeText={(value) => { setIdentifier(value); setLoginError(''); }} autoCapitalize="none" keyboardType="default" autoComplete="username" />
+                </View>
+                <View style={[styles.inputContainer, styles.passwordContainer]}>
+                  <MaterialIcons name="lock-outline" size={22} color="#7A304A" />
+                  <TextInput style={styles.input} placeholder="Password" placeholderTextColor="#A78272" secureTextEntry={!showPassword} value={password}
+                    onChangeText={(value) => { setPassword(value); setLoginError(''); }} />
+                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                    <MaterialIcons name={showPassword ? 'visibility-off' : 'visibility'} size={22} color="#7A304A" />
+                  </TouchableOpacity>
+                </View>
 
-          {/* Logo Area */}
-          <View className="mb-8 flex flex-col items-center">
-            <View className="w-32 h-32 flex items-center justify-center p-4 rounded-full bg-surface-container-lowest shadow-sm">
-              <Image
-                source={require('../../assets/images/icon.png')}
-                style={{ width: '100%', height: '100%', resizeMode: 'contain' }}
-              />
-            </View>
-            <Text className="text-3xl font-bold text-primary mt-4 tracking-wider text-center">
-              SINAG
-            </Text>
-          </View>
+                {!!loginError && <View style={styles.errorMessage} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  <MaterialIcons name="info-outline" size={18} color="#9A3B20" />
+                  <Text style={styles.errorText}>{loginError}</Text>
+                </View>}
 
-          {/* Login Card */}
-          <View style={styles.glassPanel} className="w-full rounded-3xl p-6 flex flex-col">
-            <View className="items-center mb-6">
-            <Text className="text-xl font-bold text-on-surface mb-2">Welcome Back!</Text>
-              <Text className="text-base text-on-surface-variant text-center">Sign in to continue to SINAG.</Text>
-            </View>
+                <View style={styles.optionsRow}>
+                  <TouchableOpacity style={styles.rememberOption} onPress={() => setRememberMe((current) => !current)} accessibilityRole="checkbox" accessibilityState={{ checked: rememberMe }}>
+                    <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>{rememberMe && <MaterialIcons name="check" size={15} color="#FFFFFF" />}</View>
+                    <Text style={styles.rememberText}>Remember me</Text>
+                  </TouchableOpacity>
+                  <Link href="/forgot-password" asChild><TouchableOpacity><Text style={styles.forgotText}>Forgot Password?</Text></TouchableOpacity></Link>
+                </View>
 
-            <View className="flex flex-col w-full space-y-4">
-
-              {/* Email Input */}
-              <View className="w-full flex-row items-center bg-surface-container-high rounded-full px-4 py-1 mt-2">
-                <MaterialIcons name="mail-outline" size={22} color="#707884" />
-                <TextInput
-                  className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="LRN, username, or email"
-                  placeholderTextColor="#bfc7d5"
-                  value={identifier}
-                  onChangeText={setIdentifier}
-                  autoCapitalize="none"
-                  keyboardType="default"
-                  autoComplete="username"
-                />
-              </View>
-
-              {/* Password Input */}
-              <View className="w-full flex-row items-center bg-surface-container-high rounded-full px-4 py-1 mt-4">
-                <MaterialIcons name="lock-outline" size={22} color="#707884" />
-                <TextInput
-                  className="flex-1 ml-3 py-3 text-on-surface text-base"
-                  placeholder="Password"
-                  placeholderTextColor="#bfc7d5"
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  onChangeText={setPassword}
-                />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} className="p-2">
-                  <MaterialIcons 
-                    name={showPassword ? "visibility-off" : "visibility"} 
-                    size={22} 
-                    color="#707884" 
-                  />
+                <TouchableOpacity style={styles.glowingBtn} onPress={handleLogin} disabled={isLoading}>
+                  {isLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <>
+                    <Text style={styles.loginButtonText}>LOG IN</Text>
+                    <MaterialIcons name="arrow-forward" size={18} color="#FFFFFF" />
+                  </>}
                 </TouchableOpacity>
               </View>
-
-              <View className="flex flex-row justify-end w-full px-2 mt-2">
-                <Link href="/forgot-password" asChild>
-                  <TouchableOpacity>
-                    <Text className="font-bold text-sm text-primary">Forgot Password?</Text>
-                  </TouchableOpacity>
-                </Link>
-              </View>
-
-              {/* Primary Action */}
-              <TouchableOpacity
-                style={styles.glowingBtn}
-                className="w-full py-4 mt-4 bg-primary rounded-full flex flex-row items-center justify-center opacity-90"
-                onPress={handleLogin}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="#ffffff" size="small" />
-                ) : (
-                  <>
-                    <Text className="text-on-primary font-bold text-sm uppercase tracking-wider mr-2">Log In</Text>
-                    <MaterialIcons name="arrow-forward" size={18} color="#ffffff" />
-                  </>
-                )}
-              </TouchableOpacity>
             </View>
-
-            <Text className="text-center text-on-surface-variant mt-6">For Student and Teacher accounts</Text>
-          </View>
-
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  glassPanel: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderColor: 'rgba(255, 255, 255, 1)',
-    borderWidth: 1,
-    shadowColor: '#0061a5',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 4,
-  },
-  glowingBtn: {
-    shadowColor: '#0099ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 8,
-  }
+  background: { flex: 1 },
+  backgroundTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(255, 249, 237, 0.26)' },
+  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  keyboardArea: { flex: 1 },
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28 },
+  sunGlowTop: { position: 'absolute', top: -130, left: -120, width: 330, height: 330, borderRadius: 165, backgroundColor: 'rgba(255, 255, 255, 0.28)' },
+  sunGlowBottom: { position: 'absolute', bottom: -150, right: -110, width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(255, 207, 130, 0.16)' },
+  main: { width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center' },
+  logo: { width: 170, height: 145, marginBottom: 18 },
+  glassPanel: { width: '100%', padding: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
+  heading: { alignItems: 'center', marginBottom: 24 },
+  title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
+  subtitle: { color: '#72584E', fontSize: 15, textAlign: 'center' },
+  inputContainer: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFF5DC', borderColor: '#E9B83F', borderWidth: 1, marginTop: 8 },
+  passwordContainer: { marginTop: 16 },
+  input: { flex: 1, minHeight: 49, marginLeft: 12, color: '#3F3435', fontSize: 16 },
+  eyeButton: { padding: 8 },
+  errorMessage: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14, backgroundColor: '#FFF0DC', borderColor: '#E8B77D', borderWidth: 1 },
+  errorText: { flex: 1, color: '#82341F', fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  optionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 8, marginTop: 19 },
+  rememberOption: { flexDirection: 'row', alignItems: 'center' },
+  checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: '#D29A19', backgroundColor: '#FFF9E8', alignItems: 'center', justifyContent: 'center' },
+  checkboxChecked: { backgroundColor: '#F4A91E', borderColor: '#F4A91E' },
+  rememberText: { color: '#6C493F', fontSize: 13, fontWeight: '600', marginLeft: 8 },
+  forgotText: { color: '#7A1938', fontSize: 13, fontWeight: '800' },
+  glowingBtn: { minHeight: 53, marginTop: 22, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#D88956', borderColor: '#E7AA7A', borderWidth: 1, shadowColor: '#A75F3D', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
+  loginButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.1 },
 });

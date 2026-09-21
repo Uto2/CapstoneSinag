@@ -56,7 +56,7 @@ export default function ForgotPasswordScreen() {
       
       {/* TopAppBar */}
       <View className="bg-surface rounded-b-lg border-b border-outline-variant/30 px-5 h-16 flex-row justify-between items-center shadow-sm">
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to login" onPress={() => router.replace('/')} className="p-2">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to login" onPress={() => router.replace('/sign-in')} className="p-2">
           <MaterialIcons name="arrow-back" size={24} color="#0061a5" />
         </TouchableOpacity>
         <Text className="text-xl font-black tracking-tighter text-primary">Reset Password</Text>
@@ -164,7 +164,7 @@ export default function ForgotPasswordScreen() {
             {step === 3 && (
               <TouchableOpacity 
                 className="w-full py-4 mt-6 rounded-full items-center justify-center shadow-lg bg-primary shadow-primary/40"
-                onPress={() => router.replace('/')}
+                onPress={() => router.replace('/sign-in')}
               >
                 <Text className="font-bold text-lg uppercase tracking-widest text-white">
                   Return to Login

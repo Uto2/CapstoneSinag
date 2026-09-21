@@ -24,7 +24,7 @@ export default function DashboardScreen() {
     catch (error: any) {
       if (error.response?.status === 401) {
         await logout();
-        Alert.alert('Session expired', 'Please log in again.', [{ text: 'OK', onPress: () => router.replace('/') }]);
+        Alert.alert('Session expired', 'Please log in again.', [{ text: 'OK', onPress: () => router.replace('/sign-in') }]);
       } else Alert.alert('Could not load classes', error.response?.data?.detail ?? 'Check that the SINAG backend is running.');
     }
     finally { setLoading(false); setRefreshing(false); }

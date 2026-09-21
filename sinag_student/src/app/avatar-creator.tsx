@@ -1,108 +1,70 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAuth } from '../context/AuthContext';
-
-const avatars = [
-  { id: 'knight', name: 'Knight', icon: 'shield-alt' },
-  { id: 'scholar', name: 'Scholar', icon: 'book-open' },
-  { id: 'mage', name: 'Mage', icon: 'magic' },
-  { id: 'explorer', name: 'Explorer', icon: 'compass' },
-];
+import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import api from '../lib/api';
+import StudentAvatar from '../components/StudentAvatar';
 
 export default function AvatarCreatorScreen() {
   const router = useRouter();
-  const { user } = useAuth();
-  
-  const [selectedAvatar, setSelectedAvatar] = useState('knight');
-  const [heroName, setHeroName] = useState(user?.first_name ? `${user.first_name} ${user.last_name || ''}` : '');
+  const [selected, setSelected] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
-    // In a real app, hit an API to save this to the User profile
-    router.back();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    api.get<{ avatar_id: number }>('/auth/profile/').then(({ data }) => {
+      if (active) setSelected(data.avatar_id || 0);
+    }).catch(() => {
+      if (active) Alert.alert('Could not load avatar', 'Please try again.');
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []));
+
+  const save = async () => {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      await api.patch('/auth/profile/', { avatar_id: selected });
+      router.back();
+    } catch {
+      Alert.alert('Could not save avatar', 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
-      
-      {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-4 bg-transparent z-20">
-        <TouchableOpacity onPress={() => router.back()} className="p-2 rounded-full bg-surface-container-high border border-surface-variant">
-          <MaterialIcons name="close" size={24} color="#0061a5" />
-        </TouchableOpacity>
-        <Text className="text-xl font-black text-on-surface flex-1 text-center mr-10 uppercase tracking-widest">Avatar Creator</Text>
-      </View>
-
-      <ScrollView className="flex-1 px-5 pt-6" contentContainerStyle={{ paddingBottom: 100 }}>
-        
-        <View className="items-center mb-8">
-          <Text className="text-3xl font-black text-primary mb-2 text-center tracking-tighter">Choose Your Class</Text>
-          <Text className="text-on-surface-variant text-center px-4">
-            Select the avatar that best represents your learning style in the Math Realms.
-          </Text>
-        </View>
-
-        {/* Avatar Grid */}
-        <View className="flex-row flex-wrap justify-between gap-y-6 mb-10">
-          {avatars.map((avatar) => {
-            const isActive = selectedAvatar === avatar.id;
-            return (
-              <TouchableOpacity
-                key={avatar.id}
-                onPress={() => setSelectedAvatar(avatar.id)}
-                className={`w-[47%] bg-surface-container-lowest rounded-2xl p-4 items-center justify-center border-2 ${
-                  isActive ? 'border-primary shadow-lg shadow-primary/30' : 'border-surface-variant opacity-70'
-                }`}
-              >
-                <View className={`w-20 h-20 rounded-full items-center justify-center mb-3 ${
-                  isActive ? 'bg-primary-container' : 'bg-surface-container-high'
-                }`}>
-                  <FontAwesome5 
-                    name={avatar.icon} 
-                    size={32} 
-                    color={isActive ? '#0061a5' : '#707884'} 
-                  />
-                </View>
-                <Text className={`font-bold uppercase tracking-wider ${isActive ? 'text-primary' : 'text-on-surface-variant'}`}>
-                  {avatar.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Hero Name Input */}
-        <View className="mb-10">
-          <Text className="font-bold text-lg text-on-surface mb-4">Hero Name</Text>
-          <View className="relative justify-center">
-            <View className="absolute left-4 z-10">
-              <MaterialIcons name="edit" size={20} color="#707884" />
-            </View>
-            <TextInput
-              className="w-full bg-surface-variant/30 pl-12 pr-4 py-4 rounded-xl border border-surface-variant font-bold text-lg text-on-surface"
-              placeholder="Enter Hero Name..."
-              placeholderTextColor="#707884"
-              value={heroName}
-              onChangeText={setHeroName}
-            />
-          </View>
-        </View>
-
-      </ScrollView>
-
-      {/* Action Footer */}
-      <View className="absolute bottom-0 w-full p-5 bg-white border-t border-surface-container-highest z-20 pb-8">
-        <TouchableOpacity 
-          className="w-full bg-primary py-4 rounded-full flex-row justify-center items-center shadow-lg shadow-primary/30"
-          onPress={handleSave}
-        >
-          <Text className="text-white font-bold text-lg mr-2 uppercase tracking-widest">Begin Adventure</Text>
-          <MaterialIcons name="arrow-forward" size={24} color="#ffffff" />
-        </TouchableOpacity>
-      </View>
-
-    </SafeAreaView>
-  );
+  return <SafeAreaView style={styles.screen}>
+    <View style={styles.header}>
+      <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityLabel="Close"><MaterialIcons name="close" size={24} color="#34244C" /></TouchableOpacity>
+      <Text style={styles.title}>Choose Avatar</Text><View style={styles.back} />
+    </View>
+    {loading ? <View style={styles.loading}><ActivityIndicator size="large" color="#5920D9" /></View> : <ScrollView contentContainerStyle={styles.grid}>
+      {Array.from({ length: 12 }, (_, index) => index + 1).map(id => <TouchableOpacity key={id} onPress={() => setSelected(id)} accessibilityLabel={`Avatar ${id}`} accessibilityState={{ selected: selected === id }} style={[styles.option, selected === id && styles.selected]}>
+        <StudentAvatar avatarId={id} name="" size={82} />
+        {selected === id && <View style={styles.check}><MaterialIcons name="check" size={15} color="#FFFFFF" /></View>}
+      </TouchableOpacity>)}
+    </ScrollView>}
+    <View style={styles.footer}>
+      <TouchableOpacity onPress={save} disabled={!selected || saving} style={[styles.save, (!selected || saving) && styles.disabled]}>
+        {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveText}>Save Avatar</Text>}
+      </TouchableOpacity>
+    </View>
+  </SafeAreaView>;
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F5F1FF' },
+  header: { height: 66, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  back: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 20, fontWeight: '800', color: '#34244C' },
+  loading: { flex: 1, justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 30 },
+  option: { width: '31%', aspectRatio: 1, marginBottom: 12, borderRadius: 8, borderWidth: 2, borderColor: '#E1D9EE', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  selected: { borderColor: '#5920D9', backgroundColor: '#EEE5FF' },
+  check: { position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5920D9' },
+  footer: { padding: 20, backgroundColor: '#FFFFFF' },
+  save: { height: 52, borderRadius: 8, backgroundColor: '#5920D9', alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.5 }, saveText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+});

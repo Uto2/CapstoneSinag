@@ -1,28 +1,36 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { StyleSheet, Platform } from 'react-native';
+import { useAuth } from '../../context/AuthContext';
 
 export default function TabLayout() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return null;
+  if (!user || user.role !== 'student') return <Redirect href="/sign-in" />;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         animation: 'fade',
-        tabBarActiveTintColor: '#0061a5',
-        tabBarInactiveTintColor: '#707884',
+        tabBarActiveTintColor: '#D76532',
+        tabBarInactiveTintColor: '#8D7D79',
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
         tabBarStyle: {
           position: 'absolute',
-          borderTopWidth: 0,
-          elevation: 0,
-          backgroundColor: Platform.OS === 'ios' ? 'transparent' : 'rgba(255, 255, 255, 0.95)',
-          height: 65,
-          paddingBottom: 10,
-          paddingTop: 5,
+          borderTopWidth: 1,
+          borderTopColor: '#F2E2D5',
+          elevation: 8,
+          backgroundColor: Platform.OS === 'ios' ? 'transparent' : '#FFFCF7',
+          height: 70,
+          paddingBottom: 8,
+          paddingTop: 7,
         },
         tabBarBackground: () => 
           Platform.OS === 'ios' ? (
-            <BlurView intensity={80} style={StyleSheet.absoluteFill} tint="light" />
+            <BlurView intensity={85} style={StyleSheet.absoluteFill} tint="light" />
           ) : null,
       }}
     >
@@ -66,6 +74,8 @@ export default function TabLayout() {
         name="shop"
         options={{
           title: 'Shop',
+          lazy: false,
+          animation: 'none',
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="shopping-bag" size={28} color={color} />
           ),

@@ -27,7 +27,7 @@ export default function ProfileScreen() {
     }).catch(async (error: unknown) => {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         await logout();
-        Alert.alert('Session expired', 'Please log in again.', [{ text: 'OK', onPress: () => router.replace('/') }]);
+        Alert.alert('Session expired', 'Please log in again.', [{ text: 'OK', onPress: () => router.replace('/sign-in') }]);
       } else Alert.alert('Could not load profile', 'Make sure the backend is running, then try again.');
     }).finally(() => active && setLoading(false));
     return () => { active = false; };
@@ -49,7 +49,7 @@ export default function ProfileScreen() {
 
   const confirmLogout = () => Alert.alert('Log out?', 'You will return to the teacher login screen.', [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Log out', style: 'destructive', onPress: async () => { await logout(); router.replace('/'); } },
+    { text: 'Log out', style: 'destructive', onPress: async () => { await logout(); router.replace('/sign-in'); } },
   ]);
 
   return <SafeAreaView style={styles.screen}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

@@ -1,144 +1,186 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
-import { useAuth } from '../../context/AuthContext';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import api from '../../lib/api';
+import { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
 
-const categories = ['All Items', 'Avatar Cosmetics', 'Profile Banners', 'Power-ups'];
+type ShopItem = { id: string; name: string; item_type: 'avatar' | 'theme' | 'title'; xp_cost: number; asset_key: string };
+type InventoryItem = { id: string; item: { id: string } };
+type Category = 'featured' | 'frames' | 'avatar' | 'styles';
 
-const shopItems = [
-  {
-    id: 1,
-    category: 'Cosmetic',
-    name: 'Neon Glasses',
-    description: 'Stand out in the leaderboard.',
-    price: 50,
-    icon: 'glasses',
-    color: '#00e5ff',
-    bg: '#e0f7fa'
-  },
-  {
-    id: 2,
-    category: 'Banner',
-    name: 'Cyberpunk City',
-    description: 'Epic profile backdrop.',
-    price: 100,
-    icon: 'image',
-    color: '#d500f9',
-    bg: '#f3e5f5'
-  },
-  {
-    id: 3,
-    category: 'Power-up',
-    name: 'Streak Freeze',
-    description: 'Protect your login streak for one day.',
-    price: 200,
-    icon: 'snowflake',
-    color: '#0061a5',
-    bg: '#e1f5fe'
-  },
-  {
-    id: 4,
-    category: 'Cosmetic',
-    name: 'Golden Crown',
-    description: 'Only for the true math kings and queens.',
-    price: 500,
-    icon: 'crown',
-    color: '#ffc107',
-    bg: '#fff8e1'
-  }
+const categories: { value: Category; label: string }[] = [
+  { value: 'featured', label: 'Featured' }, { value: 'frames', label: 'Frames' },
+  { value: 'avatar', label: 'Avatars' }, { value: 'styles', label: 'Styles' },
 ];
+const icons: Record<ShopItem['item_type'], keyof typeof MaterialIcons.glyphMap> = {
+  avatar: 'face', theme: 'palette', title: 'workspace-premium',
+};
 
 export default function ShopScreen() {
-  const { user } = useAuth();
-  const [activeCategory, setActiveCategory] = useState('All Items');
+  const { width: screenWidth } = useWindowDimensions();
+  const [category, setCategory] = useState<Category>('featured');
+  const [items, setItems] = useState<ShopItem[]>([]);
+  const [ownedIds, setOwnedIds] = useState<string[]>([]);
+  const [xp, setXp] = useState<number | null>(null);
+  const [unlimitedXp, setUnlimitedXp] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const hasLoadedItems = useRef(false);
+  const [error, setError] = useState(false);
+  const [buying, setBuying] = useState<string | null>(null);
 
-  return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
-      
-      {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-4">
-        <View className="flex-row items-center gap-3">
-          <View className="w-10 h-10 rounded-full bg-secondary-container items-center justify-center border-2 border-surface">
-            <MaterialIcons name="person" size={24} color="#0061a5" />
-          </View>
-          <Text className="text-2xl font-black tracking-tighter text-primary">SINAG</Text>
-        </View>
-        <View className="flex-row items-center gap-2 bg-surface-container-high px-3 py-1.5 rounded-full shadow-sm">
-          <Text className="font-bold text-lg text-on-surface">150</Text>
-          <MaterialIcons name="monetization-on" size={20} color="#f96800" />
-        </View>
+  const load = useCallback(async () => {
+    if (!hasLoadedItems.current) setLoading(true);
+    try {
+      const [profile, shop, inventory] = await Promise.all([
+        api.get<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/'),
+        api.get<ShopItem[] | { results: ShopItem[] }>('/shop/'),
+        api.get<InventoryItem[] | { results: InventoryItem[] }>('/inventory/'),
+      ]);
+      const owned = Array.isArray(inventory.data) ? inventory.data : inventory.data.results;
+      const shopItems = Array.isArray(shop.data) ? shop.data : shop.data.results;
+      if (!Array.isArray(shopItems) || !shopItems.every(item => item && typeof item.asset_key === 'string') ||
+        !Array.isArray(owned) || !owned.every(entry => entry && entry.item && typeof entry.item.id === 'string')) {
+        throw new Error('Invalid shop response');
+      }
+      setXp(profile.data.current_xp);
+      setUnlimitedXp(profile.data.unlimited_xp);
+      setItems(shopItems);
+      setOwnedIds(owned.map(entry => entry.item.id));
+      hasLoadedItems.current = true;
+      setError(false);
+    } catch {
+      if (!hasLoadedItems.current) setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    setCategory('featured');
+    load();
+  }, [load]));
+
+  const purchase = (item: ShopItem) => Alert.alert('Buy this item?', `${item.name} costs ${item.xp_cost} XP.${frameKeys.includes(item.asset_key) ? ' It will be applied to your avatar automatically.' : ''}`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Buy', onPress: async () => {
+      setBuying(item.id);
+      try {
+        await api.post('/shop/buy/', { item_id: item.id });
+        await load();
+      } catch (requestError: any) {
+        Alert.alert('Purchase failed', requestError.response?.data?.error || 'Please try again.');
+      } finally {
+        setBuying(null);
+      }
+    } },
+  ]);
+
+  const visibleItems = items.filter(item => {
+    const isFrame = frameKeys.includes(item.asset_key);
+    if (category === 'featured') return true;
+    if (category === 'frames') return isFrame;
+    if (category === 'avatar') return item.item_type === 'avatar' && !isFrame;
+    return (item.item_type === 'theme' || item.item_type === 'title') && !isFrame;
+  });
+
+  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <View style={styles.header}>
+      <View style={styles.balance}>
+        <MaterialIcons name="stars" size={21} color="#FFD45D" />
+        <Text style={styles.balanceText}>{unlimitedXp ? 'Unlimited' : xp === null ? '--' : xp} XP</Text>
       </View>
+    </View>
+    <View pointerEvents="none" style={[styles.stallHeader, { height: screenWidth * 0.31 }]}>
+      <Image source={require('../../../assets/images/shop-stall-header.png')} resizeMode="contain" style={[styles.stallImage, { width: screenWidth * 1.18, height: screenWidth * 1.18 * 794 / 1981, left: -screenWidth * 0.09 }]} />
+    </View>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-        
-        {/* Page Header */}
-        <View className="px-5 mb-8 text-center items-center pt-4">
-          <Text className="text-3xl font-black text-on-surface mb-2 tracking-tighter">The Reward Shop</Text>
-          <Text className="text-base text-on-surface-variant text-center max-w-xs">
-            Spend your hard-earned coins on exclusive items to customize your experience!
-          </Text>
-        </View>
+    <View style={[styles.tabsWrap, { paddingTop: screenWidth * 0.07 }]}>
+      <View style={styles.tabs}>
+        {categories.map(option => <TouchableOpacity key={option.value} onPress={() => setCategory(option.value)} style={[styles.tab, category === option.value && styles.activeTab]}>
+          <Text style={[styles.tabText, category === option.value && styles.activeTabText]}>{option.label}</Text>
+          {category === option.value && <View style={styles.tabUnderline} />}
+        </TouchableOpacity>)}
+      </View>
+    </View>
 
-        {/* Categories */}
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
-          className="mb-8 pl-5"
-          contentContainerStyle={{ paddingRight: 40 }}
-        >
-          {categories.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setActiveCategory(cat)}
-              className={`mr-3 px-5 py-2 rounded-full border ${
-                activeCategory === cat 
-                  ? 'bg-primary border-primary shadow-sm' 
-                  : 'bg-surface-container border-outline-variant/30'
-              }`}
-            >
-              <Text className={`font-bold text-sm ${
-                activeCategory === cat ? 'text-white' : 'text-on-surface-variant'
-              }`}>{cat}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* Shop Grid */}
-        <View className="px-5 flex-row flex-wrap justify-between gap-y-4">
-          {shopItems.map((item) => (
-            <View key={item.id} className="w-[48%] bg-white rounded-2xl overflow-hidden border border-surface-variant shadow-sm mb-4">
-              
-              {/* Top Tag */}
-              <View className="absolute top-2 left-2 z-10">
-                <View className="bg-tertiary-container px-2 py-0.5 rounded-full shadow-sm opacity-90">
-                  <Text className="text-[10px] font-bold text-tertiary uppercase tracking-wider">{item.category}</Text>
-                </View>
-              </View>
-
-              {/* Item Graphic */}
-              <View className="aspect-square items-center justify-center p-4 relative" style={{ backgroundColor: item.bg }}>
-                <FontAwesome5 name={item.icon} size={48} color={item.color} />
-              </View>
-
-              {/* Item Details */}
-              <View className="p-3 flex-1 justify-between">
-                <View className="mb-3">
-                  <Text className="font-bold text-sm text-on-surface mb-1" numberOfLines={1}>{item.name}</Text>
-                  <Text className="text-xs text-on-surface-variant" numberOfLines={2}>{item.description}</Text>
-                </View>
-
-                <TouchableOpacity className="w-full py-2 bg-surface-container-high rounded-full flex-row items-center justify-center border border-surface-variant">
-                  <Text className="font-bold text-primary mr-1.5">{item.price}</Text>
-                  <MaterialIcons name="monetization-on" size={16} color="#f96800" />
-                </TouchableOpacity>
-              </View>
-
+    <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+      {loading ? <View style={styles.shelf}><View style={styles.grid}>
+        {Array.from({ length: 6 }, (_, index) => {
+          const previewType = category === 'frames' || (category === 'featured' && index % 2 === 0) ? 'frame' : category === 'avatar' ? 'avatar' : 'style';
+          return <View key={index} style={styles.card}>
+            <View style={styles.preview}>
+              {previewType === 'frame'
+                ? <View style={styles.skeletonFrame} />
+                : <View style={styles.skeletonIcon}><MaterialIcons name={previewType === 'avatar' ? 'face' : 'palette'} size={40} color="#FFE0A3" /></View>}
             </View>
-          ))}
-        </View>
-
-      </ScrollView>
-    </SafeAreaView>
-  );
+            <View style={styles.cardBody}>
+              <View style={styles.skeletonName} />
+              <View style={styles.skeletonType} />
+              <View style={styles.skeletonButton} />
+            </View>
+          </View>;
+        })}
+      </View></View>
+        : error ? <TouchableOpacity onPress={load} style={styles.center}><MaterialIcons name="refresh" size={30} color="#F6B800" /><Text style={styles.message}>Could not load the shop. Tap to retry.</Text></TouchableOpacity>
+        : visibleItems.length === 0 ? <View style={styles.center}><MaterialIcons name="inventory-2" size={32} color="#B7AE95" /><Text style={styles.message}>No items in this category yet.</Text></View>
+        : <View style={styles.shelf}><View style={styles.grid}>{visibleItems.map(item => {
+          const owned = ownedIds.includes(item.id);
+          const isFrame = frameKeys.includes(item.asset_key);
+          const affordable = unlimitedXp || (xp !== null && xp >= item.xp_cost);
+          return <View key={item.id} style={styles.card}>
+            <View style={styles.preview}>
+              {isFrame ? <AvatarBorderPreview borderAssetKey={item.asset_key} size={64} />
+                : <View style={styles.iconPreview}><MaterialIcons name={icons[item.item_type]} size={34} color="#FFD768" /></View>}
+            </View>
+            <View style={styles.cardBody}>
+              <Text numberOfLines={3} style={styles.itemName}>{item.name}</Text>
+              <Text style={styles.itemType}>{isFrame ? 'Avatar frame' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
+              <TouchableOpacity disabled={owned || !affordable || buying !== null} onPress={() => purchase(item)} style={[styles.buyButton, (owned || !affordable) && styles.disabledButton]}>
+                {buying === item.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : <>
+                  {!owned && <MaterialIcons name="stars" size={15} color={affordable ? '#FFFFFF' : '#756F61'} />}
+                  <Text style={[styles.buyText, (owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
+                </>}
+              </TouchableOpacity>
+            </View>
+          </View>;
+        })}</View></View>}
+    </ScrollView>
+  </SafeAreaView>;
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#241B29' },
+  header: { minHeight: 61, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, backgroundColor: '#241B29', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  balance: { minHeight: 41, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#473146', borderWidth: 1, borderColor: '#79536A', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  balanceText: { color: '#FFF3CE', fontSize: 13, fontWeight: '900' },
+  stallHeader: { zIndex: 1, backgroundColor: '#241B29', alignItems: 'center' },
+  stallImage: { position: 'absolute', top: 0 },
+  tabsWrap: { backgroundColor: '#613B4B', borderBottomWidth: 4, borderBottomColor: '#AD6C45' },
+  tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 2 },
+  tab: { flex: 1, height: 49, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10 },
+  activeTab: { backgroundColor: '#F9D49F' },
+  tabText: { color: '#F2D7C8', fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  activeTabText: { color: '#633A38', fontWeight: '900' },
+  tabUnderline: { position: 'absolute', bottom: 0, width: 28, height: 3, borderRadius: 2, backgroundColor: '#EE813C' },
+  content: { flex: 1, backgroundColor: '#3A2833' }, contentContainer: { padding: 13, paddingBottom: 110, flexGrow: 1 },
+  shelf: { padding: 9, paddingBottom: 1, borderRadius: 17, backgroundColor: '#8B5140', borderWidth: 3, borderColor: '#C9895C' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  card: { width: '31.5%', minHeight: 196, marginBottom: 8, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF8EC', borderWidth: 2, borderColor: '#FDE6C6', shadowColor: '#321A20', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.24, shadowRadius: 5, elevation: 4 },
+  preview: { height: 78, backgroundColor: '#D9A66F', alignItems: 'center', justifyContent: 'center', padding: 4 },
+  iconPreview: { width: 60, height: 60, borderRadius: 17, borderWidth: 2, borderColor: '#FFE0A3', backgroundColor: '#8A5540', alignItems: 'center', justifyContent: 'center' },
+  cardBody: { flex: 1, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 6, alignItems: 'center' },
+  itemName: { color: '#5B3941', fontSize: 11, lineHeight: 13, fontWeight: '800', textAlign: 'center', minHeight: 39, letterSpacing: 0.1 },
+  itemType: { color: '#987B70', fontSize: 9, fontWeight: '600', textTransform: 'capitalize', textAlign: 'center', marginTop: 2, marginBottom: 5 },
+  buyButton: { width: '100%', height: 30, borderRadius: 7, backgroundColor: '#F57431', borderWidth: 2, borderColor: '#FFAE60', flexDirection: 'row', gap: 3, alignItems: 'center', justifyContent: 'center' },
+  disabledButton: { backgroundColor: '#E8DDD0', borderColor: '#E8DDD0' },
+  buyText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' }, disabledText: { color: '#756F61' },
+  center: { flex: 1, minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
+  skeletonIcon: { width: 60, height: 60, borderRadius: 17, borderWidth: 2, borderColor: '#FFE0A3', backgroundColor: '#8A5540', alignItems: 'center', justifyContent: 'center' },
+  skeletonFrame: { width: 64, height: 64, borderRadius: 32, borderWidth: 6, borderColor: '#FFE0A3', backgroundColor: '#8A5540' },
+  skeletonName: { width: '85%', height: 13, marginTop: 3, borderRadius: 5, backgroundColor: '#E8DDD0' },
+  skeletonType: { width: '55%', height: 9, marginTop: 10, borderRadius: 5, backgroundColor: '#E8DDD0' },
+  skeletonButton: { width: '100%', height: 30, marginTop: 'auto', borderRadius: 7, backgroundColor: '#E8DDD0' },
+  message: { color: '#FFF0D7', textAlign: 'center', marginTop: 10, fontWeight: '600' },
+});

@@ -54,6 +54,9 @@ class SinagUser(AbstractUser):
     account_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_column='User_Status')
 
     current_xp = models.IntegerField(default=0, db_column='User_CurrentXp')
+    level = models.PositiveIntegerField(default=1, db_column='User_Level')
+    unlimited_xp = models.BooleanField(default=False, db_column='User_UnlimitedXp')
+    avatar_id = models.PositiveSmallIntegerField(default=0, db_column='User_AvatarId')
     login_streak = models.IntegerField(default=0, db_column='User_Streak')
     last_login_date = models.DateField(null=True, blank=True, db_column='User_LastLoginDate')
 

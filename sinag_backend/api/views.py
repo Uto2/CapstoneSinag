@@ -412,6 +412,12 @@ class MyClassLeaderboardView(APIView):
         )
 
         rankings = []
+        equipped_borders = {
+            entry.user_id: entry.item.asset_key
+            for entry in UserInventory.objects.filter(
+                user__in=classmates, is_equipped=True, item__asset_key__startswith='avatar-border-'
+            ).select_related('item')
+        }
         previous_xp = None
         displayed_rank = 0
         for position, student in enumerate(classmates, start=1):
@@ -425,6 +431,8 @@ class MyClassLeaderboardView(APIView):
                 "last_name": student.last_name,
                 "username": student.username,
                 "xp": student.current_xp,
+                "avatar_id": student.avatar_id,
+                "border_asset_key": equipped_borders.get(student.id),
                 "is_me": student.id == request.user.id,
             })
 
@@ -497,14 +505,20 @@ class BuyItemView(APIView):
                 user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
                 if UserInventory.objects.filter(user=user, item=item).exists():
                     return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
-                if user.current_xp < item.xp_cost:
+                if not user.unlimited_xp and user.current_xp < item.xp_cost:
                     return Response(
                         {"error": f"Not enough XP! You need {item.xp_cost} XP but only have {user.current_xp} XP."},
                         status=status.HTTP_400_BAD_REQUEST
                     )
-                user.current_xp -= item.xp_cost
-                user.save(update_fields=['current_xp'])
-                UserInventory.objects.create(user=user, item=item)
+                if not user.unlimited_xp:
+                    user.current_xp -= item.xp_cost
+                    user.save(update_fields=['current_xp'])
+                is_frame = item.asset_key.startswith('avatar-border-')
+                if is_frame:
+                    UserInventory.objects.filter(
+                        user=user, is_equipped=True, item__asset_key__startswith='avatar-border-'
+                    ).update(is_equipped=False)
+                UserInventory.objects.create(user=user, item=item, is_equipped=is_frame)
                 request.user.current_xp = user.current_xp
         except IntegrityError:
             return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
@@ -517,7 +531,7 @@ class InventoryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserInventory.objects.filter(user=self.request.user)
+        return UserInventory.objects.filter(user=self.request.user).select_related('item')
 
 
 # ==============================================================================
@@ -537,7 +551,7 @@ class UserAchievementViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserAchievement.objects.filter(user=self.request.user)
+        return UserAchievement.objects.filter(user=self.request.user).select_related('achievement').order_by('-awarded_at')
 
 
 # ==============================================================================

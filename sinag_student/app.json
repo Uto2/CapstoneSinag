@@ -28,9 +28,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#FFD85A",
+          "image": "./assets/images/sinag-splash-logo.png",
+          "imageWidth": 230
         }
       ],
       "expo-secure-store",

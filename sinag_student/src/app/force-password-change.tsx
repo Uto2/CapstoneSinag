@@ -39,7 +39,7 @@ export default function ForcePasswordChangeScreen() {
         // First completely log the user out so the stale token is gone
         await logout();
         // Then manually push them to the login screen
-        router.replace('/');
+        router.replace('/sign-in');
       }, 1500);
 
     } catch (error) {
@@ -120,7 +120,7 @@ export default function ForcePasswordChangeScreen() {
               className="w-full py-3 mt-2 rounded-full items-center justify-center"
               onPress={async () => {
                 await logout();
-                router.replace('/');
+                router.replace('/sign-in');
               }}
             >
               <Text className="font-bold text-base text-error">Cancel & Sign Out</Text>

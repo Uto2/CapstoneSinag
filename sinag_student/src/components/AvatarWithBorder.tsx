@@ -23,9 +23,13 @@ export default function AvatarWithBorder({ avatarId, borderAssetKey, name, size 
 }) {
   if (!frameImages[borderAssetKey || '']) return <StudentAvatar avatarId={avatarId} name={name} size={size} />;
 
-  return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-    <StudentAvatar avatarId={avatarId} name={name} size={size * 0.67} />
-    <View style={{ position: 'absolute' }}><AvatarBorderPreview borderAssetKey={borderAssetKey} size={size} /></View>
+  // Frame renders OUTSIDE the avatar: avatar stays at `size`, frame is larger
+  const frameSize = size * 1.45;
+  const containerSize = frameSize;
+
+  return <View style={{ width: containerSize, height: containerSize, alignItems: 'center', justifyContent: 'center' }}>
+    <StudentAvatar avatarId={avatarId} name={name} size={size} />
+    <View style={{ position: 'absolute', zIndex: 2 }} pointerEvents="none"><AvatarBorderPreview borderAssetKey={borderAssetKey} size={frameSize} /></View>
   </View>;
 }
 

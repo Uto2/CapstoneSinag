@@ -1,17 +1,18 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import api from '../../lib/api';
 import { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
+import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
 
 type ShopItem = { id: string; name: string; item_type: 'avatar' | 'theme' | 'title'; xp_cost: number; asset_key: string };
 type InventoryItem = { id: string; item: { id: string } };
-type Category = 'featured' | 'frames' | 'avatar' | 'styles';
+type Category = 'featured' | 'frames' | 'banners' | 'avatar' | 'styles';
 
 const categories: { value: Category; label: string }[] = [
-  { value: 'featured', label: 'Featured' }, { value: 'frames', label: 'Frames' },
+  { value: 'featured', label: 'Featured' }, { value: 'frames', label: 'Frames' }, { value: 'banners', label: 'Banners' },
   { value: 'avatar', label: 'Avatars' }, { value: 'styles', label: 'Styles' },
 ];
 const icons: Record<ShopItem['item_type'], keyof typeof MaterialIcons.glyphMap> = {
@@ -26,49 +27,64 @@ export default function ShopScreen() {
   const [xp, setXp] = useState<number | null>(null);
   const [unlimitedXp, setUnlimitedXp] = useState(false);
   const [loading, setLoading] = useState(true);
-  const hasLoadedItems = useRef(false);
   const [error, setError] = useState(false);
+  const [accountReady, setAccountReady] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!hasLoadedItems.current) setLoading(true);
+  const loadCatalog = useCallback(async () => {
     try {
-      const [profile, shop, inventory] = await Promise.all([
-        api.get<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/'),
-        api.get<ShopItem[] | { results: ShopItem[] }>('/shop/'),
-        api.get<InventoryItem[] | { results: InventoryItem[] }>('/inventory/'),
-      ]);
-      const owned = Array.isArray(inventory.data) ? inventory.data : inventory.data.results;
+      const shop = await api.get<ShopItem[] | { results: ShopItem[] }>('/shop/');
       const shopItems = Array.isArray(shop.data) ? shop.data : shop.data.results;
-      if (!Array.isArray(shopItems) || !shopItems.every(item => item && typeof item.asset_key === 'string') ||
-        !Array.isArray(owned) || !owned.every(entry => entry && entry.item && typeof entry.item.id === 'string')) {
+      if (!Array.isArray(shopItems) || !shopItems.every(item => item && typeof item.asset_key === 'string')) {
         throw new Error('Invalid shop response');
       }
-      setXp(profile.data.current_xp);
-      setUnlimitedXp(profile.data.unlimited_xp);
       setItems(shopItems);
-      setOwnedIds(owned.map(entry => entry.item.id));
-      hasLoadedItems.current = true;
       setError(false);
     } catch {
-      if (!hasLoadedItems.current) setError(true);
+      setError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loadAccount = useCallback(async () => {
+    try {
+      const [profile, inventory] = await Promise.all([
+        api.get<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/'),
+        api.get<InventoryItem[] | { results: InventoryItem[] }>('/inventory/'),
+      ]);
+      const owned = Array.isArray(inventory.data) ? inventory.data : inventory.data.results;
+      if (!Array.isArray(owned) || !owned.every(entry => entry && entry.item && typeof entry.item.id === 'string')) {
+        throw new Error('Invalid inventory response');
+      }
+      setXp(profile.data.current_xp);
+      setUnlimitedXp(profile.data.unlimited_xp);
+      setOwnedIds(owned.map(entry => entry.item.id));
+      setAccountReady(true);
+      return true;
+    } catch {
+      setAccountReady(false);
+      return false;
+    }
+  }, []);
+
+  // The Shop tab is mounted early, so load all categories before the first visit.
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
+
   useFocusEffect(useCallback(() => {
     setCategory('featured');
-    load();
-  }, [load]));
+    loadAccount();
+  }, [loadAccount]));
 
-  const purchase = (item: ShopItem) => Alert.alert('Buy this item?', `${item.name} costs ${item.xp_cost} XP.${frameKeys.includes(item.asset_key) ? ' It will be applied to your avatar automatically.' : ''}`, [
+  const purchase = (item: ShopItem) => Alert.alert('Buy this item?', `${item.name} costs ${item.xp_cost} XP.${frameKeys.includes(item.asset_key) ? ' It will be applied to your avatar automatically.' : bannerKeys.includes(item.asset_key) ? ' Equip it from your profile after purchase.' : ''}`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Buy', onPress: async () => {
       setBuying(item.id);
       try {
         await api.post('/shop/buy/', { item_id: item.id });
-        await load();
+        setOwnedIds(current => [...new Set([...current, item.id])]);
+        if (!unlimitedXp) setXp(current => current === null ? null : current - item.xp_cost);
+        await loadAccount();
       } catch (requestError: any) {
         Alert.alert('Purchase failed', requestError.response?.data?.error || 'Please try again.');
       } finally {
@@ -81,9 +97,10 @@ export default function ShopScreen() {
     const isFrame = frameKeys.includes(item.asset_key);
     if (category === 'featured') return true;
     if (category === 'frames') return isFrame;
+    if (category === 'banners') return bannerKeys.includes(item.asset_key);
     if (category === 'avatar') return item.item_type === 'avatar' && !isFrame;
-    return (item.item_type === 'theme' || item.item_type === 'title') && !isFrame;
-  });
+    return (item.item_type === 'theme' || item.item_type === 'title') && !isFrame && !bannerKeys.includes(item.asset_key);
+  }).sort((a, b) => category === 'featured' ? Number(bannerKeys.includes(b.asset_key)) - Number(bannerKeys.includes(a.asset_key)) : 0);
 
   return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
     <View style={styles.header}>
@@ -123,24 +140,26 @@ export default function ShopScreen() {
           </View>;
         })}
       </View></View>
-        : error ? <TouchableOpacity onPress={load} style={styles.center}><MaterialIcons name="refresh" size={30} color="#F6B800" /><Text style={styles.message}>Could not load the shop. Tap to retry.</Text></TouchableOpacity>
+        : error ? <TouchableOpacity onPress={loadCatalog} style={styles.center}><MaterialIcons name="refresh" size={30} color="#F6B800" /><Text style={styles.message}>Could not load the shop. Tap to retry.</Text></TouchableOpacity>
         : visibleItems.length === 0 ? <View style={styles.center}><MaterialIcons name="inventory-2" size={32} color="#B7AE95" /><Text style={styles.message}>No items in this category yet.</Text></View>
         : <View style={styles.shelf}><View style={styles.grid}>{visibleItems.map(item => {
           const owned = ownedIds.includes(item.id);
           const isFrame = frameKeys.includes(item.asset_key);
+          const isBanner = bannerKeys.includes(item.asset_key);
           const affordable = unlimitedXp || (xp !== null && xp >= item.xp_cost);
-          return <View key={item.id} style={styles.card}>
-            <View style={styles.preview}>
+          return <View key={item.id} style={[styles.card, isBanner && styles.bannerCard]}>
+            <View style={[styles.preview, isBanner && styles.bannerPreview]}>
               {isFrame ? <AvatarBorderPreview borderAssetKey={item.asset_key} size={64} />
+                : isBanner ? <ProfileBannerImage assetKey={item.asset_key} style={{ width: '100%', height: '100%' }} />
                 : <View style={styles.iconPreview}><MaterialIcons name={icons[item.item_type]} size={34} color="#FFD768" /></View>}
             </View>
             <View style={styles.cardBody}>
               <Text numberOfLines={3} style={styles.itemName}>{item.name}</Text>
-              <Text style={styles.itemType}>{isFrame ? 'Avatar frame' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
-              <TouchableOpacity disabled={owned || !affordable || buying !== null} onPress={() => purchase(item)} style={[styles.buyButton, (owned || !affordable) && styles.disabledButton]}>
+              <Text style={styles.itemType}>{isFrame ? 'Avatar frame' : isBanner ? 'Profile banner' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
+              <TouchableOpacity disabled={!accountReady || owned || !affordable || buying !== null} onPress={() => purchase(item)} style={[styles.buyButton, (!accountReady || owned || !affordable) && styles.disabledButton]}>
                 {buying === item.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : <>
                   {!owned && <MaterialIcons name="stars" size={15} color={affordable ? '#FFFFFF' : '#756F61'} />}
-                  <Text style={[styles.buyText, (owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
+                  <Text style={[styles.buyText, (!accountReady || owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
                 </>}
               </TouchableOpacity>
             </View>
@@ -168,7 +187,9 @@ const styles = StyleSheet.create({
   shelf: { padding: 9, paddingBottom: 1, borderRadius: 17, backgroundColor: '#8B5140', borderWidth: 3, borderColor: '#C9895C' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   card: { width: '31.5%', minHeight: 196, marginBottom: 8, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF8EC', borderWidth: 2, borderColor: '#FDE6C6', shadowColor: '#321A20', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.24, shadowRadius: 5, elevation: 4 },
+  bannerCard: { width: '31.5%', minHeight: 196 },
   preview: { height: 78, backgroundColor: '#D9A66F', alignItems: 'center', justifyContent: 'center', padding: 4 },
+  bannerPreview: { height: 78, padding: 0 },
   iconPreview: { width: 60, height: 60, borderRadius: 17, borderWidth: 2, borderColor: '#FFE0A3', backgroundColor: '#8A5540', alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 6, alignItems: 'center' },
   itemName: { color: '#5B3941', fontSize: 11, lineHeight: 13, fontWeight: '800', textAlign: 'center', minHeight: 39, letterSpacing: 0.1 },

@@ -2,15 +2,16 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import AppSplash from '../components/AppSplash';
+import { StyleSheet, View } from 'react-native';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const [minimumSplashFinished, setMinimumSplashFinished] = useState(false);
+  const [splashTimeElapsed, setSplashTimeElapsed] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMinimumSplashFinished(true), 900);
+    const timer = setTimeout(() => setSplashTimeElapsed(true), 1200);
     return () => clearTimeout(timer);
   }, []);
 
@@ -54,10 +55,8 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments]);
 
-  if (isLoading || !minimumSplashFinished) return <AppSplash />;
-
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <><Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="register" />
@@ -70,8 +69,13 @@ function RootLayoutNav() {
       <Stack.Screen name="teacher/change-password" />
       <Stack.Screen name="teacher/class/[classId]" />
     </Stack>
+    {(isLoading || !splashTimeElapsed) && <View style={styles.splashOverlay}><AppSplash /></View>}</>
   );
 }
+
+const styles = StyleSheet.create({
+  splashOverlay: { ...StyleSheet.absoluteFill, zIndex: 10 },
+});
 
 export default function Layout() {
   return (

@@ -97,7 +97,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SinagUser
-        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
         read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
 
     def validate_username(self, value):
@@ -113,6 +113,17 @@ class ProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Only students can choose an avatar.')
         if not 0 <= value <= 12:
             raise serializers.ValidationError('Choose an available avatar.')
+        return value
+
+    def validate_profile_banner(self, value):
+        if value == 'midnight':
+            return value
+        if value not in ('snack', 'cats', 'frogs'):
+            raise serializers.ValidationError('Choose an available banner.')
+        if self.instance.role != SinagUser.ROLE_STUDENT or not UserInventory.objects.filter(
+            user=self.instance, item__asset_key=f'profile-banner-{value}'
+        ).exists():
+            raise serializers.ValidationError('Buy this banner in the Shop first.')
         return value
 
 class RosterStudentSerializer(serializers.ModelSerializer):

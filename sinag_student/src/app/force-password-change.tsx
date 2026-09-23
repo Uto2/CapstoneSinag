@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -24,15 +25,15 @@ export default function ForcePasswordChangeScreen() {
       setMessage({ text: "Passwords don't match!", type: 'error' });
       return;
     }
-    if (password.length < 6) {
-      setMessage({ text: "Password must be at least 6 characters.", type: 'error' });
+    if (password.length < 8) {
+      setMessage({ text: "Password must be at least 8 characters.", type: 'error' });
       return;
     }
     
     setIsLoading(true);
     try {
-      await api.post('/auth/change-password/', { new_password: password });
-      setMessage({ text: 'Password successfully updated! Logging you in...', type: 'success' });
+      await api.post('/auth/change-password/', { new_password: password, confirm_password: confirmPassword });
+      setMessage({ text: 'Password updated! Please sign in again with your new password.', type: 'success' });
       
       // Navigate strictly to the root layout FIRST before clearing state
       setTimeout(async () => {
@@ -42,8 +43,16 @@ export default function ForcePasswordChangeScreen() {
         router.replace('/');
       }, 1500);
 
-    } catch (error) {
-      setMessage({ text: 'Failed to update password. Please try again.', type: 'error' });
+    } catch (error: unknown) {
+      const data = axios.isAxiosError(error) ? error.response?.data : null;
+      const errorMessage = data?.new_password?.join('\n')
+        ?? data?.confirm_password?.join('\n')
+        ?? data?.current_password?.join('\n')
+        ?? data?.non_field_errors?.join('\n')
+        ?? data?.error
+        ?? data?.detail
+        ?? 'Could not reach the server. Check your connection and try again.';
+      setMessage({ text: errorMessage, type: 'error' });
     } finally {
       setIsLoading(false);
     }
@@ -66,6 +75,7 @@ export default function ForcePasswordChangeScreen() {
           <View className="text-center mb-8 mt-4 items-center">
             <Text className="text-3xl font-black text-primary mb-2 tracking-tighter">Welcome to SINAG!</Text>
             <Text className="text-base text-on-surface-variant">Please secure your account.</Text>
+            <Text className="text-sm text-on-surface-variant text-center mt-2">Use at least 8 characters. Avoid common passwords, only numbers, or a password similar to your username.</Text>
           </View>
 
           <View className="flex flex-col w-full space-y-4 gap-4">
@@ -82,6 +92,8 @@ export default function ForcePasswordChangeScreen() {
               <TextInput 
                 className="flex-1 py-3 text-on-surface text-lg font-body"
                 placeholder="New Password"
+                autoCapitalize="none"
+                autoCorrect={false}
                 placeholderTextColor="#707884"
                 value={password}
                 onChangeText={setPassword}
@@ -96,6 +108,8 @@ export default function ForcePasswordChangeScreen() {
               <TextInput 
                 className="flex-1 py-3 text-on-surface text-lg font-body"
                 placeholder="Confirm New Password"
+                autoCapitalize="none"
+                autoCorrect={false}
                 placeholderTextColor="#707884"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}

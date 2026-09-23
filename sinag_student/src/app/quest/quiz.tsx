@@ -104,35 +104,35 @@ export default function QuizScreen() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 justify-center items-center bg-surface-bright">
-        <ActivityIndicator size="large" color="#0061a5" />
+      <View className="flex-1 justify-center items-center bg-[#130F24]">
+        <ActivityIndicator size="large" color="#C5A5F3" />
       </View>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
+    <SafeAreaView className="flex-1 bg-[#130F24]">
       
       {/* Header & Progress */}
-      <View className="px-5 pt-4 pb-4 bg-white shadow-sm z-10 border-b border-surface-container-highest">
+      <View className="px-5 pt-4 pb-4 bg-[#21192F] shadow-sm z-10 border-b border-[#3C2D50]">
         <View className="flex-row items-center justify-between mb-4">
           <TouchableOpacity onPress={() => router.back()} className="p-2 -ml-2">
-            <MaterialIcons name="close" size={28} color="#707884" />
+            <MaterialIcons name="close" size={28} color="#D0C4DF" />
           </TouchableOpacity>
-          <View className="flex-row items-center bg-error-container px-3 py-1 rounded-full border border-error/20">
-            <MaterialIcons name="timer" size={16} color="#ba1a1a" />
-            <Text className="text-on-error-container font-bold ml-1 tracking-widest">14:59</Text>
+          <View className="flex-row items-center bg-[#492837] px-3 py-1 rounded-full border border-[#B64C6A]/20">
+            <MaterialIcons name="timer" size={16} color="#FFA8BE" />
+            <Text className="text-[#FFD3DC] font-bold ml-1 tracking-widest">14:59</Text>
           </View>
-          <TouchableOpacity onPress={() => setShowScratchpad(true)} className="p-2 -mr-2 bg-surface-container-highest rounded-full shadow-sm">
-            <MaterialIcons name="draw" size={24} color="#0061a5" />
+          <TouchableOpacity onPress={() => setShowScratchpad(true)} className="p-2 -mr-2 bg-[#3C2D50] rounded-full shadow-sm">
+            <MaterialIcons name="draw" size={24} color="#C5A5F3" />
           </TouchableOpacity>
         </View>
 
         {/* Progress Bar */}
-        <View className="w-full h-2 bg-surface-container-highest rounded-full overflow-hidden">
-          <View className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+        <View className="w-full h-2 bg-[#3C2D50] rounded-full overflow-hidden">
+          <View className="h-full bg-[#7844B5] rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
         </View>
-        <Text className="text-center text-xs font-bold text-on-surface-variant mt-2 tracking-widest uppercase">
+        <Text className="text-center text-xs font-bold text-[#D0C4DF] mt-2 tracking-widest uppercase">
           Question {currentIdx + 1} of {questions.length}
         </Text>
       </View>
@@ -140,13 +140,13 @@ export default function QuizScreen() {
       {/* Question Content */}
       <View className="flex-1 px-5 pt-8">
         
-        <View className="bg-surface-container-low p-6 rounded-3xl border border-surface-container-highest mb-8 shadow-sm">
-          <Text className="text-xl font-bold text-on-surface leading-8 text-center">
+        <View className="bg-[#21192F] p-6 rounded-3xl border border-[#3C2D50] mb-8 shadow-sm">
+          <Text className="text-xl font-bold text-[#F2EAFD] leading-8 text-center">
             {currentQuestion?.text || "Question Text"}
           </Text>
         </View>
 
-        <Text className="font-bold text-on-surface-variant text-sm mb-4 uppercase tracking-widest">Select your answer:</Text>
+        <Text className="font-bold text-[#D0C4DF] text-sm mb-4 uppercase tracking-widest">Select your answer:</Text>
         
         {/* Options */}
         {mockOptions.map((option) => {
@@ -157,16 +157,16 @@ export default function QuizScreen() {
               activeOpacity={0.7}
               onPress={() => setSelectedOption(option.id)}
               className={`w-full flex-row items-center p-4 rounded-2xl mb-3 border-2 transition-colors
-                ${isSelected ? 'bg-primary-container border-primary' : 'bg-white border-surface-container-highest'}
+                ${isSelected ? 'bg-[#493062] border-[#9F71D3]' : 'bg-[#21192F] border-[#3C2D50]'}
               `}
               style={isSelected ? styles.selectedShadow : styles.card}
             >
               <View className={`w-8 h-8 rounded-full items-center justify-center mr-3
-                ${isSelected ? 'bg-primary' : 'bg-surface-container-highest'}
+                ${isSelected ? 'bg-[#7844B5]' : 'bg-[#3C2D50]'}
               `}>
-                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-on-surface-variant'}`}>{option.id}</Text>
+                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-[#D0C4DF]'}`}>{option.id}</Text>
               </View>
-              <Text className={`text-lg font-bold ${isSelected ? 'text-on-primary-container' : 'text-on-surface'}`}>
+              <Text className={`text-lg font-bold ${isSelected ? 'text-[#F2EAFD]' : 'text-[#F2EAFD]'}`}>
                 {option.text}
               </Text>
             </TouchableOpacity>
@@ -175,15 +175,15 @@ export default function QuizScreen() {
       </View>
 
       {/* Action Footer */}
-      <View className="p-5 bg-white border-t border-surface-container-highest">
+      <View className="p-5 bg-[#21192F] border-t border-[#3C2D50]">
         <TouchableOpacity 
           className={`py-4 rounded-full flex-row justify-center items-center shadow-sm transition-colors
-            ${selectedOption ? 'bg-primary' : 'bg-surface-container-highest opacity-50'}
+            ${selectedOption ? 'bg-[#7844B5]' : 'bg-[#3C2D50] opacity-50'}
           `}
           onPress={handleNext}
           disabled={!selectedOption}
         >
-          <Text className={`font-bold text-lg mr-2 uppercase tracking-widest ${selectedOption ? 'text-white' : 'text-on-surface-variant'}`}>
+          <Text className={`font-bold text-lg mr-2 uppercase tracking-widest ${selectedOption ? 'text-white' : 'text-[#D0C4DF]'}`}>
             {currentIdx === questions.length - 1 ? 'Finish Quest' : 'Check Answer'}
           </Text>
           {selectedOption && <MaterialIcons name="arrow-forward" size={24} color="#ffffff" />}
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   selectedShadow: {
-    shadowColor: '#0061a5',
+    shadowColor: '#C5A5F3',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,

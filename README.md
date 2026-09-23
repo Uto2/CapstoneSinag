@@ -1,4 +1,4 @@
-# SINAG Development Repository
+`# SINAG Development Repository
 
 Welcome to the **SINAG** repository! This is the master codebase for the MATATAG-aligned, RAG + BKT powered math tutoring platform.
 

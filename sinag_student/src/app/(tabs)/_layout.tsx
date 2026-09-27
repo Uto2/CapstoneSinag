@@ -28,7 +28,7 @@ export default function TabLayout() {
           paddingBottom: 8,
           paddingTop: 7,
         },
-        tabBarBackground: () => 
+        tabBarBackground: () =>
           Platform.OS === 'ios' ? (
             <BlurView intensity={85} style={StyleSheet.absoluteFill} tint="light" />
           ) : null,
@@ -38,7 +38,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <MaterialIcons name="home" size={28} color={color} />
           ),
         }}
@@ -47,7 +47,7 @@ export default function TabLayout() {
         name="library"
         options={{
           title: 'Library',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <MaterialIcons name="menu-book" size={28} color={color} />
           ),
         }}
@@ -56,8 +56,17 @@ export default function TabLayout() {
         name="skill-tree"
         options={{
           title: 'Skill Tree',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <MaterialIcons name="account-tree" size={28} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="leaderboard"
+        options={{
+          title: 'Ranks',
+          tabBarIcon: ({ color }) => (
+            <MaterialIcons name="emoji-events" size={28} color={color} />
           ),
         }}
       />
@@ -65,7 +74,7 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <MaterialIcons name="person" size={28} color={color} />
           ),
         }}
@@ -76,7 +85,7 @@ export default function TabLayout() {
           title: 'Shop',
           lazy: false,
           animation: 'none',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <MaterialIcons name="shopping-bag" size={28} color={color} />
           ),
         }}

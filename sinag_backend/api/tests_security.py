@@ -173,6 +173,11 @@ class ClassLeaderboardTests(APITestCase):
         Enrollment.objects.create(student=self.student, enrolled_class=self.classroom)
         Enrollment.objects.create(student=self.classmate, enrolled_class=self.classroom)
         Enrollment.objects.create(student=outsider, enrolled_class=other_class)
+        other_school = School.objects.create(name='Other School', school_code='OUT', region='VII')
+        self.other_school_student = SinagUser.objects.create_user(
+            username='other_school_student', password='StrongStudent!123', role='student',
+            school=other_school, current_xp=100000,
+        )
 
     def test_rankings_only_include_real_students_from_the_same_class(self):
         self.client.force_authenticate(self.student)
@@ -185,6 +190,18 @@ class ClassLeaderboardTests(APITestCase):
         ])
         self.assertEqual([row['rank'] for row in response.data['rankings']], [1, 2])
         self.assertTrue(response.data['rankings'][1]['is_me'])
+
+    def test_school_scope_includes_only_students_from_the_same_school(self):
+        self.client.force_authenticate(self.student)
+        response = self.client.get(reverse('class-leaderboard'), {'scope': 'school'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['scope'], 'school')
+        self.assertEqual(response.data['school_name'], 'Ranking School')
+        self.assertEqual([row['username'] for row in response.data['rankings']], [
+            'global_outsider', 'real_classmate', 'rank_student'
+        ])
+        self.assertNotIn('other_school_student', [row['username'] for row in response.data['rankings']])
 
 
 class ClassModuleLibraryTests(APITestCase):

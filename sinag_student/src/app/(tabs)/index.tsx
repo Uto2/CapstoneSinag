@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ImageBackground, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -54,6 +54,7 @@ export default function HomeDashboardScreen() {
   };
 
   return (
+    <ImageBackground source={require('../../../assets/images/sinag-splash-background.png')} resizeMode="cover" style={styles.background}>
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
@@ -85,8 +86,8 @@ export default function HomeDashboardScreen() {
           <Text style={styles.sectionTitle}>Quick access</Text>
           <View style={styles.quickGrid}>
             <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/(tabs)/library')}><View style={[styles.quickIcon, styles.libraryIcon]}><MaterialIcons name="menu-book" size={24} color="#BA6535" /></View><Text style={styles.quickTitle}>Library</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/(tabs)/skill-tree')}><View style={[styles.quickIcon, styles.skillIcon]}><MaterialIcons name="account-tree" size={24} color="#7F61AC" /></View><Text style={styles.quickTitle}>Skills</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/leaderboard')}><View style={[styles.quickIcon, styles.rankIcon]}><MaterialIcons name="leaderboard" size={24} color="#4F9982" /></View><Text style={styles.quickTitle}>Rankings</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/(tabs)/skill-tree')}><View style={[styles.quickIcon, styles.skillIcon]}><MaterialIcons name="account-tree" size={24} color="#7A304A" /></View><Text style={styles.quickTitle}>Skills</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/(tabs)/leaderboard')}><View style={[styles.quickIcon, styles.rankIcon]}><MaterialIcons name="leaderboard" size={24} color="#D86631" /></View><Text style={styles.quickTitle}>Rankings</Text></TouchableOpacity>
             <TouchableOpacity style={styles.quickCard} onPress={() => router.push('/(tabs)/shop')}><View style={[styles.quickIcon, styles.shopIcon]}><MaterialIcons name="storefront" size={24} color="#C98531" /></View><Text style={styles.quickTitle}>Shop</Text></TouchableOpacity>
           </View>
 
@@ -99,43 +100,45 @@ export default function HomeDashboardScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFF9F0' },
+  background: { flex: 1, backgroundColor: '#FFD65A' },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { paddingBottom: 112 },
-  header: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, backgroundColor: '#FFE29A', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  header: { marginHorizontal: 14, marginTop: 10, paddingHorizontal: 17, paddingTop: 17, paddingBottom: 18, backgroundColor: 'rgba(255, 250, 231, 0.90)', borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.80)', shadowColor: '#A64A25', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, shadowRadius: 16, elevation: 4 },
   headerTop: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 49, height: 49, borderRadius: 14, backgroundColor: '#FFE9CF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   headerTitle: { flex: 1, marginLeft: 12 },
   hello: { color: '#522C4C', fontSize: 20, fontWeight: '900' },
-  headerSub: { color: '#788579', fontSize: 12, marginTop: 2 },
-  giftButton: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFF0D5', alignItems: 'center', justifyContent: 'center' },
+  headerSub: { color: '#8A675C', fontSize: 12, marginTop: 2 },
+  giftButton: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFE5AF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#F5C65D' },
   statsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 17 },
-  statPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, height: 47, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F1D8A7' },
+  statPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, height: 47, borderRadius: 14, backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: 1, borderColor: '#EFCB76' },
   statValue: { color: '#513451', fontSize: 13, fontWeight: '900' },
   statLabel: { color: '#9A9E95', fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
-  headerMenuButton: { width: 40, height: 40, marginLeft: 'auto', borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF0E4' },
+  headerMenuButton: { width: 40, height: 40, marginLeft: 'auto', borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE8D2', borderWidth: 1, borderColor: '#F2C293' },
   flameFrame: { width: FLAME_SIZE, height: FLAME_SIZE, overflow: 'hidden' },
-  milestoneText: { marginTop: 9, color: '#8B695A', fontSize: 11, fontWeight: '600' },
+  milestoneText: { marginTop: 9, color: '#8A513B', fontSize: 11, fontWeight: '700' },
   content: { paddingHorizontal: 20 },
-  sectionTitle: { color: '#542E43', fontSize: 18, fontWeight: '900', marginTop: 25, marginBottom: 12 },
-  moduleCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderColor: '#F4E3D2', borderWidth: 1, borderRadius: 22, padding: 16, shadowColor: '#9A5B3D', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 },
+  sectionTitle: { color: '#5A1832', fontSize: 18, fontWeight: '900', marginTop: 25, marginBottom: 12 },
+  moduleCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255, 252, 241, 0.94)', borderColor: '#EAB94A', borderWidth: 1, borderRadius: 22, padding: 16, shadowColor: '#9A5B3D', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.11, shadowRadius: 12, elevation: 3 },
   moduleIcon: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#FFF0DC', alignItems: 'center', justifyContent: 'center' },
   moduleCopy: { flex: 1, marginLeft: 13 },
   moduleEyebrow: { color: '#A5755B', fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
   moduleTitle: { color: '#542E43', fontSize: 16, fontWeight: '900', marginTop: 3 },
   moduleSubtitle: { color: '#8A7772', fontSize: 12, marginTop: 3 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  quickCard: { width: '48.5%', flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F4E3D2' },
+  quickCard: { width: '48.5%', flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 18, backgroundColor: 'rgba(255, 252, 241, 0.94)', borderWidth: 1, borderColor: '#E9BC58', shadowColor: '#A64A25', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 2 },
   quickIcon: { width: 39, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   libraryIcon: { backgroundColor: '#FFF0DC' },
-  skillIcon: { backgroundColor: '#F3EBFA' },
-  rankIcon: { backgroundColor: '#E5F6EE' },
+  skillIcon: { backgroundColor: '#F8E2E5' },
+  rankIcon: { backgroundColor: '#FFE8CC' },
   shopIcon: { backgroundColor: '#FFF4DD' },
   quickTitle: { color: '#593848', fontSize: 13, fontWeight: '800', marginLeft: 9 },
-  achievementCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F4E3D2', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7 },
+  achievementCard: { backgroundColor: 'rgba(255, 252, 241, 0.94)', borderWidth: 1, borderColor: '#E9BC58', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, shadowColor: '#A64A25', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 2 },
   achievementRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   achievementCopy: { flex: 1, marginLeft: 10 },
   achievementTitle: { color: '#593848', fontSize: 13, fontWeight: '800' },

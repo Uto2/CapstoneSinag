@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -21,7 +21,7 @@ function PodiumPlace({ student, place }: { student?: Ranking; place: 1 | 2 | 3 }
         <Text numberOfLines={2} style={styles.podiumName}>{studentName(student)}{student.is_me ? ' (You)' : ''}</Text>
       </>}
     </View>
-    <View style={[styles.podiumBlock, { height: place === 1 ? 150 : place === 2 ? 112 : 92, backgroundColor: place === 1 ? '#D9C4FF' : '#A780EE' }]}>
+    <View style={[styles.podiumBlock, { height: place === 1 ? 142 : place === 2 ? 108 : 90, backgroundColor: place === 1 ? '#F2B74A' : place === 2 ? '#88B8BD' : '#C98561' }]}>
       <Text style={[styles.placeNumber, place === 1 && styles.firstNumber]}>{place}</Text>
     </View>
   </View>;
@@ -53,17 +53,16 @@ export default function LeaderboardScreen() {
   const rankings = leaderboard?.rankings || [];
 
   return <SafeAreaView style={styles.screen} edges={['top']}>
-    <View style={styles.header}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back"><MaterialIcons name="arrow-back-ios-new" size={22} color="#FFFFFF" /></TouchableOpacity>
-      <Text style={styles.title}>Leaderboard</Text><View style={styles.headerSpacer} />
-    </View>
-    {loading ? <View style={styles.center}><ActivityIndicator size="large" color="#FFFFFF" /><Text style={styles.centerText}>Loading classmates...</Text></View>
+    <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode="cover" style={styles.banner} imageStyle={styles.bannerImage}>
+      <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back"><MaterialIcons name="arrow-back-ios-new" size={20} color="#FFF7E5" /></TouchableOpacity>
+      {!loading && !error && <View style={styles.classPill}><MaterialIcons name="groups" size={15} color="#0D645F" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}
+    </ImageBackground>
+    {loading ? <View style={styles.center}><ActivityIndicator size="large" color="#0D756E" /><Text style={styles.centerText}>Loading classmates...</Text></View>
       : error ? <View style={styles.center}>
-        <MaterialIcons name="groups" size={54} color="#D8C6FF" />
+        <MaterialIcons name="groups" size={54} color="#77BEB2" />
         <Text style={styles.centerText}>{error}</Text>
         <TouchableOpacity onPress={() => loadLeaderboard()} style={styles.retryButton}><Text style={styles.retryText}>Try Again</Text></TouchableOpacity>
-      </View> : <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLeaderboard(true)} tintColor="#FFFFFF" />}>
-        <View style={styles.heading}><Text style={styles.className}>{leaderboard?.class_name}</Text><Text style={styles.period}>All Time XP</Text></View>
+      </View> : <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLeaderboard(true)} tintColor="#0D756E" />}>
         <View style={styles.podium}>
           <PodiumPlace student={rankings[1]} place={2} />
           <PodiumPlace student={rankings[0]} place={1} />
@@ -87,35 +86,34 @@ export default function LeaderboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#5920D9' },
-  header: { height: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center' },
-  headerSpacer: { width: 42 }, title: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
-  scroll: { flex: 1 }, scrollContent: { flexGrow: 1, paddingTop: 18 },
-  heading: { alignItems: 'center', paddingHorizontal: 20 },
-  className: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  period: { color: '#E1D4FF', fontSize: 13, marginTop: 5 },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, marginTop: 25 },
+  screen: { flex: 1, backgroundColor: '#F7F2E8' },
+  banner: { height: 244, justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 13 },
+  bannerImage: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  backButton: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(4,50,62,0.76)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  classPill: { alignSelf: 'center', maxWidth: '88%', minHeight: 35, paddingHorizontal: 13, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,248,230,0.94)' },
+  classPillText: { color: '#174F4E', fontSize: 12, fontWeight: '800' },
+  scroll: { flex: 1 }, scrollContent: { flexGrow: 1, paddingTop: 10 },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 18, marginTop: 5 },
   podiumColumn: { flex: 1, alignItems: 'stretch', minWidth: 0 },
   podiumIdentity: { height: 153, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12, paddingHorizontal: 3 },
-  scorePill: { backgroundColor: '#AC83ED', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginTop: -7 },
+  scorePill: { backgroundColor: '#0D756E', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginTop: -7 },
   scoreText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
-  podiumName: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 7, minHeight: 32 },
-  podiumBlock: { alignItems: 'center', justifyContent: 'center' },
-  placeNumber: { color: '#FFFFFF', fontSize: 46, fontWeight: '800' }, firstNumber: { fontSize: 64 },
-  listSection: { flexGrow: 1, backgroundColor: '#F5F1FF', borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -1, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 40 },
-  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: '#71569A', alignSelf: 'center', marginBottom: 23 },
-  row: { minHeight: 70, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: 12, marginBottom: 12 },
-  myRow: { backgroundColor: '#8955EA' },
+  podiumName: { color: '#174F4E', fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 7, minHeight: 32 },
+  podiumBlock: { alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  placeNumber: { color: '#FFF9EA', fontSize: 46, fontWeight: '900' }, firstNumber: { fontSize: 64 },
+  listSection: { flexGrow: 1, backgroundColor: '#EEF5F1', borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -1, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 40 },
+  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: '#72A89E', alignSelf: 'center', marginBottom: 20 },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFCF5', borderRadius: 18, paddingHorizontal: 12, marginBottom: 11, borderWidth: 1, borderColor: '#DCE9E3' },
+  myRow: { backgroundColor: '#0D756E', borderColor: '#0D756E' },
   rowRank: { width: 27, color: '#393640', fontWeight: '700', textAlign: 'center' },
   rowIdentity: { flex: 1, marginLeft: 10, minWidth: 0 },
   rowName: { color: '#24222C', fontSize: 14, fontWeight: '700' },
   username: { color: '#797381', fontSize: 11, marginTop: 2 },
-  rowScore: { color: '#393640', fontSize: 12, fontWeight: '700', marginLeft: 6 },
-  myText: { color: '#FFFFFF' }, mySubtext: { color: '#EADFFF' },
-  emptyText: { color: '#766D85', textAlign: 'center', marginTop: 12 },
+  rowScore: { color: '#B45F31', fontSize: 12, fontWeight: '900', marginLeft: 6 },
+  myText: { color: '#FFFFFF' }, mySubtext: { color: '#D2F0EA' },
+  emptyText: { color: '#687C75', textAlign: 'center', marginTop: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
-  centerText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', textAlign: 'center', marginTop: 14 },
-  retryButton: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 22, paddingVertical: 10, marginTop: 20 },
-  retryText: { color: '#5920D9', fontWeight: '700' },
+  centerText: { color: '#365F59', fontSize: 16, fontWeight: '700', textAlign: 'center', marginTop: 14 },
+  retryButton: { backgroundColor: '#0D756E', borderRadius: 20, paddingHorizontal: 22, paddingVertical: 10, marginTop: 20 },
+  retryText: { color: '#FFFFFF', fontWeight: '700' },
 });

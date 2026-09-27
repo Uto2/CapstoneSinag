@@ -384,7 +384,7 @@ class JoinClassView(APIView):
 
 
 class MyClassLeaderboardView(APIView):
-    """Rank real students by XP within the requesting student's class."""
+    """Rank students by XP in the current class or the student's school."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -392,21 +392,34 @@ class MyClassLeaderboardView(APIView):
         if request.user.role != SinagUser.ROLE_STUDENT:
             return Response({"error": "Only students can view class rankings."}, status=status.HTTP_403_FORBIDDEN)
 
+        scope = request.query_params.get('scope', 'class').lower()
+        if scope not in ('class', 'school'):
+            return Response({"error": "scope must be either class or school."}, status=status.HTTP_400_BAD_REQUEST)
+
         enrollment = (
             Enrollment.objects.filter(student=request.user)
-            .select_related('enrolled_class')
+            .select_related('enrolled_class', 'enrolled_class__teacher__school')
             .order_by('-enrolled_at')
             .first()
         )
         if enrollment is None:
             return Response({"error": "Join a class to view its ranking."}, status=status.HTTP_404_NOT_FOUND)
 
-        classmates = (
-            SinagUser.objects.filter(
-                role=SinagUser.ROLE_STUDENT,
-                is_active=True,
-                enrollments__enrolled_class=enrollment.enrolled_class,
-            )
+        school = request.user.school or enrollment.enrolled_class.teacher.school
+        if scope == 'school' and school is None:
+            return Response({"error": "Your account is not connected to a school."}, status=status.HTTP_404_NOT_FOUND)
+
+        student_filter = {
+            'role': SinagUser.ROLE_STUDENT,
+            'is_active': True,
+        }
+        if scope == 'school':
+            student_filter['school'] = school
+        else:
+            student_filter['enrollments__enrolled_class'] = enrollment.enrolled_class
+
+        students = (
+            SinagUser.objects.filter(**student_filter)
             .distinct()
             .order_by('-current_xp', 'first_name', 'last_name', 'username')
         )
@@ -415,12 +428,12 @@ class MyClassLeaderboardView(APIView):
         equipped_borders = {
             entry.user_id: entry.item.asset_key
             for entry in UserInventory.objects.filter(
-                user__in=classmates, is_equipped=True, item__asset_key__startswith='avatar-border-'
+                user__in=students, is_equipped=True, item__asset_key__startswith='avatar-border-'
             ).select_related('item')
         }
         previous_xp = None
         displayed_rank = 0
-        for position, student in enumerate(classmates, start=1):
+        for position, student in enumerate(students, start=1):
             if student.current_xp != previous_xp:
                 displayed_rank = position
                 previous_xp = student.current_xp
@@ -431,14 +444,19 @@ class MyClassLeaderboardView(APIView):
                 "last_name": student.last_name,
                 "username": student.username,
                 "xp": student.current_xp,
+                "level": student.level,
                 "avatar_id": student.avatar_id,
                 "border_asset_key": equipped_borders.get(student.id),
+                "profile_banner": student.profile_banner,
                 "is_me": student.id == request.user.id,
             })
 
         return Response({
             "class_id": str(enrollment.enrolled_class_id),
             "class_name": enrollment.enrolled_class.name,
+            "school_id": str(school.id) if school else None,
+            "school_name": school.name if school else None,
+            "scope": scope,
             "rankings": rankings,
         })
 

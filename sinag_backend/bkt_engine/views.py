@@ -59,6 +59,21 @@ class SubmitInteractionView(APIView):
         # 5. Process BKT Math Algorithm
         mastery = process_student_interaction(mastery, is_correct)
         
+        # 5.1 GAP DETECTION & REMEDIAL TRIGGER
+        needs_remedial = False
+        struggle_topic = skill.name
+        
+        if not is_correct:
+            mastery.consecutive_failures += 1
+        else:
+            mastery.consecutive_failures = 0
+            
+        if mastery.consecutive_failures >= 3 or mastery.p_l < 0.40:
+            needs_remedial = True
+            mastery.consecutive_failures = 0  # Reset so we don't spam the student
+            
+        mastery.save(update_fields=['consecutive_failures'])
+        
         # 6. Gamification XP Engine
         xp_awarded = 0
         if is_correct and not already_rewarded:
@@ -85,6 +100,8 @@ class SubmitInteractionView(APIView):
             "bkt_probability": round(mastery.p_l, 4),
             "is_mastered": mastery.is_mastered,
             "just_mastered": just_mastered, # Tells frontend to show celebration!
+            "needs_remedial": needs_remedial,
+            "struggle_topic": struggle_topic,
             "xp_awarded": xp_awarded,
             "current_xp": request.user.current_xp
         }, status=status.HTTP_200_OK)

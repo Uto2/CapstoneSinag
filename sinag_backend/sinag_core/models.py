@@ -237,6 +237,8 @@ class UserMastery(models.Model):
     p_s = models.FloatField(default=0.1, db_column='Mastery_PS')  # Slip Rate P(S)
     p_g = models.FloatField(default=0.2, db_column='Mastery_PG')  # Guess Rate P(G)
     
+    consecutive_failures = models.IntegerField(default=0, db_column='Mastery_ConsecutiveFailures')
+    
     is_mastered = models.BooleanField(default=False, db_column='Mastery_IsMastered')
     last_updated = models.DateTimeField(auto_now=True, db_column='Mastery_LastUpdated')
 

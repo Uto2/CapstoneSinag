@@ -58,16 +58,16 @@ if "%HAS_ERROR%"=="1" (
 )
 
 echo [1/4] Django backend: http://localhost:8000
-start "SINAG Backend" "%ComSpec%" /k "cd /d ""%BACKEND_DIR%"" && ""%BACKEND_PYTHON%"" manage.py runserver 0.0.0.0:8000"
+start "SINAG Backend" cmd /k "cd /d "%BACKEND_DIR%" && "%BACKEND_PYTHON%" manage.py runserver 0.0.0.0:8000"
 
 echo [2/4] School Admin: http://localhost:3000
-start "SINAG School Admin" "%ComSpec%" /k "cd /d ""%ADMIN_DIR%"" && npm.cmd run dev"
+start "SINAG School Admin" cmd /k "cd /d "%ADMIN_DIR%" && npm run dev"
 
 echo [3/4] App Admin: http://localhost:3001
-start "SINAG App Admin" "%ComSpec%" /k "cd /d ""%APPADMIN_DIR%"" && npm.cmd run dev"
+start "SINAG App Admin" cmd /k "cd /d "%APPADMIN_DIR%" && npm run dev"
 
 echo [4/4] SINAG Mobile ^(Student + Teacher^): port 8081
-start "SINAG Mobile" "%ComSpec%" /k "cd /d ""%MOBILE_DIR%"" && npx.cmd expo start --port 8081"
+start "SINAG Mobile" cmd /k "cd /d "%MOBILE_DIR%" && npx expo start --port 8081"
 
 echo.
 echo All SINAG server windows were launched.

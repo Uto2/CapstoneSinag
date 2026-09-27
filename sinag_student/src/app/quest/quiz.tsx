@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import api from '../../lib/api';
 import ScratchpadModal from '../../components/ScratchpadModal';
 import ErrorAnalysisModal from '../../components/ErrorAnalysisModal';
+import AIRemedialModal from '../../components/AIRemedialModal';
 
 export default function QuizScreen() {
   const router = useRouter();
@@ -15,7 +16,8 @@ export default function QuizScreen() {
   const [isLoading, setIsLoading] = useState(true);
   
   // AI Remedial Flow States
-  const [failures, setFailures] = useState(0);
+  const [showAIRemedial, setShowAIRemedial] = useState(false);
+  const [struggleTopic, setStruggleTopic] = useState("");
   const [showErrorAnalysis, setShowErrorAnalysis] = useState(false);
   
   // Scratchpad State
@@ -58,6 +60,8 @@ export default function QuizScreen() {
 
     const selectedAnswer = mockOptions.find(option => option.id === selectedOption)?.text ?? '';
     let isCorrect = selectedOption === 'A';
+    let needsRemedial = false;
+    let returnedTopic = "";
     const currentStepId = currentQuestion?.steps?.[0]?.id;
 
     if (currentStepId) {
@@ -68,6 +72,8 @@ export default function QuizScreen() {
           used_hint: false
         });
         isCorrect = Boolean(res.data.is_correct);
+        needsRemedial = Boolean(res.data.needs_remedial);
+        returnedTopic = res.data.struggle_topic || "Current Topic";
         console.log("BKT Interaction:", res.data);
       } catch (e) {
         console.error("Failed to log interaction", e);
@@ -75,11 +81,10 @@ export default function QuizScreen() {
     }
 
     if (!isCorrect) {
-      const newFailures = failures + 1;
-      setFailures(newFailures);
-      
-      if (newFailures >= 2) {
-        setShowErrorAnalysis(true);
+      if (needsRemedial) {
+        setStruggleTopic(returnedTopic);
+        setShowAIRemedial(true);
+        setSelectedOption(null);
         return;
       } else {
         Alert.alert("Incorrect", "That's not quite right. Try again!");
@@ -89,7 +94,6 @@ export default function QuizScreen() {
     }
 
     // Correct Answer Logic
-    setFailures(0); // Reset failures on success
     if (currentIdx < questions.length - 1) {
       setCurrentIdx(prev => prev + 1);
       setSelectedOption(null);
@@ -202,6 +206,13 @@ export default function QuizScreen() {
             params: { problemText: currentQuestion?.text }
           });
         }}
+      />
+
+      {/* AI Remedial Modal */}
+      <AIRemedialModal
+        visible={showAIRemedial}
+        onClose={() => setShowAIRemedial(false)}
+        struggleTopic={struggleTopic}
       />
 
       {/* Digital Scratchpad Overlay */}

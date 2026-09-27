@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -18,10 +18,36 @@ const categories: { value: Category; label: string }[] = [
 const icons: Record<ShopItem['item_type'], keyof typeof MaterialIcons.glyphMap> = {
   avatar: 'face', theme: 'palette', title: 'workspace-premium',
 };
+const shopFrame = require('../../../assets/images/shop-transparent-tall.png');
 
 export default function ShopScreen() {
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [viewport, setViewport] = useState({ width: screenWidth, height: screenHeight - 120 });
+  // Fill the available screen. Only the empty middle panel changes height.
+  const stallWidth = viewport.width;
+  const stallHeight = viewport.height;
+  // Slightly overscan the artwork to hide its transparent side padding.
+  // Increase this multiplier to cover more of the edges, without stretching the header.
+  const artworkWidth = stallWidth * 1.06;
+  const artworkLeft = (stallWidth - artworkWidth) / 2;
+  const naturalHeight = artworkWidth * 1727 / 910;
+  const headerHeight = naturalHeight * 0.28;
+  const footerHeight = naturalHeight * 0.135;
+  const middleHeight = Math.max(1, stallHeight - headerHeight - footerHeight);
+  const middleImageHeight = middleHeight / 0.585;
+  const contentTop = headerHeight + 56;
+  const contentBottom = footerHeight + 8;
+  const contentHeight = stallHeight - contentBottom - contentTop;
+  // Reserve enough room for the complete name, type and purchase button.
+  // Pagination sits on the counter, outside the product grid.
+  const rows = Math.max(1, Math.min(3, Math.floor((contentHeight + 4) / 108)));
+  const itemsPerPage = rows * 3;
+  const productHeight = Math.max(100, Math.min(140, Math.floor((contentHeight - 4 - ((rows - 1) * 8)) / rows)));
+  const productSize = { height: productHeight, marginBottom: 0 };
+  const previewHeight = productHeight - 68;
   const [category, setCategory] = useState<Category>('featured');
+  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
+  const [page, setPage] = useState(0);
   const [items, setItems] = useState<ShopItem[]>([]);
   const [ownedIds, setOwnedIds] = useState<string[]>([]);
   const [xp, setXp] = useState<number | null>(null);
@@ -101,36 +127,45 @@ export default function ShopScreen() {
     if (category === 'avatar') return item.item_type === 'avatar' && !isFrame;
     return (item.item_type === 'theme' || item.item_type === 'title') && !isFrame && !bannerKeys.includes(item.asset_key);
   }).sort((a, b) => category === 'featured' ? Number(bannerKeys.includes(b.asset_key)) - Number(bannerKeys.includes(a.asset_key)) : 0);
+  const pageCount = Math.max(1, Math.ceil(visibleItems.length / itemsPerPage));
+  const pageItems = visibleItems.slice(page * itemsPerPage, (page + 1) * itemsPerPage);
+  const previewOwned = previewItem !== null && ownedIds.includes(previewItem.id);
+  const previewAffordable = unlimitedXp || (xp !== null && previewItem !== null && xp >= previewItem.xp_cost);
 
-  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-    <View style={styles.header}>
-      <View style={styles.balance}>
-        <MaterialIcons name="stars" size={21} color="#FFD45D" />
-        <Text style={styles.balanceText}>{unlimitedXp ? 'Unlimited' : xp === null ? '--' : xp} XP</Text>
-      </View>
-    </View>
-    <View pointerEvents="none" style={[styles.stallHeader, { height: screenWidth * 0.31 }]}>
-      <Image source={require('../../../assets/images/shop-stall-header.png')} resizeMode="contain" style={[styles.stallImage, { width: screenWidth * 1.18, height: screenWidth * 1.18 * 794 / 1981, left: -screenWidth * 0.09 }]} />
-    </View>
+  useEffect(() => {
+    if (page >= pageCount) setPage(pageCount - 1);
+  }, [page, pageCount]);
 
-    <View style={[styles.tabsWrap, { paddingTop: screenWidth * 0.07 }]}>
+  return <SafeAreaView style={styles.screen} edges={['top']}>
+  <View style={styles.viewport} onLayout={({ nativeEvent: { layout } }) => setViewport({ width: layout.width, height: layout.height })}>
+  <View style={[styles.background, { width: stallWidth, height: stallHeight }]}>
+    <View pointerEvents="none" style={[styles.artSlice, { top: 0, height: headerHeight }]}>
+      <Image source={shopFrame} style={{ width: artworkWidth, height: naturalHeight, left: artworkLeft }} />
+    </View>
+    <View pointerEvents="none" style={[styles.artSlice, { top: headerHeight, height: middleHeight }]}>
+      <Image source={shopFrame} resizeMode="stretch" style={{ width: artworkWidth, height: middleImageHeight, left: artworkLeft, top: -middleImageHeight * 0.28 }} />
+    </View>
+    <View pointerEvents="none" style={[styles.artSlice, { bottom: 0, height: footerHeight }]}>
+      <Image source={shopFrame} style={{ width: artworkWidth, height: naturalHeight, left: artworkLeft, top: -naturalHeight * 0.865 }} />
+    </View>
+    <View style={[styles.tabsWrap, { top: headerHeight + 4 }]}>
       <View style={styles.tabs}>
-        {categories.map(option => <TouchableOpacity key={option.value} onPress={() => setCategory(option.value)} style={[styles.tab, category === option.value && styles.activeTab]}>
+        {categories.map(option => <TouchableOpacity key={option.value} accessibilityRole="tab" accessibilityState={{ selected: category === option.value }} onPress={() => { setCategory(option.value); setPage(0); }} style={[styles.tab, category === option.value && styles.activeTab]}>
           <Text style={[styles.tabText, category === option.value && styles.activeTabText]}>{option.label}</Text>
           {category === option.value && <View style={styles.tabUnderline} />}
         </TouchableOpacity>)}
       </View>
     </View>
 
-    <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+    <View style={[styles.content, { top: contentTop, bottom: contentBottom }]}>
       {loading ? <View style={styles.shelf}><View style={styles.grid}>
-        {Array.from({ length: 6 }, (_, index) => {
+        {Array.from({ length: itemsPerPage }, (_, index) => {
           const previewType = category === 'frames' || (category === 'featured' && index % 2 === 0) ? 'frame' : category === 'avatar' ? 'avatar' : 'style';
-          return <View key={index} style={styles.card}>
-            <View style={styles.preview}>
+          return <View key={index} style={[styles.card, productSize]}>
+            <View style={[styles.preview, { height: previewHeight }]}>
               {previewType === 'frame'
                 ? <View style={styles.skeletonFrame} />
-                : <View style={styles.skeletonIcon}><MaterialIcons name={previewType === 'avatar' ? 'face' : 'palette'} size={40} color="#FFE0A3" /></View>}
+                : <View style={styles.skeletonIcon}><MaterialIcons name={previewType === 'avatar' ? 'face' : 'palette'} size={24} color="#FFE0A3" /></View>}
             </View>
             <View style={styles.cardBody}>
               <View style={styles.skeletonName} />
@@ -142,64 +177,121 @@ export default function ShopScreen() {
       </View></View>
         : error ? <TouchableOpacity onPress={loadCatalog} style={styles.center}><MaterialIcons name="refresh" size={30} color="#F6B800" /><Text style={styles.message}>Could not load the shop. Tap to retry.</Text></TouchableOpacity>
         : visibleItems.length === 0 ? <View style={styles.center}><MaterialIcons name="inventory-2" size={32} color="#B7AE95" /><Text style={styles.message}>No items in this category yet.</Text></View>
-        : <View style={styles.shelf}><View style={styles.grid}>{visibleItems.map(item => {
+        : <><View style={styles.shelf}><View style={styles.grid}>{pageItems.map(item => {
           const owned = ownedIds.includes(item.id);
           const isFrame = frameKeys.includes(item.asset_key);
           const isBanner = bannerKeys.includes(item.asset_key);
           const affordable = unlimitedXp || (xp !== null && xp >= item.xp_cost);
-          return <View key={item.id} style={[styles.card, isBanner && styles.bannerCard]}>
-            <View style={[styles.preview, isBanner && styles.bannerPreview]}>
-              {isFrame ? <AvatarBorderPreview borderAssetKey={item.asset_key} size={64} />
+          return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Preview ${item.name}`} onPress={() => setPreviewItem(item)} style={[styles.card, productSize]}>
+            <View style={[styles.preview, isBanner && styles.bannerPreview, { height: previewHeight }]}>
+              {isFrame ? <AvatarBorderPreview borderAssetKey={item.asset_key} size={Math.min(48, previewHeight - 4)} />
                 : isBanner ? <ProfileBannerImage assetKey={item.asset_key} style={{ width: '100%', height: '100%' }} />
-                : <View style={styles.iconPreview}><MaterialIcons name={icons[item.item_type]} size={34} color="#FFD768" /></View>}
+                : <View style={styles.iconPreview}><MaterialIcons name={icons[item.item_type]} size={21} color="#FFD768" /></View>}
             </View>
             <View style={styles.cardBody}>
-              <Text numberOfLines={3} style={styles.itemName}>{item.name}</Text>
-              <Text style={styles.itemType}>{isFrame ? 'Avatar frame' : isBanner ? 'Profile banner' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
-              <TouchableOpacity disabled={!accountReady || owned || !affordable || buying !== null} onPress={() => purchase(item)} style={[styles.buyButton, (!accountReady || owned || !affordable) && styles.disabledButton]}>
+              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1} style={styles.itemName}>{item.name}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={styles.itemType}>{isFrame ? 'Avatar frame' : isBanner ? 'Profile banner' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
+              <TouchableOpacity disabled={!accountReady || owned || !affordable || buying !== null} onPress={event => { event.stopPropagation(); purchase(item); }} style={[styles.buyButton, (!accountReady || owned || !affordable) && styles.disabledButton]}>
                 {buying === item.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : <>
                   {!owned && <MaterialIcons name="stars" size={15} color={affordable ? '#FFFFFF' : '#756F61'} />}
-                  <Text style={[styles.buyText, (!accountReady || owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={[styles.buyText, (!accountReady || owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
                 </>}
               </TouchableOpacity>
             </View>
-          </View>;
-        })}</View></View>}
-    </ScrollView>
+          </Pressable>;
+        })}</View></View>
+        <View style={styles.pagination}>
+          <TouchableOpacity accessibilityLabel="Previous shop page" disabled={page === 0} onPress={() => setPage(current => Math.max(0, current - 1))} style={[styles.pageButton, page === 0 && styles.pageButtonDisabled]}>
+            <MaterialIcons name="chevron-left" size={24} color={page === 0 ? '#A99578' : '#FFFFFF'} />
+          </TouchableOpacity>
+          <View style={styles.pageLabel}><Text style={styles.pageLabelText}>Page {page + 1} of {pageCount}</Text></View>
+          <TouchableOpacity accessibilityLabel="Next shop page" disabled={page >= pageCount - 1} onPress={() => setPage(current => Math.min(pageCount - 1, current + 1))} style={[styles.pageButton, page >= pageCount - 1 && styles.pageButtonDisabled]}>
+            <MaterialIcons name="chevron-right" size={24} color={page >= pageCount - 1 ? '#A99578' : '#FFFFFF'} />
+          </TouchableOpacity>
+        </View></>}
+    </View>
+
+  </View>
+  </View>
+  <Modal visible={previewItem !== null} transparent animationType="fade" onRequestClose={() => setPreviewItem(null)}>
+    <View style={styles.modalBackdrop}>
+      <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close item preview" accessibilityRole="button" onPress={() => setPreviewItem(null)} />
+      {previewItem && <View style={styles.modalCard} accessibilityViewIsModal>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close item preview" onPress={() => setPreviewItem(null)} style={styles.modalClose}>
+          <MaterialIcons name="close" size={24} color="#744519" />
+        </TouchableOpacity>
+        <ScrollView contentContainerStyle={styles.modalContent}>
+          <Text style={styles.modalHeading}>Item preview</Text>
+          <View style={styles.modalPreview}>
+            {frameKeys.includes(previewItem.asset_key)
+              ? <AvatarBorderPreview borderAssetKey={previewItem.asset_key} size={140} />
+              : bannerKeys.includes(previewItem.asset_key)
+                ? <ProfileBannerImage assetKey={previewItem.asset_key} style={{ width: '100%', height: 140 }} />
+                : <MaterialIcons name={icons[previewItem.item_type]} size={88} color="#F5A514" />}
+          </View>
+          <Text style={styles.modalName}>{previewItem.name}</Text>
+          <Text style={styles.modalType}>{frameKeys.includes(previewItem.asset_key) ? 'Avatar frame' : bannerKeys.includes(previewItem.asset_key) ? 'Profile banner' : previewItem.item_type === 'title' ? 'Profile title' : previewItem.item_type}</Text>
+          <TouchableOpacity accessibilityRole="button" disabled={!accountReady || previewOwned || !previewAffordable || buying !== null} onPress={() => purchase(previewItem)} style={[styles.modalBuy, (!accountReady || previewOwned || !previewAffordable) && styles.disabledButton]}>
+            {buying === previewItem.id ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.modalBuyText, (!accountReady || previewOwned || !previewAffordable) && styles.disabledText]}>{previewOwned ? 'Owned' : `Buy · ${previewItem.xp_cost} XP`}</Text>}
+          </TouchableOpacity>
+          {!previewOwned && <Text style={styles.modalType}>{!accountReady ? 'Account details unavailable. Please try again.' : !previewAffordable ? 'You need more XP to buy this item.' : 'Confirm your purchase on the next step.'}</Text>}
+        </ScrollView>
+      </View>}
+    </View>
+  </Modal>
   </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
+  background: { backgroundColor: 'transparent', alignSelf: 'center' },
+  artSlice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  viewport: { flex: 1, marginBottom: 78, alignItems: 'center', justifyContent: 'center' },
+  // Increase both numbers equally to move the shop higher; decrease them to move it lower.
+  backgroundImage: { top: -24, bottom: 24 },
   screen: { flex: 1, backgroundColor: '#FFC36F' },
-  header: { minHeight: 61, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, backgroundColor: '#FFC36F', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(48, 27, 10, 0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  modalCard: { width: '100%', maxWidth: 380, maxHeight: '90%', backgroundColor: '#FFF8EC', borderRadius: 22, borderWidth: 3, borderColor: '#E9AA56', overflow: 'hidden' },
+  modalClose: { alignSelf: 'flex-end', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  modalContent: { paddingHorizontal: 20, paddingBottom: 24, gap: 12, alignItems: 'center' },
+  modalHeading: { fontSize: 14, fontWeight: '800', color: '#9A6C32' },
+  modalPreview: { width: '100%', minHeight: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: '#F4D591', alignItems: 'center', justifyContent: 'center' },
+  modalName: { fontSize: 22, fontWeight: '900', color: '#553A18', textAlign: 'center' },
+  modalType: { fontSize: 13, color: '#9A6C32', textAlign: 'center' },
+  modalBuy: { width: '100%', minHeight: 48, padding: 12, borderRadius: 12, backgroundColor: '#F57431', alignItems: 'center', justifyContent: 'center' },
+  modalBuyText: { fontSize: 17, fontWeight: '900', color: '#FFFFFF' },
+  header: { minHeight: 61, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, backgroundColor: 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   balance: { minHeight: 41, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#F5A514', borderWidth: 2, borderColor: '#FFD96B', borderBottomColor: '#C66E0A', borderBottomWidth: 4, flexDirection: 'row', alignItems: 'center', gap: 6, shadowColor: '#7D4719', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 3, elevation: 3 },
   balanceText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900', textShadowColor: '#9D5712', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
-  stallHeader: { zIndex: 1, backgroundColor: '#FFC36F', alignItems: 'center' },
-  stallImage: { position: 'absolute', top: 0 },
-  tabsWrap: { backgroundColor: '#E6A24E', borderBottomWidth: 4, borderBottomColor: '#C66E0A' },
-  tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 2 },
-  tab: { flex: 1, height: 49, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 10, borderTopRightRadius: 10 },
-  activeTab: { backgroundColor: '#FFF3C7' },
-  tabText: { color: '#744519', fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  stallHeader: { zIndex: 1, backgroundColor: 'transparent' },
+  tabsWrap: { position: 'absolute', top: '27%', left: '12%', width: '76%', padding: 4, backgroundColor: '#D98232', borderWidth: 2, borderTopColor: '#FFCA75', borderLeftColor: '#EEA14F', borderRightColor: '#A94D1E', borderBottomColor: '#873817', borderRadius: 13, shadowColor: '#6A2E17', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 4 },
+  tabs: { flexDirection: 'row', gap: 3 },
+  tab: { flex: 1, height: 36, paddingHorizontal: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  activeTab: { backgroundColor: '#FFF3C7', borderWidth: 1, borderColor: '#FFD37B' },
+  tabText: { color: '#744519', fontSize: 10, fontWeight: '900', textAlign: 'center' },
   activeTabText: { color: '#553A18', fontWeight: '900' },
-  tabUnderline: { position: 'absolute', bottom: 0, width: 28, height: 3, borderRadius: 2, backgroundColor: '#EE813C' },
-  content: { flex: 1, backgroundColor: '#FFF3C7' }, contentContainer: { padding: 13, paddingBottom: 110, flexGrow: 1 },
-  shelf: { padding: 9, paddingBottom: 1, borderRadius: 17, backgroundColor: '#E6A24E', borderWidth: 3, borderColor: '#FFD06A' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  card: { width: '31.5%', minHeight: 196, marginBottom: 8, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF8EC', borderWidth: 2, borderColor: '#FDE6C6', shadowColor: '#7D4719', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.24, shadowRadius: 5, elevation: 4 },
-  bannerCard: { width: '31.5%', minHeight: 196 },
-  preview: { height: 78, backgroundColor: '#F4C874', alignItems: 'center', justifyContent: 'center', padding: 4 },
-  bannerPreview: { height: 78, padding: 0 },
-  iconPreview: { width: 60, height: 60, borderRadius: 17, borderWidth: 2, borderColor: '#FFE9A8', backgroundColor: '#F5A514', alignItems: 'center', justifyContent: 'center' },
-  cardBody: { flex: 1, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 6, alignItems: 'center' },
-  itemName: { color: '#553A18', fontSize: 11, lineHeight: 13, fontWeight: '800', textAlign: 'center', minHeight: 39, letterSpacing: 0.1 },
-  itemType: { color: '#9A6C32', fontSize: 9, fontWeight: '600', textTransform: 'capitalize', textAlign: 'center', marginTop: 2, marginBottom: 5 },
-  buyButton: { width: '100%', height: 30, borderRadius: 7, backgroundColor: '#F57431', borderWidth: 2, borderColor: '#FFAE60', flexDirection: 'row', gap: 3, alignItems: 'center', justifyContent: 'center' },
+  tabUnderline: { position: 'absolute', bottom: 2, width: 20, height: 3, borderRadius: 2, backgroundColor: '#EE813C' },
+  content: { position: 'absolute', bottom: '13.5%', left: '12%', right: '12%', backgroundColor: 'transparent' },
+  shelf: { flex: 1, paddingHorizontal: 3, paddingTop: 2, borderRadius: 14, backgroundColor: 'transparent' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
+  card: { width: '31.5%', height: 108, marginBottom: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFF8EC', borderWidth: 2, borderTopColor: '#FFFFFF', borderLeftColor: '#FFF1D7', borderRightColor: '#D7A76A', borderBottomColor: '#B9793D', shadowColor: '#4E2117', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.24, shadowRadius: 2, elevation: 3 },
+  bannerCard: { width: '31.5%', height: 108 },
+  preview: { height: 38, backgroundColor: '#F4C874', alignItems: 'center', justifyContent: 'center', padding: 2 },
+  bannerPreview: { height: 38, padding: 0 },
+  iconPreview: { width: 31, height: 31, borderRadius: 10, borderWidth: 2, borderColor: '#FFE9A8', backgroundColor: '#F5A514', alignItems: 'center', justifyContent: 'center' },
+  cardBody: { flex: 1, paddingHorizontal: 3, paddingTop: 3, paddingBottom: 4, alignItems: 'center' },
+  itemName: { color: '#553A18', fontSize: 9, lineHeight: 10, fontWeight: '900', textAlign: 'center', minHeight: 20, letterSpacing: 0.03 },
+  itemType: { color: '#9A6C32', fontSize: 7, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', marginTop: 1, marginBottom: 2 },
+  buyButton: { width: '100%', height: 23, borderRadius: 6, backgroundColor: '#F57431', borderWidth: 1.5, borderColor: '#FFAE60', flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
   disabledButton: { backgroundColor: '#E8DDD0', borderColor: '#E8DDD0' },
-  buyText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' }, disabledText: { color: '#756F61' },
-  center: { flex: 1, minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
-  skeletonIcon: { width: 60, height: 60, borderRadius: 17, borderWidth: 2, borderColor: '#FFE9A8', backgroundColor: '#F5A514', alignItems: 'center', justifyContent: 'center' },
-  skeletonFrame: { width: 64, height: 64, borderRadius: 32, borderWidth: 6, borderColor: '#FFE9A8', backgroundColor: '#F5A514' },
+  buyText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' }, disabledText: { color: '#756F61' },
+  pagination: { position: 'absolute', bottom: -39, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  pageButton: { width: 34, height: 28, borderRadius: 9, backgroundColor: '#F57431', borderWidth: 2, borderColor: '#FFB369', alignItems: 'center', justifyContent: 'center', shadowColor: '#7A3516', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.24, shadowRadius: 2, elevation: 2 },
+  pageButtonDisabled: { backgroundColor: '#E8DDD0', borderColor: '#D8C8B6', shadowOpacity: 0, elevation: 0 },
+  pageLabel: { minWidth: 80, height: 27, paddingHorizontal: 8, borderRadius: 14, backgroundColor: '#FFF8DD', borderWidth: 1, borderColor: '#E8C574', alignItems: 'center', justifyContent: 'center' },
+  pageLabelText: { color: '#7A4A19', fontSize: 10, fontWeight: '900' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  skeletonIcon: { width: 35, height: 35, borderRadius: 11, borderWidth: 2, borderColor: '#FFE9A8', backgroundColor: '#F5A514', alignItems: 'center', justifyContent: 'center' },
+  skeletonFrame: { width: 37, height: 37, borderRadius: 19, borderWidth: 4, borderColor: '#FFE9A8', backgroundColor: '#F5A514' },
   skeletonName: { width: '85%', height: 13, marginTop: 3, borderRadius: 5, backgroundColor: '#E8DDD0' },
   skeletonType: { width: '55%', height: 9, marginTop: 10, borderRadius: 5, backgroundColor: '#E8DDD0' },
   skeletonButton: { width: '100%', height: 30, marginTop: 'auto', borderRadius: 7, backgroundColor: '#E8DDD0' },

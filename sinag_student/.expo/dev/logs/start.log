@@ -2351,3 +2351,208 @@
 {"_e":"metro:bundling:progress","_t":1790501649140,"id":"ac","progress":0,"total":1,"current":0}
 {"_e":"metro:bundling:done","_t":1790501649208,"id":"ac","total":1,"ms":171.0276}
 {"_e":"metro:server_log","_t":1790501802853,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790502053898,"id":"ct","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790502053898,"id":"ct","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790502053900,"id":"ct","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790502054021,"id":"ct","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790502054096,"id":"ct","total":1,"ms":197.5447}
+{"_e":"metro:server_log","_t":1790502592449,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790503687875,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790503756478,"id":"fh","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790503756478,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503756481,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503756582,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503756966,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757065,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757165,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757265,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757367,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757467,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757569,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790503757674,"id":"fh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790503757786,"id":"fh","total":1,"ms":1308.0304}
+{"_e":"metro:server_log","_t":1790504065741,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790504337917,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790504912359,"id":"gj","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790504912359,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912361,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912478,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912534,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912633,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912733,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912833,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504912933,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504913033,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504913147,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790504913250,"id":"gj","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790504913360,"id":"gj","total":1,"ms":1000.9676}
+{"_e":"metro:server_log","_t":1790505075813,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790505695726,"id":"gx","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790505695727,"id":"gx","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790505695728,"id":"gx","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790505695834,"id":"gx","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790505695849,"id":"gx","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790505695922,"id":"gx","total":1,"ms":194.9434}
+{"_e":"metro:server_log","_t":1790505819156,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790506102195,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790506130266,"id":"i3","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790506130266,"id":"i3","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790506130329,"id":"i3","total":1,"ms":62.1426}
+{"_e":"metro:server_log","_t":1790506281742,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790506588204,"id":"io","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790506588204,"id":"io","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790506588268,"id":"io","total":1,"ms":63.6476}
+{"_e":"metro:server_log","_t":1790506683959,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790506973736,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790507408765,"id":"jp","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790507408765,"id":"jp","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507408767,"id":"jp","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507408876,"id":"jp","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790507408960,"id":"jp","total":1,"ms":194.2765}
+{"_e":"metro:server_log","_t":1790507545537,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790507989071,"id":"kd","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790507989071,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989073,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989173,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989528,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989628,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989728,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989828,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507989928,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507990028,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507990136,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790507990931,"id":"kd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790507991052,"id":"kd","total":1,"ms":1981.0536}
+{"_e":"metro:server_log","_t":1790508157052,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790508167247,"id":"kr","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790508167247,"id":"kr","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790508167309,"id":"kr","total":1,"ms":61.9921}
+{"_e":"metro:bundling:started","_t":1790508175500,"id":"l3","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790508175500,"id":"l3","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790508175557,"id":"l3","total":1,"ms":56.0049}
+{"_e":"metro:bundling:started","_t":1790508357278,"id":"mr","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790508357278,"id":"mr","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790508357337,"id":"mr","total":1,"ms":58.9928}
+{"_e":"metro:server_log","_t":1790509124757,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790510121225,"id":"n9","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790510121225,"id":"n9","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790510121289,"id":"n9","total":1,"ms":64.2731}
+{"_e":"metro:server_log","_t":1790510359507,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790512003048,"id":"ns","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790512003048,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003050,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003170,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003232,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003332,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003432,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003532,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003632,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512003732,"id":"ns","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790512003967,"id":"ns","total":1,"ms":919.0887}
+{"_e":"metro:server_log","_t":1790512249362,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790512623866,"id":"o4","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790512623866,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512623868,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512623971,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624019,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624118,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624218,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624318,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624420,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624520,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624620,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790512624721,"id":"o4","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790512624817,"id":"o4","total":1,"ms":950.9643}
+{"_e":"metro:server_log","_t":1790512716203,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:failed","_t":1790512945818,"id":null,"message":"Unable to resolve \"../../assets/images/leaderboard-trophies-ribbon.png\" from \"src\\app\\leaderboard.tsx\"\n  54 |\n  55 |   return <SafeAreaView style={styles.screen} edges={['top']}>\n> 56 |     <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode=\"cover\" style={styles.banner} imageStyle={styles.bannerImage}>\n     |                                       ^\n  57 |       <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel=\"Go back\"><MaterialIcons name=\"arrow-back-ios-new\" size={20} color=\"#FFF7E5\" /></TouchableOpacity>\n  58 |       {!loading && !error && <View style={styles.classPill}><MaterialIcons name=\"groups\" size={15} color=\"#0D645F\" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}\n  59 |     </ImageBackground>","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\app\\leaderboard.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/leaderboard-trophies-ribbon.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/leaderboard-trophies-ribbon.png","originModulePath":"src\\app\\leaderboard.tsx"}
+{"_e":"metro:bundling:failed","_t":1790512946006,"id":null,"message":"Unable to resolve \"../../assets/images/leaderboard-trophies-ribbon.png\" from \"src\\app\\leaderboard.tsx\"\n  54 |\n  55 |   return <SafeAreaView style={styles.screen} edges={['top']}>\n> 56 |     <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode=\"cover\" style={styles.banner} imageStyle={styles.bannerImage}>\n     |                                       ^\n  57 |       <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel=\"Go back\"><MaterialIcons name=\"arrow-back-ios-new\" size={20} color=\"#FFF7E5\" /></TouchableOpacity>\n  58 |       {!loading && !error && <View style={styles.classPill}><MaterialIcons name=\"groups\" size={15} color=\"#0D645F\" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}\n  59 |     </ImageBackground>","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\app\\leaderboard.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/leaderboard-trophies-ribbon.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/leaderboard-trophies-ribbon.png","originModulePath":"src\\app\\leaderboard.tsx"}
+{"_e":"metro:bundling:failed","_t":1790512946479,"id":null,"message":"Unable to resolve \"../../assets/images/leaderboard-trophies-ribbon.png\" from \"src\\app\\leaderboard.tsx\"\n  54 |\n  55 |   return <SafeAreaView style={styles.screen} edges={['top']}>\n> 56 |     <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode=\"cover\" style={styles.banner} imageStyle={styles.bannerImage}>\n     |                                       ^\n  57 |       <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel=\"Go back\"><MaterialIcons name=\"arrow-back-ios-new\" size={20} color=\"#FFF7E5\" /></TouchableOpacity>\n  58 |       {!loading && !error && <View style={styles.classPill}><MaterialIcons name=\"groups\" size={15} color=\"#0D645F\" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}\n  59 |     </ImageBackground>","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\app\\leaderboard.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/leaderboard-trophies-ribbon.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/leaderboard-trophies-ribbon.png","originModulePath":"src\\app\\leaderboard.tsx"}
+{"_e":"metro:bundling:failed","_t":1790512949054,"id":null,"message":"Unable to resolve \"../../assets/images/leaderboard-trophies-ribbon.png\" from \"src\\app\\leaderboard.tsx\"\n  54 |\n  55 |   return <SafeAreaView style={styles.screen} edges={['top']}>\n> 56 |     <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode=\"cover\" style={styles.banner} imageStyle={styles.bannerImage}>\n     |                                       ^\n  57 |       <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel=\"Go back\"><MaterialIcons name=\"arrow-back-ios-new\" size={20} color=\"#FFF7E5\" /></TouchableOpacity>\n  58 |       {!loading && !error && <View style={styles.classPill}><MaterialIcons name=\"groups\" size={15} color=\"#0D645F\" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}\n  59 |     </ImageBackground>","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\app\\leaderboard.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/leaderboard-trophies-ribbon.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/leaderboard-trophies-ribbon.png","originModulePath":"src\\app\\leaderboard.tsx"}
+{"_e":"metro:bundling:started","_t":1790513096111,"id":"p5","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790513096111,"id":"p5","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790513096172,"id":"p5","total":1,"ms":60.7737}
+{"_e":"metro:server_log","_t":1790513261470,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790513500850,"id":"ph","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790513500850,"id":"ph","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790513500914,"id":"ph","total":1,"ms":63.5711}
+{"_e":"metro:server_log","_t":1790513639056,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790515055273,"id":"po","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790515055273,"id":"po","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790515055275,"id":"po","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790515055390,"id":"po","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790515055492,"id":"po","total":1,"ms":218.7455}
+{"_e":"metro:server_log","_t":1790515242185,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790515537689,"id":"qh","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790515537689,"id":"qh","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790515537750,"id":"qh","total":1,"ms":61.3425}
+{"_e":"metro:bundling:started","_t":1790515638736,"id":"qt","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790515638737,"id":"qt","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790515638794,"id":"qt","total":1,"ms":57.5998}
+{"_e":"metro:server_log","_t":1790515883716,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790516207138,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790516374663,"id":"rk","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790516374663,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516374666,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516374789,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516374820,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516374919,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375019,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375121,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375220,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375320,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375440,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790516375547,"id":"rk","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790516375634,"id":"rk","total":1,"ms":970.0089}
+{"_e":"metro:server_log","_t":1790516531189,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790516988300,"id":"rx","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790516988301,"id":"rx","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790516988364,"id":"rx","total":1,"ms":63.5365}
+{"_e":"metro:bundling:started","_t":1790517013687,"id":"sc","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790517013687,"id":"sc","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790517013750,"id":"sc","total":1,"ms":63.0233}
+{"_e":"metro:server_log","_t":1790517085970,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790517251277,"id":"so","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790517251277,"id":"so","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790517251278,"id":"so","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790517251382,"id":"so","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790517251492,"id":"so","total":1,"ms":215.2698}
+{"_e":"metro:server_log","_t":1790517419421,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790517609660,"id":"t0","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790517609660,"id":"t0","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790517609661,"id":"t0","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790517609730,"id":"t0","total":1,"ms":70.5023}
+{"_e":"metro:bundling:started","_t":1790517679901,"id":"tc","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790517679901,"id":"tc","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790517679963,"id":"tc","total":1,"ms":61.7743}
+{"_e":"metro:server_log","_t":1790518021927,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790518531402,"id":"ua","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790518531402,"id":"ua","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790518531403,"id":"ua","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1790518531538,"id":"ua","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790518531604,"id":"ua","total":1,"ms":201.9305}
+{"_e":"metro:server_log","_t":1790518703184,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790519128357,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790519221273,"id":"vd","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790519221273,"id":"vd","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790519221341,"id":"vd","total":1,"ms":68.7952}
+{"_e":"metro:server_log","_t":1790519742524,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:server_log","_t":1790520197379,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:client_log","_t":1790520397475,"level":"error","data":["[ReferenceError: Property 'Image' doesn't exist]","\n\n\u001b[1mCode: shop.tsx\u001b[22m\n\u001b[0m \u001b[90m 21 |\u001b[39m \u001b[36mconst\u001b[39m shopFrame \u001b[33m=\u001b[39m require(\u001b[32m'../../../assets/images/shop-transparent-tall.png'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 22 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 23 |\u001b[39m \u001b[36mexport\u001b[39m \u001b[36mdefault\u001b[39m \u001b[36mfunction\u001b[39m \u001b[33mShopScreen\u001b[39m() {\n \u001b[90m    |\u001b[39m                                   \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 24 |\u001b[39m   \u001b[36mconst\u001b[39m { width\u001b[33m:\u001b[39m screenWidth\u001b[33m,\u001b[39m height\u001b[33m:\u001b[39m screenHeight } \u001b[33m=\u001b[39m useWindowDimensions()\u001b[33m;\u001b[39m\n \u001b[90m 25 |\u001b[39m   \u001b[36mconst\u001b[39m [viewport\u001b[33m,\u001b[39m setViewport] \u001b[33m=\u001b[39m useState({ width\u001b[33m:\u001b[39m screenWidth\u001b[33m,\u001b[39m height\u001b[33m:\u001b[39m screenHeight \u001b[33m-\u001b[39m \u001b[35m120\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 26 |\u001b[39m   \u001b[90m// Fit the whole transparent frame above navigation, preserving its original proportions.\u001b[39m\u001b[0m\n\u001b[1mCall Stack\u001b[22m\n\u001b[90m  ShopScreen (src\\app\\(tabs)\\shop.tsx:23:35)\u001b[39m"]}
+{"_e":"metro:bundling:started","_t":1790520535322,"id":"w2","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790520535322,"id":"w2","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790520535414,"id":"w2","total":1,"ms":91.0778}
+{"_e":"metro:server_log","_t":1790520640828,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790520760244,"id":"wl","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790520760244,"id":"wl","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790520760320,"id":"wl","total":1,"ms":75.9118}
+{"_e":"metro:bundling:started","_t":1790520830669,"id":"x3","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790520830669,"id":"x3","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790520830727,"id":"x3","total":1,"ms":57.4629}
+{"_e":"metro:server_log","_t":1790520946319,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790521302575,"id":"xf","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790521302575,"id":"xf","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790521302631,"id":"xf","total":1,"ms":55.5578}
+{"_e":"metro:server_log","_t":1790521447276,"level":"error","data":["[timeout] connection terminated with Device for app='%s' on device='%s' after not responding for %s seconds.","host.exp.Exponent","iPhone","60"]}
+{"_e":"metro:bundling:started","_t":1790521616034,"id":"y9","platform":"ios","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1790521616034,"id":"y9","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1790521616098,"id":"y9","total":1,"ms":63.8092}

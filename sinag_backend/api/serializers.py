@@ -1,6 +1,9 @@
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
 from rest_framework_simplejwt.tokens import AccessToken
 from rest_framework.exceptions import AuthenticationFailed
+from datetime import timedelta
+from django.db import transaction
+from django.utils import timezone
 
 from .device_sessions import create_device_session
 
@@ -27,6 +30,27 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
                 attrs[self.username_field] = user.username
         data = TokenObtainSerializer.validate(self, attrs)
         self.validate_account_type(self.user)
+        
+        if self.user.role == SinagUser.ROLE_STUDENT:
+            today = timezone.localdate()
+            with transaction.atomic():
+                student = SinagUser.objects.select_for_update().get(pk=self.user.pk)
+                if student.last_login_date != today:
+                    student.login_streak = student.login_streak + 1 if student.last_login_date == today - timedelta(days=1) else 1
+                    student.last_login_date = today
+                    student.save(update_fields=['login_streak', 'last_login_date'])
+                    bonus = 0
+                    for badge_name, earned in [('First Steps', True), ('Streak Master', student.login_streak >= 3)]:
+                        if earned:
+                            badge = Achievement.objects.filter(badge_name=badge_name).first()
+                            if badge:
+                                _, created = UserAchievement.objects.get_or_create(user=student, achievement=badge)
+                                if created:
+                                    bonus += badge.xp_bonus
+                    if bonus:
+                        student.current_xp += bonus
+                        student.save(update_fields=['current_xp'])
+                        
         data['access'] = str(self.get_access_token(self.user))
         data['refresh'] = create_device_session(self.user)
         return data
@@ -85,11 +109,17 @@ class TeacherSerializer(serializers.ModelSerializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     school_code = serializers.CharField(source='school.school_code', read_only=True, allow_null=True)
+    login_streak = serializers.SerializerMethodField()
+
+    def get_login_streak(self, obj):
+        if obj.last_login_date is None or obj.last_login_date < timezone.localdate() - timedelta(days=1):
+            return 0
+        return obj.login_streak
 
     class Meta:
         model = SinagUser
-        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code']
-        read_only_fields = ['id', 'role', 'school_code']
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
+        read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
 
     def validate_username(self, value):
         value = value.strip()
@@ -97,6 +127,24 @@ class ProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Username cannot be empty.')
         if SinagUser.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
             raise serializers.ValidationError('This username is already in use.')
+        return value
+
+    def validate_avatar_id(self, value):
+        if self.instance.role != SinagUser.ROLE_STUDENT:
+            raise serializers.ValidationError('Only students can choose an avatar.')
+        if not 0 <= value <= 12:
+            raise serializers.ValidationError('Choose an available avatar.')
+        return value
+
+    def validate_profile_banner(self, value):
+        if value == 'midnight':
+            return value
+        if value not in ('snack', 'cats', 'frogs'):
+            raise serializers.ValidationError('Choose an available banner.')
+        if self.instance.role != SinagUser.ROLE_STUDENT or not UserInventory.objects.filter(
+            user=self.instance, item__asset_key=f'profile-banner-{value}'
+        ).exists():
+            raise serializers.ValidationError('Buy this banner in the Shop first.')
         return value
 
 class RosterStudentSerializer(serializers.ModelSerializer):

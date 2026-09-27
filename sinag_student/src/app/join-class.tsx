@@ -85,7 +85,7 @@ export default function JoinClassScreen() {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity className="mt-8 self-center" onPress={async () => { await logout(); router.replace('/'); }}>
+            <TouchableOpacity className="mt-8 self-center" onPress={async () => { await logout(); router.replace('/sign-in'); }}>
               <Text className="text-on-surface-variant text-sm font-bold">Log out</Text>
             </TouchableOpacity>
 

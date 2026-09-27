@@ -19,7 +19,7 @@ Before touching the code, ensure your computer has the following tools installed
 
 3. **PostgreSQL**
    - Download from: [postgresql.org/download](https://www.postgresql.org/download/)
-   - During installation, it will ask you to set a password for the default `postgres` user. **Write this password down!**
+   - During installation, it will ask you to set a password for the default `postgres` user. **Write this password do wn!**
    - Make sure **pgAdmin 4** is checked during installation (this is the UI we use to view the database).
 
 4. **Expo Go (For testing the mobile app)**

@@ -27,7 +27,7 @@ export default function ChangePasswordScreen() {
     setSaving(true);
     try {
       await api.post('/auth/change-password/', { current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword });
-      Alert.alert('Password changed', 'Please log in again using your new password.', [{ text: 'Continue', onPress: async () => { await logout(); router.replace('/'); } }]);
+      Alert.alert('Password changed', 'Please log in again using your new password.', [{ text: 'Continue', onPress: async () => { await logout(); router.replace('/sign-in'); } }]);
     } catch (error: unknown) {
       const data = axios.isAxiosError(error) ? error.response?.data : null;
       const message = data?.current_password?.[0] ?? data?.new_password?.[0] ?? data?.confirm_password?.[0] ?? data?.non_field_errors?.[0] ?? 'Your password could not be changed.';

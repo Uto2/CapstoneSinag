@@ -26,6 +26,19 @@ class AvatarBorderShopTests(APITestCase):
         self.student.refresh_from_db()
         self.assertEqual(self.student.current_xp, 500 - self.cosmic.xp_cost)
 
+    def test_owned_frame_can_be_switched(self):
+        cosmic = UserInventory.objects.create(user=self.student, item=self.cosmic, is_equipped=True)
+        crimson = UserInventory.objects.create(user=self.student, item=self.crimson, is_equipped=False)
+
+        response = self.client.post(reverse('inventory-equip', args=[crimson.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['is_equipped'])
+        cosmic.refresh_from_db()
+        crimson.refresh_from_db()
+        self.assertFalse(cosmic.is_equipped)
+        self.assertTrue(crimson.is_equipped)
+
     def test_unlimited_xp_can_purchase_without_spending_earned_xp(self):
         self.student.unlimited_xp = True
         self.student.current_xp = 0

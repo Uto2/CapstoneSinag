@@ -10,7 +10,12 @@ const images: Record<string, number> = {
 
 export const bannerKeys = Object.keys(images);
 
-export default function ProfileBannerImage({ assetKey, style }: { assetKey: string; style?: StyleProp<ImageStyle> }) {
+/** Render a local profile banner with the requested crop behavior. */
+export default function ProfileBannerImage({ assetKey, style, contentFit = 'cover' }: {
+  assetKey: string;
+  style?: StyleProp<ImageStyle>;
+  contentFit?: 'cover' | 'contain';
+}) {
   const source = images[assetKey];
-  return source ? <Image key={assetKey} source={source} contentFit="cover" pointerEvents="none" style={style} /> : null;
+  return source ? <Image key={assetKey} source={source} contentFit={contentFit} pointerEvents="none" style={style} /> : null;
 }

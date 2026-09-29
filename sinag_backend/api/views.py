@@ -553,6 +553,8 @@ class InventoryViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def equip(self, request, pk=None):
+        if request.user.role != SinagUser.ROLE_STUDENT:
+            return Response({'error': 'Only students can equip cosmetics.'}, status=status.HTTP_403_FORBIDDEN)
         inventory = self.get_object()
         if inventory.item.asset_key.startswith('profile-banner-'):
             banner = inventory.item.asset_key.removeprefix('profile-banner-')
@@ -564,6 +566,7 @@ class InventoryViewSet(viewsets.ReadOnlyModelViewSet):
         if not inventory.item.asset_key.startswith('avatar-border-'):
             return Response({'error': 'This item cannot be equipped.'}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
+            inventory = UserInventory.objects.select_for_update().get(pk=inventory.pk, user=request.user)
             UserInventory.objects.filter(
                 user=request.user, is_equipped=True, item__asset_key__startswith='avatar-border-'
             ).update(is_equipped=False)

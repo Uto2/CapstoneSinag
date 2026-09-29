@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../lib/api';
+import AchievementBadge from '../../components/AchievementBadge';
 
 type Achievement = { id: string; achievement: { badge_name: string; description: string }; awarded_at: string };
 type ModuleSummary = { id: string; name: string; skill_name: string; problems: { id: string }[] };
@@ -94,7 +95,7 @@ export default function HomeDashboardScreen() {
           <Text style={styles.sectionTitle}>Recent achievements</Text>
           <View style={styles.achievementCard}>
             {achievements.length ? achievements.slice(0, 2).map((item) => (
-              <View key={item.id} style={styles.achievementRow}><MaterialIcons name="emoji-events" size={22} color="#E2A437" /><View style={styles.achievementCopy}><Text style={styles.achievementTitle}>{item.achievement.badge_name}</Text><Text style={styles.achievementDetail}>{item.achievement.description}</Text></View></View>
+              <View key={item.id} style={styles.achievementRow}><AchievementBadge name={item.achievement.badge_name} size={48} /><View style={styles.achievementCopy}><Text style={styles.achievementTitle}>{item.achievement.badge_name}</Text><Text style={styles.achievementDetail}>{item.achievement.description}</Text></View></View>
             )) : <Text style={styles.emptyAchievement}>Your first badge will appear here when you earn it.</Text>}
           </View>
         </View>

@@ -1,102 +1,181 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import api from '../../lib/api';
+import CurriculumPathNode from '../../components/CurriculumPathNode';
 
-const { height } = Dimensions.get('window');
+type LessonModule = {
+  id: string;
+  title: string;
+  description: string;
+  order: number;
+  skill_name: string;
+  unlock_at: string | null;
+  prerequisite_id: string | null;
+  is_locked: boolean;
+  lock_reason: 'date' | 'prerequisite' | null;
+  total_items: number;
+  completed_items: number;
+  is_complete: boolean;
+};
+
+type ModuleLibrary = {
+  class_name: string;
+  grade_level: number;
+  modules: LessonModule[];
+};
 
 export default function SkillTreeScreen() {
   const router = useRouter();
+  const [library, setLibrary] = useState<ModuleLibrary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get<ModuleLibrary>('/classes/my-lesson-modules/');
+      setLibrary(data);
+    } catch (e: any) {
+      setError(e.response?.data?.error || 'Unable to load your curriculum path.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    load();
+  }, [load]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const total = library?.modules.length ?? 0;
+  const completed = library?.modules.filter(m => m.is_complete).length ?? 0;
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-bright relative">
-      
-      {/* Background decorations */}
-      <View pointerEvents="none" className="absolute top-[-10%] left-[-10%] w-64 h-64 bg-primary-container rounded-full opacity-20 blur-3xl z-0" />
-      <View pointerEvents="none" className="absolute bottom-[-10%] right-[-10%] w-72 h-72 bg-secondary rounded-full opacity-10 blur-3xl z-0" />
-
+    <SafeAreaView style={styles.screen}>
       {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-4 bg-transparent z-20">
-        <TouchableOpacity onPress={() => router.back()} className="p-2 rounded-full bg-surface-container-high border border-surface-variant">
-          <MaterialIcons name="arrow-back" size={24} color="#0061a5" />
-        </TouchableOpacity>
-        <Text className="text-xl font-black text-on-surface flex-1 text-center mr-10 uppercase tracking-widest">Skill Tree</Text>
+      <View style={styles.header}>
+        <View style={styles.headerTitles}>
+          <Text style={styles.headerTitle}>Learning Path</Text>
+          <Text style={styles.headerSub}>
+            {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Your Curriculum'}
+          </Text>
+        </View>
+        <View style={styles.headerBadge}>
+          <MaterialIcons name="local-fire-department" size={16} color="#fbbf24" />
+          <Text style={styles.headerBadgeText}>{completed}/{total}</Text>
+        </View>
       </View>
 
-      <ScrollView className="flex-1 z-10" contentContainerStyle={{ paddingBottom: 150, minHeight: 800 }}>
-        
-        {/* Nodes Container */}
-        <View className="flex-1 relative items-center justify-start mt-8">
-          
-          {/* Path Lines (Connecting the nodes vertically) */}
-          <View className="absolute top-[80px] w-1 h-[140px] bg-surface-variant" />
-          <View className="absolute top-[280px] w-1 h-[140px] bg-surface-variant" />
-          <View className="absolute top-[480px] w-1 h-[140px] bg-primary" />
-          
-          {/* Node 4 (Future - Locked) */}
-          <View className="absolute top-[20px] items-center opacity-60">
-            <TouchableOpacity className="w-16 h-16 rounded-full bg-surface-container-high border-4 border-surface shadow-sm items-center justify-center">
-              <MaterialIcons name="lock" size={28} color="#707884" />
-            </TouchableOpacity>
-            <View className="mt-2 bg-white/80 px-3 py-1 rounded-md border border-surface-variant">
-              <Text className="font-bold text-on-surface-variant text-xs">Quadratics</Text>
-            </View>
-          </View>
-
-          {/* Node 3 (Future - Locked) */}
-          <View className="absolute top-[220px] left-[15%] items-center opacity-60">
-            <TouchableOpacity className="w-16 h-16 rounded-full bg-surface-container-high border-4 border-surface shadow-sm items-center justify-center">
-              <MaterialIcons name="lock" size={28} color="#707884" />
-            </TouchableOpacity>
-            <View className="mt-2 bg-white/80 px-3 py-1 rounded-md border border-surface-variant">
-              <Text className="font-bold text-on-surface-variant text-xs">Polynomials</Text>
-            </View>
-          </View>
-
-          {/* Node 2 (ACTIVE NODE) */}
-          <View className="absolute top-[420px] items-center z-20">
-            {/* Tooltip */}
-            <View className="absolute -top-16 bg-white border border-primary/20 shadow-xl shadow-primary/20 rounded-xl px-4 py-2 items-center">
-              <Text className="text-primary font-black text-xs uppercase tracking-widest">80% Mastery</Text>
-              <Text className="text-on-surface-variant font-bold text-sm mt-1">Systems of Equations</Text>
-              <View className="absolute -bottom-2 w-4 h-4 bg-white border-b border-r border-primary/20" style={{ transform: [{ rotate: '45deg' }] }} />
-            </View>
-            
-            <TouchableOpacity 
-              className="w-20 h-20 rounded-full bg-white border-4 border-primary-container items-center justify-center shadow-xl shadow-primary"
-              onPress={() => router.push('/quest/lesson')}
-            >
-              <MaterialIcons name="explore" size={36} color="#0061a5" />
-            </TouchableOpacity>
-            
-            <View className="mt-4 w-24 h-2 bg-surface-container-high rounded-full overflow-hidden shadow-inner">
-              <View className="h-full bg-primary w-[80%] rounded-full" />
-            </View>
-          </View>
-
-          {/* Node 1 (Completed) */}
-          <View className="absolute top-[620px] right-[15%] items-center">
-            <TouchableOpacity className="w-16 h-16 rounded-full bg-white border-4 border-primary items-center justify-center shadow-md">
-              <MaterialIcons name="check-circle" size={28} color="#0061a5" />
-            </TouchableOpacity>
-            <View className="mt-2 bg-white/80 px-3 py-1 rounded-md border border-surface-variant">
-              <Text className="font-bold text-on-surface text-xs">Linear Eq.</Text>
-            </View>
-          </View>
-
-          {/* Node 0 (Completed) */}
-          <View className="absolute top-[800px] items-center pb-20">
-            <TouchableOpacity className="w-16 h-16 rounded-full bg-white border-4 border-primary items-center justify-center shadow-md">
-              <MaterialIcons name="check-circle" size={28} color="#0061a5" />
-            </TouchableOpacity>
-            <View className="mt-2 bg-white/80 px-3 py-1 rounded-md border border-surface-variant">
-              <Text className="font-bold text-on-surface text-xs">Variables</Text>
-            </View>
-          </View>
-
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#0061a5" />
+          <Text style={styles.loadingText}>Mapping your journey…</Text>
         </View>
-      </ScrollView>
+      ) : error ? (
+        <View style={styles.center}>
+          <MaterialIcons name="map" size={64} color="#cbd5e1" />
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={load}>
+            <Text style={styles.retryText}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView 
+          style={styles.scrollView} 
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0061a5" />}
+        >
+          {library?.modules.map((mod, i) => (
+            <CurriculumPathNode
+              key={mod.id}
+              module={mod as any}
+              index={i}
+              isLast={i === library.modules.length - 1}
+              onPress={() => router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: mod.id } } as any)}
+            />
+          ))}
+
+          {library?.modules.length === 0 && (
+            <View style={styles.center}>
+              <MaterialIcons name="flag" size={64} color="#e2e8f0" />
+              <Text style={styles.errorText}>No journey mapped out yet.</Text>
+            </View>
+          )}
+
+          {/* End of Path Goal */}
+          {library && library.modules.length > 0 && (
+            <View style={styles.endGoal}>
+              <MaterialIcons name="emoji-events" size={48} color="#cbd5e1" />
+              <Text style={styles.endGoalText}>More adventures coming soon!</Text>
+            </View>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#f8fafc' },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16,
+    backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f1f5f9',
+    zIndex: 10,
+  },
+  headerTitles: { flex: 1 },
+  headerTitle: { fontSize: 24, fontWeight: '900', color: '#0f172a', letterSpacing: -0.5 },
+  headerSub: { fontSize: 13, color: '#64748b', marginTop: 2, fontWeight: '600' },
+  headerBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#fffbeb', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8,
+    borderWidth: 1, borderColor: '#fde68a',
+  },
+  headerBadgeText: { fontSize: 13, fontWeight: '800', color: '#b45309' },
+
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  loadingText: { marginTop: 12, color: '#64748b', fontSize: 14, fontWeight: '600' },
+  errorText: { fontSize: 15, fontWeight: '700', color: '#1e293b', textAlign: 'center', marginTop: 16 },
+  retryBtn: { marginTop: 16, backgroundColor: '#0061a5', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999 },
+  retryText: { color: '#fff', fontWeight: '800' },
+
+  scrollView: { flex: 1 },
+  scrollContent: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    position: 'relative',
+  },
+  
+  // Fake path line down the middle
+  pathLine: {
+    position: 'absolute',
+    top: 40,
+    bottom: 80,
+    width: 6,
+    backgroundColor: '#e2e8f0',
+    borderRadius: 3,
+    zIndex: -1,
+  },
+
+  endGoal: {
+    alignItems: 'center',
+    marginTop: 40,
+    padding: 20,
+    opacity: 0.6,
+  },
+  endGoalText: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#94a3b8',
+  },
+});

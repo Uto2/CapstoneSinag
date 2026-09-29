@@ -51,6 +51,7 @@ export default function DashboardScreen() {
     <View style={styles.topBar}>
       <Pressable accessibilityLabel="Edit profile" onPress={() => router.push('/teacher/profile' as any)} style={styles.avatar}><Text style={styles.avatarText}>{initials}</Text></Pressable>
       <View style={styles.brandRow}><Text style={styles.brand}>SINAG</Text><Text style={styles.brandLight}> Teacher</Text></View>
+      <Pressable accessibilityLabel="AI Review Queue" onPress={() => router.push('/teacher/review-queue' as any)} style={styles.notificationButton}><MaterialIcons name="fact-check" size={25} color="#26323E" /></Pressable>
       <Pressable accessibilityLabel="Notifications" onPress={() => Alert.alert('Notifications', 'You are all caught up.')} style={styles.notificationButton}><MaterialIcons name="notifications-none" size={25} color="#26323E" /></Pressable>
     </View>
     <View style={styles.hero}>

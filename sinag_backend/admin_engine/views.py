@@ -434,6 +434,78 @@ class QuestionBankDeleteView(APIView):
 
 
 # ==============================================================================
+# SKILLS / TOPICS
+# ==============================================================================
+
+class AdminSkillListView(APIView):
+    """
+    Manage DepEd-aligned Skills/Topics.
+    GET /api/v1/admin/skills/
+    POST /api/v1/admin/skills/
+    """
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        skills = Skill.objects.all().order_by('grade_level', 'term_number', 'name')
+        
+        grade_level = request.query_params.get('grade_level')
+        if grade_level:
+            skills = skills.filter(grade_level=grade_level)
+            
+        term_number = request.query_params.get('term_number')
+        if term_number:
+            skills = skills.filter(term_number=term_number)
+            
+        data = [{
+            'id': str(s.id),
+            'name': s.name,
+            'deped_code': s.deped_code,
+            'term_number': s.term_number,
+            'grade_level': s.grade_level
+        } for s in skills]
+        return Response(data)
+
+    def post(self, request):
+        try:
+            skill = Skill.objects.create(
+                name=request.data.get('name'),
+                deped_code=request.data.get('deped_code', ''),
+                term_number=int(request.data.get('term_number', 1)),
+                grade_level=int(request.data.get('grade_level', 7))
+            )
+            return Response({'id': str(skill.id), 'name': skill.name, 'message': 'Topic created'}, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AdminSkillDetailView(APIView):
+    """
+    Update or delete a Skill/Topic.
+    PATCH /api/v1/admin/skills/<id>/
+    DELETE /api/v1/admin/skills/<id>/
+    """
+    permission_classes = [IsAdmin]
+
+    def patch(self, request, skill_id):
+        skill = get_object_or_404(Skill, id=skill_id)
+        if 'name' in request.data:
+            skill.name = request.data['name']
+        if 'deped_code' in request.data:
+            skill.deped_code = request.data['deped_code']
+        if 'term_number' in request.data:
+            skill.term_number = int(request.data['term_number'])
+        if 'grade_level' in request.data:
+            skill.grade_level = int(request.data['grade_level'])
+        skill.save()
+        return Response({'message': 'Topic updated successfully'})
+
+    def delete(self, request, skill_id):
+        skill = get_object_or_404(Skill, id=skill_id)
+        skill.delete()
+        return Response({'message': 'Topic deleted successfully'})
+
+
+# ==============================================================================
 # CURRICULUM MANAGEMENT
 # ==============================================================================
 

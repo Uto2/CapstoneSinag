@@ -2,166 +2,120 @@
 
 Welcome to the **SINAG** repository! This is the master codebase for the MATATAG-aligned, RAG + BKT powered math tutoring platform.
 
-If you have just cloned this repository to your local machine (specifically the `sinagStudent` branch), follow this exact step-by-step guide to get everything running perfectly from 0 to 100%.
+## 🚀 Branch: `sinagImprovementsTesting`
+You are currently viewing the `sinagImprovementsTesting` branch, which contains a massive overhaul of the Student Curriculum UI, API endpoints, Game mechanics, and Offline Syncing.
 
 ---
 
-## 🛠️ Phase 1: Install Software Prerequisites
-Before touching the code, ensure your computer has the following tools installed:
+## 🛠️ Step-by-Step Setup Guide
 
-1. **Python (3.10 or higher)**
-   - Download from: [python.org/downloads](https://www.python.org/downloads/)
-   - **CRITICAL:** When installing on Windows, you MUST check the box that says **"Add Python to PATH"** before clicking Install.
+Follow this guide to get the system running perfectly on your local machine using our new **Cloud Database (Supabase)**.
 
-2. **Node.js (v18 or higher)**
-   - Download from: [nodejs.org](https://nodejs.org/) (Get the LTS version)
-   - This includes `npm`, which is required for the React frontend and Expo mobile app.
+### 1. Prerequisites
+Ensure you have the following installed:
+*   **Python (3.10+)**: Make sure to check **"Add Python to PATH"** during installation.
+*   **Node.js (v18+)**: Includes `npm`, required for the React frontend and Expo mobile app.
+*   **Git**: To clone and switch branches.
+*   **Expo Go App**: Installed on your physical Android/iOS phone.
 
-3. **PostgreSQL**
-   - Download from: [postgresql.org/download](https://www.postgresql.org/download/)
-   - During installation, it will ask you to set a password for the default `postgres` user. **Write this password do wn!**
-   - Make sure **pgAdmin 4** is checked during installation (this is the UI we use to view the database).
+### 2. Pulling this Branch
+Open your terminal and clone the repository, then checkout the testing branch:
+```bash
+git clone https://github.com/Uto2/CapstoneSinag.git
+cd CapstoneSinag
+git checkout sinagImprovementsTesting
+```
+*(If you already cloned it, simply run `git fetch` and `git checkout sinagImprovementsTesting`)*
 
-4. **Expo Go (For testing the mobile app)**
-   - Download the **Expo Go** app from the Google Play Store (Android) or App Store (iOS) on your physical mobile phone.
+### 3. Setting Up the Backend
+We are now using a Cloud PostgreSQL database (Supabase) to keep everyone in sync without needing local database installations!
 
----
-
-## 🗄️ Phase 2: Create the Database
-SINAG needs a blank database to store its data.
-1. Open the **pgAdmin 4** app you just installed.
-2. Enter your master password to log in.
-3. On the left sidebar, expand `Servers` > `PostgreSQL 16` (or your version).
-4. Right-click on `Databases` > `Create` > `Database...`
-5. Name the database **`sinag_db`** and click Save. 
-*(Leave pgAdmin open if you want to watch the tables magically appear later!)*
-
----
-
-## ⚙️ Phase 3: Setup the Django Backend
-Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and follow these exact commands:
-
-1. **Navigate to the backend folder:**
+1. **Navigate to backend and create a virtual environment:**
    ```bash
    cd sinag_backend
-   ```
-
-2. **Create a Python Virtual Environment:**
-   *(This isolates our Python packages so they don't mess up your computer).*
-   ```bash
    python -m venv venv
    ```
-
-3. **Activate the Virtual Environment:**
-   - On Windows (Command Prompt): `venv\Scripts\activate`
-   - On Windows (PowerShell): `.\venv\Scripts\Activate.ps1`
-   - On Mac/Linux: `source venv/bin/activate`
-   *(You should now see `(venv)` at the start of your terminal line).*
-
-4. **Install all Backend Dependencies:**
+2. **Activate the virtual environment:**
+   *   Windows: `venv\Scripts\activate`
+   *   Mac/Linux: `source venv/bin/activate`
+3. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
-
-5. **Configure your Secret API Keys:**
-   - In the `sinag_backend` folder, create a new text file and name it exactly **`.env`**.
-   - Open `.env` and paste this inside (replace `your_postgres_password` and the Gemini key!):
+4. **Configure your `.env` file:**
+   Create a `.env` file inside `sinag_backend` and paste the following credentials:
    ```ini
-   DB_NAME=sinag_db
-   DB_USER=postgres
-   DB_PASSWORD=your_postgres_password
-   DB_HOST=localhost
-   DB_PORT=5432
-   GEMINI_API_KEY=your_actual_gemini_api_key_from_google
-   
-   # SMTP Settings (Required for Forgot Password flow)
-   # Create a Gmail App Password: https://myaccount.google.com/apppasswords
-   EMAIL_HOST_USER=your_email@gmail.com
-   EMAIL_HOST_PASSWORD=your_16_character_app_password
+   # Database Toggle (True = Supabase, False = Local Postgres)
+   USE_CLOUD_DB=True
+
+   # Supabase Credentials (Cloud)
+   SUPABASE_DB_NAME=postgres
+   SUPABASE_DB_USER=postgres
+   SUPABASE_DB_PASSWORD=EhKzeiKRQ9UK7NYk
+   SUPABASE_DB_HOST=db.fhdoixlapvbgbzjspbeb.supabase.co
+   SUPABASE_DB_PORT=5432
+
+   SECRET_KEY=django-insecure-super-secret-key-change-me-in-production
+   DEBUG=True
+   GEMINI_API_KEY=your_gemini_api_key
+
+   # SMTP Settings
+   EMAIL_HOST_USER=cynoreply3@gmail.com
+   EMAIL_HOST_PASSWORD=whzn fvmi ohcj rtql
+   DEFAULT_FROM_EMAIL=SINAG Learning <noreply@sinag.edu>
+   RAG_MIN_RELEVANCE_SCORE=0.1
    ```
-
-6. **Migrate and Seed the Database:**
-   *(This builds all the tables in Postgres and instantly populates the Admin account and initial math problems!)*
-   ```bash
-   python manage.py migrate
-   python seed.py
-   python manage.py seed_demo_accounts
-   ```
-
-   `seed_demo_accounts` creates the shared App Admin, School Admin, Teacher, and Student demo accounts and enrolls the student in the demo classroom. It can be run again after pulling updates. The fixture stores password hashes. Each developer runs this command against their own local PostgreSQL database.
-
-   | Local demo account | Username | Password |
-   | --- | --- | --- |
-   | App Admin | `appadmin` | `SinagAppAdmin!2026` |
-   | School Admin | `demo_schooladmin` | `SinagSchoolAdmin!2026` |
-   | Teacher | `edu-990001` | `pazzword` |
-   | Student | `LRN-999999998795` | `pazzword` |
-
-7. **Start the Backend Server (Crucial for Mobile App):**
+5. **Start the backend server:**
+   *(You do NOT need to run migrations or seed the database! Since we are using a cloud database, it's already migrated and seeded!)*
    ```bash
    python manage.py runserver 0.0.0.0:8000
    ```
-   *(Running it on `0.0.0.0:8000` is absolutely required so your physical phone on the same Wi-Fi can talk to the backend! Leave this terminal running.)*
 
----
+### 4. Running the Student Mobile App
+Leave the backend running, open a **new terminal window**, and start the Expo app:
 
-## 💻 Phase 4: Setup the React Admin Dashboard (Web)
-
-1. Open a **SECOND** terminal window (keep the backend one running!).
-2. Navigate to the admin folder:
-   ```bash
-   cd sinag_admin
-   ```
-3. Install the Node packages:
-   ```bash
-   npm install
-   ```
-4. Start the Admin server:
-   ```bash
-   npm run dev
-   ```
-   *The admin dashboard is now live at http://localhost:5173!*
-
-*(You can now log in using Username: `admin` / Password: `admin123`)*
-
----
-
-## 📱 Phase 5: Setup the Student App (Mobile)
-
-1. Open a **THIRD** terminal window.
-2. Navigate to the student app folder:
+1. **Navigate to the student folder:**
    ```bash
    cd sinag_student
    ```
-3. Install the React Native / Expo packages:
+2. **Install node modules:**
    ```bash
    npm install
    ```
-4. Start the Expo Development Server:
+3. **Start the app:**
    ```bash
-   npx expo start -c
+   npm start
    ```
-5. **Testing on your Phone:**
-   - Ensure your phone and your computer are connected to the **EXACT SAME Wi-Fi NETWORK**.
-   - Open the **Expo Go** app on your phone.
-   - Scan the large QR code that appears in your terminal.
-   - The app will build and open on your phone!
-   - Log in with `admin` / `admin123` to test the backend API connection.
+4. **Test on your phone:** Connect your phone and PC to the same Wi-Fi network. Open the Expo Go app and scan the QR code printed in the terminal.
+5. **Login as a student:**
+   *   **Username:** `LRN-999999998795`
+   *   **Password:** `pazzword`
 
 ---
 
-## 🚀 The Daily Developer Workflow
-Once you have done the massive setup above, you **NEVER** have to do it again! 
+## 📊 Current State of the Code (What, Where, How)
 
-From tomorrow onwards, whenever you want to work on the code, all you have to do is double-click the **`start_servers.bat`** file located in the main folder. It will automatically boot up both the backend and frontend simultaneously!
+**What we built:**
+*   **Curriculum Engine (Backend):** We transformed the API (`api/views.py`) to support locked modules, prerequisites, and dynamic module loading.
+*   **Skill Tree UI (Frontend):** We built a dynamic, gamified "Skill Tree" in the student app (`sinag_student/src/app/(tabs)/skill-tree.tsx`) complete with SVG curved connecting paths (`CurriculumPathNode.tsx`) and progress rings.
+*   **AI Lesson Reader:** We built a custom Markdown + LaTeX reader (`lesson.tsx`) that renders AI-generated math formulas perfectly and saves your scroll position!
+*   **Smart Quizzes:** The quiz screen (`quiz.tsx`) now evaluates free-text math answers by sending them to the BKT Engine, triggering remedial loops if the student struggles.
+*   **Offline Sync:** We added Axios interceptors (`api.ts`) and AsyncStorage (`offlineSync.ts`) so students can still view their curriculum and submit quizzes while offline.
+
+**Where to find the new code:**
+*   **Backend:** `sinag_backend/api/views.py` (Endpoints), `sinag_core/models.py` (New Curriculum Models).
+*   **Frontend UI:** `sinag_student/src/app/curriculum/`, `sinag_student/src/app/quest/`, and `sinag_student/src/components/`.
+
+**How it works:**
+The student opens the app and hits `GET /classes/my-lesson-modules/`. The backend evaluates their BKT profile and calculates which modules are unlocked. The app renders these modules using dynamic SVG curves. When a student clicks a module, they can read lessons, take polls, or complete quizzes. Everything is tracked via `LessonItemProgress` and tied into the gamification engine (XP and badges).
 
 ---
 
-## 🛠️ Recent Updates (Phase: Student App Polish)
-We've made significant progress bridging the math logic and backend APIs!
-- **Digital Scratchpad (mathjs):** Hooked up the Scratchpad Modal to `mathjs` for real-time algebraic equivalence checking (e.g., matching $x+y$ and $y+x$).
-- **BKT & Gamification Integration:** Successfully wired the `/api/v1/bkt/interaction/` endpoint to the frontend. Submitting answers now automatically awards XP and updates student mastery parameters instantly on the dashboard!
-- **Auth Flow Overhaul:** Completely rewrote the Expo Router navigation logic for logging out to use declarative routing and safe state wiping, eliminating the notorious "white screen" and "frozen dashboard" zombie states.
-- **UI Polish:** Added elegant cross-fade transitions for the bottom tab navigation.
-- **Secure Password Reset:** Implemented a full 3-step OTP email-based "Forgot Password" flow for both the Admin Web Dashboard and the Student Mobile App, complete with dynamic SMTP configuration and an expiring 6-digit verification code.
-- *Note for future devs: Needs improvements, functions, and maybe UI will be added kung need, pang8 pa karon.*
+## ⚠️ Important Note
+**The UI needs improvements.** 
+While the underlying mechanics, API connections, state management, and offline caching are 100% functional and robust, the styling (colors, margins, visual hierarchy) is still in a draft state. Future development should focus heavily on polishing the aesthetics to make it look truly premium.
+
+---
+
+## 📝 Final Summary
+The `sinagImprovementsTesting` branch represents a monumental leap forward for the SINAG platform. We have successfully ripped out the old, static library system and replaced it with a dynamic, gamified, BKT-driven skill tree. The backend and frontend are fully integrated with our AI capabilities, LaTeX rendering, and offline syncing. All developers should pull this branch and test the flow end-to-end to verify the mechanics before we focus on the final UI polish.

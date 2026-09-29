@@ -2,6 +2,8 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 import { jwtDecode } from 'jwt-decode';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { queueRequest } from './offlineSync';
 
 // Dynamically grab the local IP address of your computer running the Expo server
 // so physical phones can reach the Django backend automatically.
@@ -101,7 +103,18 @@ api.interceptors.request.use(async (config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  async (response) => {
+    // Cache specific GET responses for offline support
+    const config = response.config;
+    if (config && config.method?.toLowerCase() === 'get') {
+      const url = config.url || '';
+      if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/')) {
+        const cacheKey = `@api_cache_${url}`;
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(response.data));
+      }
+    }
+    return response;
+  },
   async (error) => {
     const config = error.config;
     if (error.response?.status === 401 && config?._retry) {
@@ -116,6 +129,36 @@ api.interceptors.response.use(
         return Promise.reject(refreshError);
       }
     }
+    
+    // Offline Queue Logic for BKT interactions
+    if (!error.response && config) {
+      const method = config.method?.toLowerCase() || '';
+      
+      // Handle Offline Caching for GET requests
+      if (method === 'get') {
+        const url = config.url || '';
+        if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/')) {
+          try {
+            const cacheKey = `@api_cache_${url}`;
+            const cachedData = await AsyncStorage.getItem(cacheKey);
+            if (cachedData) {
+              console.log(`[OfflineSync] Serving ${url} from cache`);
+              return Promise.resolve({ data: JSON.parse(cachedData), status: 200, statusText: 'OK', headers: {}, config, request: {} });
+            }
+          } catch (e) {
+            console.error('[OfflineSync] Cache read error:', e);
+          }
+        }
+      }
+      
+      if (['post', 'put', 'patch'].includes(method)) {
+        if (config.url?.includes('/bkt/interaction/')) {
+          await queueRequest(config.method as string, config.url, JSON.parse(config.data || '{}'));
+          return Promise.resolve({ data: { offline: true } });
+        }
+      }
+    }
+    
     return Promise.reject(error);
   }
 );

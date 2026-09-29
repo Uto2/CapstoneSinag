@@ -113,7 +113,7 @@ def generate_remedial_lesson(topic_name, student_struggle_description):
     start_time = time.time()
     try:
         response = client.models.generate_content(
-            model="gemini-3.6-flash",
+            model="gemini-3.5-flash",
             contents=prompt,
             config={"automatic_function_calling": {"disable": True}}
         )
@@ -134,6 +134,172 @@ def generate_remedial_lesson(topic_name, student_struggle_description):
         latency = int((time.time() - start_time) * 1000)
         TelemetryLog.objects.create(
             endpoint_name='generate_remedial_lesson',
+            latency_ms=latency,
+            is_success=False,
+            error_message=str(e)
+        )
+        raise
+
+def generate_module_lesson_draft(skill_name, focus_context=""):
+    """
+    Generates a structured lesson draft for a teacher's module using Google Gemini.
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing from the .env file!")
+        
+    client = genai.Client(api_key=api_key)
+
+    context = retrieve_relevant_chunks(skill_name)
+    
+    prompt = f"""
+    You are 'SINAG', an expert Mathematics curriculum designer for Grade 7-10 students in the Philippines.
+    Your goal is to draft a structured lesson based on the MATATAG curriculum.
+    
+    Here is the official MATATAG curriculum context to base your lesson on:
+    {context}
+    
+    The topic is: {skill_name}
+    Teacher's specific focus instructions: {focus_context if focus_context else 'Provide a comprehensive overview.'}
+    
+    Please provide the lesson in beautifully formatted Markdown. Include:
+    1. A clear Title.
+    2. Learning Objectives.
+    3. An Introduction or Hook (real-world analogy).
+    4. Key Concepts broken down clearly.
+    5. Step-by-step Examples.
+    6. A short Practice Check (2-3 questions) at the end.
+    
+    Use simple, engaging language suitable for high school students. Do not include markdown code block backticks around the entire response.
+    """
+
+    print(f"Calling Google Gemini API for lesson draft on {skill_name}...")
+    start_time = time.time()
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt,
+            config={"automatic_function_calling": {"disable": True}}
+        )
+        latency = int((time.time() - start_time) * 1000)
+        
+        token_count = 0
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            token_count = getattr(response.usage_metadata, 'total_token_count', 0)
+            
+        TelemetryLog.objects.create(
+            endpoint_name='generate_module_lesson_draft',
+            latency_ms=latency,
+            token_count=token_count,
+            is_success=True
+        )
+        return response.text
+    except Exception as e:
+        latency = int((time.time() - start_time) * 1000)
+        TelemetryLog.objects.create(
+            endpoint_name='generate_module_lesson_draft',
+            latency_ms=latency,
+            is_success=False,
+            error_message=str(e)
+        )
+        raise
+
+def generate_quiz_item(skill_name):
+    """
+    Generates a mathematically correct quiz problem and its required scaffolded steps using Google Gemini.
+    Returns a dictionary matching the expected payload structure.
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing from the .env file!")
+        
+    client = genai.Client(api_key=api_key)
+
+    # Retrieve RAG context
+    context = retrieve_relevant_chunks(skill_name)
+    
+    prompt = f"""
+    You are 'SINAG', an expert Mathematics tutor generating quiz content based on the MATATAG K-12 curriculum.
+    
+    Official MATATAG curriculum context:
+    {context}
+    
+    Generate a new practice problem for the skill: {skill_name}.
+    Output ONLY valid JSON with NO markdown, NO code fences, NO extra text.
+
+    Use this EXACT structure:
+    {{
+      "quest_name": "A short, engaging name for this practice quest",
+      "problem_text": "The full text of the mathematical problem, written in plain English",
+      "steps": [
+        {{
+          "instruction": "A short instruction for what the student must do in this step (e.g., 'Simplify the left side')",
+          "answer_plain": "The exact expected answer in plain readable text (e.g., x = 5  or  (y - b) / m  or  3/4). No LaTeX, no regex, no backslashes.",
+          "answer_latex": "The same answer in LaTeX notation for display (e.g., x = 5  or  \\frac{{y-b}}{{m}}  or  \\frac{{3}}{{4}})"
+        }}
+      ]
+    }}
+
+    Rules:
+    - Include 1 to 3 steps depending on complexity.
+    - answer_plain must be plain text a Grade 7-10 Filipino student would type, like: x = 5, (y-b)/m, 2x + 3.
+    - answer_latex is for display only — use standard LaTeX math commands.
+    - Do NOT include any regex, backslash escape sequences, or programming syntax in answer_plain.
+    """
+
+    print(f"Calling Google Gemini API to generate quiz for {skill_name}...")
+    start_time = time.time()
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt,
+            config={"automatic_function_calling": {"disable": True}}
+        )
+        latency = int((time.time() - start_time) * 1000)
+        
+        token_count = 0
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            token_count = getattr(response.usage_metadata, 'total_token_count', 0)
+            
+        TelemetryLog.objects.create(
+            endpoint_name='generate_quiz_item',
+            latency_ms=latency,
+            token_count=token_count,
+            is_success=True
+        )
+        
+        # Parse JSON
+        import json
+        import re as re_module
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.startswith("```"):
+            raw_text = raw_text[3:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+
+        data = json.loads(raw_text.strip())
+
+        # Auto-generate regex from answer_plain so the game engine can check answers
+        # without exposing regex to teachers or the AI prompt
+        for step in data.get('steps', []):
+            plain = step.get('answer_plain', '').strip()
+            if plain and 'regex' not in step:
+                # Flexible regex: tolerate extra spaces around operators and around the whole answer
+                escaped = re_module.escape(plain)
+                escaped = re_module.sub(r'\\\\ ', r'\\s*', escaped)   # spaces become flexible
+                step['regex'] = f'^\\s*{escaped}\\s*$'
+            # Populate expected_display for legacy compatibility
+            if plain and 'expected_display' not in step:
+                step['expected_display'] = plain
+
+        return data
+
+    except Exception as e:
+        latency = int((time.time() - start_time) * 1000)
+        TelemetryLog.objects.create(
+            endpoint_name='generate_quiz_item',
             latency_ms=latency,
             is_success=False,
             error_message=str(e)
@@ -171,7 +337,7 @@ def generate_hint(problem_text, step_regex, step_order, skill_name):
     start_time = time.time()
     try:
         response = client.models.generate_content(
-            model="gemini-3.6-flash",
+            model="gemini-3.5-flash",
             contents=prompt,
             config={"automatic_function_calling": {"disable": True}}
         )
@@ -192,6 +358,73 @@ def generate_hint(problem_text, step_regex, step_order, skill_name):
         latency = int((time.time() - start_time) * 1000)
         TelemetryLog.objects.create(
             endpoint_name='generate_hint',
+            latency_ms=latency,
+            is_success=False,
+            error_message=str(e)
+        )
+        raise
+
+def evaluate_student_answer(problem_text, expected_regex, student_answer, skill_name):
+    """
+    Uses Gemini to evaluate a student's math answer for semantic correctness and provides feedback.
+    Returns a dict with 'is_correct' (boolean) and 'feedback' (string).
+    """
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing from the .env file!")
+        
+    client = genai.Client(api_key=api_key)
+    
+    prompt = f"""
+    You are 'SINAG', an expert Mathematics tutor evaluating a student's answer.
+    
+    Problem: {problem_text}
+    Skill: {skill_name}
+    Expected Regex Pattern (for reference): {expected_regex}
+    Student's Answer: {student_answer}
+    
+    Determine if the student's answer is mathematically correct. 
+    If they are incorrect, provide a very short, encouraging hint (1-2 sentences) explaining where they might have gone wrong without giving away the answer directly.
+    If they are correct, provide a short congratulatory message.
+    
+    Provide the output strictly in JSON format:
+    {{
+      "is_correct": true,
+      "feedback": "Your feedback string"
+    }}
+    """
+    
+    print(f"Calling Google Gemini API to evaluate answer for {skill_name}...")
+    start_time = time.time()
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash",
+            contents=prompt,
+            config={"automatic_function_calling": {"disable": True}}
+        )
+        latency = int((time.time() - start_time) * 1000)
+        
+        token_count = getattr(response.usage_metadata, 'total_token_count', 0) if hasattr(response, 'usage_metadata') else 0
+            
+        TelemetryLog.objects.create(
+            endpoint_name='evaluate_student_answer',
+            latency_ms=latency,
+            token_count=token_count,
+            is_success=True
+        )
+        
+        import json
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+            
+        return json.loads(raw_text.strip())
+    except Exception as e:
+        latency = int((time.time() - start_time) * 1000)
+        TelemetryLog.objects.create(
+            endpoint_name='evaluate_student_answer',
             latency_ms=latency,
             is_success=False,
             error_message=str(e)

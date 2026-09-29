@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage';
 import ManageUsersPage from './pages/ManageUsersPage';
 import QuestionBankPage from './pages/QuestionBankPage';
 import CurriculumPage from './pages/CurriculumPage';
+import SkillsManagerPage from './pages/SkillsManagerPage';
 import SystemHealthPage from './pages/SystemHealthPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import { ViewUserPage, EditUserPage, ArchiveUserPage } from './pages/crud/UserCrudPages';
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/users" element={<PrivateRoute><ManageUsersPage /></PrivateRoute>} />
         <Route path="/questions" element={<PrivateRoute><QuestionBankPage /></PrivateRoute>} />
         <Route path="/curriculum" element={<PrivateRoute><CurriculumPage /></PrivateRoute>} />
+        <Route path="/skills" element={<PrivateRoute><SkillsManagerPage /></PrivateRoute>} />
         <Route path="/health" element={<PrivateRoute><SystemHealthPage /></PrivateRoute>} />
         <Route path="/analytics" element={<PrivateRoute><AnalyticsPage /></PrivateRoute>} />
         <Route path="/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />

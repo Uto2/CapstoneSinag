@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../lib/api';
 
 type Achievement = { id: string; achievement: { badge_name: string; description: string }; awarded_at: string };
-type ModuleSummary = { id: string; name: string; skill_name: string; problems: { id: string }[] };
+type ModuleSummary = { id: string; title: string; skill_name: string; is_locked: boolean; is_complete: boolean; completed_items: number; total_items: number };
 type ModuleLibrary = { class_name: string; grade_level: number; modules: ModuleSummary[] };
 
 const STREAK_MILESTONES = [10, 20, 30, 40, 50, 60] as const;
@@ -40,7 +40,7 @@ export default function HomeDashboardScreen() {
     api.get<Achievement[] | { results: Achievement[] }>('/my-achievements/').then(({ data }) => {
       if (active) setAchievements(Array.isArray(data) ? data : data.results);
     }).catch(() => { if (active) setAchievements([]); });
-    api.get<ModuleLibrary>('/classes/my-modules/').then(({ data }) => {
+    api.get<any>('/classes/my-lesson-modules/').then(({ data }) => {
       if (active) setLibrary(data);
     }).catch(() => { if (active) setLibrary(null); });
     return () => { active = false; };
@@ -72,16 +72,37 @@ export default function HomeDashboardScreen() {
         </View>
 
         <View style={styles.content}>
-          <Text style={styles.sectionTitle}>Your class</Text>
-          <TouchableOpacity style={styles.moduleCard} onPress={() => router.push('/(tabs)/library')} accessibilityRole="button">
-            <View style={styles.moduleIcon}><MaterialIcons name="menu-book" size={28} color="#A9532B" /></View>
-            <View style={styles.moduleCopy}>
-              <Text style={styles.moduleEyebrow}>{library ? `${library.class_name} · Grade ${library.grade_level}` : 'MODULE LIBRARY'}</Text>
-              <Text style={styles.moduleTitle}>{library?.modules?.[0]?.name || 'Explore your modules'}</Text>
-              <Text style={styles.moduleSubtitle}>{library?.modules?.[0]?.skill_name || 'See lessons assigned to your class'}</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={25} color="#B47758" />
-          </TouchableOpacity>
+          <Text style={styles.sectionTitle}>Continue Learning</Text>
+          {(() => {
+            const nextModule = library?.modules?.find((m: any) => !m.is_locked && !m.is_complete) || library?.modules?.[0];
+            if (!nextModule) {
+              return (
+                <View style={styles.moduleCard}>
+                   <View style={styles.moduleCopy}>
+                     <Text style={styles.moduleTitle}>All caught up!</Text>
+                     <Text style={styles.moduleSubtitle}>Check back later for new modules.</Text>
+                   </View>
+                </View>
+              );
+            }
+            return (
+              <TouchableOpacity 
+                style={styles.moduleCard} 
+                onPress={() => router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: nextModule.id } } as any)} 
+                accessibilityRole="button"
+              >
+                <View style={styles.moduleIcon}><MaterialIcons name="play-arrow" size={28} color="#0061a5" /></View>
+                <View style={styles.moduleCopy}>
+                  <Text style={styles.moduleEyebrow}>{library ? `${library.class_name} · Grade ${library.grade_level}` : 'CURRICULUM'}</Text>
+                  <Text style={styles.moduleTitle}>{nextModule.title || 'Explore your modules'}</Text>
+                  <Text style={styles.moduleSubtitle}>
+                    {nextModule.completed_items > 0 ? `In Progress · ${nextModule.completed_items}/${nextModule.total_items} items` : 'Start Module'}
+                  </Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={25} color="#0061a5" />
+              </TouchableOpacity>
+            );
+          })()}
 
           <Text style={styles.sectionTitle}>Quick access</Text>
           <View style={styles.quickGrid}>

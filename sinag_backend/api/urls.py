@@ -11,6 +11,9 @@ router.register(r'achievements', views.AchievementViewSet, basename='achievement
 router.register(r'my-achievements', views.UserAchievementViewSet, basename='my-achievements')
 router.register(r'quests', views.QuestLineViewSet, basename='quests')
 router.register(r'problems', views.ProblemViewSet, basename='problems')
+router.register(r'modules', views.LessonModuleViewSet, basename='modules')
+router.register(r'items', views.LessonItemViewSet, basename='items')
+router.register(r'teacher/review-queue', views.TeacherReviewQueueViewSet, basename='review-queue')
 
 urlpatterns = [
     path('auth/app-admin/login/', views.AppAdminLoginView.as_view(), name='app-admin-login'),
@@ -32,6 +35,9 @@ urlpatterns = [
     path('classes/join/', views.JoinClassView.as_view(), name='classes-join'),
     path('classes/my-leaderboard/', views.MyClassLeaderboardView.as_view(), name='class-leaderboard'),
     path('classes/my-modules/', views.MyClassModulesView.as_view(), name='class-modules'),
+    path('classes/my-lesson-modules/', views.MyLessonModulesView.as_view(), name='class-lesson-modules'),
+    path('items/<uuid:item_id>/complete/', views.LessonItemCompleteView.as_view(), name='item-complete'),
+    path('items/<uuid:item_id>/poll-response/', views.PollResponseView.as_view(), name='item-poll-response'),
     path('shop/buy/', views.BuyItemView.as_view(), name='shop-buy'),
 
     # ViewSets (Includes /classes/, /shop/, /inventory/, etc.)

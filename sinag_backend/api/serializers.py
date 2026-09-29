@@ -98,8 +98,37 @@ from sinag_core.models import (
     SinagUser, School, Class, Enrollment,
     Achievement, UserAchievement, ShopItem, UserInventory,
     LessonTemplate, LessonReviewQueue,
-    Skill, QuestLine, Problem, ScaffoldedStep, Hint
+    Skill, QuestLine, QuestProgress, Problem, ScaffoldedStep, Hint,
+    LessonModule, LessonItem, LessonItemProgress
 )
+
+class LessonItemSerializer(serializers.ModelSerializer):
+    quest_id = serializers.UUIDField(source='quest.id', read_only=True, allow_null=True)
+    is_completed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LessonItem
+        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'quest_id', 'order', 'created_at', 'is_completed']
+
+    def get_is_completed(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated and request.user.role == 'student':
+            return LessonItemProgress.objects.filter(student=request.user, item=obj).exists()
+        return False
+
+class LessonModuleSerializer(serializers.ModelSerializer):
+    items = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = LessonModule
+        fields = ['id', 'class_ref', 'skill', 'title', 'description', 'order', 'is_published', 'unlock_at', 'prerequisite', 'created_at', 'items']
+        
+    def get_items(self, obj):
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            filtered_items = obj.items.filter(status='published')
+            return LessonItemSerializer(filtered_items, many=True).data
+        return LessonItemSerializer(obj.items.all(), many=True).data
 
 
 class TeacherSerializer(serializers.ModelSerializer):
@@ -179,6 +208,8 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'first_name': student.first_name, 'last_name': student.last_name,
             'student_id_number': student.student_id_number,
             'school_code': student.school.school_code if student.school else None,
+            'level': student.level,
+            'last_login_date': student.last_login_date,
         }
 
     class Meta:
@@ -244,14 +275,29 @@ class ProblemSerializer(serializers.ModelSerializer):
         model = Problem
         fields = ['id', 'text', 'is_generated', 'steps']
 
+class QuestProgressSerializer(serializers.ModelSerializer):
+    student_name = serializers.SerializerMethodField()
+    student_username = serializers.CharField(source='student.username', read_only=True)
+
+    class Meta:
+        model = QuestProgress
+        fields = ['id', 'student', 'student_name', 'student_username', 'status', 'completed_at']
+
+    def get_student_name(self, obj):
+        if obj.student.first_name:
+            return f"{obj.student.first_name} {obj.student.last_name}".strip()
+        return obj.student.username
+
+
 class QuestLineSerializer(serializers.ModelSerializer):
     problems = ProblemSerializer(many=True, read_only=True)
     skill_name = serializers.CharField(source='skill.name', read_only=True)
     assigned_class_name = serializers.CharField(source='assigned_class.name', read_only=True, allow_null=True)
+    progress = QuestProgressSerializer(many=True, read_only=True)
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'due_date', 'xp_multiplier', 'problems']
+        fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'due_date', 'xp_multiplier', 'problems', 'progress']
 
 
 class AppAdminTokenSerializer(SinagTokenObtainPairSerializer):

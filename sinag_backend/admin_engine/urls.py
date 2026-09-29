@@ -25,7 +25,11 @@ urlpatterns = [
     path('problems/<uuid:problem_id>/', views.ProblemDetailUpdateView.as_view(), name='admin-problem-detail-update'),
     path('problems/<uuid:problem_id>/delete/', views.QuestionBankDeleteView.as_view(), name='admin-problems-delete'),
 
-    # Curriculum
+    # Curriculum / Skills (DepEd Topics)
+    path('skills/', views.AdminSkillListView.as_view(), name='admin-skills-list'),
+    path('skills/<uuid:skill_id>/', views.AdminSkillDetailView.as_view(), name='admin-skills-detail'),
+
+    # Curriculum / Documents (RAG)
     path('curriculum/', views.CurriculumListView.as_view(), name='admin-curriculum-list'),
     path('curriculum/upload/', views.CurriculumUploadView.as_view(), name='admin-curriculum-upload'),
     path('curriculum/<str:filename>/', views.CurriculumDetailView.as_view(), name='admin-curriculum-detail'),

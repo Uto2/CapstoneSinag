@@ -164,8 +164,82 @@ class Skill(models.Model):
 
 
 # ==============================================================================
-# GROUP 4: LEARNING CONTENT
+# GROUP 4: LEARNING CONTENT (MODULES & QUESTS)
 # ==============================================================================
+
+class LessonModule(models.Model):
+    """A teacher-created learning unit inside an admin-defined DepEd Skill/Topic."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Module_ID')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='modules', db_column='Module_ClassId')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='modules', db_column='Module_SkillId')
+    title = models.CharField(max_length=200, db_column='Module_Title')
+    description = models.TextField(blank=True, db_column='Module_Desc')
+    order = models.IntegerField(default=0, db_column='Module_Order')
+    is_published = models.BooleanField(default=False, db_column='Module_IsPub')
+    unlock_at = models.DateTimeField(null=True, blank=True, db_column='Module_UnlockAt')
+    prerequisite = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_modules', db_column='Module_PrereqId')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='Module_Created')
+
+    class Meta:
+        db_table = 'LESSON_MODULES'
+        ordering = ['order', 'created_at']
+
+    def __str__(self):
+        return f"{self.title} ({self.class_ref.name})"
+
+
+class LessonItem(models.Model):
+    """An individual piece of content inside a LessonModule."""
+    TYPE_CHOICES = [
+        ('note', 'Lecture Note'),
+        ('ai_lesson', 'AI-Generated Lesson'),
+        ('activity', 'Activity/Quiz'),
+        ('resource', 'Resource/Link'),
+        ('poll', 'Formative Poll'),
+    ]
+    STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('pending_review', 'Pending Teacher Review'),
+        ('published', 'Published'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Item_ID')
+    module = models.ForeignKey(LessonModule, on_delete=models.CASCADE, related_name='items', db_column='Item_ModuleId')
+    type = models.CharField(max_length=20, choices=TYPE_CHOICES, db_column='Item_Type')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft', db_column='Item_Status')
+    title = models.CharField(max_length=200, db_column='Item_Title')
+    content = models.JSONField(default=dict, blank=True, db_column='Item_Content')
+    ai_generated = models.BooleanField(default=False, db_column='Item_AIGen')
+    reviewed_by = models.ForeignKey('SinagUser', on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_items', db_column='Item_ReviewerId')
+    reviewed_at = models.DateTimeField(null=True, blank=True, db_column='Item_ReviewDate')
+    quest = models.ForeignKey('QuestLine', on_delete=models.SET_NULL, null=True, blank=True, related_name='lesson_items', db_column='Item_QuestId')
+    resource_url = models.URLField(blank=True, db_column='Item_Url')
+    order = models.IntegerField(default=0, db_column='Item_Order')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='Item_Created')
+
+    class Meta:
+        db_table = 'LESSON_ITEMS'
+        ordering = ['order', 'created_at']
+
+    def __str__(self):
+        return f"{self.title} ({self.get_type_display()})"
+
+
+class LessonItemProgress(models.Model):
+    """Tracks whether a student has completed a specific LessonItem."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='ItemProg_ID')
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='item_progress', db_column='ItemProg_UserId')
+    item = models.ForeignKey(LessonItem, on_delete=models.CASCADE, related_name='student_progress', db_column='ItemProg_ItemId')
+    completed_at = models.DateTimeField(auto_now_add=True, db_column='ItemProg_CompletedAt')
+    poll_choice = models.CharField(max_length=200, blank=True, null=True, db_column='ItemProg_PollChoice')
+
+    class Meta:
+        db_table = 'LESSON_ITEM_PROGRESS'
+        unique_together = ('student', 'item')
+
+    def __str__(self):
+        return f"{self.student.username} completed {self.item.title}"
+
+
 
 class QuestLine(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Quest_ID')
@@ -181,6 +255,27 @@ class QuestLine(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class QuestProgress(models.Model):
+    """Tracks a student's progress and submission status for a specific Quest/Homework."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Prog_ID')
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='quest_progress', db_column='Prog_Student')
+    quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='progress', db_column='Prog_Quest')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='quest_progress', db_column='Prog_Class')
+    status = models.CharField(max_length=20, choices=[
+        ('pending', 'Pending'),
+        ('completed', 'Completed'),
+        ('overdue', 'Overdue')
+    ], default='pending', db_column='Prog_Status')
+    completed_at = models.DateTimeField(null=True, blank=True, db_column='Prog_CompletedAt')
+
+    class Meta:
+        db_table = 'QUEST_PROGRESS'
+        unique_together = ('student', 'quest', 'class_ref')
+
+    def __str__(self):
+        return f"{self.student.username} - {self.quest.name} ({self.status})"
 
 
 class Problem(models.Model):

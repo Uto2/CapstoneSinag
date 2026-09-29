@@ -3,6 +3,9 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import AppSplash from '../components/AppSplash';
 import { StyleSheet, View } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import { syncQueue } from '../lib/offlineSync';
+import api from '../lib/api';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
@@ -13,6 +16,15 @@ function RootLayoutNav() {
   useEffect(() => {
     const timer = setTimeout(() => setSplashTimeElapsed(true), 1200);
     return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener(state => {
+      if (state.isConnected) {
+        syncQueue(api);
+      }
+    });
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {

@@ -51,9 +51,8 @@ export function latexToReadable(latex: string): string {
   if (!latex) return '';
   let s = latex.trim();
 
-  // Strip outer \( \) or $ $ wrappers
-  s = s.replace(/^\\\(/, '').replace(/\\\)$/, '');
-  s = s.replace(/^\$/, '').replace(/\$$/, '');
+  // Strip all inline math wrappers: $, \(, \)
+  s = s.replace(/\\\(/g, '').replace(/\\\)/g, '').replace(/\$/g, '');
 
   let result = '';
   let i = 0;
@@ -102,6 +101,10 @@ export function latexToReadable(latex: string): string {
         result += '∞'; i = j; continue;
       } else if (cmd === 'pi') {
         result += 'π'; i = j; continue;
+      } else if (cmd === 'angle') {
+        result += '∠'; i = j; continue;
+      } else if (cmd === 'circ') {
+        result += '°'; i = j; continue;
       } else if (cmd === 'alpha') {
         result += 'α'; i = j; continue;
       } else if (cmd === 'beta') {

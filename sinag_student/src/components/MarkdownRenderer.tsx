@@ -1,11 +1,38 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import Markdown from 'react-native-markdown-display';
+import { StyleSheet, View, Text } from 'react-native';
+import Markdown, { ASTNode } from 'react-native-markdown-display';
+import SinagDiagram from './SinagDiagram';
 
 export default function MarkdownRenderer({ content }: { content: string }) {
+  
+  const rules = {
+    fence: (node: ASTNode, children: React.ReactNode[], parent: ASTNode[], styles: any) => {
+      const language = (node as any).sourceInfo || node.attributes?.info || '';
+      if (language === 'svg' || language === 'xml') {
+        return (
+          <SinagDiagram 
+            key={node.key} 
+            type="svg" 
+            data={node.content} 
+            altText="Interactive geometric diagram" 
+          />
+        );
+      }
+      
+      // Default fallback for other code blocks
+      return (
+        <View key={node.key} style={styles.code_block}>
+          <Text style={{ fontFamily: 'monospace', color: '#0f172a' }}>
+            {node.content}
+          </Text>
+        </View>
+      );
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <Markdown style={markdownStyles}>
+      <Markdown style={markdownStyles as any} rules={rules}>
         {content}
       </Markdown>
     </View>

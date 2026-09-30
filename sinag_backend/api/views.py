@@ -821,7 +821,8 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
             return QuestLine.objects.filter(
                 Q(assigned_class__in=enrolled_classes)
                 | Q(assigned_class__isnull=True, skill__grade_level__in=grade_levels)
-            ).prefetch_related('problems__steps__hints')
+                | Q(lesson_items__module__class_ref__in=enrolled_classes)
+            ).distinct().prefetch_related('problems__steps__hints')
         elif user.role == 'teacher':
             return QuestLine.objects.filter(
                 assigned_class__teacher=user
@@ -835,7 +836,7 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
         quest = self.get_object()
         from sinag_core.models import UserMastery
         mastery_obj = UserMastery.objects.filter(user=request.user, skill=quest.skill).first()
-        mastery_percentage = round(mastery_obj.probability_mastered * 100) if mastery_obj else 0
+        mastery_percentage = round(mastery_obj.p_l * 100) if mastery_obj else 0
         
         # We can calculate XP based on the quest's problem count or from recent interactions,
         # but for simplicity let's provide standard 150 for quest + potential 50 from module bonus

@@ -20,9 +20,9 @@ export default function RemedialSandboxScreen() {
       // Attempt to hit the RAG endpoint
       const response = await api.post('/rag/generate-lesson/', {
         topic: problemText || "Factoring Quadratics",
-        student_level: "beginner"
+        struggle: "Student needs a step-by-step breakdown of this specific problem."
       });
-      setLessonContent(response.data.lesson_text);
+      setLessonContent(response.data.lesson);
     } catch (error) {
       console.log('Using fallback remedial content');
       // Mocked AI Remedial Content if backend AI is not configured

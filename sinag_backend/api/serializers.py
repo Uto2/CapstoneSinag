@@ -266,14 +266,14 @@ class ScaffoldedStepSerializer(serializers.ModelSerializer):
     class Meta:
         model = ScaffoldedStep
         # expected_regex is deliberately excluded so clients cannot read answers.
-        fields = ['id', 'step_order', 'xp_reward', 'hints']
+        fields = ['id', 'step_order', 'xp_reward', 'hints', 'instruction', 'step_type', 'options', 'expected_display']
 
 class ProblemSerializer(serializers.ModelSerializer):
     steps = ScaffoldedStepSerializer(many=True, read_only=True)
     
     class Meta:
         model = Problem
-        fields = ['id', 'text', 'is_generated', 'steps']
+        fields = ['id', 'text', 'is_generated', 'steps', 'diagram_type', 'diagram_data', 'diagram_alt_text']
 
 class QuestProgressSerializer(serializers.ModelSerializer):
     student_name = serializers.SerializerMethodField()

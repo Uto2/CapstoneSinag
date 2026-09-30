@@ -231,20 +231,24 @@ def generate_quiz_item(skill_name):
     {{
       "quest_name": "A short, engaging name for this practice quest",
       "problem_text": "The full text of the mathematical problem, written in plain English",
+      "diagram_type": "svg",
+      "diagram_data": "<svg viewBox=\"0 0 320 220\" xmlns=\"http://www.w3.org/2000/svg\">...</svg>",
+      "diagram_alt_text": "A brief description of the geometric figure",
       "steps": [
         {{
-          "instruction": "A short instruction for what the student must do in this step (e.g., 'Simplify the left side')",
-          "answer_plain": "The exact expected answer in plain readable text (e.g., x = 5  or  (y - b) / m  or  3/4). No LaTeX, no regex, no backslashes.",
-          "answer_latex": "The same answer in LaTeX notation for display (e.g., x = 5  or  \\frac{{y-b}}{{m}}  or  \\frac{{3}}{{4}})"
+          "instruction": "A short instruction for what the student must do in this step",
+          "step_type": "text_input",
+          "options": [],
+          "answer_plain": "The exact expected answer in plain text",
+          "answer_latex": "The answer in LaTeX for display"
         }}
       ]
     }}
 
     Rules:
-    - Include 1 to 3 steps depending on complexity.
-    - answer_plain must be plain text a Grade 7-10 Filipino student would type, like: x = 5, (y-b)/m, 2x + 3.
-    - answer_latex is for display only — use standard LaTeX math commands.
-    - Do NOT include any regex, backslash escape sequences, or programming syntax in answer_plain.
+    - If the skill involves geometry, trigonometry, or angles, generate a responsive, self-contained SVG diagram with viewBox="0 0 320 220". Use high-contrast colors (Stroke #0061a5, Background #f8fafc), angle arcs, and text labels. If no diagram is needed, set diagram_type to "none" and diagram_data to null.
+    - Scaffolding must include 1 to 3 steps. Step 1 should ideally be conceptual (e.g. multiple_choice with options: ["Supplementary", "Complementary"]). Step 2/3 should be text_input (algebra/evaluation).
+    - answer_plain must be plain text. Do NOT include regex or programming syntax in answer_plain.
     """
 
     print(f"Calling Google Gemini API to generate quiz for {skill_name}...")

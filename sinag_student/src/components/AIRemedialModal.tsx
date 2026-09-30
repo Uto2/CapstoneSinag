@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
 import api from '../lib/api';
+import { latexToReadable } from '../lib/latexToReadable';
 
 type Props = {
   visible: boolean;
@@ -79,7 +80,7 @@ export default function AIRemedialModal({ visible, onClose, struggleTopic }: Pro
                     Custom Lesson: {struggleTopic}
                   </Text>
                   <Markdown style={markdownStyles}>
-                    {lesson || ""}
+                    {latexToReadable(lesson || "")}
                   </Markdown>
                 </View>
               )}

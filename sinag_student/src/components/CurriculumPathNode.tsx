@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   progressRingBg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#1d4ed8',
   },
   progressRingFill: {

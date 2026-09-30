@@ -9,9 +9,10 @@ type Props = {
   onClose: () => void;
   onProceed: () => void;
   problemText: string;
+  struggleTopic: string;
 };
 
-export default function ErrorAnalysisModal({ visible, onClose, onProceed, problemText }: Props) {
+export default function ErrorAnalysisModal({ visible, onClose, onProceed, problemText, struggleTopic }: Props) {
   const router = useRouter();
 
   return (
@@ -38,34 +39,18 @@ export default function ErrorAnalysisModal({ visible, onClose, onProceed, proble
                   <Text className="text-xl font-bold text-primary tracking-tighter">Let's break this down</Text>
                 </View>
                 <Text className="text-base text-on-surface-variant mb-6 leading-6">
-                  In your last attempt, you missed the 'Greatest Common Factor' in Step 2. Let's compare your approach with the optimal path.
+                  In your last attempt, you struggled with '{struggleTopic}'. Let's compare your approach with the optimal path and review this topic.
                 </Text>
 
-                {/* Your Attempt */}
-                <View className="bg-error-container/30 rounded-xl p-4 border border-error/20 mb-4">
-                  <View className="flex-row items-center gap-1.5 mb-2">
-                    <MaterialIcons name="cancel" size={16} color="#ba1a1a" />
-                    <Text className="font-bold text-error uppercase tracking-widest text-xs">Your Attempt</Text>
-                  </View>
-                  <View className="bg-white p-3 rounded-lg items-center border border-surface-variant/50">
-                    <Text className="font-mono text-on-surface-variant mb-1">2x² + 4x</Text>
-                    <Text className="font-mono text-error font-bold">= (2x + 2)(x)</Text>
-                  </View>
-                </View>
-
-                {/* The Correction */}
+                {/* AI Review Prompt */}
                 <View className="bg-primary-container/20 rounded-xl p-4 border border-primary/20 shadow-sm relative overflow-hidden">
                   <View className="absolute top-0 left-0 bottom-0 w-1 bg-primary" />
                   <View className="flex-row items-center gap-1.5 mb-2 ml-2">
-                    <MaterialIcons name="check-circle" size={16} color="#0061a5" />
-                    <Text className="font-bold text-primary uppercase tracking-widest text-xs">The Correction</Text>
+                    <MaterialIcons name="lightbulb" size={16} color="#0061a5" />
+                    <Text className="font-bold text-primary uppercase tracking-widest text-xs">AI Insight</Text>
                   </View>
-                  <View className="bg-white p-3 rounded-lg items-center border border-surface-variant/50 ml-2">
-                    <Text className="font-mono text-on-surface font-bold mb-1">2x² + 4x</Text>
-                    <Text className="font-mono text-primary font-black">= 2x(x + 2)</Text>
-                  </View>
-                  <Text className="text-xs text-on-surface-variant text-center mt-3 font-serif italic ml-2">
-                    Extracted the GCF '2x' first.
+                  <Text className="text-sm text-on-surface-variant font-serif italic ml-2 mt-2">
+                    The SINAG AI Tutor has prepared a custom step-by-step remedial lesson to help you master {struggleTopic}. 
                   </Text>
                 </View>
               </View>

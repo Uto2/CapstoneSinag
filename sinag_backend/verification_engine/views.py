@@ -105,7 +105,10 @@ class ReviewActionView(APIView):
             problem = Problem.objects.create(
                 quest=quest,
                 text=payload.get('problem_text', 'Missing problem text.'),
-                is_generated=True
+                is_generated=True,
+                diagram_type=payload.get('diagram_type', 'none'),
+                diagram_data=payload.get('diagram_data', ''),
+                diagram_alt_text=payload.get('diagram_alt_text', '')
             )
             
             steps = payload.get('steps', [])
@@ -115,7 +118,11 @@ class ReviewActionView(APIView):
                     skill=template.skill,
                     step_order=i+1,
                     expected_regex=step_data.get('regex', '.*'),
-                    xp_reward=10
+                    xp_reward=10,
+                    instruction=step_data.get('instruction', ''),
+                    step_type=step_data.get('step_type', 'text_input'),
+                    options=step_data.get('options', []),
+                    expected_display=step_data.get('answer_latex', step_data.get('answer_plain', ''))
                 )
                 
             return Response({"message": "Approved! The AI content is now live for students to play."}, status=status.HTTP_200_OK)

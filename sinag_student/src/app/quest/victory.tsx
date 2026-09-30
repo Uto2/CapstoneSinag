@@ -8,7 +8,7 @@ import api from '../../lib/api';
 
 export default function VictoryScreen() {
   const router = useRouter();
-  const { questId, completionItemId } = useLocalSearchParams<{ questId: string; completionItemId?: string }>();
+  const { questId, completionItemId, failedTopics } = useLocalSearchParams<{ questId: string; completionItemId?: string; failedTopics?: string }>();
   
   const progressWidth = useSharedValue(0);
   const glowOpacity = useSharedValue(0.5);
@@ -79,7 +79,7 @@ export default function VictoryScreen() {
       <View pointerEvents="none" className="absolute top-[-10%] left-[-10%] w-64 h-64 bg-primary-container rounded-full opacity-20 blur-3xl z-0" />
       <View pointerEvents="none" className="absolute bottom-[-10%] right-[-10%] w-72 h-72 bg-secondary rounded-full opacity-10 blur-3xl z-0" />
 
-      <ScrollView className="flex-1 px-5 pt-8 z-10" contentContainerStyle={{ paddingBottom: 160 }}>
+      <ScrollView className="flex-1 px-5 pt-8 z-10" contentContainerStyle={{ paddingBottom: 40 }}>
         
         {/* Header */}
         <View className="items-center mb-10">
@@ -120,7 +120,7 @@ export default function VictoryScreen() {
             <MaterialIcons name="local-fire-department" size={32} color="#f96800" className="mb-2" />
             <Text className="text-on-surface-variant text-xs font-bold uppercase tracking-widest mb-3">Experience</Text>
             <View className="bg-tertiary-container px-4 py-2 rounded-full border border-tertiary-container">
-              <Text className="text-on-primary font-bold text-sm">+{stats.xp_earned} XP Earned</Text>
+              <Text className="text-on-tertiary-container font-bold text-sm">+{stats.xp_earned} XP Earned</Text>
             </View>
           </View>
         </View>
@@ -142,9 +142,20 @@ export default function VictoryScreen() {
       </ScrollView>
 
       {/* Action Footer */}
-      <View className="absolute bottom-0 w-full p-5 bg-transparent justify-center items-center pb-8 z-20">
+      <View className="w-full p-5 bg-surface-bright border-t border-surface-container-highest pb-8">
+        
+        {failedTopics && failedTopics.length > 0 && (
+          <TouchableOpacity 
+            className="w-full bg-amber-500 py-4 rounded-full flex-row justify-center items-center shadow-lg shadow-amber-500/30 mb-3"
+            onPress={() => router.push({ pathname: '/quest/remedial-sandbox', params: { problemText: failedTopics } } as any)}
+          >
+            <Text className="text-white font-bold text-lg mr-2 uppercase tracking-widest">AI Targeted Review</Text>
+            <MaterialIcons name="auto-awesome" size={24} color="#ffffff" />
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity 
-          className="w-full bg-primary py-4 rounded-full flex-row justify-center items-center shadow-lg"
+          className="w-full bg-primary py-4 rounded-full flex-row justify-center items-center shadow-lg shadow-primary/30"
           onPress={() => router.replace('/quest/analytics')}
         >
           <Text className="text-white font-bold text-lg mr-2 uppercase tracking-widest">View Analytics</Text>

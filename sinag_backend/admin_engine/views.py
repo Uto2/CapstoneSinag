@@ -402,7 +402,10 @@ class QuestionBankCreateView(APIView):
         problem = Problem.objects.create(
             quest=quest,
             text=problem_text,
-            is_generated=False  # Human-authored
+            is_generated=False,  # Human-authored
+            diagram_type=request.data.get('diagram_type', 'none'),
+            diagram_data=request.data.get('diagram_data', ''),
+            diagram_alt_text=request.data.get('diagram_alt_text', '')
         )
 
         for i, step_data in enumerate(steps):
@@ -411,7 +414,11 @@ class QuestionBankCreateView(APIView):
                 skill=skill,
                 step_order=i + 1,
                 expected_regex=step_data.get('expected_regex', '.*'),
-                xp_reward=step_data.get('xp_reward', 10)
+                xp_reward=step_data.get('xp_reward', 10),
+                instruction=step_data.get('instruction', ''),
+                step_type=step_data.get('step_type', 'text_input'),
+                options=step_data.get('options', []),
+                expected_display=step_data.get('expected_display', '')
             )
 
         return Response({"message": "Problem added to question bank.", "id": str(problem.id)}, status=status.HTTP_201_CREATED)

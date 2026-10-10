@@ -1,86 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Modal, TextInput, ScrollView, StyleSheet } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import { View, Text, Pressable, Modal, TextInput, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-const { simplify } = require('mathjs/lib/browser/math.js');
-
-type Props = {
-  visible: boolean;
-  onClose: () => void;
-};
-
-export default function ScratchpadModal({ visible, onClose }: Props) {
-  const [method, setMethod] = useState<'substitution' | 'elimination' | null>('substitution');
-  const [step1Value, setStep1Value] = useState('');
-  const [isStep1Correct, setIsStep1Correct] = useState(false);
-
-  useEffect(() => {
-    try {
-      const cleanedInput = step1Value.toLowerCase().replace(/\s/g, '');
-      if (cleanedInput.length > 0) {
-        const inputSimp = simplify(cleanedInput).toString();
-        const expectedSimp = simplify('10 - 2x').toString();
-        setIsStep1Correct(inputSimp === expectedSimp);
-      } else {
-        setIsStep1Correct(false);
-      }
-    } catch (e) {
-      setIsStep1Correct(false);
-    }
-  }, [step1Value]);
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent={true}>
-      <View style={styles.overlay}>
-        <SafeAreaView className="flex-1 w-full max-w-3xl self-center" edges={['top']}>
-          
-          <View className="flex-1 bg-surface-bright rounded-t-3xl overflow-hidden mt-10">
-            {/* Header */}
-            <View className="flex-row items-center justify-between px-6 py-4 border-b border-surface-container-highest bg-surface/90">
-              <TouchableOpacity onPress={onClose} className="p-2 -ml-2">
-                <MaterialIcons name="close" size={28} color="#707884" />
-              </TouchableOpacity>
-              <Text className="text-xl font-bold text-primary flex-1 text-center truncate pr-4">
-                Scratchpad
-              </Text>
-            </View>
-
-            <ScrollView className="flex-1 px-5 pt-6" contentContainerStyle={{ paddingBottom: 100 }}>
-              <Text className="text-center font-bold text-lg text-on-surface mb-3">Work out your answer here:</Text>
-              
-              <View className="bg-surface-container-lowest rounded-xl p-4 shadow-sm border border-primary-container min-h-[300px]">
-                <TextInput 
-                  className="flex-1 text-on-surface font-serif text-lg leading-8"
-                  placeholder="Type your notes or calculations here..."
-                  placeholderTextColor="#707884"
-                  value={step1Value}
-                  onChangeText={setStep1Value}
-                  multiline={true}
-                  textAlignVertical="top"
-                />
-              </View>
-
-            </ScrollView>
-
-            <View className="p-5 bg-white border-t border-surface-container-highest">
-              <TouchableOpacity 
-                className="w-full bg-primary py-4 rounded-full items-center shadow-lg shadow-primary/30"
-                onPress={onClose}
-              >
-                <Text className="text-white font-bold text-lg uppercase tracking-widest">Close</Text>
-              </TouchableOpacity>
-            </View>
-
-          </View>
-        </SafeAreaView>
-      </View>
-    </Modal>
-  );
+import { Feather } from '@expo/vector-icons';
+import { light } from '../../../sinag_shared/mobileUI';
+export default function ScratchpadModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [notes, setNotes] = useState('');
+  return <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.safe}>
+        <View style={styles.sheet}><View style={styles.header}><View style={{ flex: 1 }}><Text style={styles.title}>Scratchpad</Text><Text style={styles.detail}>Private working notes · not submitted or graded</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close scratchpad" onPress={onClose} style={styles.close}><Feather name="x" size={23} color={light.ink} /></Pressable></View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, flexGrow: 1 }}><TextInput accessibilityLabel="Working notes" value={notes} onChangeText={setNotes} multiline textAlignVertical="top" placeholder="Write your calculations or reasoning…" placeholderTextColor={light.muted} style={styles.input} /></ScrollView>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.button}><Text style={{ color: '#FFF', fontWeight: '700' }}>Back to question</Text></Pressable>
+        </View>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
+  </Modal>;
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  }
-});
+const styles = StyleSheet.create({ overlay: { flex: 1, backgroundColor: '#25192280' }, safe: { flex: 1, paddingTop: 20 }, sheet: { flex: 1, backgroundColor: light.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22 }, header: { flexDirection: 'row', alignItems: 'center', padding: 18, borderBottomWidth: 1, borderBottomColor: light.border }, title: { color: light.ink, fontSize: 20, fontWeight: '700' }, detail: { color: light.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }, close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, input: { flex: 1, minHeight: 220, borderWidth: 1, borderColor: light.border, borderRadius: 16, padding: 16, color: light.ink, fontSize: 17, lineHeight: 26, backgroundColor: light.background }, button: { minHeight: 48, margin: 18, padding: 12, backgroundColor: light.student, borderRadius: 14, alignItems: 'center', justifyContent: 'center' } });

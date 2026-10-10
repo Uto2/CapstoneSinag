@@ -1,0 +1,25 @@
+// Test the production remediation projection; no server credentials or AI calls.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const filename = path.resolve(__dirname, '../src/lib/remediation.ts');
+const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const mod = { exports: {} }; new Function('module', 'exports', source)(mod, mod.exports);
+const { recordedAccuracy, outcomeText, canOpenAssignment, ownedPlan } = mod.exports;
+assert.match(recordedAccuracy({ correct: 0, denominator: 0, value: null }), /Unavailable/);
+assert.equal(recordedAccuracy({ correct: 0, denominator: 2, value: 0 }), '0/2 (0%)');
+assert.equal(recordedAccuracy({ correct: 1, denominator: 2, value: .5 }), '1/2 (50%)');
+const plan = { student_id: 'a', source_attempt_id: 'run-a', skill_id: 'skill-a', comparison_status: 'pending', independent_accuracy_change: null };
+assert.equal(ownedPlan(plan, 'a', 'run-a', 'skill-a'), true);
+assert.equal(ownedPlan(plan, 'b', 'run-a'), false);
+assert.equal(ownedPlan(plan, 'a', 'run-b'), false);
+assert.equal(ownedPlan(plan, 'a', 'run-a', 'skill-b'), false);
+assert.match(outcomeText(plan), /pending/);
+assert.match(outcomeText({ ...plan, comparison_status: 'insufficient_independent_evidence', independent_accuracy_change: .5 }), /unavailable/);
+assert.match(outcomeText({ ...plan, comparison_status: 'recorded', independent_accuracy_change: 0 }), /^0.0 percentage points/);
+assert.match(outcomeText({ ...plan, comparison_status: 'recorded', independent_accuracy_change: .5 }), /^\+50.0 percentage points/);
+assert.equal(canOpenAssignment(null), false);
+assert.equal(canOpenAssignment({ id: 'assignment', quest_id: 'quest', available: false }), false);
+assert.equal(canOpenAssignment({ id: 'assignment', quest_id: 'quest', available: true }), true);
+console.log('Phase 6 client checks passed: owner/run/skill isolation, null versus zero evidence, locked assignments and honest follow-up comparisons.');

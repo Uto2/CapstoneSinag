@@ -1,21 +1,30 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './authStorage';
+import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { jwtDecode } from 'jwt-decode';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { queueRequest } from './offlineSync';
+import { cacheKey, matchesSession, sessionScope, setSessionOwner } from './sessionScope';
+import { apiBaseUrl } from './apiBaseUrl';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    _sessionOwner?: string;
+    _sessionEpoch?: number;
+    _retry?: boolean;
+    _requireOnline?: boolean;
+  }
+}
 
 // Dynamically grab the local IP address of your computer running the Expo server
 // so physical phones can reach the Django backend automatically.
-let API_URL = 'http://10.0.2.2:8000/api/v1';
-
-if (Constants.expoConfig?.hostUri) {
-  const hostIp = Constants.expoConfig.hostUri.split(':')[0];
-  API_URL = `http://${hostIp}:8000/api/v1`;
-}
+const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri,
+  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined);
 
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -38,6 +47,7 @@ export function isTokenValid(token: string | null): boolean {
 }
 
 export async function clearStoredSession() {
+  setSessionOwner(null);
   await SecureStore.deleteItemAsync('access_token');
   await SecureStore.deleteItemAsync('refresh_token');
 }
@@ -68,7 +78,7 @@ export function refreshAccessToken(): Promise<string> {
         throw new Error('Session expired');
       }
       try {
-        const { data } = await axios.post(`${API_URL}/auth/refresh/`, { refresh });
+        const { data } = await axios.post(`${API_URL}/auth/refresh/`, { refresh }, { timeout: 10000 });
         // A logout or new login while the request was pending must win.
         if (await SecureStore.getItemAsync('refresh_token') !== refresh) {
           throw new Error('Session changed');
@@ -94,29 +104,45 @@ function isPublicRequest(url = '') {
 
 api.interceptors.request.use(async (config) => {
   if (isPublicRequest(config.url)) return config;
+  const scope = sessionScope();
+  if (!scope.owner || (config._sessionOwner && !matchesSession(config._sessionOwner, config._sessionEpoch!))) {
+    throw new Error('Session changed.');
+  }
   let token = await SecureStore.getItemAsync('access_token');
   if (!isTokenValid(token) && (token || await SecureStore.getItemAsync('refresh_token'))) {
     token = await refreshAccessToken();
   }
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (!token || !matchesSession(scope.owner, scope.epoch) || jwtDecode<{ user_id: string }>(token).user_id !== scope.owner) {
+    throw new Error('Session changed.');
+  }
+  config._sessionOwner = scope.owner;
+  config._sessionEpoch = scope.epoch;
+  config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 api.interceptors.response.use(
   async (response) => {
+    if (response.config._sessionOwner && !matchesSession(response.config._sessionOwner, response.config._sessionEpoch!)) {
+      throw new Error('Session changed.');
+    }
     // Cache specific GET responses for offline support
     const config = response.config;
     if (config && config.method?.toLowerCase() === 'get') {
       const url = config.url || '';
       if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/')) {
-        const cacheKey = `@api_cache_${url}`;
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(response.data));
+        if (config._sessionOwner && matchesSession(config._sessionOwner, config._sessionEpoch!)) {
+          await AsyncStorage.setItem(cacheKey(config._sessionOwner, url), JSON.stringify(response.data));
+        }
       }
     }
     return response;
   },
   async (error) => {
     const config = error.config;
+    if (config?._sessionOwner && !matchesSession(config._sessionOwner, config._sessionEpoch!)) {
+      return Promise.reject(new Error('Session changed.'));
+    }
     if (error.response?.status === 401 && config?._retry) {
       await expireSession();
     }
@@ -131,19 +157,19 @@ api.interceptors.response.use(
     }
     
     // Offline Queue Logic for BKT interactions
-    if (!error.response && config) {
+    if (!error.response && config?._sessionOwner && matchesSession(config._sessionOwner, config._sessionEpoch!)) {
       const method = config.method?.toLowerCase() || '';
       
       // Handle Offline Caching for GET requests
       if (method === 'get') {
         const url = config.url || '';
-        if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/')) {
+        if (!config._requireOnline && (url.includes('/classes/my-lesson-modules/') || url.includes('/items/'))) {
           try {
-            const cacheKey = `@api_cache_${url}`;
-            const cachedData = await AsyncStorage.getItem(cacheKey);
+            const cachedData = await AsyncStorage.getItem(cacheKey(config._sessionOwner, url));
+            if (!matchesSession(config._sessionOwner, config._sessionEpoch!)) throw new Error('Session changed.');
             if (cachedData) {
               console.log(`[OfflineSync] Serving ${url} from cache`);
-              return Promise.resolve({ data: JSON.parse(cachedData), status: 200, statusText: 'OK', headers: {}, config, request: {} });
+              return Promise.resolve({ data: JSON.parse(cachedData), offlineCache: true, status: 200, statusText: 'OK', headers: {}, config, request: {} });
             }
           } catch (e) {
             console.error('[OfflineSync] Cache read error:', e);
@@ -152,8 +178,9 @@ api.interceptors.response.use(
       }
       
       if (['post', 'put', 'patch'].includes(method)) {
-        if (config.url?.includes('/bkt/interaction/')) {
-          await queueRequest(config.method as string, config.url, JSON.parse(config.data || '{}'));
+        if (config.url?.includes('/bkt/interaction/') && !config.headers?.['X-Offline-Sync']) {
+          await queueRequest(config._sessionOwner, config._sessionEpoch!, config.method as string, config.url,
+            typeof config.data === 'string' ? JSON.parse(config.data || '{}') : config.data);
           return Promise.resolve({ data: { offline: true } });
         }
       }

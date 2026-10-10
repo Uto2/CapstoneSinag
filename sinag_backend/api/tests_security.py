@@ -279,7 +279,7 @@ class ClassModuleLibraryTests(APITestCase):
         grade_7 = Skill.objects.create(name='Grade 7 Skill', term_number=1, grade_level=7)
         grade_8 = Skill.objects.create(name='Grade 8 Skill', term_number=1, grade_level=8)
         QuestLine.objects.create(skill=grade_7, name='Hidden Grade 7 Module')
-        QuestLine.objects.create(skill=grade_8, name='Visible Grade 8 Module')
+        QuestLine.objects.create(skill=grade_8, name='Visible Grade 8 Module', assigned_class=classroom)
 
         self.client.force_authenticate(student)
         response = self.client.get(reverse('class-modules'))

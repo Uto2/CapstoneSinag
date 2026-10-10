@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, Image, ImageBackground, StyleS
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../lib/authStorage';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -82,7 +82,7 @@ export default function LoginScreen() {
                   <MaterialIcons name="lock-outline" size={22} color="#7A304A" />
                   <TextInput style={styles.input} placeholder="Password" placeholderTextColor="#A78272" secureTextEntry={!showPassword} value={password}
                     onChangeText={(value) => { setPassword(value); setLoginError(''); }} />
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                  <TouchableOpacity accessibilityLabel={showPassword ? "Hide password" : "Show password"} accessibilityRole="button" onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
                     <MaterialIcons name={showPassword ? 'visibility-off' : 'visibility'} size={22} color="#7A304A" />
                   </TouchableOpacity>
                 </View>

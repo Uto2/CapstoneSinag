@@ -22,7 +22,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
       // Default fallback for other code blocks
       return (
         <View key={node.key} style={styles.code_block}>
-          <Text style={{ fontFamily: 'monospace', color: '#0f172a' }}>
+          <Text style={{ fontFamily: 'monospace', color: '#3F2B32' }}>
             {node.content}
           </Text>
         </View>
@@ -48,27 +48,27 @@ const styles = StyleSheet.create({
 const markdownStyles = {
   body: {
     fontSize: 16,
-    color: '#334155',
+    color: '#3F2B32',
     lineHeight: 26,
   },
   heading1: {
     fontSize: 24,
-    fontWeight: '900',
-    color: '#0f172a',
+    fontWeight: '700',
+    color: '#3F2B32',
     marginTop: 20,
     marginBottom: 10,
   },
   heading2: {
     fontSize: 20,
-    fontWeight: '800',
-    color: '#0f172a',
+    fontWeight: '700',
+    color: '#3F2B32',
     marginTop: 16,
     marginBottom: 8,
   },
   heading3: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1e293b',
+    color: '#3F2B32',
     marginTop: 12,
     marginBottom: 6,
   },
@@ -86,26 +86,26 @@ const markdownStyles = {
     lineHeight: 24,
   },
   code_inline: {
-    backgroundColor: '#f1f5f9',
-    color: '#0f172a',
+    backgroundColor: '#F7EDDD',
+    color: '#3F2B32',
     fontFamily: 'monospace',
     padding: 4,
     borderRadius: 4,
   },
   code_block: {
-    backgroundColor: '#f8fafc',
-    color: '#0f172a',
+    backgroundColor: '#FFFEF9',
+    color: '#3F2B32',
     fontFamily: 'monospace',
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#EBDDCC',
     marginBottom: 16,
   },
   blockquote: {
     borderLeftWidth: 4,
-    borderLeftColor: '#0061a5',
-    backgroundColor: '#f0f9ff',
+    borderLeftColor: '#7A304A',
+    backgroundColor: '#FFF8EA',
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 16,

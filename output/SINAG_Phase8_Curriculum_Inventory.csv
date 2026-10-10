@@ -1,0 +1,8 @@
+"skill_id","skill","grade","term","deped_code","parent_skill_id","modules","published_modules","steps","missing_answer_review_texts","empty_quests","invalid_answer_patterns","mismatched_step_skills","grade_domain_indexed_chunks","coverage_gaps","math_review","source_relevance"
+"c785b9c4-6369-4d73-8570-1abfbcb3a42a","Fractions","7","1",,,"4","4","4","0","0","0","0","18","","teacher_review_required","not_verified"
+"b1a59638-0bb2-470a-ad6c-d749780efcb8","Isolating Variables","7","1",,,"1","0","0","0","1","0","0","18","no_published_lesson;no_assessment_steps","teacher_review_required","not_verified"
+"6377bd20-c362-48e4-99ab-c08fe0d286df","Master Test Skill","7","1",,,"0","0","1","1","0","0","0","18","no_published_lesson;missing_answer_review_texts","teacher_review_required","not_verified"
+"633a447a-e0ae-4f43-9c3e-a28f2de2ca9b","Angles & Parallel Lines","7","3","M7GE-IIIa-1",,"2","2","3","0","0","0","0","18","no_published_lesson","teacher_review_required","not_verified"
+"be8a3f9d-841f-4bd8-adda-22d50f082a00","test 3rd","7","3","",,"0","0","0","0","0","0","0","18","no_published_lesson;no_assessment_steps","teacher_review_required","not_verified"
+"bea506bf-792a-4bac-820e-78d1f184082e","Verify Test Skill","8","2",,,"0","0","20","20","0","0","0","0","no_published_lesson;missing_answer_review_texts;no_indexed_grade_domain_sources","teacher_review_required","not_verified"
+"b6bd7de2-0819-44a6-b0b1-e1693c54ebca","Factoring Quadratics","8","3",,,"0","0","1","1","0","0","0","0","no_published_lesson;missing_answer_review_texts;no_indexed_grade_domain_sources","teacher_review_required","not_verified"

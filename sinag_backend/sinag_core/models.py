@@ -54,6 +54,8 @@ class SinagUser(AbstractUser):
     account_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_column='User_Status')
 
     current_xp = models.IntegerField(default=0, db_column='User_CurrentXp')
+    lifetime_xp = models.PositiveIntegerField(default=0)
+    lifetime_xp_is_estimate = models.BooleanField(default=False)
     level = models.PositiveIntegerField(default=1, db_column='User_Level')
     unlimited_xp = models.BooleanField(default=False, db_column='User_UnlimitedXp')
     avatar_id = models.PositiveSmallIntegerField(default=0, db_column='User_AvatarId')
@@ -72,6 +74,7 @@ class SinagUser(AbstractUser):
 
 
 class UserSession(models.Model):
+    school = models.ForeignKey(School, null=True, blank=True, on_delete=models.SET_NULL, related_name='login_events')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Session_ID')
     user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='sessions', db_column='Session_UserId')
     login_time = models.DateTimeField(auto_now_add=True, db_column='Session_LoginTime')
@@ -137,6 +140,12 @@ class Enrollment(models.Model):
     student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='enrollments', limit_choices_to={'role': 'student'}, db_column='Enrollment_UserId')
     enrolled_at = models.DateTimeField(auto_now_add=True, db_column='Enrollment_CreatedAt')
 
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+        with transaction.atomic():
+            Class.objects.select_for_update().get(pk=self.enrolled_class_id)
+            return super().save(*args, **kwargs)
+
     class Meta:
         db_table = 'ENROLLMENTS'
         unique_together = ('enrolled_class', 'student')
@@ -149,6 +158,7 @@ class Enrollment(models.Model):
 
 
 class Skill(models.Model):
+    domain = models.CharField(max_length=80, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Skill_ID')
     name = models.CharField(max_length=100, db_column='Skill_Name')
     parent_skill = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='sub_skills', db_column='Skill_SkilId')
@@ -201,6 +211,7 @@ class LessonItem(models.Model):
         ('draft', 'Draft'),
         ('pending_review', 'Pending Teacher Review'),
         ('published', 'Published'),
+        ('rejected', 'Rejected'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Item_ID')
     module = models.ForeignKey(LessonModule, on_delete=models.CASCADE, related_name='items', db_column='Item_ModuleId')
@@ -209,6 +220,7 @@ class LessonItem(models.Model):
     title = models.CharField(max_length=200, db_column='Item_Title')
     content = models.JSONField(default=dict, blank=True, db_column='Item_Content')
     ai_generated = models.BooleanField(default=False, db_column='Item_AIGen')
+    generation_metadata = models.JSONField(default=dict, blank=True)
     reviewed_by = models.ForeignKey('SinagUser', on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_items', db_column='Item_ReviewerId')
     reviewed_at = models.DateTimeField(null=True, blank=True, db_column='Item_ReviewDate')
     quest = models.ForeignKey('QuestLine', on_delete=models.SET_NULL, null=True, blank=True, related_name='lesson_items', db_column='Item_QuestId')
@@ -242,11 +254,13 @@ class LessonItemProgress(models.Model):
 
 
 class QuestLine(models.Model):
+    is_shared = models.BooleanField(default=True)
+    created_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_quests')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Quest_ID')
     skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='quests', db_column='Quest_SkilId')
     name = models.CharField(max_length=100, db_column='Quest_Name')
     
-    assigned_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='quests', null=True, blank=True, db_column='Quest_ClassId')
+    assigned_class = models.ForeignKey(Class, on_delete=models.SET_NULL, related_name='quests', null=True, blank=True, db_column='Quest_ClassId')
     due_date = models.DateTimeField(null=True, blank=True, db_column='Quest_DueDate')
     xp_multiplier = models.FloatField(default=1.0, db_column='Quest_XpMultiplier')
 
@@ -276,6 +290,96 @@ class QuestProgress(models.Model):
 
     def __str__(self):
         return f"{self.student.username} - {self.quest.name} ({self.status})"
+
+
+class QuestAssignment(models.Model):
+    """Reusable content assigned independently to each class."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='assignments')
+    target_student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, null=True, blank=True, related_name='targeted_assignments')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='quest_assignments')
+    due_date = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    mode = models.CharField(max_length=20, choices=[('assessment', 'Assessment'), ('practice', 'Practice')], default='assessment')
+    time_limit_seconds = models.PositiveIntegerField(default=900)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['quest', 'class_ref'], name='unique_class_quest_assignment')]
+
+
+class RewardLedger(models.Model):
+    """Immutable application ledger; opening entries are not reconstructed earnings."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='reward_entries')
+    source_key = models.CharField(max_length=160)
+    kind = models.CharField(max_length=32)
+    balance_delta = models.IntegerField()
+    earned_delta = models.PositiveIntegerField(default=0)
+    balance_after = models.IntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    metadata = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'source_key'], name='unique_user_reward_source')]
+
+
+class ClassSkillPrerequisite(models.Model):
+    """Teacher-owned skill dependencies; changes affect only this class."""
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='skill_prerequisites')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='+')
+    required_skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='+')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['class_ref', 'skill', 'required_skill'], name='unique_class_skill_prerequisite'),
+            models.CheckConstraint(condition=~models.Q(skill=models.F('required_skill')), name='no_self_skill_prerequisite')]
+
+
+class LearningAccessOverride(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    module = models.ForeignKey(LessonModule, on_delete=models.CASCADE, null=True, blank=True, related_name='access_overrides')
+    assignment = models.ForeignKey(QuestAssignment, on_delete=models.CASCADE, null=True, blank=True, related_name='access_overrides')
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='learning_overrides')
+    granted_by = models.ForeignKey(SinagUser, on_delete=models.PROTECT, related_name='granted_learning_overrides')
+    reason = models.CharField(max_length=500)
+    gates = models.JSONField(default=list)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(module__isnull=False, assignment__isnull=True) | models.Q(module__isnull=True, assignment__isnull=False)), name='override_one_learning_target')]
+
+
+class QuestAttempt(models.Model):
+    """Authorized assessment/practice run with a frozen grading context."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='quest_attempts')
+    quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='attempts')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE)
+    item = models.ForeignKey(LessonItem, on_delete=models.CASCADE, null=True, blank=True)
+    step_ids = models.JSONField(default=list)
+    started_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    assignment = models.ForeignKey(QuestAssignment, on_delete=models.PROTECT, null=True, blank=True, related_name='attempts')
+    content_version = models.CharField(max_length=64, blank=True)
+    content_snapshot = models.JSONField(default=list)
+    state = models.CharField(max_length=24, default='in_progress', choices=[('in_progress', 'In progress'), ('submitted', 'Submitted'), ('awaiting_validation', 'Awaiting validation'), ('finalized', 'Finalized'), ('cancelled', 'Cancelled')])
+    mode = models.CharField(max_length=20, default='assessment')
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    evidence_policy_version = models.CharField(max_length=40, default='independent-first-v2')
+
+
+class ModuleCompletion(models.Model):
+    """Durable, once-per-student/module completion reward claim."""
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE)
+    module = models.ForeignKey(LessonModule, on_delete=models.CASCADE)
+    xp_awarded = models.PositiveIntegerField(default=0)
+    completed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['student', 'module'], name='unique_student_module_reward')]
 
 
 class Problem(models.Model):
@@ -358,6 +462,11 @@ class ScaffoldedStep(models.Model):
 
 
 class Hint(models.Model):
+    generation_metadata = models.JSONField(default=dict, blank=True)
+    student = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True)
+    attempt = models.ForeignKey(QuestAttempt, on_delete=models.SET_NULL, null=True, blank=True, related_name='requested_hints')
+    event_id = models.UUIDField(null=True, blank=True, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Hint_ID')
     step = models.ForeignKey(ScaffoldedStep, on_delete=models.CASCADE, related_name='hints', db_column='Hint_ScafId')
     hint_text = models.TextField(db_column='Hint_Text')  # TextField to support long AI-generated hints
@@ -400,9 +509,23 @@ class UserMastery(models.Model):
 
 
 class Interaction(models.Model):
+    mastery_eligible = models.BooleanField(null=True, blank=True)
+    evidence_exclusion_reason = models.CharField(max_length=40, blank=True)
+    normalized_answer = models.CharField(max_length=128, blank=True)
+    event_id = models.UUIDField(null=True, blank=True, unique=True)
+    occurred_at = models.DateTimeField(null=True, blank=True)
+    payload_hash = models.CharField(max_length=64, blank=True)
+    response_payload = models.JSONField(default=dict)
+    submission_index = models.PositiveIntegerField(null=True, blank=True)
+    mastery_before = models.FloatField(null=True, blank=True)
+    mastery_after = models.FloatField(null=True, blank=True)
+    mastery_parameters = models.JSONField(default=dict)
+    evidence_policy_version = models.CharField(max_length=40, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Interaction_ID')
     user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='interactions', db_column='Interaction_UserId')
     step = models.ForeignKey(ScaffoldedStep, on_delete=models.CASCADE, related_name='interactions', db_column='Interaction_StepId')
+    attempt = models.ForeignKey(QuestAttempt, on_delete=models.SET_NULL, null=True, blank=True, related_name='interactions')
+    xp_awarded = models.PositiveIntegerField(null=True, blank=True)
     
     is_correct = models.BooleanField(db_column='Interaction_IsCorrect')
     used_hint = models.BooleanField(default=False, db_column='Interaction_UsedHint')
@@ -426,6 +549,12 @@ class Interaction(models.Model):
 # ==============================================================================
 
 class LessonTemplate(models.Model):
+    generation_metadata = models.JSONField(default=dict, blank=True)
+    remediation = models.ForeignKey('RemediationPlan', on_delete=models.CASCADE, null=True, blank=True, related_name='templates')
+    purpose = models.CharField(max_length=20, blank=True, choices=[('practice', 'Practice'), ('followup', 'Follow-up assessment')])
+    target_class = models.ForeignKey(Class, on_delete=models.SET_NULL, null=True, blank=True)
+    published_quest = models.OneToOneField(QuestLine, on_delete=models.SET_NULL, null=True, blank=True)
+    created_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_lesson_templates')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Template_ID')
     skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='lesson_templates', db_column='Template_SkilId')
     
@@ -444,6 +573,26 @@ class LessonTemplate(models.Model):
 
     class Meta:
         db_table = 'LESSON_TEMPLATES'
+        # Rejected revisions remain in history. Active draft creation locks the plan.
+
+
+class RemediationPlan(models.Model):
+    """A recorded gap, teacher-approved practice and the first follow-up run."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    source_attempt = models.ForeignKey(QuestAttempt, on_delete=models.CASCADE, related_name='remediations')
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT)
+    explanation = models.TextField(blank=True)
+    generation_metadata = models.JSONField(default=dict, blank=True)
+    practice_assignment = models.OneToOneField(QuestAssignment, on_delete=models.SET_NULL, null=True, blank=True, related_name='practice_remediation')
+    followup_assignment = models.OneToOneField(QuestAssignment, on_delete=models.SET_NULL, null=True, blank=True, related_name='followup_remediation')
+    practice_attempt = models.OneToOneField(QuestAttempt, on_delete=models.SET_NULL, null=True, blank=True, related_name='remediation_practice')
+    followup_attempt = models.OneToOneField(QuestAttempt, on_delete=models.SET_NULL, null=True, blank=True, related_name='remediation_followup')
+    released_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['source_attempt', 'skill'], name='unique_attempt_skill_remediation')]
 
 
 class LessonReviewQueue(models.Model):
@@ -540,6 +689,7 @@ class UserInventory(models.Model):
 # ==============================================================================
 
 class CurriculumDocument(models.Model):
+    domain = models.CharField(max_length=80, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='CurrDoc_ID')
     grade_level = models.CharField(max_length=50, db_column='CurrDoc_GradeLevel')
     source_filename = models.CharField(max_length=255, db_column='CurrDoc_Filename')
@@ -575,6 +725,12 @@ class DocumentEmbedding(models.Model):
 # ==============================================================================
 
 class TelemetryLog(models.Model):
+    school = models.ForeignKey(School, null=True, blank=True, on_delete=models.SET_NULL, related_name='ai_telemetry')
+    model_name = models.CharField(max_length=100, blank=True)
+    input_tokens = models.PositiveIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveIntegerField(null=True, blank=True)
+    estimated_cost_usd = models.DecimalField(max_digits=18, decimal_places=8, null=True, blank=True)
+    pricing_version = models.CharField(max_length=100, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Tele_ID')
     endpoint_name = models.CharField(max_length=255, db_column='Tele_Endpoint')
     latency_ms = models.IntegerField(db_column='Tele_LatencyMs')

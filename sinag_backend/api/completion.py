@@ -1,0 +1,256 @@
+"""Shared participation/submission completion. Completion is not skill mastery."""
+from django.db import transaction
+from django.utils import timezone
+from datetime import timedelta
+import hashlib
+import json
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from sinag_core.models import (
+    SinagUser, Class, QuestAttempt, QuestProgress, ScaffoldedStep, Enrollment,
+    LessonItemProgress, ModuleCompletion, Achievement, UserAchievement, QuestAssignment,
+)
+from .access import require_item_access, require_quest_access
+from .rewards import post_reward
+
+
+def quest_snapshot(quest):
+    rows = list(ScaffoldedStep.objects.filter(problem__quest=quest).order_by('pk').values(
+        'id', 'problem_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
+        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward'))
+    # Match the nested quest payload's problem order and each problem's steps.
+    # Retain UUID array order for compatibility with saved content versions.
+    problems = {pk: index for index, pk in enumerate(quest.problems.values_list('pk', flat=True))}
+    for index, row in enumerate(sorted(rows, key=lambda row: (problems[row['problem_id']], row['step_order'], str(row['id'])))):
+        row['review_order'] = index
+    return rows
+
+
+def content_version(snapshot):
+    # Presentation metadata must not invalidate pre-existing unfinished runs.
+    content = [{key: value for key, value in row.items() if key != 'review_order'} for row in snapshot]
+    return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def review_snapshot(attempt):
+    """Use saved presentation order without changing snapshots or grading keys."""
+    rows = attempt.content_snapshot
+    orders = [row.get('review_order') for row in rows]
+    if rows and all(type(order) is int for order in orders) and len(set(orders)) == len(rows):
+        return sorted(rows, key=lambda row: row['review_order']), 'saved'
+    # Recover older order only when all current content still matches the run.
+    current = quest_snapshot(attempt.quest)
+    if rows and attempt.content_version and content_version(current) == attempt.content_version:
+        order = {str(row['id']): row['review_order'] for row in current}
+        if all(str(row['id']) in order for row in rows):
+            return sorted(rows, key=lambda row: order[str(row['id'])]), 'current_matching_content'
+    return rows, 'unavailable'
+
+
+def attempt_summary(attempt):
+    """First responses and assistance are distinct; no scores invented for legacy runs."""
+    from .reporting import observation_metrics, accuracy, reward_metrics
+    rows = list(attempt.interactions.order_by('timestamp', 'pk'))
+    first, confirmed, first_confirmed, independent, assisted = observation_metrics(attempt, rows)
+    total = len(attempt.step_ids)
+    validated = bool(rows) and len(rows) == len(confirmed)
+    return {'state': attempt.state, 'required_steps': total, 'answered_steps': len(first),
+        'evidence_status': 'validated' if validated else 'legacy_or_unavailable',
+        'first_response_accuracy': accuracy(first_confirmed)['value'],
+        'independent_accuracy': accuracy(independent)['value'],
+        'assisted_response_accuracy': accuracy(assisted)['value'],
+        'assisted_steps': len(assisted), 'step_xp': reward_metrics(attempt, rows, confirmed)['step_xp'],
+        'evidence_policy_version': attempt.evidence_policy_version,
+        'observation_policy_versions': sorted({row.evidence_policy_version for row in rows}),
+        'mastery_eligible_responses': sum(row.mastery_eligible is True for row in rows)}
+
+
+def quest_steps(quest):
+    return sorted(str(pk) for pk in ScaffoldedStep.objects.filter(problem__quest=quest).values_list('pk', flat=True))
+
+
+def attempt_deadline(attempt):
+    if attempt.mode == 'practice':
+        return None
+    return attempt.expires_at or attempt.started_at + timedelta(minutes=15)
+
+
+def attempt_timing(attempt):
+    now = timezone.now()
+    deadline = attempt_deadline(attempt)
+    return {'mode': attempt.mode, 'state': attempt.state, 'expires_at': deadline.isoformat() if deadline else None, 'server_now': now.isoformat(),
+            'expired': attempt.completed_at is None and deadline is not None and now >= deadline}
+
+
+def readable_attempt(user, quest, attempt_id):
+    from django.shortcuts import get_object_or_404
+    from rest_framework import serializers
+    attempt_id = serializers.UUIDField().run_validation(attempt_id)
+    attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt_id, student=user, quest=quest)
+    classroom = require_quest_access(user, quest, attempt.item_id, attempt.assignment_id)
+    enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
+    if classroom.pk != attempt.class_ref_id or enrollment.enrolled_at > attempt.started_at:
+        raise PermissionDenied('This run belongs to an earlier enrollment or assignment.')
+    return attempt
+
+
+def start_attempt(user, quest, item_id=None, assignment_id=None):
+    classroom = require_quest_access(user, quest, item_id, assignment_id)
+    if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).count() > 1:
+        raise ValidationError('Select the class assignment to start this quest.')
+    # A quest shared between activities must have an explicit item context.
+    if quest.lesson_items.exists() and not item_id:
+        raise ValidationError('Select the activity to start this quest.')
+    steps = quest_steps(quest)
+    if ScaffoldedStep.objects.filter(problem__quest=quest).exclude(skill_id=quest.skill_id).exists():
+        raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
+    if not steps or quest.problems.filter(steps__isnull=True).exists():
+        raise ValidationError('This quest has incomplete assessment content.')
+    with transaction.atomic():
+        Class.objects.select_for_update().get(pk=classroom.pk)
+        SinagUser.objects.select_for_update().get(pk=user.pk)
+        quest.refresh_from_db()
+        current_class = require_quest_access(user, quest, item_id, assignment_id)
+        if current_class.pk != classroom.pk:
+            raise PermissionDenied('The assignment changed. Reload your class library.')
+        steps = quest_steps(quest)
+        if ScaffoldedStep.objects.filter(problem__quest=quest).exclude(skill_id=quest.skill_id).exists():
+            raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
+        if not steps or quest.problems.filter(steps__isnull=True).exists():
+            raise ValidationError('This quest has incomplete assessment content.')
+        enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
+        assignment = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).first()
+        from .remediation import assignment_plan, bind_run, validate_followup_payload
+        plan, purpose = assignment_plan(assignment)
+        if plan:
+            recorded = getattr(plan, f'{purpose}_attempt')
+            if recorded:
+                return readable_attempt(user, quest, recorded.pk)
+            if purpose == 'followup':
+                for problem in quest.problems.all():
+                    validate_followup_payload(plan, {'problem_text': problem.text}, purpose)
+        snapshot = quest_snapshot(quest)
+        version = content_version(snapshot)
+        attempt = QuestAttempt.objects.filter(
+            student=user, quest=quest, class_ref=classroom, item_id=item_id,
+            completed_at__isnull=True, state__in=['in_progress', 'submitted', 'awaiting_validation'], started_at__gte=enrollment.enrolled_at,
+        ).order_by('-started_at').first()
+        if attempt and attempt.step_ids != steps:
+            raise ValidationError('This activity changed. Ask your teacher to review the unfinished run.')
+        if attempt and attempt.content_version and attempt.content_version != version:
+            raise ValidationError('The activity content changed during this run.')
+        if not attempt:
+            attempt = QuestAttempt.objects.create(
+                student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
+                assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
+                content_version=version, mode=assignment.mode if assignment else 'assessment',
+            )
+            attempt.expires_at = attempt.started_at + timedelta(seconds=assignment.time_limit_seconds if assignment else 900) if attempt.mode == 'assessment' else None
+            attempt.save(update_fields=['expires_at'])
+        bind_run(assignment, attempt)
+        return attempt
+
+
+def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False):
+    from django.shortcuts import get_object_or_404
+    from uuid import UUID
+    try:
+        attempt_id = UUID(str(attempt_id))
+    except (ValueError, TypeError, AttributeError):
+        raise ValidationError({'attempt_id': 'A valid quest run is required.'})
+    attempt = get_object_or_404(QuestAttempt.objects.select_for_update(), pk=attempt_id, student=user)
+    if attempt.quest_id != step.problem.quest_id or str(step.pk) not in attempt.step_ids:
+        raise PermissionDenied('This step does not belong to your quest run.')
+    if str(attempt.item_id or '') != str(item_id or ''):
+        raise PermissionDenied('This quest run belongs to a different activity.')
+    classroom = require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
+    enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
+    if classroom.pk != attempt.class_ref_id or enrollment.enrolled_at > attempt.started_at:
+        raise PermissionDenied('This quest run belongs to an earlier enrollment or assignment.')
+    if attempt.state == 'cancelled':
+        raise PermissionDenied('This quest run has been cancelled.')
+    if replay:
+        return attempt
+    if attempt.state in ['submitted', 'awaiting_validation']:
+        raise ValidationError('This run is awaiting server validation.')
+    if attempt.completed_at:
+        raise ValidationError('This quest run has already been submitted.')
+    if attempt.mode == 'assessment' and attempt.interactions.filter(step=step).exists():
+        raise ValidationError({'code': 'answer_already_submitted', 'detail': 'Assessment answers are final. Reopen the run to continue with its next step.'})
+    if attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
+        raise ValidationError({'detail': 'Time has expired for this quest run. Saved answers remain recorded; no new answers can be graded.', 'code': 'attempt_expired'})
+    if quest_steps(attempt.quest) != attempt.step_ids:
+        raise ValidationError('The activity content changed during this run.')
+    if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
+        raise ValidationError('The activity content changed during this run.')
+    return attempt
+
+
+def complete_item_locked(user, item, poll_choice=None, *, attempt=None):
+    """Caller holds the user's row lock inside an atomic transaction."""
+    progress, created = LessonItemProgress.objects.get_or_create(student=user, item=item)
+    if poll_choice is not None:
+        progress.poll_choice = poll_choice
+        progress.save(update_fields=['poll_choice'])
+    published = item.module.items.filter(status='published')
+    all_complete = published.exists() and not published.exclude(
+        pk__in=LessonItemProgress.objects.filter(student=user).values('item_id')
+    ).exists()
+    xp = 0
+    if all_complete:
+        claim, claimed = ModuleCompletion.objects.get_or_create(
+            student=user, module=item.module,
+            defaults={'xp_awarded': 0 if user.unlimited_xp else 50},
+        )
+        if claimed:
+            xp = claim.xp_awarded
+            # Different students may finish simultaneously. Locking the module
+            # serializes badge creation without requiring badge-name uniqueness.
+            type(item.module).objects.select_for_update().get(pk=item.module_id)
+            badge_name = f'Completed: {item.module.title}'[:100]
+            achievement = Achievement.objects.filter(badge_name=badge_name).order_by('pk').first()
+            if not achievement:
+                achievement = Achievement.objects.create(badge_name=badge_name,
+                    description=f'Participated in all published items in {item.module.title}')
+            award, awarded = UserAchievement.objects.get_or_create(user=user, achievement=achievement)
+            post_reward(user, f'module:{item.module_id}', xp, 'module_completion', metadata={
+                'attempt_id': str(attempt.pk) if attempt else None,
+                'completion_item_id': str(item.pk), 'module_completion_id': str(claim.pk),
+                'new_badge_award_ids': [str(award.pk)] if awarded else [],
+            })
+    return {'status': 'completed', 'module_complete': all_complete, 'xp_awarded': xp,
+            'completed_at': progress.completed_at.isoformat()}, created
+
+
+def finalize_attempt(user, attempt):
+    if attempt.state == 'finalized':
+        return {'quest_complete': True, 'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()), 'xp_awarded': 0, 'attempt_id': str(attempt.pk)}
+    if attempt.state == 'cancelled':
+        raise PermissionDenied('This quest run has been cancelled.')
+    rows = attempt.interactions.filter(is_correct=True) if attempt.mode == 'practice' else attempt.interactions.all()
+    submitted = set(str(pk) for pk in rows.values_list('step_id', flat=True))
+    if submitted != set(attempt.step_ids) or not submitted:
+        return {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
+    if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
+        raise ValidationError('The activity content changed during this run.')
+    require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
+    attempt.submitted_at = timezone.now()
+    attempt.state = 'submitted'
+    attempt.save(update_fields=['state', 'submitted_at'])
+    from django.db.models import Q
+    if attempt.interactions.filter(Q(xp_awarded__isnull=True) | Q(event_id__isnull=True) | (Q(mastery_eligible__isnull=True) & Q(mastery_after__isnull=True)) | ~Q(user=user)).exists():
+        attempt.state = 'awaiting_validation'
+        attempt.save(update_fields=['state'])
+        return {'quest_complete': False, 'state': attempt.state, 'module_complete': False, 'xp_awarded': 0}
+    attempt.completed_at = timezone.now()
+    attempt.state = 'finalized'
+    attempt.save(update_fields=['completed_at', 'state'])
+    if attempt.assignment_id:
+        QuestProgress.objects.update_or_create(
+            student=user, quest=attempt.quest, class_ref=attempt.class_ref,
+            defaults={'status': 'completed', 'completed_at': attempt.completed_at},
+        )
+    result = {'module_complete': False, 'xp_awarded': 0}
+    if attempt.item_id:
+        require_item_access(user, attempt.item)
+        result, _ = complete_item_locked(user, attempt.item, attempt=attempt)
+    return {**result, 'quest_complete': True, 'attempt_id': str(attempt.pk)}

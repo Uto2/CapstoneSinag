@@ -1,9 +1,11 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
+from .remediation_views import RemediationViewSet
 
 # Router for ViewSets
 router = DefaultRouter()
+router.register(r'remediations', RemediationViewSet, basename='remediations')
 router.register(r'classes', views.ClassroomViewSet, basename='classes')
 router.register(r'shop', views.ShopViewSet, basename='shop')
 router.register(r'inventory', views.InventoryViewSet, basename='inventory')

@@ -1,0 +1,9 @@
+{
+  "archive": "D:\\Sinag\\sinag_backend\\dist\\phase8-release\\sinag-source-20261008.zip",
+  "sha256": "4bf3e61570eb75bc2062063bcaef552c35d67e287544e50111038f4043aecf17",
+  "source_files": 398,
+  "extract_and_hash_verification": "passed",
+  "includes_shared_teacher_sources": true,
+  "scope": "current uncommitted application source, assets, manifests, lockfiles and installed backend package versions",
+  "limitations": "Not an APK or deployment. Excludes private environment files, databases, uploaded media, signing keys, dependencies and Git history. Protect and back up excluded operational files separately. Previous compatible build rollback remains untested."
+}

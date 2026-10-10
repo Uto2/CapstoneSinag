@@ -1,6 +1,7 @@
+import { ProfileAlert as Alert } from '../../../../sinag_shared/mobileUI';
 // ─── Imports ────────────────────────────────────────────────────────────────
 import React, { useCallback, useRef, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -215,12 +216,13 @@ export default function ProfileScreen() {
     {/* ─── EDITOR MODAL (profile bio / banner picker / frame picker) ──────── */}
     {/* ════════════════════════════════════════════════════════════════════════ */}
     <Modal visible={editor !== null} transparent animationType="slide" onRequestClose={() => setEditor(null)}>
-      <View style={styles.shade}>
-        <View style={styles.sheet}>
+      <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ width: '100%', maxHeight: '100%' }}>
+        <ScrollView style={[styles.sheet, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={{ paddingBottom: 8 }}>
           {/* Modal header with dynamic title and close button */}
           <View style={styles.heading}>
             <Text style={styles.title}>{editor === 'banner' ? 'Choose banner' : editor === 'frame' ? 'Choose frame' : 'Edit profile'}</Text>
-            <TouchableOpacity onPress={() => setEditor(null)}><MaterialIcons name="close" size={24} color="#EEF0F7" /></TouchableOpacity>
+            <TouchableOpacity accessibilityLabel="Close editor" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setEditor(null)}><MaterialIcons name="close" size={24} color="#EEF0F7" /></TouchableOpacity>
           </View>
 
           {/* ── Profile Bio Editor ── */}
@@ -235,7 +237,7 @@ export default function ProfileScreen() {
 
           {/* ── Banner Picker ── */}
           {editor === 'banner' && <>
-            <ScrollView style={styles.frameList}>
+            <ScrollView nestedScrollEnabled style={styles.frameList}>
               {/* Default "Solid color" banner option */}
               <TouchableOpacity style={[styles.bannerOption, { backgroundColor: '#6E4A35' }, selectedBanner === 'midnight' && styles.selected]} onPress={() => { setSelectedBanner('midnight'); setBannerError(''); }} disabled={saving}>
                 <View pointerEvents="none" style={styles.optionOverlay}>
@@ -269,7 +271,7 @@ export default function ProfileScreen() {
           </>}
 
           {/* ── Frame Picker ── */}
-          {editor === 'frame' && <ScrollView style={styles.frameList}>
+          {editor === 'frame' && <ScrollView nestedScrollEnabled style={styles.frameList}>
             {frames.length === 0
               ? <Text style={styles.muted}>No frames yet. Find one in the Shop.</Text>
               : frames.map(entry =>
@@ -282,8 +284,9 @@ export default function ProfileScreen() {
             }
           </ScrollView>}
 
-        </View>
-      </View>
+        </ScrollView>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   </SafeAreaView>;
 }
@@ -292,7 +295,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   // Screen & layout
   screen: { flex: 1, backgroundColor: '#24252B' },                // Full-screen dark background
-  content: { paddingBottom: 110 },                                 // Bottom padding so content doesn't hide behind tab bar
+  content: { paddingBottom: 24 },                                 // Bottom padding so content doesn't hide behind tab bar
 
   // Profile card (wraps banner + identity)
   profileCard: { marginTop: 14, marginHorizontal: 16, borderRadius: 22, backgroundColor: '#24252B', overflow: 'hidden' },
@@ -300,17 +303,17 @@ const styles = StyleSheet.create({
   // Banner area at top of profile card
   banner: { height: 170, overflow: 'hidden', backgroundColor: '#6E4A35' },  // Banner container with fallback brown background
   bannerImage: { width: '100%', height: '100%' },                           // Banner image fills the container
-  bannerEdit: { position: 'absolute', right: 17, top: 14, width: 38, height: 38, borderRadius: 11, backgroundColor: '#251C1BCC', alignItems: 'center', justifyContent: 'center' }, // Edit icon overlay on banner
+  bannerEdit: { minWidth: 48, minHeight: 48, position: 'absolute', right: 17, top: 14, width: 38, height: 38, borderRadius: 11, backgroundColor: '#251C1BCC', alignItems: 'center', justifyContent: 'center' }, // Edit icon overlay on banner
 
   // Identity section (below banner)
   identity: { paddingHorizontal: 20, paddingBottom: 22, alignItems: 'flex-start' },
   avatar: { marginTop: -65, width: 130, height: 130, alignItems: 'center', justifyContent: 'center' },  // Negative margin pulls avatar up to overlap banner
-  avatarEdit: { position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#586AC0', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, // Blue edit circle on avatar
+  avatarEdit: { minWidth: 40, minHeight: 40, position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#586AC0', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, // Blue edit circle on avatar
   name: { color: '#F5F5F8', fontSize: 25, fontWeight: '800', marginTop: 10 },           // Student display name
   muted: { color: '#B9BBC5', fontSize: 13, marginTop: 5 },                               // Muted/secondary text (username, level, placeholders)
   actionRow: { flexDirection: 'row', gap: 8, marginTop: 18, alignSelf: 'stretch' },      // Row of action buttons
-  actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 38, borderRadius: 10, backgroundColor: '#363840' }, // Individual action button
-  actionText: { color: '#E8E9EF', fontSize: 12, fontWeight: '700' },                     // Action button label
+  actionButton: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: '#363840' }, // Individual action button
+  actionText: { flexShrink: 1, textAlign: 'center', color: '#E8E9EF', fontSize: 12, fontWeight: '700' },                     // Action button label
   buttonText: { color: '#F0F0F4', fontSize: 13, fontWeight: '700' },                     // Shared button text style
 
   // Content sections (About Me, Badges)

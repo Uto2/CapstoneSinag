@@ -1,13 +1,10 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './authStorage';
 
-let API_URL = 'http://10.0.2.2:8000/api/v1';
+import { apiBaseUrl } from './apiBaseUrl';
 
-if (Constants.expoConfig?.hostUri) {
-  const hostIp = Constants.expoConfig.hostUri.split(':')[0];
-  API_URL = `http://${hostIp}:8000/api/v1`;
-}
+const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri, typeof window !== 'undefined' ? window.location.origin : undefined);
 
 const api = axios.create({
   baseURL: API_URL,
@@ -15,7 +12,12 @@ const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
+  const scoped = config as typeof config & { _sessionRefresh?: string | null };
+  const session = await SecureStore.getItemAsync('teacher_refresh_token');
+  if (scoped._sessionRefresh !== undefined && scoped._sessionRefresh !== session) throw new Error('Session changed');
+  scoped._sessionRefresh = session;
   const token = await SecureStore.getItemAsync('teacher_access_token');
+  if (session !== await SecureStore.getItemAsync('teacher_refresh_token')) throw new Error('Session changed');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -63,9 +65,14 @@ export async function logoutTeacherSession() {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  async (response) => {
+    const config = response.config as typeof response.config & { _sessionRefresh?: string | null };
+    if (config._sessionRefresh !== undefined && config._sessionRefresh !== await SecureStore.getItemAsync('teacher_refresh_token')) throw new Error('Session changed');
+    return response;
+  },
   async (error) => {
-    const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
+    const original = error.config as (typeof error.config & { _retry?: boolean; _sessionRefresh?: string | null }) | undefined;
+    if (original?._sessionRefresh !== undefined && original._sessionRefresh !== await SecureStore.getItemAsync('teacher_refresh_token')) return Promise.reject(new Error('Session changed'));
     const isLoginRequest = original?.url?.includes('/auth/login/') || original?.url?.includes('/auth/refresh/');
     if (error.response?.status === 401 && original?._retry) await clearTeacherSession();
     if (error.response?.status !== 401 || !original || original._retry || isLoginRequest) {
@@ -75,9 +82,11 @@ api.interceptors.response.use(
     original._retry = true;
     try {
       const access = await refreshTeacherAccess();
+      if (original._sessionRefresh !== await SecureStore.getItemAsync('teacher_refresh_token')) throw new Error('Session changed');
       original.headers.Authorization = `Bearer ${access}`;
       return api(original);
     } catch (refreshError) {
+      if (original._sessionRefresh !== await SecureStore.getItemAsync('teacher_refresh_token')) return Promise.reject(new Error('Session changed'));
       if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
         await clearTeacherSession();
       }

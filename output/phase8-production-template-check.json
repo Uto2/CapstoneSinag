@@ -1,0 +1,10 @@
+{
+  "scope": "synthetic production configuration; no deployment/database/provider calls",
+  "deploy_check": "System check identified no issues (0 silenced).",
+  "static_collection_dry_run": "passed",
+  "debug_disabled": true,
+  "local_health_exception_disabled": true,
+  "explicit_hosts_and_origins": true,
+  "secure_cookies_and_https_redirect": true,
+  "limitations": "Real certificates, proxy headers, static serving, logs, credentials, restore/rollback ownership and installed server still require staging verification."
+}

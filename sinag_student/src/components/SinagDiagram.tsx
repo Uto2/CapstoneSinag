@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Modal, TouchableOpacity, StyleSheet, Dimensions, Text, ScrollView } from 'react-native';
+import { View, Modal, TouchableOpacity, StyleSheet, useWindowDimensions, Text, ScrollView } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -12,16 +12,16 @@ type SinagDiagramProps = {
 
 export default function SinagDiagram({ type, data, altText }: SinagDiagramProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const { width } = useWindowDimensions();
 
   if (!data || type === 'none') {
     return null;
   }
 
-  const { width } = Dimensions.get('window');
   // Default inline width
-  const inlineWidth = width - 40; 
+  const inlineWidth = Math.max(180, Math.min(width - 80, 600));
   // Assuming a standard aspect ratio 320x220 from our generator
-  const inlineHeight = (inlineWidth * 220) / 320; 
+  const inlineHeight = (inlineWidth * 220) / 320;
 
   const renderContent = (isFull: boolean) => {
     const renderWidth = isFull ? width - 20 : inlineWidth;
@@ -36,9 +36,9 @@ export default function SinagDiagram({ type, data, altText }: SinagDiagramProps)
       );
     } else if (type === 'image_url') {
       return (
-        <Image 
-          source={{ uri: data }} 
-          style={{ width: renderWidth, height: renderHeight, borderRadius: 12 }} 
+        <Image
+          source={{ uri: data }}
+          style={{ width: renderWidth, height: renderHeight, borderRadius: 12 }}
           contentFit="contain"
           accessibilityLabel={altText}
         />
@@ -49,8 +49,8 @@ export default function SinagDiagram({ type, data, altText }: SinagDiagramProps)
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity 
-        activeOpacity={0.9} 
+      <TouchableOpacity
+        activeOpacity={0.9}
         onPress={() => setIsFullscreen(true)}
         style={styles.card}
         accessibilityRole="image"
@@ -64,15 +64,15 @@ export default function SinagDiagram({ type, data, altText }: SinagDiagramProps)
 
       <Modal visible={isFullscreen} transparent={true} animationType="fade">
         <View style={styles.modalOverlay}>
-          <TouchableOpacity 
-            style={styles.closeButton} 
+          <TouchableOpacity
+            style={styles.closeButton}
             onPress={() => setIsFullscreen(false)}
           >
             <MaterialIcons name="close" size={32} color="#fff" />
           </TouchableOpacity>
-          
+
           {/* We use ScrollView with zoom scale for iOS, and standard scroll for Android */}
-          <ScrollView 
+          <ScrollView
             contentContainerStyle={styles.modalContent}
             maximumZoomScale={3}
             minimumZoomScale={1}

@@ -17,6 +17,7 @@ class SchoolAdmin(admin.ModelAdmin):
 
 @admin.register(SinagUser)
 class SinagUserAdmin(UserAdmin):
+    readonly_fields = ('current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate')
     list_display = ('username', 'first_name', 'last_name', 'role', 'school', 'account_status', 'current_xp', 'login_streak', 'is_first_login')
     list_filter = ('role', 'school', 'account_status', 'is_first_login')
     search_fields = ('username', 'first_name', 'last_name', 'email')

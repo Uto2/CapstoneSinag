@@ -1,12 +1,14 @@
+import { learningStyles } from '../../../../../sinag_shared/mobileUI';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator, Linking, ScrollView, StyleSheet,
   Text, TouchableOpacity, View, Alert
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import StudentScreen from '../../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../../lib/api';
+import { apiErrorMessage } from '../../../lib/availability';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ItemType = 'note' | 'ai_lesson' | 'activity' | 'resource' | 'poll';
@@ -37,8 +39,8 @@ type ModuleDetail = {
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const ITEM_CFG: Record<ItemType, { icon: string; label: string; color: string; bg: string }> = {
-  note:      { icon: 'menu-book',       label: 'Lecture Note',  color: '#1d4ed8', bg: '#dbeafe' },
-  ai_lesson: { icon: 'auto-awesome',    label: 'AI Lesson',     color: '#7c3aed', bg: '#ede9fe' },
+  note:      { icon: 'menu-book',       label: 'Lecture Note',  color: '#9A4260', bg: '#FFE9CF' },
+  ai_lesson: { icon: 'auto-awesome',    label: 'AI Lesson',     color: '#9A4260', bg: '#F8E2E5' },
   activity:  { icon: 'sports-esports',  label: 'Quest',         color: '#c2410c', bg: '#ffedd5' },
   resource:  { icon: 'link',            label: 'Resource',      color: '#047857', bg: '#d1fae5' },
   poll:      { icon: 'poll',            label: 'Poll',          color: '#b45309', bg: '#fef3c7' },
@@ -79,6 +81,9 @@ function PollWidget({ item, onComplete }: { item: LessonItem; onComplete: () => 
       const { data } = await api.post(`/items/${item.id}/poll-response/`, { choice: selected });
       setTally(data.tally);
       setTotal(data.total_responses);
+      if (data.completion?.module_complete && data.completion.xp_awarded > 0) {
+        Alert.alert('Module complete', `${data.completion.xp_awarded} XP awarded for completing the module.`);
+      }
       onComplete();
     } catch {
       Alert.alert('Error', 'Could not submit your response. Please try again.');
@@ -98,11 +103,11 @@ function PollWidget({ item, onComplete }: { item: LessonItem; onComplete: () => 
           return (
             <View key={opt.id} style={styles.pollResultRow}>
               <View style={styles.pollResultLabel}>
-                {isYours && <MaterialIcons name="check-circle" size={14} color="#0061a5" style={{ marginRight: 4 }} />}
-                <Text style={[styles.pollResultText, isYours && { color: '#0061a5', fontWeight: '800' }]}>{opt.label}</Text>
+                {isYours && <MaterialIcons name="check-circle" size={14} color="#7A304A" style={{ marginRight: 4 }} />}
+                <Text style={[styles.pollResultText, isYours && { color: '#7A304A', fontWeight: '800' }]}>{opt.label}</Text>
               </View>
               <View style={styles.pollBar}>
-                <View style={[styles.pollBarFill, { width: `${pct}%` as any, backgroundColor: isYours ? '#0061a5' : '#94a3b8' }]} />
+                <View style={[styles.pollBarFill, { width: `${pct}%` as any, backgroundColor: isYours ? '#7A304A' : '#A5755B' }]} />
               </View>
               <Text style={styles.pollPct}>{Math.round(pct)}%</Text>
             </View>
@@ -125,7 +130,7 @@ function PollWidget({ item, onComplete }: { item: LessonItem; onComplete: () => 
           <View style={[styles.pollRadio, selected === opt.id && styles.pollRadioSelected]}>
             {selected === opt.id && <View style={styles.pollRadioDot} />}
           </View>
-          <Text style={[styles.pollOptionText, selected === opt.id && { color: '#1d4ed8', fontWeight: '700' }]}>
+          <Text style={[styles.pollOptionText, selected === opt.id && { color: '#9A4260', fontWeight: '700' }]}>
             {opt.label}
           </Text>
         </TouchableOpacity>
@@ -164,7 +169,7 @@ function ItemRow({
       {item.is_completed ? (
         <MaterialIcons name="check-circle" size={22} color="#16a34a" />
       ) : (
-        <MaterialIcons name="chevron-right" size={22} color="#94a3b8" />
+        <MaterialIcons name="chevron-right" size={22} color="#A5755B" />
       )}
     </TouchableOpacity>
   );
@@ -199,7 +204,7 @@ export default function ModuleDetailScreen() {
       mod.items = mod.items.map(i => ({ ...i, ...(itemMap.get(i.id) ?? {}) }));
       setModule(mod);
     } catch (e: any) {
-      setError(e.response?.data?.error || e.message || 'Could not load module.');
+      setError(apiErrorMessage(e, 'Could not load module.'));
     } finally {
       setLoading(false);
     }
@@ -248,47 +253,47 @@ export default function ModuleDetailScreen() {
       // Refresh module data to reflect new progress
       load();
       if (data.module_complete) {
-        Alert.alert('🎉 Module Complete!', `You've finished this module and earned 50 XP!`);
+        Alert.alert('Module complete', `Your participation is recorded. ${data.xp_awarded ?? 0} XP awarded.`);
       }
     } catch {
-      // Silently ignore — can retry on next focus
+      Alert.alert('Completion not saved', 'Your participation could not be recorded. Connect and try again.');
     }
   };
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <StudentScreen style={styles.screen}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#0061a5" />
-          <Text style={{ marginTop: 12, color: '#64748b' }}>Loading module…</Text>
+          <ActivityIndicator size="large" color="#7A304A" />
+          <Text style={{ marginTop: 12, color: '#8A675C' }}>Loading module…</Text>
         </View>
-      </SafeAreaView>
+      </StudentScreen>
     );
   }
 
   if (error || !module) {
     return (
-      <SafeAreaView style={styles.screen}>
+      <StudentScreen style={styles.screen}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={24} color="#0f172a" />
+          <MaterialIcons name="arrow-back" size={24} color="#542E43" />
         </TouchableOpacity>
         <View style={styles.center}>
-          <MaterialIcons name="error-outline" size={64} color="#cbd5e1" />
+          <MaterialIcons name="error-outline" size={64} color="#EFCB76" />
           <Text style={styles.errorText}>{error || 'Module not found'}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={load}>
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </StudentScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <StudentScreen style={styles.screen}>
       {/* Header */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={24} color="#0f172a" />
+          <MaterialIcons name="arrow-back" size={24} color="#542E43" />
         </TouchableOpacity>
         <Text style={styles.topBarTitle} numberOfLines={1}>Module</Text>
         <View style={{ width: 40 }} />
@@ -308,7 +313,7 @@ export default function ModuleDetailScreen() {
           {module.is_complete && (
             <View style={styles.completeBanner}>
               <MaterialIcons name="check-circle" size={18} color="#16a34a" />
-              <Text style={styles.completeBannerText}>Module completed · 50 XP earned</Text>
+              <Text style={styles.completeBannerText}>All published items completed</Text>
             </View>
           )}
         </View>
@@ -333,7 +338,7 @@ export default function ModuleDetailScreen() {
                         <PollWidget
                           item={item}
                           onComplete={() => {
-                            markComplete(item.id);
+                            load();
                           }}
                         />
                       )}
@@ -345,34 +350,34 @@ export default function ModuleDetailScreen() {
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </StudentScreen>
   );
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f8fafc' },
+const styles = learningStyles({
+  screen: { flex: 1, backgroundColor: '#FFF4DD' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  errorText: { fontSize: 15, fontWeight: '700', color: '#1e293b', textAlign: 'center', marginTop: 16 },
-  retryBtn: { marginTop: 16, backgroundColor: '#0061a5', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999 },
+  errorText: { fontSize: 15, fontWeight: '700', color: '#593848', textAlign: 'center', marginTop: 16 },
+  retryBtn: { marginTop: 16, backgroundColor: '#7A304A', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999 },
   retryText: { color: '#fff', fontWeight: '700' },
 
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingVertical: 12,
-    backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f1f5f9',
+    backgroundColor: 'rgba(255, 250, 231, 0.90)', borderWidth: 1, borderColor: '#E9BC58', borderRadius: 26, marginHorizontal: 14, marginTop: 10, marginBottom: 8, shadowColor: '#A64A25', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, shadowRadius: 16, elevation: 4,
   },
-  backBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f5f9' },
-  topBarTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  backBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE9CF' },
+  topBarTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#542E43' },
 
   hero: {
-    margin: 16, padding: 22, backgroundColor: '#fff',
-    borderRadius: 20, borderWidth: 1, borderColor: '#e2e8f0',
-    shadowColor: '#0f172a', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+    margin: 16, padding: 22, backgroundColor: 'rgba(255, 252, 241, 0.94)',
+    borderRadius: 20, borderWidth: 1, borderColor: '#EFCB76',
+    shadowColor: '#A64A25', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
-  heroSkill: { fontSize: 10, fontWeight: '800', color: '#0061a5', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 },
-  heroTitle: { fontSize: 22, fontWeight: '900', color: '#0f172a', lineHeight: 28 },
-  heroDesc: { fontSize: 13, color: '#64748b', marginTop: 8, lineHeight: 20 },
+  heroSkill: { fontSize: 10, fontWeight: '800', color: '#7A304A', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 },
+  heroTitle: { fontSize: 22, fontWeight: '900', color: '#542E43', lineHeight: 28 },
+  heroDesc: { fontSize: 13, color: '#8A675C', marginTop: 8, lineHeight: 20 },
   heroProgress: { marginTop: 16 },
   completeBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -381,56 +386,56 @@ const styles = StyleSheet.create({
   },
   completeBannerText: { color: '#15803d', fontWeight: '700', fontSize: 13 },
 
-  pbTrack: { height: 8, backgroundColor: '#e2e8f0', borderRadius: 4, overflow: 'hidden' },
-  pbFill: { height: '100%', backgroundColor: '#0061a5', borderRadius: 4 },
-  pbLabel: { fontSize: 11, color: '#64748b', fontWeight: '600', marginTop: 6 },
+  pbTrack: { height: 8, backgroundColor: '#EFCB76', borderRadius: 4, overflow: 'hidden' },
+  pbFill: { height: '100%', backgroundColor: '#7A304A', borderRadius: 4 },
+  pbLabel: { fontSize: 11, color: '#8A675C', fontWeight: '600', marginTop: 6 },
 
   section: { marginHorizontal: 16 },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: '#1e293b', marginBottom: 10 },
-  emptyBox: { backgroundColor: '#fff', borderRadius: 16, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' },
-  emptyText: { color: '#94a3b8', fontSize: 13 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: '#593848', marginBottom: 10 },
+  emptyBox: { backgroundColor: 'rgba(255, 252, 241, 0.94)', borderRadius: 16, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: '#EFCB76' },
+  emptyText: { color: '#A5755B', fontSize: 13 },
 
   itemList: { gap: 8 },
   itemRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
-    borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#e2e8f0',
-    shadowColor: '#0f172a', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255, 252, 241, 0.94)',
+    borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#EFCB76',
+    shadowColor: '#A64A25', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
   },
   itemIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   itemBody: { flex: 1, marginLeft: 12, marginRight: 8 },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
+  itemTitle: { fontSize: 14, fontWeight: '700', color: '#542E43' },
   itemTypeBadge: { fontSize: 11, fontWeight: '600', marginTop: 2 },
 
   expandedCard: {
-    backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0',
+    backgroundColor: '#FFF4DD', borderWidth: 1, borderColor: '#EFCB76',
     borderTopWidth: 0, borderBottomLeftRadius: 16, borderBottomRightRadius: 16,
     padding: 16, marginTop: -8,
   },
 
   // Poll
-  pollQuestion: { fontSize: 15, fontWeight: '800', color: '#0f172a', marginBottom: 12, lineHeight: 22 },
+  pollQuestion: { fontSize: 15, fontWeight: '800', color: '#542E43', marginBottom: 12, lineHeight: 22 },
   pollOption: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    padding: 12, borderRadius: 12, borderWidth: 1.5, borderColor: '#e2e8f0',
-    backgroundColor: '#fff', marginBottom: 8,
+    padding: 12, borderRadius: 12, borderWidth: 1.5, borderColor: '#EFCB76',
+    backgroundColor: 'rgba(255, 252, 241, 0.94)', marginBottom: 8,
   },
-  pollOptionSelected: { borderColor: '#3b82f6', backgroundColor: '#eff6ff' },
-  pollRadio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center' },
-  pollRadioSelected: { borderColor: '#3b82f6' },
-  pollRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#3b82f6' },
-  pollOptionText: { flex: 1, fontSize: 14, color: '#1e293b' },
+  pollOptionSelected: { borderColor: '#9A4260', backgroundColor: '#FFF0DC' },
+  pollRadio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#A5755B', alignItems: 'center', justifyContent: 'center' },
+  pollRadioSelected: { borderColor: '#9A4260' },
+  pollRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#9A4260' },
+  pollOptionText: { flex: 1, fontSize: 14, color: '#593848' },
   submitBtn: {
-    backgroundColor: '#0061a5', borderRadius: 12, padding: 12,
+    backgroundColor: '#7A304A', borderRadius: 12, padding: 12,
     alignItems: 'center', marginTop: 8,
   },
   submitBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  pollResults: { backgroundColor: '#fff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#e2e8f0' },
-  pollResultsTitle: { fontSize: 14, fontWeight: '800', color: '#1e293b', marginBottom: 12 },
+  pollResults: { backgroundColor: 'rgba(255, 252, 241, 0.94)', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#EFCB76' },
+  pollResultsTitle: { fontSize: 14, fontWeight: '800', color: '#593848', marginBottom: 12 },
   pollResultRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   pollResultLabel: { flexDirection: 'row', alignItems: 'center', width: 120 },
-  pollResultText: { fontSize: 12, color: '#334155', flexShrink: 1 },
-  pollBar: { flex: 1, height: 8, backgroundColor: '#f1f5f9', borderRadius: 4, overflow: 'hidden' },
+  pollResultText: { fontSize: 12, color: '#593848', flexShrink: 1 },
+  pollBar: { flex: 1, height: 8, backgroundColor: '#FFE9CF', borderRadius: 4, overflow: 'hidden' },
   pollBarFill: { height: '100%', borderRadius: 4 },
-  pollPct: { width: 32, fontSize: 11, fontWeight: '700', color: '#64748b', textAlign: 'right' },
-  pollTotal: { fontSize: 11, color: '#94a3b8', marginTop: 8 },
+  pollPct: { width: 32, fontSize: 11, fontWeight: '700', color: '#8A675C', textAlign: 'right' },
+  pollTotal: { fontSize: 11, color: '#A5755B', marginTop: 8 },
 });

@@ -1,0 +1,23 @@
+{
+  "status": "draft_requires_teacher_review_not_published",
+  "proposed_scope": "Grade 7 foundational Fractions trial; teacher must confirm competency/term placement",
+  "limitations": "These short forms are a proposed classroom check, not validated equivalent tests. Teacher review must establish suitability, comparable difficulty and accessible wording. Do not reuse exposed questions as new mastery evidence.",
+  "administration": "Independent assessment, no hints/retries/review before completion. Use distinct step UUIDs for each form. Give credit for the requested simplest form; review the grading key and accepted input forms before release.",
+  "forms": {
+    "pre": [
+      {"id": "pre-equivalence", "prompt": "Complete 1/2 = ?/8. Enter the missing numerator only.", "answer": "4", "review": "Multiply numerator and denominator by 4: 1/2 = 4/8."},
+      {"id": "pre-addition", "prompt": "Calculate 2/8 + 4/8. Write your answer as a fraction in simplest form.", "answer": "3/4", "review": "Add numerators: 6/8. Divide both by 2 to get 3/4."},
+      {"id": "pre-simplify", "prompt": "Write 6/9 as a fraction in simplest form.", "answer": "2/3", "review": "The greatest common factor is 3. Divide 6 and 9 by 3."}
+    ],
+    "post": [
+      {"id": "post-equivalence", "prompt": "Complete 2/3 = ?/12. Enter the missing numerator only.", "answer": "8", "review": "Multiply numerator and denominator by 4: 2/3 = 8/12."},
+      {"id": "post-addition", "prompt": "Calculate 2/10 + 6/10. Write your answer as a fraction in simplest form.", "answer": "4/5", "review": "Add numerators: 8/10. Divide both by 2 to get 4/5."},
+      {"id": "post-simplify", "prompt": "Write 9/12 as a fraction in simplest form.", "answer": "3/4", "review": "The greatest common factor is 3. Divide 9 and 12 by 3."}
+    ],
+    "transfer": [
+      {"id": "transfer-equivalence", "prompt": "A drawing shades 3/4 of a rectangle. The same rectangle is divided into 12 equal parts. How many parts should be shaded? Enter a whole number.", "answer": "9", "review": "3/4 = 9/12, so shade 9 equal parts."},
+      {"id": "transfer-addition", "prompt": "A recipe uses 1/6 cup of flour, then another 3/6 cup. How much flour is used in total? Enter a fraction in simplest form.", "answer": "2/3", "review": "1/6 + 3/6 = 4/6 = 2/3 cup."},
+      {"id": "transfer-simplify", "prompt": "Eight of 20 counters are blue. What fraction of the counters are blue? Enter a fraction in simplest form.", "answer": "2/5", "review": "8/20 simplifies to 2/5 by dividing numerator and denominator by 4."}
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "target": "local_recovery_copy",
+  "shared_database_writes": false,
+  "generation_model": "gemini-3.5-flash",
+  "embedding_model": "gemini-embedding-2",
+  "published": false,
+  "teacher_math_review": "not_performed",
+  "status": "draft_generated_and_structurally_valid",
+  "steps": 2,
+  "provenance_status": null,
+  "sources": [
+    {
+      "document_id": "7cb9a827-3e20-49a1-a48b-fcb40ee9622d",
+      "filename": "[G7] Mathematics.pdf",
+      "chunk_index": 4,
+      "grade": "7",
+      "domain": "",
+      "score": 0.607546,
+      "embedding_model": "gemini-embedding-2",
+      "content_sha256": "e2a93d550960e9be9205bf3a5ca7524d7d3d7ef28d431a68aba6f96f2493178c"
+    },
+    {
+      "document_id": "64a13e52-b7f8-4f13-9202-f0be189da0cb",
+      "filename": "[G7] Mathematics.pdf",
+      "chunk_index": 14,
+      "grade": "7",
+      "domain": "",
+      "score": 0.590952,
+      "embedding_model": "gemini-embedding-2",
+      "content_sha256": "5bf0df1dafef8e8699dccc6f36c3d66f60ca119a2adb720b556ceecf60a54e24"
+    },
+    {
+      "document_id": "bb9bdccf-d00a-44d6-ab0c-5717172bef13",
+      "filename": "[G7] Mathematics.pdf",
+      "chunk_index": 6,
+      "grade": "7",
+      "domain": "",
+      "score": 0.588642,
+      "embedding_model": "gemini-embedding-2",
+      "content_sha256": "fd7fedeccb9e9920d02c1c1c57775f6f86bccd3c6236f0104beb40d30eb1453d"
+    }
+  ]
+}

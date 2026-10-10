@@ -1,11 +1,14 @@
+import { NoticeProvider } from '../../../sinag_shared/mobileUI';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import '../global.css';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import AppSplash from '../components/AppSplash';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { syncQueue } from '../lib/offlineSync';
 import api from '../lib/api';
+import { createSyncScheduler } from '../lib/syncScheduler';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
@@ -19,13 +22,18 @@ function RootLayoutNav() {
   }, []);
 
   useEffect(() => {
+    if (isLoading || user?.role !== 'student') return;
+    const scheduler = createSyncScheduler(user.user_id, () => syncQueue(api, user.user_id));
+    let connected = true;
     const unsubscribe = NetInfo.addEventListener(state => {
-      if (state.isConnected) {
-        syncQueue(api);
-      }
+      connected = state.isConnected !== false;
+      if (connected) void scheduler.trigger(true);
     });
-    return () => unsubscribe();
-  }, []);
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active' && connected) void scheduler.trigger(true); });
+    const interval = setInterval(() => { if (connected && AppState.currentState !== 'background') void scheduler.trigger(); }, 15000);
+    void scheduler.trigger(true);
+    return () => { scheduler.stop(); unsubscribe(); foreground.remove(); clearInterval(interval); };
+  }, [user?.user_id, isLoading]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -67,6 +75,10 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments]);
 
+  // Protected screens must not send requests before stored authentication has
+  // restored its account scope. A visual overlay alone still mounts their effects.
+  if (isLoading) return <View style={{ flex: 1 }}><AppSplash /></View>;
+
   return (
     <><Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
@@ -92,7 +104,7 @@ const styles = StyleSheet.create({
 export default function Layout() {
   return (
     <AuthProvider>
-      <RootLayoutNav />
+      <NoticeProvider role="student"><RootLayoutNav /></NoticeProvider>
     </AuthProvider>
   );
 }

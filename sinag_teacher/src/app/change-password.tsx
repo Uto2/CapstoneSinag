@@ -1,8 +1,9 @@
+import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
@@ -37,7 +38,7 @@ export default function ChangePasswordScreen() {
 
   return <SafeAreaView style={styles.screen}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <View style={styles.header}>{teacher?.is_first_login ? <View style={styles.back} /> : <Pressable onPress={() => router.back()} style={styles.back}><MaterialIcons name="arrow-back" size={24} color="#26323E" /></Pressable>}<Text style={styles.headerTitle}>{teacher?.is_first_login ? 'Secure Your Account' : 'Change Password'}</Text><View style={styles.back} /></View>
-    <View style={styles.heroIcon}><MaterialIcons name="lock-reset" size={38} color="#0878BD" /></View><Text style={styles.title}>Create a new password</Text><Text style={styles.subtitle}>Use at least eight characters and avoid personal information or commonly used passwords.</Text>
+    <View style={styles.heroIcon}><MaterialIcons name="lock-reset" size={38} color="#874723" /></View><Text style={styles.title}>Create a new password</Text><Text style={styles.subtitle}>Use at least eight characters and avoid personal information or commonly used passwords.</Text>
     <View style={styles.card}>
       <PasswordField label="Current password" value={currentPassword} onChangeText={setCurrentPassword} visible={visibleField === 'current'} onToggle={() => setVisibleField((value) => value === 'current' ? null : 'current')} />
       <PasswordField label="New password" value={newPassword} onChangeText={setNewPassword} visible={visibleField === 'new'} onToggle={() => setVisibleField((value) => value === 'new' ? null : 'new')} />
@@ -47,8 +48,8 @@ export default function ChangePasswordScreen() {
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F6F9FC' }, flex: { flex: 1 }, content: { flexGrow: 1, padding: 20, paddingBottom: 40 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, back: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#EAF0F7', alignItems: 'center', justifyContent: 'center' }, headerTitle: { color: '#17212B', fontSize: 18, fontWeight: '900' },
-  heroIcon: { width: 82, height: 82, borderRadius: 27, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: '#DFF3FE', marginTop: 34 }, title: { color: '#17212B', fontSize: 23, fontWeight: '900', textAlign: 'center', marginTop: 18 }, subtitle: { color: '#6D7987', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, paddingHorizontal: 15 },
-  card: { backgroundColor: '#FFF', borderRadius: 27, padding: 21, marginTop: 25, borderWidth: 1, borderColor: '#E8EDF3', elevation: 3, shadowColor: '#35526B', shadowOpacity: .08, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } }, label: { color: '#45515F', fontSize: 12, fontWeight: '800', marginTop: 14, marginBottom: 7 }, inputRow: { minHeight: 53, borderRadius: 16, backgroundColor: '#F0F3F7', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }, input: { flex: 1, color: '#17212B', fontSize: 15, marginHorizontal: 10, paddingVertical: 12 }, button: { height: 52, borderRadius: 17, backgroundColor: '#0878BD', alignItems: 'center', justifyContent: 'center', marginTop: 26 }, buttonText: { color: '#FFF', fontSize: 13, fontWeight: '900', letterSpacing: .7 }, pressed: { opacity: .78 },
-});
+const styles = learningStyles({
+  screen: { flex: 1, backgroundColor: '#F6F9FC' }, flex: { flex: 1 }, content: { flexGrow: 1, padding: 20, paddingBottom: 40 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, back: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#F7EDDD', alignItems: 'center', justifyContent: 'center' }, headerTitle: { color: '#17212B', fontSize: 18, fontWeight: '900' },
+  heroIcon: { width: 82, height: 82, borderRadius: 27, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7EDDD', marginTop: 34 }, title: { color: '#17212B', fontSize: 23, fontWeight: '900', textAlign: 'center', marginTop: 18 }, subtitle: { color: '#6D7987', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 7, paddingHorizontal: 15 },
+  card: { backgroundColor: '#FFF', borderRadius: 27, padding: 21, marginTop: 25, borderWidth: 1, borderColor: '#E8EDF3', elevation: 3, shadowColor: '#35526B', shadowOpacity: .08, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } }, label: { color: '#45515F', fontSize: 12, fontWeight: '800', marginTop: 14, marginBottom: 7 }, inputRow: { minHeight: 53, borderRadius: 16, backgroundColor: '#F0F3F7', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }, input: { flex: 1, color: '#17212B', fontSize: 15, marginHorizontal: 10, paddingVertical: 12 }, button: { height: 52, borderRadius: 17, backgroundColor: '#874723', alignItems: 'center', justifyContent: 'center', marginTop: 26 }, buttonText: { color: '#FFF', fontSize: 13, fontWeight: '900', letterSpacing: .7 }, pressed: { opacity: .78 },
+}, 'teacher');

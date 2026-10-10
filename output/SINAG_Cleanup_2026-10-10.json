@@ -1,0 +1,936 @@
+{
+  "date": "2026-10-10",
+  "status": "completed",
+  "targets": [
+    {
+      "path": "sinag_backend/test_ai.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1957,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_bkt.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2993,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_bkt_advanced.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2877,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_gameplay.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3588,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_geometry_scaffold.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 7480,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_login.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1537,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_master.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 11380,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_rag.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2417,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_sprint4.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3697,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "sinag_backend/test_verification.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4169,
+      "reason": "Unused legacy ad hoc check; active isolated regression runners retained"
+    },
+    {
+      "path": "output/SINAG_Phase0_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 5720,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase1_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 8865,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase2_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 10652,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase3_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 13210,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase4_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 14752,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase5_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 11175,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase6_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 12232,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase7_Implementation.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 15135,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase4_Smoke_Test_Report_2026-10-03.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 9294,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Phase7_Rollout_Checks_2026-10-05.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4119,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_AI_Review_Publication_Fix.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4223,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Smoke_Test_Fixes_2026-10-03.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 5140,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_System_Health_Display_Fix.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3798,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Redesign_Plan.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 24550,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Graphics_and_Motion_Plan.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 11200,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_All_Screens_Coverage.md",
+      "kind": "file",
+      "files": 1,
+      "bytes": 10850,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_All_Screens_Coverage.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 19266,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Audit.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 16906,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_UI_Final_Scope.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 62047,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_UI_Final_Scope_Checks.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4414,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/SINAG_UI_Graphics",
+      "kind": "directory",
+      "files": 5,
+      "bytes": 4154,
+      "reason": "Superseded report/design; current status, final UI scope and latest evidence retained"
+    },
+    {
+      "path": "output/phase4-smoke-final-report.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 165514,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase5-offline-pending.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 41820,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase5-reconciled-report.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 65925,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase6-remediation-followup.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 89557,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase7-admin-insights.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 76605,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase7-remediation-insights.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 73057,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase7-rollout-metric-definitions.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 83288,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase7-teacher-insights.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 67631,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-account-isolation.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 21005,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-completed-module-home.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 58673,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-followup.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 45871,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-review-order.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 47393,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-student-results.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 65737,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-flow-teacher-analytics.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 39188,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/phase8-home-fixed.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 59033,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_All_Screens_Answering.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 61943,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_All_Screens_Concept_Checks.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 106327,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_All_Screens_Generation.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 64583,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept.html",
+      "kind": "file",
+      "files": 1,
+      "bytes": 8249767,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Checks.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2084,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Dialog.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 71044,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Library.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 69867,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Narrow.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 70706,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Path.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 70813,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Review_Narrow.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 75057,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Concept_Teacher.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 69157,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Graphics_Checks.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2039,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Graphics_Completion.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 87347,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Graphics_Home.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 89035,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Graphics_Narrow.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 92792,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Light_Trimesters.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 78195,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Light_Trimesters_Narrow.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 77626,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Preserved_Scope.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 69352,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "output/SINAG_Mobile_UI_Term_Concept_Checks.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4883,
+      "reason": "Obsolete prototype or old phase screenshot; latest actual UI screenshots retained"
+    },
+    {
+      "path": "sinag_student/dist/mobile-ui-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 18320038,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase4-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 19830475,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase4-default-check",
+      "kind": "directory",
+      "files": 90,
+      "bytes": 19720988,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase4-native-check",
+      "kind": "directory",
+      "files": 62,
+      "bytes": 21511803,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase4-smoke-css.css",
+      "kind": "file",
+      "files": 1,
+      "bytes": 10908,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase4-smoke-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2006,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase5-android-check",
+      "kind": "directory",
+      "files": 62,
+      "bytes": 21579488,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase5-check",
+      "kind": "directory",
+      "files": 91,
+      "bytes": 19783309,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase6-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 19831265,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase7-admin-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2032,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase7-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 19857664,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase7-smoke-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2035,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase7-teacher-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2060,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-android-check",
+      "kind": "directory",
+      "files": 62,
+      "bytes": 21628765,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-android-export.log",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4173,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-android-result.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 29,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 19863630,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-flow-check",
+      "kind": "directory",
+      "files": 92,
+      "bytes": 19857052,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-flow-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2087,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-web-export.log",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1777,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_student/dist/phase8-web-result.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 25,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/mobile-ui-check",
+      "kind": "directory",
+      "files": 40,
+      "bytes": 5999461,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase6-check",
+      "kind": "directory",
+      "files": 40,
+      "bytes": 5918922,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase7-check",
+      "kind": "directory",
+      "files": 40,
+      "bytes": 5930294,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase8-android-check",
+      "kind": "directory",
+      "files": 48,
+      "bytes": 8667151,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase8-android-export.log",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3705,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase8-android-result.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 29,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase8-check",
+      "kind": "directory",
+      "files": 40,
+      "bytes": 6012722,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_teacher/dist/phase8-flow-check",
+      "kind": "directory",
+      "files": 40,
+      "bytes": 5930294,
+      "reason": "Regenerable verification export, proxy or build log"
+    },
+    {
+      "path": "sinag_backend/dist/mobile-ui-audit",
+      "kind": "directory",
+      "files": 10,
+      "bytes": 8253987,
+      "reason": "Completed local preview scripts and disposable UI fixtures"
+    },
+    {
+      "path": "sinag_backend/dist/mobile-ui-implementation",
+      "kind": "directory",
+      "files": 78,
+      "bytes": 1515166,
+      "reason": "Completed local preview scripts and disposable UI fixtures"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-flow",
+      "kind": "directory",
+      "files": 17,
+      "bytes": 927604,
+      "reason": "Completed local preview scripts and disposable UI fixtures"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/credentials.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 100,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase4-smoke-account-isolation.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 32336,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase4-smoke-assessment.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 136820,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase4-smoke-practice.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 138237,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase4-smoke-reconciled.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 131310,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase4-smoke-zero-score.png",
+      "kind": "file",
+      "files": 1,
+      "bytes": 137364,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase6-refs.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 223,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase7-admin-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2024,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase7-teacher-proxy.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2095,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/phase7_validate_exports.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3048,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/postgres.log",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1996,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/references.json",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1529,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/rollout-activity-30D.csv",
+      "kind": "file",
+      "files": 1,
+      "bytes": 5881,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/rollout-activity-7D.csv",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1412,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/rollout-class-insights.csv",
+      "kind": "file",
+      "files": 1,
+      "bytes": 744,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/rollout-mastery.csv",
+      "kind": "file",
+      "files": 1,
+      "bytes": 428,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/seed_phase7.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 1605,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase4-smoke/serve_backend.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 7430,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/postgres.log",
+      "kind": "file",
+      "files": 1,
+      "bytes": 7011,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/preview_hosts.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 501,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/redact_readme.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 473,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/share_teacher.py",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4340,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/sinag_student-preview.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2095,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/dist/phase8-recovery/sinag_teacher-preview.cjs",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2095,
+      "reason": "Obsolete local QA helper, temporary credentials, export or log; database retained"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_ai.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2978,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_bkt_advanced.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 3257,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_bkt.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4090,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_gameplay.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 5107,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_login.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 2224,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_master.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 13448,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_rag.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4125,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_sprint4.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4794,
+      "reason": "Compiled cache of deleted legacy helper"
+    },
+    {
+      "path": "sinag_backend/__pycache__/test_verification.cpython-312.pyc",
+      "kind": "file",
+      "files": 1,
+      "bytes": 4983,
+      "reason": "Compiled cache of deleted legacy helper"
+    }
+  ],
+  "total_files": 1386,
+  "total_bytes": 282363758,
+  "preserved": [
+    "Active regression scripts and tests",
+    "All migrations, application assets and dependencies",
+    "Existing database files and PostgreSQL clusters except explicitly disposable mobile preview fixtures",
+    "backup/ and sinag_backend/dist/phase8-release source archive",
+    "Current rollout/pilot/manuscript evidence and current UI screenshots"
+  ],
+  "verification": {
+    "preserved_application_files_sha256": {
+      "files": 344,
+      "result": "unchanged after regression tests"
+    },
+    "local_document_links": "passed",
+    "student_client_checks": "8 scripts passed",
+    "teacher_client_checks": "3 scripts passed",
+    "admin_client_checks": "3 scripts passed",
+    "backend_regression_suite": "294 tests; OK; 7 PostgreSQL-specific skips; no missing migrations; clean Django checks"
+  }
+}

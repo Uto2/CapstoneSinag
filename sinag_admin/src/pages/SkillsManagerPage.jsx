@@ -17,6 +17,7 @@ export default function SkillsManagerPage() {
   const [formData, setFormData] = useState({
     name: '',
     deped_code: '',
+    domain: '',
     term_number: 1,
     grade_level: 7
   });
@@ -51,6 +52,7 @@ export default function SkillsManagerPage() {
       setFormData({
         name: skill.name,
         deped_code: skill.deped_code || '',
+        domain: skill.domain || '',
         term_number: skill.term_number,
         grade_level: skill.grade_level
       });
@@ -59,6 +61,7 @@ export default function SkillsManagerPage() {
       setFormData({
         name: '',
         deped_code: '',
+        domain: '',
         term_number: 1,
         grade_level: parseInt(gradeLevel)
       });
@@ -240,6 +243,7 @@ export default function SkillsManagerPage() {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+                <div className="form-group" style={{ flex: 1 }}><label className="form-label">Domain (matches curriculum documents)</label><input className="form-input" maxLength={80} value={formData.domain} placeholder="For example: Algebra" onChange={e => setFormData({ ...formData, domain: e.target.value })} /></div>
                 <button type="button" className="btn btn-outline" onClick={() => setModalOpen(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Save size={16} /> Save Topic

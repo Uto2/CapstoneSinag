@@ -1,3 +1,8 @@
+/* NativeWind v2 web components emit classes; Metro must bundle their CSS.
+   Keep React Native Web's reset rather than adding Tailwind's preflight. */
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --font-display:
     Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,

@@ -1,0 +1,21 @@
+{
+  "target": "loopback_recovery_copy",
+  "request_transactions_rolled_back": true,
+  "limitations": "API requests use forced authentication to verify restored authorization/data, not real login or device UI.",
+  "attempt_checks": [
+    {
+      "state": "finalized",
+      "report_reconstructed": true,
+      "owner_endpoint_status": 200,
+      "foreign_endpoint_status": 404
+    },
+    {
+      "state": "finalized",
+      "report_reconstructed": true,
+      "owner_endpoint_status": 200,
+      "foreign_endpoint_status": 404
+    }
+  ],
+  "indexed_source_records": 46,
+  "interaction_owner_integrity": "passed"
+}

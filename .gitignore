@@ -2,11 +2,15 @@
 venv/
 env/
 .env
+.env.*
+!.env.example
+!.env.production.example
 
 # Node Modules
 node_modules/
 dist/
 build/
+.expo/
 
 # Python Cache
 __pycache__/
@@ -28,3 +32,11 @@ Thumbs.db
 # Local test account passwords
 /README_TEST_ACCOUNTS.md
 /login.txt
+/sinag_backend/staticfiles/
+
+# Private database snapshots and generated setup files (keep local copies)
+/sinag_backend/db_dump.json
+/sinag_backend/seed_data.json
+/sinag_backend/create_db.py
+*.dump
+*.backup

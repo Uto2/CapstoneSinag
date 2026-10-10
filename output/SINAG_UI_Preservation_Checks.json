@@ -1,0 +1,59 @@
+{
+  "asset_checks": {
+    "sinag_student\\assets\\images\\avatar-border-cosmic.png": true,
+    "sinag_student\\assets\\images\\avatar-border-crimson.png": true,
+    "sinag_student\\assets\\images\\avatar-border-honey.png": true,
+    "sinag_student\\assets\\images\\avatar-border-level-up.png": true,
+    "sinag_student\\assets\\images\\banner-cats.jpg": true,
+    "sinag_student\\assets\\images\\banner-frogs.jpg": true,
+    "sinag_student\\assets\\images\\banner-snack.jpg": true,
+    "sinag_student\\assets\\images\\leaderboard-frame-v2.png": true,
+    "sinag_student\\assets\\images\\leaderboard-frame-v3.png": true,
+    "sinag_student\\assets\\images\\leaderboard-frame.png": true,
+    "sinag_student\\assets\\images\\leaderboard-trophies-ribbon.png": true,
+    "sinag_student\\assets\\images\\leaderboard-trophies-title.png": true,
+    "sinag_student\\assets\\images\\leaderboard-trophies.png": true,
+    "sinag_student\\assets\\images\\shop-background-clean-resized.png": true,
+    "sinag_student\\assets\\images\\shop-background-no-buttons-hd.png": true,
+    "sinag_student\\assets\\images\\shop-background-no-buttons.png": true,
+    "sinag_student\\assets\\images\\shop-background-phone-ratio.png": true,
+    "sinag_student\\assets\\images\\shop-background-v4-size-new-bottom.png": true,
+    "sinag_student\\assets\\images\\shop-frame-background.png": true,
+    "sinag_student\\assets\\images\\shop-stall-header.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-clean.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-cropped.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-hd-portrait.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-hd-smooth-top.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-v2.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open-v4.png": true,
+    "sinag_student\\assets\\images\\shop-stall-open.png": true,
+    "sinag_student\\assets\\images\\shop-transparent-frame.png": true,
+    "sinag_student\\assets\\images\\shop-transparent-tall.png": true,
+    "sinag_student\\assets\\images\\sinag-adaptive-icon.png": true,
+    "sinag_student\\assets\\images\\sinag-app-icon.png": true,
+    "sinag_student\\assets\\images\\sinag-favicon.png": true,
+    "sinag_student\\assets\\images\\sinag-logo.png": true,
+    "sinag_student\\assets\\images\\sinag-splash-background.png": true,
+    "sinag_student\\assets\\images\\sinag-splash-logo.png": true,
+    "sinag_student\\assets\\images\\streak-flames.png": true,
+    "sinag_student\\assets\\images\\student-avatars.png": true
+  },
+  "protected_palettes": {
+    "sinag_student/src/app/(tabs)/shop.tsx": {
+      "original_colors_retained": true,
+      "missing": []
+    },
+    "sinag_student/src/app/(tabs)/leaderboard.tsx": {
+      "original_colors_retained": true,
+      "missing": []
+    },
+    "sinag_student/src/app/(tabs)/profile.tsx": {
+      "original_colors_retained": true,
+      "missing": []
+    },
+    "sinag_student/src/app/index.tsx": {
+      "original_colors_retained": true,
+      "missing": []
+    }
+  }
+}

@@ -1,5 +1,28 @@
 
 
+IMPLEMENTATION NOTE — 2026-10-08, Phase 8
+The student and teacher products are mobile apps; the admin product is web.
+Teacher Expo web previews are engineering checks, not a planned teacher browser
+product. AI drafts require review and explicit assignment/release. The current
+BKT evidence policy uses first independent answers to previously unseen steps,
+excludes practice/hints/retries/reviewed answers, and keeps the 95% threshold.
+Current RAG retrieval uses PostgreSQL/Django embedding records and Python cosine
+similarity rather than an active FAISS service. Automatic adaptive difficulty,
+automatic remediation deployment, calibrated prediction and field effectiveness
+must not be treated as verified capabilities. Curriculum coverage is incomplete;
+a limited foundational Fractions pilot is proposed, pending teacher review.
+See ../output/SINAG_Phase8_Manuscript_Reconciliation.md for the feature comparison
+and ../output/SINAG_Phase8_Implementation.md for verification and remaining gates.
+The original proposal PDF and diagrams remain historical snapshots.
+
+IMPLEMENTATION NOTE — 2026-10-03, Phase 5
+Offline behavior in this text has been corrected to match the implemented scope:
+explicit, bounded per-user downloads and a durable submission outbox using
+AsyncStorage. Grading, rewards and BKT remain authoritative on the server after
+reconnection. Immediate offline BKT and a dedicated mobile SQLite schema remain
+planned capabilities. The original PDF remains a proposal snapshot. See
+../output/SINAG_Phase5_Implementation.md for policy, evidence and device-test limits.
+
 === PAGE 1 ===
 SINAG: AN INTELLIGENT ADAPTIVE LEARNING ENGINE FOR
 FOUNDATIONAL NUMERACY MASTERY
@@ -2847,36 +2870,38 @@ APPLICATION DEVELOPMENT MODEL DEVELOPMENT
 ● React Native ● HTML ● Python ● iOS Platform
 ● Expo ● CSS ● Django ● Offline AI Models
 ● JavaScript ● JavaScript ● PostgreSQL
-● React Navigation ● React JS ● SQLite
+● Expo Router ● React JS ● AsyncStorage (Mobile)
 ● Django REST
 Framework
-● LangChain
+● LangChain Text Splitters
 ● Google Gemini API
-● FAISS (Vector DB)
+● PostgreSQL Embedding Records
 "SINAG", an AI-powered, gamified mathematics learning platform for students in grades
 7-10, is built on a structured, scalable technology stack tailored to the Philippine educational
 system. The mobile application is built with React Native and Expo, leveraging JavaScript for
 cross-platform development and a rapid development cycle. The user interface follows modern,
 child-friendly design principles to ensure an engaging and intuitive digital scratchpad experience
 for young learners.
-AI functionalities are powered by advanced Large Language Models accessed via API,
-combined with LangChain for Retrieval-Augmented Generation (RAG). FAISS is utilized as a
-high-performance vector database to store the DepEd MATATAG curriculum embeddings,
-enabling the AI to generate highly accurate, context-aware math problems and hints. Furthermore,
-the Bayesian Knowledge Tracing (BKT) algorithm is implemented on the backend to dynamically
-evaluate and track students' true mastery in real time.
-The backend infrastructure relies on Django (Python) and the local SQLite data
-synchronizes with PostgreSQL for robust relational data handling, user authentication, and the
-management of complex schema relationships, including UUID-based offline synchronization and
+AI draft generation uses the Google Gemini API with curriculum retrieval. LangChain
+text splitters prepare source chunks; Django/PostgreSQL stores their embedding records.
+The current retrieval implementation computes cosine similarity in Python, filters by
+embedding model, grade and optional domain, and saves selected-source provenance.
+It does not run a FAISS service. Generated mathematics and source relevance require
+teacher review; successful generation alone does not establish accuracy. Backend BKT
+estimates mastery from eligible independent evidence under the current conservative policy;
+its predictions have not yet been calibrated or evaluated with a held-out pilot dataset.
+The backend infrastructure relies on Django (Python) and PostgreSQL for relational
+data handling, authentication and authoritative learning records. The mobile client uses bounded,
+user-scoped AsyncStorage downloads and an outbox for UUID-based submission replay and
 
 === PAGE 116 ===
 107
-offline UUID conflict resolution. APIs are managed using the Django REST Framework,
+server-validated conflict handling. APIs are managed using the Django REST Framework,
 facilitating seamless communication among the mobile app, database, and AI layers.
-The web component of "SINAG", primarily for administrative monitoring and teacher
-dashboards, is built with React JS, enabling responsive, dynamic interfaces. HTML, CSS, and
-JavaScript are the foundational web technologies that enable teachers to seamlessly control class
-analytics, session tracking, and mastery monitoring. Looking ahead, future development includes
+The web component of "SINAG" serves administrative monitoring and is built with React
+and Vite. Teachers use the mobile app for class authoring, reviewed content, assignment and
+analytics. Teacher/student Expo web exports are optional engineering previews, not a planned
+teacher browser product. Native device acceptance remains pending. Future development includes
 expanding support to iOS devices to broaden accessibility and exploring Augmented Reality (AR)
 for interactive math manipulatives.
 Software Specification
@@ -2893,24 +2918,26 @@ Text Editor/IDE Visual Studio Code
 Programming Language JavaScript, Python
 Web Browser Google Chrome, Microsoft Edge, Opera
 Mobile Android
-Database PostgreSQL (Cloud), SQLite (Local Mobile), FAISS (Vector)
+Storage PostgreSQL (Server and Embedding Records), bounded AsyncStorage (Mobile Downloads/Outbox)
 Framework React Native, React JS, Django
 Table 24 outlines the software specifications for developing the "SINAG" platform. The
 researchers chose Windows and Android OS for compatibility with a wide range of devices. Visual
 Studio Code is the primary text editor, while JavaScript and Python are the core programming
 languages. Supported web browsers include Google Chrome, Microsoft Edge, and Opera. The
-mobile platform specified is Android. The system utilizes a dual-database architecture. SQLite is
-embedded directly within the React Native mobile application to store log data and enable the BKT
+mobile platform specified is Android. In the implemented offline scope, students prepare authorized
+lessons and quest runs while connected. Content, supported diagrams and pending answers are
 
 === PAGE 117 ===
 108
-algorithm to operate completely offline. When an internet connection is established, the local
-SQLite data synchronizes with PostgreSQL, which serves as the primary centralized cloud
-database, providing robust data synchronization and offline UUID conflict resolution. Finally,
-FAISS handles the AI vector storage for the curriculum documents. React Native is used for
-building the mobile user interface, React JS for the web dashboard, and Django for the backend
-framework. These specifications ensure that the application is developed using efficient tools and
-technologies to support its core features and deliver a seamless user experience.
+stored per user using bounded AsyncStorage. Answers remain pending without local grades,
+mastery updates or rewards. On reconnection, ordered, idempotent API replay rechecks enrollment,
+publication, content version and the original assessment deadline before server grading and BKT.
+PostgreSQL remains the authoritative database. Immediate offline grading/BKT and a dedicated
+mobile SQLite schema require a separate design and reconciliation policy. Curriculum
+embeddings are currently stored in PostgreSQL records and ranked using Python cosine
+similarity. React Native provides student and teacher mobile interfaces, React/Vite provides
+the admin browser interface, and Django provides the backend. Bundling and local regression
+checks do not substitute for native device testing, reviewed curriculum or field evaluation.
 Hardware Specification
 This section provides a comprehensive description of the hardware’s objectives, specifying
 the exact requirements and constraints for each component essential to meeting the specifications.

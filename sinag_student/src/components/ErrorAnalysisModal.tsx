@@ -16,13 +16,13 @@ export default function ErrorAnalysisModal({ visible, onClose, onProceed, proble
   const router = useRouter();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true}>
+    <Modal visible={visible} animationType="none" transparent={true} onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <SafeAreaView className="flex-1 w-full max-w-3xl self-center" edges={['top']}>
-          
-          <View className="flex-1 bg-surface-bright rounded-t-3xl overflow-hidden mt-10">
+        <SafeAreaView className="flex-1 w-full max-w-3xl self-center" edges={['top', 'bottom']}>
+
+          <View className="flex-1 bg-light-card rounded-t-3xl overflow-hidden mt-10">
             {/* Header */}
-            <View className="flex-row items-center justify-between px-6 py-4 border-b border-surface-container-highest bg-surface/90">
+            <View className="flex-row items-center justify-between px-6 py-4 border-b border-light-border bg-light-card/90">
               <TouchableOpacity onPress={onClose} className="p-2 -ml-2">
                 <MaterialIcons name="close" size={28} color="#707884" />
               </TouchableOpacity>
@@ -31,26 +31,26 @@ export default function ErrorAnalysisModal({ visible, onClose, onProceed, proble
               </Text>
             </View>
 
-            <ScrollView className="flex-1 px-5 pt-6" contentContainerStyle={{ paddingBottom: 100 }}>
-              
-              <View className="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-sm mb-6">
+            <ScrollView className="flex-1 px-5 pt-6" contentContainerStyle={{ paddingBottom: 24 }}>
+
+              <View className="bg-light-card rounded-2xl p-6 border border-light-border shadow-sm mb-6">
                 <View className="flex-row items-center gap-2 mb-4">
-                  <MaterialIcons name="troubleshoot" size={24} color="#0061a5" />
-                  <Text className="text-xl font-bold text-primary tracking-tighter">Let's break this down</Text>
+                  <MaterialIcons name="troubleshoot" size={24} color="#7A304A" />
+                  <Text className="text-xl font-bold text-light-primary tracking-tighter">Let's break this down</Text>
                 </View>
-                <Text className="text-base text-on-surface-variant mb-6 leading-6">
-                  In your last attempt, you struggled with '{struggleTopic}'. Let's compare your approach with the optimal path and review this topic.
+                <Text className="text-base text-light-muted mb-6 leading-6">
+                  Review your recorded responses for '{struggleTopic}' and use them to identify what to practise next.
                 </Text>
 
                 {/* AI Review Prompt */}
-                <View className="bg-primary-container/20 rounded-xl p-4 border border-primary/20 shadow-sm relative overflow-hidden">
-                  <View className="absolute top-0 left-0 bottom-0 w-1 bg-primary" />
+                <View className="bg-light-soft/20 rounded-xl p-4 border border-light-primary/20 shadow-sm relative overflow-hidden">
+                  <View className="absolute top-0 left-0 bottom-0 w-1 bg-light-primary" />
                   <View className="flex-row items-center gap-1.5 mb-2 ml-2">
-                    <MaterialIcons name="lightbulb" size={16} color="#0061a5" />
-                    <Text className="font-bold text-primary uppercase tracking-widest text-xs">AI Insight</Text>
+                    <MaterialIcons name="lightbulb" size={16} color="#7A304A" />
+                    <Text className="font-bold text-light-primary uppercase tracking-widest text-xs">AI Insight</Text>
                   </View>
-                  <Text className="text-sm text-on-surface-variant font-serif italic ml-2 mt-2">
-                    The SINAG AI Tutor has prepared a custom step-by-step remedial lesson to help you master {struggleTopic}. 
+                  <Text className="text-sm text-light-muted font-serif italic ml-2 mt-2">
+                    Request an AI explanation for {struggleTopic}. Explanations support practice; they do not confirm skill mastery.
                   </Text>
                 </View>
               </View>
@@ -58,12 +58,12 @@ export default function ErrorAnalysisModal({ visible, onClose, onProceed, proble
             </ScrollView>
 
             {/* Bottom Actions */}
-            <View className="p-5 bg-white border-t border-surface-container-highest">
-              <TouchableOpacity 
-                className="w-full bg-primary py-4 rounded-full flex-row items-center justify-center shadow-lg shadow-primary/30"
+            <View className="p-5 bg-white border-t border-light-border">
+              <TouchableOpacity
+                className="w-full bg-light-primary py-3 rounded-xl flex-row items-center justify-center shadow-lg shadow-light-primary/30"
                 onPress={onProceed}
               >
-                <Text className="text-white font-bold text-lg uppercase tracking-widest mr-2">Enter Sandbox</Text>
+                <Text className="text-white font-bold text-base mr-2">Enter Sandbox</Text>
                 <MaterialIcons name="arrow-forward" size={20} color="white" />
               </TouchableOpacity>
             </View>

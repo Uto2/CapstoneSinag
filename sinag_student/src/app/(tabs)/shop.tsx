@@ -1,5 +1,6 @@
+import { ShopAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
@@ -21,11 +22,11 @@ const icons: Record<ShopItem['item_type'], keyof typeof MaterialIcons.glyphMap> 
 const shopFrame = require('../../../assets/images/shop-transparent-tall.png');
 
 export default function ShopScreen() {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const [viewport, setViewport] = useState({ width: screenWidth, height: screenHeight - 120 });
+  const { width: screenWidth, height: screenHeight, fontScale } = useWindowDimensions();
+  const [viewport, setViewport] = useState({ width: screenWidth, height: screenHeight });
   // Fill the available screen. Only the empty middle panel changes height.
-  const stallWidth = viewport.width;
-  const stallHeight = viewport.height;
+  const stallWidth = Math.min(viewport.width, Math.max(280, viewport.height / 1.25));
+
   // Slightly overscan the artwork to hide its transparent side padding.
   // Increase this multiplier to cover more of the edges, without stretching the header.
   const artworkWidth = stallWidth * 1.06;
@@ -33,18 +34,19 @@ export default function ShopScreen() {
   const naturalHeight = artworkWidth * 1727 / 910;
   const headerHeight = naturalHeight * 0.28;
   const footerHeight = naturalHeight * 0.135;
+  const stallHeight = Math.max(viewport.height, headerHeight + footerHeight + 240 * fontScale);
   const middleHeight = Math.max(1, stallHeight - headerHeight - footerHeight);
   const middleImageHeight = middleHeight / 0.585;
-  const contentTop = headerHeight + 56;
-  const contentBottom = footerHeight + 8;
+  const contentTop = headerHeight + 68 * fontScale;
+  const contentBottom = footerHeight + 64;
   const contentHeight = stallHeight - contentBottom - contentTop;
   // Reserve enough room for the complete name, type and purchase button.
   // Pagination sits on the counter, outside the product grid.
-  const rows = Math.max(1, Math.min(3, Math.floor((contentHeight + 4) / 108)));
+  const rows = Math.max(1, Math.min(3, Math.floor((contentHeight + 4) / (164 * fontScale))));
   const itemsPerPage = rows * 3;
-  const productHeight = Math.max(100, Math.min(140, Math.floor((contentHeight - 4 - ((rows - 1) * 8)) / rows)));
+  const productHeight = Math.max(164 * fontScale, Math.min(200 * fontScale, Math.floor((contentHeight - 4 - ((rows - 1) * 8)) / rows)));
   const productSize = { height: productHeight, marginBottom: 0 };
-  const previewHeight = productHeight - 68;
+  const previewHeight = Math.max(34, productHeight - 120 * fontScale);
   const [category, setCategory] = useState<Category>('featured');
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [page, setPage] = useState(0);
@@ -137,7 +139,7 @@ export default function ShopScreen() {
   }, [page, pageCount]);
 
   return <SafeAreaView style={styles.screen} edges={['top']}>
-  <View style={styles.viewport} onLayout={({ nativeEvent: { layout } }) => setViewport({ width: layout.width, height: layout.height })}>
+  <ScrollView style={styles.viewport} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={({ nativeEvent: { layout } }) => setViewport({ width: layout.width, height: layout.height })}>
   <View style={[styles.background, { width: stallWidth, height: stallHeight }]}>
     <View pointerEvents="none" style={[styles.artSlice, { top: 0, height: headerHeight }]}>
       <Image source={shopFrame} style={{ width: artworkWidth, height: naturalHeight, left: artworkLeft }} />
@@ -148,6 +150,7 @@ export default function ShopScreen() {
     <View pointerEvents="none" style={[styles.artSlice, { bottom: 0, height: footerHeight }]}>
       <Image source={shopFrame} style={{ width: artworkWidth, height: naturalHeight, left: artworkLeft, top: -naturalHeight * 0.865 }} />
     </View>
+    <View style={[styles.balance, { position: 'absolute', bottom: 8, alignSelf: 'center' }]}><MaterialIcons name="stars" size={18} color="#FFF" /><Text style={styles.balanceText}>{accountReady ? unlimitedXp ? 'Unlimited XP' : `${xp ?? 'Unavailable'} XP` : 'Balance unavailable'}</Text>{!accountReady && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Retry XP balance and inventory" onPress={loadAccount} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><MaterialIcons name="refresh" size={18} color="#FFF" /></TouchableOpacity>}</View>
     <View style={[styles.tabsWrap, { top: headerHeight + 4 }]}>
       <View style={styles.tabs}>
         {categories.map(option => <TouchableOpacity key={option.value} accessibilityRole="tab" accessibilityState={{ selected: category === option.value }} onPress={() => { setCategory(option.value); setPage(0); }} style={[styles.tab, category === option.value && styles.activeTab]}>
@@ -189,12 +192,12 @@ export default function ShopScreen() {
                 : <View style={styles.iconPreview}><MaterialIcons name={icons[item.item_type]} size={21} color="#FFD768" /></View>}
             </View>
             <View style={styles.cardBody}>
-              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1} style={styles.itemName}>{item.name}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={styles.itemType}>{isFrame ? 'Avatar frame' : isBanner ? 'Profile banner' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
+              <Text numberOfLines={2} style={styles.itemName}>{item.name}</Text>
+              <Text numberOfLines={1} style={styles.itemType}>{isFrame ? 'Avatar frame' : isBanner ? 'Profile banner' : item.item_type === 'title' ? 'Profile title' : item.item_type}</Text>
               <TouchableOpacity disabled={!accountReady || owned || !affordable || buying !== null} onPress={event => { event.stopPropagation(); purchase(item); }} style={[styles.buyButton, (!accountReady || owned || !affordable) && styles.disabledButton]}>
                 {buying === item.id ? <ActivityIndicator size="small" color="#FFFFFF" /> : <>
                   {!owned && <MaterialIcons name="stars" size={15} color={affordable ? '#FFFFFF' : '#756F61'} />}
-                  <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={[styles.buyText, (!accountReady || owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
+                  <Text numberOfLines={1} style={[styles.buyText, (!accountReady || owned || !affordable) && styles.disabledText]}>{owned ? 'Owned' : `${item.xp_cost} XP`}</Text>
                 </>}
               </TouchableOpacity>
             </View>
@@ -212,7 +215,7 @@ export default function ShopScreen() {
     </View>
 
   </View>
-  </View>
+  </ScrollView>
   <Modal visible={previewItem !== null} transparent animationType="fade" onRequestClose={() => setPreviewItem(null)}>
     <View style={styles.modalBackdrop}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close item preview" accessibilityRole="button" onPress={() => setPreviewItem(null)} />
@@ -245,7 +248,7 @@ export default function ShopScreen() {
 const styles = StyleSheet.create({
   background: { backgroundColor: 'transparent', alignSelf: 'center' },
   artSlice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
-  viewport: { flex: 1, marginBottom: 78, alignItems: 'center', justifyContent: 'center' },
+  viewport: { flex: 1 },
   // Increase both numbers equally to move the shop higher; decrease them to move it lower.
   backgroundImage: { top: -24, bottom: 24 },
   screen: { flex: 1, backgroundColor: '#FFC36F' },
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
   stallHeader: { zIndex: 1, backgroundColor: 'transparent' },
   tabsWrap: { position: 'absolute', top: '27%', left: '12%', width: '76%', padding: 4, backgroundColor: '#D98232', borderWidth: 2, borderTopColor: '#FFCA75', borderLeftColor: '#EEA14F', borderRightColor: '#A94D1E', borderBottomColor: '#873817', borderRadius: 13, shadowColor: '#6A2E17', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 3, elevation: 4 },
   tabs: { flexDirection: 'row', gap: 3 },
-  tab: { flex: 1, height: 36, paddingHorizontal: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  tab: { flex: 1, minHeight: 48, paddingHorizontal: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   activeTab: { backgroundColor: '#FFF3C7', borderWidth: 1, borderColor: '#FFD37B' },
   tabText: { color: '#744519', fontSize: 10, fontWeight: '900', textAlign: 'center' },
   activeTabText: { color: '#553A18', fontWeight: '900' },
@@ -279,13 +282,13 @@ const styles = StyleSheet.create({
   bannerPreview: { height: 38, padding: 0 },
   iconPreview: { width: 31, height: 31, borderRadius: 10, borderWidth: 2, borderColor: '#FFE9A8', backgroundColor: '#F5A514', alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1, paddingHorizontal: 3, paddingTop: 3, paddingBottom: 4, alignItems: 'center' },
-  itemName: { color: '#553A18', fontSize: 9, lineHeight: 10, fontWeight: '900', textAlign: 'center', minHeight: 20, letterSpacing: 0.03 },
-  itemType: { color: '#9A6C32', fontSize: 7, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', marginTop: 1, marginBottom: 2 },
-  buyButton: { width: '100%', height: 23, borderRadius: 6, backgroundColor: '#F57431', borderWidth: 1.5, borderColor: '#FFAE60', flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
+  itemName: { color: '#553A18', fontSize: 11, lineHeight: 15, fontWeight: '900', textAlign: 'center', minHeight: 30, letterSpacing: 0.03 },
+  itemType: { color: '#9A6C32', fontSize: 9, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', marginTop: 1, marginBottom: 2 },
+  buyButton: { width: '100%', minHeight: 48, borderRadius: 6, backgroundColor: '#F57431', borderWidth: 1.5, borderColor: '#FFAE60', flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
   disabledButton: { backgroundColor: '#E8DDD0', borderColor: '#E8DDD0' },
-  buyText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' }, disabledText: { color: '#756F61' },
-  pagination: { position: 'absolute', bottom: -39, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  pageButton: { width: 34, height: 28, borderRadius: 9, backgroundColor: '#F57431', borderWidth: 2, borderColor: '#FFB369', alignItems: 'center', justifyContent: 'center', shadowColor: '#7A3516', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.24, shadowRadius: 2, elevation: 2 },
+  buyText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' }, disabledText: { color: '#756F61' },
+  pagination: { position: 'absolute', bottom: -52, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  pageButton: { width: 48, minHeight: 48, borderRadius: 9, backgroundColor: '#F57431', borderWidth: 2, borderColor: '#FFB369', alignItems: 'center', justifyContent: 'center', shadowColor: '#7A3516', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.24, shadowRadius: 2, elevation: 2 },
   pageButtonDisabled: { backgroundColor: '#E8DDD0', borderColor: '#D8C8B6', shadowOpacity: 0, elevation: 0 },
   pageLabel: { minWidth: 80, height: 27, paddingHorizontal: 8, borderRadius: 14, backgroundColor: '#FFF8DD', borderWidth: 1, borderColor: '#E8C574', alignItems: 'center', justifyContent: 'center' },
   pageLabelText: { color: '#7A4A19', fontSize: 10, fontWeight: '900' },

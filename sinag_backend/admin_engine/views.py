@@ -35,6 +35,57 @@ class IsAdmin(permissions.BasePermission):
         return request.user.is_authenticated and (request.user.role == 'admin' or request.user.is_superuser)
 
 
+class IsAppAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and request.user.is_superuser
+
+
+class CanViewSystemHealth(IsAppAdmin):
+    """Keep platform access protected, with an explicit loopback-only dev preview."""
+    def has_permission(self, request, view):
+        if super().has_permission(request, view):
+            return True
+        from ipaddress import ip_address
+        from urllib.parse import urlsplit
+        if not (settings.DEBUG and getattr(settings, 'LOCAL_SCHOOL_ADMIN_HEALTH', False)
+                and request.user.is_authenticated and request.user.role == 'admin' and request.user.school_id):
+            return False
+        try:
+            local_peer = ip_address(request.META.get('REMOTE_ADDR', '')).is_loopback
+            hostname = urlsplit('http://' + request.get_host()).hostname
+            local_host = hostname == 'localhost' or ip_address(hostname).is_loopback
+        except (ValueError, TypeError):
+            return False
+        return local_peer and local_host and request.META.get('HTTP_ORIGIN') in {
+            'http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000'}
+
+
+def scoped_classes(user):
+    if user.is_superuser:
+        return Class.objects.all()
+    return Class.objects.filter(teacher__school_id=user.school_id) if user.school_id else Class.objects.none()
+
+
+def scoped_people(user):
+    if user.is_superuser:
+        return SinagUser.objects.all()
+    return SinagUser.objects.filter(school_id=user.school_id) if user.school_id else SinagUser.objects.none()
+
+
+def scoped_problems(user):
+    if user.is_superuser:
+        return Problem.objects.all()
+    if not user.school_id:
+        return Problem.objects.none()
+    # Shared bank content remains accessible; class-linked content is scoped.
+    return Problem.objects.filter(
+        Q(quest__assignments__class_ref__teacher__school_id=user.school_id, quest__assignments__is_active=True)
+        | Q(quest__assigned_class__isnull=True, quest__lesson_items__module__class_ref__teacher__school_id=user.school_id)
+        | Q(quest__assigned_class__isnull=True, quest__lesson_items__isnull=True, quest__created_by__isnull=True, quest__is_shared=True)
+        | Q(quest__assigned_class__isnull=True, quest__lesson_items__isnull=True, quest__created_by__school_id=user.school_id)
+    ).distinct()
+
+
 # ==============================================================================
 # STATS — Dashboard KPI cards
 # ==============================================================================
@@ -47,41 +98,15 @@ class AdminStatsView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        school = admin_school(request)
-        if not school:
-            return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
-
-        school_users = SinagUser.objects.filter(school=school)
-        total_students = school_users.filter(role='student', account_status=SinagUser.STATUS_ACTIVE).count()
-        total_teachers = school_users.filter(role='teacher', account_status=SinagUser.STATUS_ACTIVE).count()
-        total_problems = Problem.objects.count()
-        total_curriculum_chunks = CurriculumDocument.objects.count()
-        total_schools = 1
-
-        # Daily active users: users who logged in today
-        today = timezone.now().date()
-        active_today = school_users.filter(last_login_date=today).count()
-
-        # Simple daily active users history (last 7 days)
-        dau_history = []
-        for i in range(6, -1, -1):
-            day = today - timezone.timedelta(days=i)
-            count = school_users.filter(last_login_date=day).count()
-            dau_history.append({"date": str(day), "count": count})
-
-        return Response({
-            "total_students": total_students,
-            "total_teachers": total_teachers,
-            "total_problems": total_problems,
-            "total_curriculum_chunks": total_curriculum_chunks,
-            "total_schools": total_schools,
-            "active_today": active_today,
-            "dau_history": dau_history,
-            # Placeholder metrics — replace with real monitoring later
-            "rag_queries_today": Interaction.objects.filter(
-                timestamp__date=today
-            ).count(),
-        })
+        if not request.user.is_superuser and not request.user.school_id:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
+        from .insights import dashboard
+        from api.insights import csv_response
+        data = dashboard(request.user, request.query_params, scoped_people(request.user), scoped_problems(request.user))
+        if request.query_params.get('export') == 'csv':
+            return csv_response('sinag-activity.csv', ['Date', 'Distinct recorded active users', 'Scope', 'Period', 'Source'],
+                [[row['date'], row['count'], data['scope'], data['period']['range'], data['definitions']['activity']] for row in data['dau_history']])
+        return Response(data)
 
 
 # ==============================================================================
@@ -338,7 +363,7 @@ class QuestionBankListView(APIView):
 
     def get(self, request):
         search = request.query_params.get('search', '').strip()
-        problems = Problem.objects.select_related(
+        problems = scoped_problems(request.user).select_related(
             'quest__skill'
         ).prefetch_related('steps__hints').order_by('-quest__skill__grade_level')
 
@@ -380,12 +405,21 @@ class QuestionBankCreateView(APIView):
     """
     permission_classes = [IsAdmin]
 
+    @transaction.atomic
     def post(self, request):
         skill_id = request.data.get('skill_id')
         quest_name = request.data.get('quest_name')
         problem_text = request.data.get('problem_text')
         steps = request.data.get('steps', [])  # [{expected_regex, xp_reward}]
 
+        from api.grading import validated_pattern, InvalidAnswerPattern
+        if not isinstance(steps, list) or not steps or len(steps) > 100 or not all(isinstance(step, dict) for step in steps):
+            return Response({'error': 'Provide 1 to 100 assessment steps.'}, status=400)
+        try:
+            for step in steps:
+                validated_pattern(step.get('expected_regex', ''))
+        except InvalidAnswerPattern as error:
+            return Response({'error': str(error)}, status=400)
         if not all([skill_id, problem_text]):
             return Response({"error": "skill_id and problem_text are required."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -394,7 +428,7 @@ class QuestionBankCreateView(APIView):
         except Skill.DoesNotExist:
             return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        quest, _ = QuestLine.objects.get_or_create(
+        quest, _ = QuestLine.objects.filter(assigned_class__isnull=True, lesson_items__isnull=True, created_by__isnull=True, is_shared=True).get_or_create(
             skill=skill,
             name=quest_name or f"Manual Quest: {skill.name}"
         )
@@ -433,7 +467,7 @@ class QuestionBankDeleteView(APIView):
 
     def delete(self, request, problem_id):
         try:
-            problem = Problem.objects.get(id=problem_id)
+            problem = scoped_problems(request.user).get(id=problem_id)
             problem.delete()
             return Response({"message": "Problem deleted."}, status=status.HTTP_200_OK)
         except Problem.DoesNotExist:
@@ -467,6 +501,7 @@ class AdminSkillListView(APIView):
             'id': str(s.id),
             'name': s.name,
             'deped_code': s.deped_code,
+            'domain': s.domain,
             'term_number': s.term_number,
             'grade_level': s.grade_level
         } for s in skills]
@@ -477,6 +512,7 @@ class AdminSkillListView(APIView):
             skill = Skill.objects.create(
                 name=request.data.get('name'),
                 deped_code=request.data.get('deped_code', ''),
+                domain=str(request.data.get('domain', '')).strip()[:80],
                 term_number=int(request.data.get('term_number', 1)),
                 grade_level=int(request.data.get('grade_level', 7))
             )
@@ -499,6 +535,9 @@ class AdminSkillDetailView(APIView):
             skill.name = request.data['name']
         if 'deped_code' in request.data:
             skill.deped_code = request.data['deped_code']
+        if 'domain' in request.data:
+            from rest_framework import serializers
+            skill.domain = serializers.CharField(max_length=80, allow_blank=True).run_validation(request.data['domain']).strip()
         if 'term_number' in request.data:
             skill.term_number = int(request.data['term_number'])
         if 'grade_level' in request.data:
@@ -508,7 +547,11 @@ class AdminSkillDetailView(APIView):
 
     def delete(self, request, skill_id):
         skill = get_object_or_404(Skill, id=skill_id)
-        skill.delete()
+        from django.db.models.deletion import ProtectedError
+        try:
+            skill.delete()
+        except ProtectedError:
+            return Response({'error': 'This skill is used by protected learning records or prerequisite rules. Update the dependencies before deleting it.'}, status=409)
         return Response({'message': 'Topic deleted successfully'})
 
 
@@ -536,6 +579,7 @@ class CurriculumListView(APIView):
                 grouped[key] = {
                     "filename": doc.source_filename,
                     "grade_level": doc.grade_level,
+                    "domain": doc.domain,
                     "chunks": 0,
                     "uploaded_at": doc.uploaded_at,
                 }
@@ -583,10 +627,11 @@ class CurriculumUploadView(APIView):
             saved_chunks = ingest_text_to_db(
                 filename=filename,
                 grade_level=str(grade_level),
-                text_content=content
+                text_content=content,
+                domain=request.data.get('domain', '')
             )
-        except Exception as e:
-            return Response({"error": f"Failed to ingest document: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return Response({"error": "Curriculum indexing failed. Check the grade/domain and embedding provider configuration, then retry. Existing indexed content was retained."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         return Response({
             "message": f"Curriculum uploaded successfully. {saved_chunks} chunks indexed.",
@@ -616,6 +661,7 @@ class CurriculumDetailView(APIView):
         return Response({
             "filename": filename,
             "grade_level": grade_level,
+            "domain": chunks.first().domain,
             "content": full_text
         })
 
@@ -631,10 +677,11 @@ class CurriculumDetailView(APIView):
             saved_chunks = ingest_text_to_db(
                 filename=filename,
                 grade_level=str(grade_level),
-                text_content=content
+                text_content=content,
+                domain=request.data.get('domain', CurriculumDocument.objects.filter(source_filename=filename).values_list('domain', flat=True).first() or '')
             )
-        except Exception as e:
-            return Response({"error": f"Failed to update document: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            return Response({"error": "Curriculum re-indexing failed. Check the grade/domain and embedding provider configuration, then retry. Existing indexed content was retained."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         return Response({
             "message": f"Document updated successfully. {saved_chunks} chunks re-indexed.",
@@ -695,28 +742,37 @@ class SchoolCreateView(APIView):
 
 class SystemHealthView(APIView):
     """
-    Returns real system health metrics.
+    Observed backend/database access and historical telemetry, not live AI probes.
     GET /api/v1/admin/health/
     """
-    permission_classes = [IsAdmin]
+    permission_classes = [CanViewSystemHealth]
 
     def get(self, request):
-        today = timezone.now().date()
+        from api.insights import Period
+        from .insights import telemetry_summary
+        period = Period(request.query_params, '24H')
+        telemetry = telemetry_summary(TelemetryLog.objects.all(), period)
+        month = Period({'start': timezone.localdate().replace(day=1).isoformat(), 'end': timezone.localdate().isoformat()})
+        month_telemetry = telemetry_summary(TelemetryLog.objects.all(), month)
+        if request.query_params.get('export') == 'csv':
+            from api.insights import csv_response
+            return csv_response('sinag-ai-telemetry.csv', ['Date', 'Recorded requests', 'Successful parsed outputs', 'p95 latency ms', 'Recorded tokens', 'Scope', 'Period'],
+                [[row['date'], row['requests'], row['successes'], row['latency_p95_ms'], row['tokens'],
+                  'platform_admin' if request.user.is_superuser else 'local_development', period.label] for row in telemetry['daily']])
+        today = timezone.localdate()
         total_interactions_today = Interaction.objects.filter(timestamp__date=today).count()
         total_interactions = Interaction.objects.count()
         total_embeddings = DocumentEmbedding.objects.count()
 
         # Aggregate Telemetry Logs
         # Fetch up to 100 recent logs to build a timeseries (e.g. grouped by hour or just a sequence)
-        recent_logs = list(TelemetryLog.objects.order_by('-timestamp')[:100])
-        avg_latency = 0
-        total_tokens = 0
+        recent_logs = list(period.filter(TelemetryLog.objects.all(), 'timestamp').order_by('-timestamp')[:100])
+        avg_latency = None
         latency_history = []
         throughput_history = []
         
         if recent_logs:
             avg_latency = sum(log.latency_ms for log in recent_logs) / len(recent_logs)
-            total_tokens = sum(log.token_count for log in recent_logs)
             
             # Simple grouping by 10 logs per data point for chart
             chunk_size = 10
@@ -727,29 +783,29 @@ class SystemHealthView(APIView):
                 latency_history.insert(0, round(chunk_avg_lat))
                 throughput_history.insert(0, chunk_tokens)
 
-        # Pad with 0s if we don't have enough data points for the chart
-        while len(latency_history) < 7:
-            latency_history.insert(0, 0)
-        while len(throughput_history) < 7:
-            throughput_history.insert(0, 0)
-
-        # Gemini api cost: approx $0.0001 per 1k tokens
-        estimated_cost = round((total_tokens / 1000) * 0.0001, 4)
-
-        # Mock a very stable CPU load so it doesn't jump randomly on the dashboard
-        cpu_load = 32.5
-
         return Response({
             "status": "healthy",
+            "checked_at": timezone.now().isoformat(),
+            "access_scope": 'platform_admin' if request.user.is_superuser else 'local_development',
+            "services": {
+                "django": {"status": "online", "detail": "This authenticated backend request succeeded."},
+                "database": {"status": "online", "detail": "Database queries for this request succeeded."},
+                "gemini": {"status": "unavailable", "detail": "Live provider connectivity is not measured by this endpoint."},
+                "rag": {"status": "unavailable", "detail": "Document counts do not verify retrieval or generation readiness."},
+                "bkt": {"status": "unavailable", "detail": "No runtime engine health check is configured."},
+            },
             "interactions_today": total_interactions_today,
             "total_interactions": total_interactions,
             "total_embeddings": total_embeddings,
             "total_curriculum_chunks": CurriculumDocument.objects.count(),
             
-            "gemini_avg_latency_ms": round(avg_latency),
-            "rag_requests_per_min": round(total_interactions_today / max((timezone.now().hour or 1), 1), 1),
-            "db_cpu_load_pct": round(cpu_load, 1),
-            "estimated_api_cost_mtd": estimated_cost,
+            "gemini_avg_latency_ms": round(telemetry['latency_average_ms']) if telemetry['latency_average_ms'] is not None else None,
+            "rag_requests_per_min": None,
+            "db_cpu_load_pct": None,
+            "estimated_api_cost_mtd": month_telemetry['estimated_cost_usd'],
+            "telemetry": telemetry, "month_telemetry": month_telemetry,
+            "telemetry_samples": [{"timestamp": log.timestamp.isoformat(), "latency_ms": log.latency_ms,
+                "token_count": log.token_count, "is_success": log.is_success} for log in reversed(recent_logs)],
             "latency_history": latency_history[-7:],
             "throughput_history": throughput_history[-7:],
         })
@@ -768,7 +824,7 @@ class ClassListView(APIView):
 
     def get(self, request):
         search = request.query_params.get('search', '').strip()
-        classes = Class.objects.select_related('teacher').all()
+        classes = scoped_classes(request.user).select_related('teacher')
         if search:
             classes = classes.filter(
                 Q(name__icontains=search) |
@@ -797,7 +853,7 @@ class ClassListView(APIView):
         if not all([name, grade_level, teacher_id]):
             return Response({"error": "name, grade_level, and teacher_id are required"}, status=status.HTTP_400_BAD_REQUEST)
         
-        teacher = get_object_or_404(SinagUser, id=teacher_id, role='teacher')
+        teacher = get_object_or_404(scoped_people(request.user), id=teacher_id, role='teacher')
         
         import random, string
         invite_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
@@ -824,8 +880,8 @@ class EnrollStudentView(APIView):
         if not class_id or not student_ids:
             return Response({"error": "class_id and student_ids are required"}, status=status.HTTP_400_BAD_REQUEST)
             
-        target_class = get_object_or_404(Class, id=class_id)
-        students = SinagUser.objects.filter(id__in=student_ids, role='student')
+        target_class = get_object_or_404(scoped_classes(request.user), id=class_id)
+        students = scoped_people(request.user).filter(id__in=student_ids, role='student')
         
         enrolled_count = 0
         for student in students:
@@ -849,29 +905,12 @@ class StudentMasteryView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        students = SinagUser.objects.filter(role='student').prefetch_related('masteries__skill')
-        skills = Skill.objects.all()
-        
-        # Build the headers (the skills)
-        skill_list = [{"id": str(s.id), "name": s.name} for s in skills]
-        
-        data = []
-        for student in students:
-            student_data = {
-                "id": str(student.id),
-                "name": f"{student.first_name} {student.last_name}".strip() or student.username,
-                "school": student.school.name if student.school else "Unassigned",
-                "mastery": {}
-            }
-            # Fill in mastery map
-            for mastery in student.masteries.all():
-                student_data["mastery"][str(mastery.skill.id)] = round(mastery.p_l * 100)
-            data.append(student_data)
-            
-        return Response({
-            "skills": skill_list,
-            "students": data
-        })
+        if not request.user.is_superuser and not request.user.school_id:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
+        from .insights import mastery_insights, mastery_csv
+        data = mastery_insights(request.user, scoped_people(request.user), request.query_params)
+        return mastery_csv(data) if request.query_params.get('export') == 'csv' else Response(data)
+
 
 # ==============================================================================
 # CRUD DETAIL/UPDATE VIEWS
@@ -971,7 +1010,7 @@ class ProblemDetailUpdateView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request, problem_id):
-        problem = get_object_or_404(Problem, id=problem_id)
+        problem = get_object_or_404(scoped_problems(request.user), id=problem_id)
         steps = ScaffoldedStep.objects.filter(problem=problem).order_by('step_order')
         
         data = {
@@ -989,9 +1028,25 @@ class ProblemDetailUpdateView(APIView):
         }
         return Response(data)
 
+    @transaction.atomic
     def put(self, request, problem_id):
-        problem = get_object_or_404(Problem, id=problem_id)
+        problem = get_object_or_404(scoped_problems(request.user), id=problem_id)
         
+        from api.grading import validated_pattern, InvalidAnswerPattern
+        from rest_framework import serializers as drf_serializers
+        steps_data = request.data.get('steps', [])
+        if not isinstance(steps_data, list) or len(steps_data) > 100 or not all(isinstance(step, dict) for step in steps_data):
+            return Response({'error': 'Provide a list of up to 100 steps.'}, status=400)
+        try:
+            for data in steps_data:
+                if 'expected_regex' in data:
+                    validated_pattern(data['expected_regex'])
+                if 'id' in data:
+                    step_id = drf_serializers.UUIDField().run_validation(data['id'])
+                    if not problem.steps.filter(pk=step_id).exists():
+                        return Response({'error': 'A step does not belong to this problem.'}, status=400)
+        except InvalidAnswerPattern as error:
+            return Response({'error': str(error)}, status=400)
         problem.text = request.data.get('text', problem.text)
         problem.save()
         
@@ -1017,7 +1072,7 @@ class ClassDetailUpdateView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request, class_id):
-        c = get_object_or_404(Class, id=class_id)
+        c = get_object_or_404(scoped_classes(request.user), id=class_id)
         data = {
             "id": str(c.id),
             "name": c.name,
@@ -1028,13 +1083,13 @@ class ClassDetailUpdateView(APIView):
         return Response(data)
 
     def put(self, request, class_id):
-        c = get_object_or_404(Class, id=class_id)
+        c = get_object_or_404(scoped_classes(request.user), id=class_id)
         c.name = request.data.get('name', c.name)
         c.grade_level = request.data.get('grade_level', c.grade_level)
         
         teacher_id = request.data.get('teacher_id')
         if teacher_id:
-            c.teacher = get_object_or_404(SinagUser, id=teacher_id, role='teacher')
+            c.teacher = get_object_or_404(scoped_people(request.user), id=teacher_id, role='teacher')
             
         c.save()
         return Response({"message": "Class updated successfully"})
@@ -1047,6 +1102,6 @@ class ClassDeleteView(APIView):
     permission_classes = [IsAdmin]
 
     def delete(self, request, class_id):
-        c = get_object_or_404(Class, id=class_id)
+        c = get_object_or_404(scoped_classes(request.user), id=class_id)
         c.delete()
         return Response({"message": "Class deleted successfully"}, status=status.HTTP_204_NO_CONTENT)

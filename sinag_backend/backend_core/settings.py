@@ -25,6 +25,8 @@ load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('SINAG_DEBUG', 'True').lower() == 'true'
+# Opt-in local preview only; the permission also checks role, host, peer and origin.
+LOCAL_SCHOOL_ADMIN_HEALTH = DEBUG and os.getenv('SINAG_LOCAL_SCHOOL_ADMIN_HEALTH', 'False').lower() == 'true'
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY')
@@ -70,6 +72,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'api.telemetry.TelemetryContextMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -108,6 +111,7 @@ if USE_CLOUD_DB:
             'PASSWORD': os.getenv('SUPABASE_DB_PASSWORD'),
             'HOST': os.getenv('SUPABASE_DB_HOST'),
             'PORT': os.getenv('SUPABASE_DB_PORT', '5432'),
+            'OPTIONS': {'sslmode': os.getenv('SINAG_DB_SSLMODE', 'prefer' if DEBUG else 'require'), 'connect_timeout': 10},
         }
     }
 else:
@@ -158,6 +162,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = Path(os.getenv('SINAG_STATIC_ROOT', str(BASE_DIR / 'staticfiles')))
 
 # CORS Configuration
 CORS_ALLOW_ALL_ORIGINS = DEBUG
@@ -170,6 +175,10 @@ CORS_ALLOWED_ORIGINS = [
 SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', str(not DEBUG)).lower() == 'true'
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
+# Enable only behind a trusted proxy which strips incoming X-Forwarded-Proto.
+if os.getenv('SINAG_TRUST_PROXY_PROTO', 'False').lower() == 'true':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000' if not DEBUG else '0'))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 SECURE_HSTS_PRELOAD = not DEBUG

@@ -1,14 +1,14 @@
+import { LightArt, learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -58,10 +58,10 @@ export default function TeacherLoginScreen() {
         <View style={[styles.orb, styles.blueOrb]} />
         <View style={[styles.orb, styles.yellowOrb]} />
 
-        <View style={styles.content}>
+        <ScrollView style={{ width: '100%', flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled"><View style={styles.content}>
           <View style={styles.brand}>
             <View style={styles.logo}>
-              <MaterialIcons name="school" size={66} color="#0061A5" />
+              <LightArt kind="teacher" size={100} />
             </View>
             <Text style={styles.brandName}>SINAG</Text>
             <Text style={styles.portal}>TEACHER PORTAL</Text>
@@ -117,31 +117,32 @@ export default function TeacherLoginScreen() {
 
           </View>
         </View>
+      </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F7FAFC' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+const styles = learningStyles({
+  screen: { flex: 1, backgroundColor: '#FFF8EA' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
   orb: { position: 'absolute', width: 320, height: 320, borderRadius: 160, opacity: 0.5 },
-  blueOrb: { backgroundColor: '#D6EBFF', top: -100, left: -110 },
+  blueOrb: { backgroundColor: '#FBEAC6', top: -100, left: -110 },
   yellowOrb: { backgroundColor: '#FFF0BE', bottom: -110, right: -100 },
   content: { width: '100%', maxWidth: 420, paddingHorizontal: 24 },
   brand: { alignItems: 'center', marginBottom: 24 },
-  logo: { width: 116, height: 116, borderRadius: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', elevation: 3, shadowColor: '#0061A5', shadowOpacity: 0.12, shadowRadius: 14 },
-  brandName: { color: '#0061A5', fontSize: 30, fontWeight: '800', letterSpacing: 4, marginTop: 12 },
+  logo: { width: 96, height: 96, borderRadius: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', elevation: 3, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 14 },
+  brandName: { color: '#874723', fontSize: 30, fontWeight: '800', letterSpacing: 4, marginTop: 12 },
   portal: { color: '#6B7787', fontSize: 11, fontWeight: '700', letterSpacing: 2, marginTop: 2 },
-  card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 28, borderWidth: 1, borderColor: '#FFFFFF', padding: 24, elevation: 5, shadowColor: '#0061A5', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
+  card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 28, borderWidth: 1, borderColor: '#FFFFFF', padding: 24, elevation: 5, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
   title: { color: '#17212B', fontSize: 21, fontWeight: '800', textAlign: 'center' },
   subtitle: { color: '#66717F', fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6, marginBottom: 20 },
   inputRow: { minHeight: 54, borderRadius: 27, backgroundColor: '#EDF1F5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, marginTop: 12 },
   input: { color: '#17212B', flex: 1, fontSize: 16, marginLeft: 11, paddingVertical: 12 },
   forgot: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 4 },
-  forgotText: { color: '#0061A5', fontSize: 13, fontWeight: '700' },
-  loginButton: { minHeight: 54, borderRadius: 27, backgroundColor: '#0061A5', alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#0099FF', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  forgotText: { color: '#874723', fontSize: 13, fontWeight: '700' },
+  loginButton: { minHeight: 54, borderRadius: 27, backgroundColor: '#874723', alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#0099FF', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   pressed: { opacity: 0.86 },
   buttonContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.5 },
-});
+}, 'teacher');

@@ -1,3 +1,4 @@
+import { NoticeProvider } from '../../../sinag_shared/mobileUI';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -34,7 +35,7 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootNavigator />
+      <NoticeProvider role="teacher"><RootNavigator /></NoticeProvider>
     </AuthProvider>
   );
 }

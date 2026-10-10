@@ -8,8 +8,26 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "react-native": [
+        "./node_modules/react-native"
+      ],
+      "@expo/vector-icons": [
+        "./node_modules/@expo/vector-icons"
+      ],
+      "expo-router": [
+        "./node_modules/expo-router"
+      ],
+      "react-native-svg": [
+        "./node_modules/react-native-svg"
+      ],
+      "react-native-safe-area-context": [
+        "./node_modules/react-native-safe-area-context"
       ]
-    }
+    },
+    "typeRoots": [
+      "./node_modules/@types"
+    ]
   },
   "include": [
     "**/*.ts",

@@ -1,3 +1,4 @@
+from .mastery import MASTERY_THRESHOLD
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -15,6 +16,8 @@ from datetime import timedelta
 
 import random
 import string
+from .access import TeacherWritesStudentReads, require_module_access, require_item_access, require_quest_access, require_teacher_quest_access
+from rest_framework.exceptions import PermissionDenied, ValidationError as APIValidationError
 
 from .device_sessions import token_hash
 
@@ -285,6 +288,13 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     serializer_class = ClassSerializer
     permission_classes = [IsTeacherForClassMutation]
 
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models.deletion import ProtectedError
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({'error': 'Classes with recorded quest runs cannot be deleted.'}, status=409)
+
     def get_queryset(self):
         user = self.request.user
         if user.role == 'teacher':
@@ -303,6 +313,38 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     def _teacher_class(self, request, pk):
         return get_object_or_404(Class, id=pk, teacher=request.user)
 
+    @action(detail=True, methods=['get', 'put'], url_path='skill-prerequisites')
+    def skill_prerequisites(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        if request.method == 'PUT':
+            from .progression import replace_skill_graph
+            replace_skill_graph(classroom, request.data.get('edges'))
+        return Response({'edges': list(classroom.skill_prerequisites.values('skill_id', 'required_skill_id'))})
+
+    @action(detail=True, methods=['get', 'post'], url_path='access-overrides')
+    def access_overrides(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        from sinag_core.models import LearningAccessOverride
+        if request.method == 'POST':
+            from .progression import grant_override
+            grant = grant_override(request.user, classroom, request.data)
+            return Response({'id': str(grant.pk), 'reason': grant.reason, 'gates': grant.gates, 'expires_at': grant.expires_at}, status=201)
+        grants = LearningAccessOverride.objects.filter(Q(module__class_ref=classroom) | Q(assignment__class_ref=classroom)).order_by('-created_at')
+        return Response(list(grants.values('id', 'student_id', 'module_id', 'assignment_id', 'granted_by_id', 'reason', 'gates', 'expires_at', 'created_at', 'revoked_at')))
+
+    @action(detail=True, methods=['post'], url_path=r'access-overrides/(?P<override_id>[^/.]+)/revoke')
+    @transaction.atomic
+    def revoke_override(self, request, pk=None, override_id=None):
+        classroom = self._teacher_class(request, pk)
+        Class.objects.select_for_update().get(pk=classroom.pk)
+        from sinag_core.models import LearningAccessOverride
+        from rest_framework import serializers as drf_serializers
+        override_id = drf_serializers.UUIDField().run_validation(override_id)
+        grant = get_object_or_404(LearningAccessOverride, Q(module__class_ref=classroom) | Q(assignment__class_ref=classroom), pk=override_id)
+        if grant.revoked_at is None:
+            grant.revoked_at = timezone.now(); grant.save(update_fields=['revoked_at'])
+        return Response({'id': str(grant.pk), 'revoked_at': grant.revoked_at})
+
     @action(detail=True, methods=['get'])
     def roster(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
@@ -316,19 +358,18 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         classroom = self._teacher_class(request, pk)
         enrolled_ids = classroom.enrollments.values_list('student_id', flat=True)
         students = SinagUser.objects.filter(role='student', is_active=True).exclude(id__in=enrolled_ids)
-        if request.user.school_id:
-            students = students.filter(school_id=request.user.school_id)
+        students = students.filter(school_id=request.user.school_id)
         return Response(RosterStudentSerializer(students.select_related('school'), many=True).data)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def enroll(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
         student_ids = request.data.get('student_ids', [])
         if not isinstance(student_ids, list) or not student_ids:
             return Response({'error': 'student_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
         students = SinagUser.objects.filter(id__in=student_ids, role='student', is_active=True)
-        if request.user.school_id:
-            students = students.filter(school_id=request.user.school_id)
+        students = students.filter(school_id=request.user.school_id)
         found_ids = {str(student.id) for student in students}
         if any(str(student_id) not in found_ids for student_id in student_ids):
             return Response({'error': 'One or more students are invalid or belong to another school.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -339,8 +380,10 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         return Response({'message': f'{created_count} student(s) added.', 'added': created_count}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['delete'], url_path=r'roster/(?P<student_id>[^/.]+)')
+    @transaction.atomic
     def remove_student(self, request, pk=None, student_id=None):
         classroom = self._teacher_class(request, pk)
+        Class.objects.select_for_update().get(pk=classroom.pk)
         get_object_or_404(Enrollment, enrolled_class=classroom, student_id=student_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -348,28 +391,32 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     def roster_profile(self, request, pk=None, student_id=None):
         classroom = self._teacher_class(request, pk)
         student = get_object_or_404(SinagUser, id=student_id, enrollments__enrolled_class=classroom)
+        if student.school_id and student.school_id != classroom.teacher.school_id:
+            raise PermissionDenied('This enrollment belongs to another school.')
         enrollment = Enrollment.objects.get(enrolled_class=classroom, student=student)
         
         # Mastery stats
         from sinag_core.models import UserMastery
-        masteries = UserMastery.objects.filter(user=student).select_related('skill')
+        masteries = UserMastery.objects.filter(user=student, skill__grade_level=classroom.grade_level).select_related('skill')
         mastery_data = [
             {
                 'skill_name': m.skill.name,
                 'p_l': m.p_l,
-                'is_mastered': m.is_mastered
+                'is_mastered': m.p_l >= MASTERY_THRESHOLD
             }
             for m in masteries
         ]
         
         # Homework stats
         from sinag_core.models import QuestProgress, QuestLine
-        assigned_quests_count = QuestLine.objects.filter(assigned_class=classroom).count()
+        from sinag_core.models import QuestAssignment
+        assignments = QuestAssignment.objects.filter(class_ref=classroom, is_active=True).filter(Q(target_student__isnull=True) | Q(target_student=student))
+        assigned_quests_count = assignments.count()
         completed_quests_count = QuestProgress.objects.filter(
             student=student, 
-            quest__assigned_class=classroom,
+            class_ref=classroom,
             status='completed'
-        ).count()
+        ).filter(quest_id__in=assignments.values('quest_id')).count()
         
         return Response({
             'id': student.id,
@@ -377,7 +424,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             'last_name': student.last_name,
             'username': student.username,
             'student_id_number': student.student_id_number,
-            'current_xp': student.current_xp,
+            'current_xp': student.current_xp, 'lifetime_xp': student.lifetime_xp, 'lifetime_xp_is_estimate': student.lifetime_xp_is_estimate,
             'level': student.level,
             'login_streak': student.login_streak,
             'last_login_date': student.last_login_date,
@@ -412,9 +459,12 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='educational-quests')
     def educational_quests(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        assigned = QuestLine.objects.filter(assigned_class=classroom).select_related('skill').prefetch_related('problems__steps__hints')
-        available = QuestLine.objects.filter(assigned_class__isnull=True, skill__grade_level=classroom.grade_level).select_related('skill').prefetch_related('problems__steps__hints')
-        return Response({'assigned': QuestLineSerializer(assigned, many=True).data, 'available': QuestLineSerializer(available, many=True).data})
+        assigned = QuestLine.objects.filter(assignments__class_ref=classroom, assignments__is_active=True).select_related('skill').prefetch_related('problems__steps__hints')
+        available = QuestLine.objects.filter(lesson_items__isnull=True, skill__grade_level=classroom.grade_level).exclude(assignments__class_ref=classroom, assignments__is_active=True).filter(Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user)).select_related('skill').prefetch_related('problems__steps__hints')
+        targeted = LessonTemplate.objects.filter(remediation__isnull=False, published_quest__isnull=False).values('published_quest_id')
+        assigned = assigned.exclude(pk__in=targeted)
+        available = available.exclude(pk__in=targeted)
+        return Response({'assigned': QuestLineSerializer(assigned, many=True, context={'request': request, 'classroom': classroom}).data, 'available': QuestLineSerializer(available, many=True, context={'request': request, 'classroom': classroom}).data})
 
     @action(detail=True, methods=['get'], url_path='skills')
     def skills(self, request, pk=None):
@@ -432,128 +482,61 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get'])
     def analytics(self, request, pk=None):
-        classroom = self._teacher_class(request, pk)
-        enrollments = classroom.enrollments.select_related('student').all()
-        
-        students = [e.student for e in enrollments]
-        student_count = len(students)
-        
-        if student_count == 0:
-            return Response({
-                'class_stats': {'avg_xp': 0, 'homework_completion': 0, 'at_risk_count': 0},
-                'students': [],
-                'heatmap': [],
-                'skills': []
-            })
-            
-        avg_xp = sum(s.current_xp for s in students) / student_count
-        
-        # At-risk: 0 login streak OR last active more than 7 days ago
-        seven_days_ago = timezone.localdate() - timedelta(days=7)
-        at_risk_count = sum(1 for s in students if s.login_streak == 0 or not s.last_login_date or s.last_login_date < seven_days_ago)
-        
-        # Skills for this grade level
-        from sinag_core.models import Skill, UserMastery, QuestLine
-        skills = list(Skill.objects.filter(grade_level=classroom.grade_level).order_by('term_number', 'name'))
-        skill_data = [{'id': str(s.id), 'name': s.name} for s in skills]
-        
-        # Masteries
-        masteries = UserMastery.objects.filter(user__in=students, skill__in=skills).select_related('user', 'skill')
-        mastery_map = {(m.user_id, m.skill_id): m for m in masteries}
-        
-        # Quests assigned
-        from sinag_core.models import QuestProgress
-        assigned_quests_count = QuestLine.objects.filter(assigned_class=classroom).count()
-        
-        # Get all completed quests for these students
-        completed_quests = QuestProgress.objects.filter(
-            student__in=students, 
-            quest__assigned_class=classroom,
-            status='completed'
-        ).values_list('student_id', flat=True)
-        
-        from collections import Counter
-        student_completions = Counter(completed_quests)
-        
-        total_assigned_across_class = assigned_quests_count * student_count
-        total_completed_across_class = len(completed_quests)
-        homework_completion = (total_completed_across_class / total_assigned_across_class * 100) if total_assigned_across_class > 0 else 0
-
-        student_list = []
-        heatmap = []
-        
-        for s in students:
-            completed_count = student_completions.get(s.id, 0)
-            # Per-student data
-            student_list.append({
-                'id': str(s.id),
-                'first_name': s.first_name,
-                'last_name': s.last_name,
-                'username': s.username,
-                'current_xp': s.current_xp,
-                'level': s.level,
-                'last_login_date': s.last_login_date,
-                'login_streak': s.login_streak,
-                'homeworks_completed': completed_count, 
-                'total_assigned': assigned_quests_count,
-            })
-            
-            # Heatmap row for this student
-            for skill in skills:
-                m = mastery_map.get((s.id, skill.id))
-                p_l = m.p_l if m else 0.3
-                is_mastered = m.is_mastered if m else False
-                heatmap.append({
-                    'student_id': str(s.id),
-                    'skill_id': str(skill.id),
-                    'p_l': p_l,
-                    'is_mastered': is_mastered
-                })
-                
-        return Response({
-            'class_stats': {
-                'avg_xp': int(avg_xp),
-                'homework_completion': homework_completion,
-                'at_risk_count': at_risk_count
-            },
-            'students': sorted(student_list, key=lambda x: x['last_name'] or x['username']),
-            'heatmap': heatmap,
-            'skills': skill_data
-        })
+        from .insights import class_insights, class_csv
+        data = class_insights(self._teacher_class(request, pk), request.query_params)
+        return class_csv(data) if request.query_params.get('export') == 'csv' else Response(data)
 
     @action(detail=True, methods=['post'], url_path='assign-quest')
+    @transaction.atomic
     def assign_quest(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        quest = get_object_or_404(QuestLine, id=request.data.get('quest_id'), assigned_class__isnull=True)
+        classroom = Class.objects.select_for_update().get(pk=classroom.pk)
+        quest = get_object_or_404(QuestLine.objects.select_for_update(), id=request.data.get('quest_id'))
+        from sinag_core.models import QuestAssignment
+        assignment = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).first()
+        already_assigned = assignment is not None
+        from rest_framework import serializers as drf_serializers
+        due_date = assignment.due_date if already_assigned else (
+            drf_serializers.DateTimeField().run_validation(request.data['due_date']) if request.data.get('due_date') else timezone.now() + timedelta(days=7)
+        )
+        mode = drf_serializers.ChoiceField(choices=['assessment', 'practice']).run_validation(request.data.get('mode', 'assessment'))
+        time_limit = drf_serializers.IntegerField(min_value=60, max_value=10800).run_validation(request.data.get('time_limit_seconds', 900))
+        require_teacher_quest_access(request.user, quest)
+        if LessonTemplate.objects.filter(published_quest=quest, remediation__isnull=False).exists():
+            raise APIValidationError('Release targeted practice through its remediation plan, not as class-wide homework.')
+        if quest.lesson_items.exclude(module__class_ref=classroom).exists():
+            raise APIValidationError('This quest is linked to another class module.')
         if quest.skill.grade_level != classroom.grade_level:
             return Response({'error': 'This quest is for a different grade level.'}, status=status.HTTP_400_BAD_REQUEST)
-        quest.assigned_class = classroom
-        quest.due_date = request.data.get('due_date') or (timezone.now() + timedelta(days=7))
-        quest.save(update_fields=['assigned_class', 'due_date'])
+        from .completion import quest_steps
+        if not quest_steps(quest) or quest.problems.filter(steps__isnull=True).exists():
+            raise APIValidationError('This quest has incomplete assessment content.')
+        if not already_assigned:
+            assignment, _ = QuestAssignment.objects.update_or_create(quest=quest, class_ref=classroom,
+                defaults={'due_date': due_date, 'is_active': True, 'mode': mode, 'time_limit_seconds': time_limit})
         
         # Create QuestProgress for all enrolled students
         from sinag_core.models import QuestProgress, Enrollment
-        enrollments = Enrollment.objects.filter(classroom=classroom)
+        enrollments = Enrollment.objects.filter(enrolled_class=classroom)
         progress_entries = [
-            QuestProgress(student=e.student, quest=quest, class_ref=classroom, status='pending')
+            QuestProgress(student=e.student, quest=quest, class_ref=classroom, status='overdue' if due_date and due_date < timezone.now() else 'pending')
             for e in enrollments
         ]
         QuestProgress.objects.bulk_create(progress_entries, ignore_conflicts=True)
         
-        return Response(QuestLineSerializer(quest).data, status=status.HTTP_201_CREATED)
+        return Response(QuestLineSerializer(quest, context={'request': request, 'classroom': classroom}).data, status=200 if already_assigned else 201)
 
     @action(detail=True, methods=['post'], url_path=r'unassign-quest/(?P<quest_id>[^/.]+)')
+    @transaction.atomic
     def unassign_quest(self, request, pk=None, quest_id=None):
         classroom = self._teacher_class(request, pk)
-        quest = get_object_or_404(QuestLine, id=quest_id, assigned_class=classroom)
-        quest.assigned_class = None
-        quest.due_date = None
-        quest.save(update_fields=['assigned_class', 'due_date'])
-        
-        # Delete related QuestProgress
-        from sinag_core.models import QuestProgress
-        QuestProgress.objects.filter(quest=quest, class_ref=classroom).delete()
-        
+        classroom = Class.objects.select_for_update().get(pk=classroom.pk)
+        from sinag_core.models import QuestAssignment, QuestAttempt, QuestProgress
+        assignment = get_object_or_404(QuestAssignment.objects.select_for_update(), quest_id=quest_id, class_ref=classroom, is_active=True)
+        assignment.is_active = False
+        assignment.save(update_fields=['is_active'])
+        QuestProgress.objects.filter(quest_id=quest_id, class_ref=classroom).delete()
+        QuestAttempt.objects.filter(quest_id=quest_id, class_ref=classroom, completed_at__isnull=True).update(state='cancelled')
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -572,6 +555,8 @@ class JoinClassView(APIView):
             return Response({"error": "invite_code is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         target_class = get_object_or_404(Class, invite_code=code.upper().strip())
+        if request.user.school_id and request.user.school_id != target_class.teacher.school_id:
+            raise PermissionDenied('This invite belongs to another school.')
 
         if Enrollment.objects.filter(student=request.user, enrolled_class=target_class).exists():
             return Response({"error": "You are already enrolled in this class."}, status=status.HTTP_400_BAD_REQUEST)
@@ -621,7 +606,7 @@ class MyClassLeaderboardView(APIView):
         students = (
             SinagUser.objects.filter(**student_filter)
             .distinct()
-            .order_by('-current_xp', 'first_name', 'last_name', 'username')
+            .order_by('-lifetime_xp', 'first_name', 'last_name', 'username')
         )
 
         rankings = []
@@ -634,16 +619,17 @@ class MyClassLeaderboardView(APIView):
         previous_xp = None
         displayed_rank = 0
         for position, student in enumerate(students, start=1):
-            if student.current_xp != previous_xp:
+            if student.lifetime_xp != previous_xp:
                 displayed_rank = position
-                previous_xp = student.current_xp
+                previous_xp = student.lifetime_xp
             rankings.append({
                 "user_id": str(student.id),
                 "rank": displayed_rank,
                 "first_name": student.first_name,
                 "last_name": student.last_name,
                 "username": student.username,
-                "xp": student.current_xp,
+                "xp": student.lifetime_xp,
+                "lifetime_xp_is_estimate": student.lifetime_xp_is_estimate,
                 "level": student.level,
                 "avatar_id": student.avatar_id,
                 "border_asset_key": equipped_borders.get(student.id),
@@ -680,18 +666,48 @@ class MyClassModulesView(APIView):
             return Response({"error": "Join a class to view your modules."}, status=status.HTTP_404_NOT_FOUND)
 
         classroom = enrollment.enrolled_class
+        from .access import require_class_access
+        require_class_access(request.user, classroom)
         modules = (
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
-            .filter(Q(assigned_class=classroom) | Q(assigned_class__isnull=True))
+            .filter(assignments__class_ref=classroom, assignments__is_active=True)
+            .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user))
             .select_related('skill', 'assigned_class')
             .prefetch_related('problems__steps__hints')
             .order_by('skill__term_number', 'name')
         )
+        accessible = []
+        contexts = {}
+        statuses = {}
+        for quest in modules:
+            try:
+                require_quest_access(request.user, quest, assignment_id=quest.assignments.get(class_ref=classroom, is_active=True).pk)
+                contexts[quest.pk] = None
+                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published'):
+                    try:
+                        require_item_access(request.user, item)
+                        contexts[quest.pk] = str(item.pk)
+                        break
+                    except PermissionDenied:
+                        pass
+                accessible.append(quest)
+                statuses[quest.pk] = {'available': True, 'code': None, 'detail': None, 'next_action': None}
+            except PermissionDenied as error:
+                if isinstance(error.detail, dict) and error.detail.get('code') in ['term_locked', 'scheduled_release', 'prerequisite_incomplete', 'prerequisite_not_mastered', 'invalid_prerequisite']:
+                    accessible.append(quest)
+                    contexts[quest.pk] = None
+                    statuses[quest.pk] = {'available': False, **error.detail}
+        serialized = QuestLineSerializer(accessible, many=True, context={'request': request, 'classroom': classroom}).data
+        for quest, payload in zip(accessible, serialized):
+            payload['completion_item_id'] = contexts[quest.pk]
+            payload['availability'] = statuses[quest.pk]
+            if not statuses[quest.pk]['available']:
+                payload['problems'] = []
         return Response({
             "class_id": str(classroom.id),
             "class_name": classroom.name,
             "grade_level": classroom.grade_level,
-            "modules": QuestLineSerializer(modules, many=True).data,
+            "modules": serialized,
         })
 
 
@@ -729,8 +745,8 @@ class BuyItemView(APIView):
                         status=status.HTTP_400_BAD_REQUEST
                     )
                 if not user.unlimited_xp:
-                    user.current_xp -= item.xp_cost
-                    user.save(update_fields=['current_xp'])
+                    from .rewards import post_reward
+                    post_reward(user, f'purchase:{item.pk}', -item.xp_cost, 'purchase')
                 is_frame = item.asset_key.startswith('avatar-border-')
                 if is_frame:
                     UserInventory.objects.filter(
@@ -805,10 +821,124 @@ class UserAchievementViewSet(viewsets.ReadOnlyModelViewSet):
 # ==============================================================================
 
 class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
-    """
-    Students use this to fetch Quests assigned to their Class.
-    Optimized with prefetch_related to avoid N+1 query problem.
-    """
+    """Released quests plus student-owned submission runs."""
+    @action(detail=True, methods=['get'], url_path='results')
+    @transaction.atomic
+    def results(self, request, pk=None):
+        from .completion import readable_attempt
+        from .reporting import attempt_report
+        if request.user.role != 'student':
+            raise PermissionDenied('Student attempt results are available only to their owner.')
+        quest = self.get_object()
+        run = readable_attempt(request.user, quest, request.query_params.get('attempt_id'))
+        # Same locks as submission/finalization: never read half of a grade/reward transaction.
+        Class.objects.select_for_update().get(pk=run.class_ref_id)
+        SinagUser.objects.select_for_update().get(pk=request.user.pk)
+        run = readable_attempt(request.user, quest, run.pk)
+        return Response(attempt_report(run))
+
+    @action(detail=True, methods=['get'], url_path='attempts')
+    def attempts(self, request, pk=None):
+        from sinag_core.models import QuestAttempt
+        from .completion import readable_attempt
+        from rest_framework import serializers as drf_serializers
+        if request.user.role != 'student':
+            raise PermissionDenied('Student attempt history is available only to its owner.')
+        quest = self.get_object()
+        require_quest_access(request.user, quest, request.query_params.get('completion_item_id'), request.query_params.get('assignment_id'))
+        runs = QuestAttempt.objects.filter(student=request.user, quest=quest).order_by('-started_at', '-pk')
+        for param, field in [('completion_item_id', 'item_id'), ('assignment_id', 'assignment_id')]:
+            if request.query_params.get(param):
+                runs = runs.filter(**{field: drf_serializers.UUIDField().run_validation(request.query_params[param])})
+        history = []
+        for run in runs[:20]:
+            try:
+                readable_attempt(request.user, quest, run.pk)
+            except PermissionDenied:
+                continue
+            history.append({'attempt_id': str(run.pk), 'state': run.state, 'mode': run.mode,
+                'started_at': run.started_at.isoformat(), 'completed_at': run.completed_at.isoformat() if run.completed_at else None})
+        return Response({'attempts': history})
+
+    def retrieve(self, request, *args, **kwargs):
+        quest = self.get_object()
+        if request.user.role == 'student':
+            require_quest_access(request.user, quest, request.query_params.get('completion_item_id'), request.query_params.get('assignment_id'))
+        from .completion import quest_snapshot, content_version
+        data = self.get_serializer(quest).data
+        data['content_version'] = content_version(quest_snapshot(quest))
+        return Response(data)
+
+    @action(detail=True, methods=['get'], url_path='review')
+    def review(self, request, pk=None):
+        from .completion import readable_attempt, review_snapshot
+        run = readable_attempt(request.user, self.get_object(), request.query_params.get('attempt_id'))
+        if not run.completed_at:
+            raise PermissionDenied({'code': 'review_not_available', 'detail': 'Finish and submit this run before reviewing assessment answers.', 'next_action': 'Return to the run and answer its remaining steps.'})
+        observations = {}
+        for row in run.interactions.filter(user=request.user).order_by('timestamp', 'pk'):
+            observations.setdefault(str(row.step_id), row)
+        snapshot, order_status = review_snapshot(run)
+        return Response({'attempt_id': str(run.pk), 'mode': run.mode, 'state': run.state,
+            'content_version': run.content_version, 'order_status': order_status,
+            'steps': [{'step_id': row['id'], 'problem_text': row['problem__text'], 'instruction': row['instruction'],
+                'expected_answer': row.get('expected_display') or None,
+                'is_correct': observations[row['id']].is_correct if row['id'] in observations else None,
+                'used_hint': observations[row['id']].used_hint if row['id'] in observations else None}
+                for row in snapshot]})
+    @action(detail=True, methods=['post'], url_path='start')
+    def start(self, request, pk=None):
+        from .completion import start_attempt, attempt_timing
+        attempt = start_attempt(request.user, self.get_object(), request.data.get('completion_item_id'), request.data.get('assignment_id'))
+        import uuid
+        return Response({'attempt_id': str(attempt.pk), 'content_version': attempt.content_version,
+                         'started_at': attempt.started_at.isoformat(),
+                         'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
+                         'class_id': str(attempt.class_ref_id), **attempt_timing(attempt),
+                         'hints': list(attempt.requested_hints.filter(student=request.user).order_by('created_at').values('id', 'step_id', 'hint_text', 'event_id')),
+                         'event_ids': [str(uuid.uuid4()) for _ in range(max(64, len(attempt.step_ids) * 4))],
+                         'failed_topics': list(attempt.interactions.filter(is_correct=False).values_list('step__skill__name', flat=True).distinct()),
+                         'submitted_step_ids': list(
+            str(pk) for pk in (attempt.interactions.filter(is_correct=True) if attempt.mode == 'practice' else attempt.interactions.all()).values_list('step_id', flat=True)
+        )})
+
+    @action(detail=True, methods=['get'], url_path='run-status')
+    @transaction.atomic
+    def run_status(self, request, pk=None):
+        from sinag_core.models import QuestAttempt, ModuleCompletion
+        from .completion import readable_attempt, attempt_timing, attempt_summary
+        quest = self.get_object()
+        attempt = readable_attempt(request.user, quest, request.query_params.get('attempt_id'))
+        Class.objects.select_for_update().get(pk=attempt.class_ref_id)
+        SinagUser.objects.select_for_update().get(pk=request.user.pk)
+        attempt = readable_attempt(request.user, quest, attempt.pk)
+        from .reporting import attempt_report
+        rewards = attempt_report(attempt)['rewards']
+        claim = ModuleCompletion.objects.filter(student=request.user, module=attempt.item.module).first() if attempt.item_id else None
+        from sinag_core.models import Interaction
+        from rest_framework import serializers as drf_serializers
+        event_id = request.query_params.get('event_id')
+        event = None
+        if event_id:
+            event_id = drf_serializers.UUIDField().run_validation(event_id)
+            event = Interaction.objects.filter(attempt=attempt, user=request.user, event_id=event_id).first()
+        return Response({'attempt_id': str(attempt.pk), **attempt_timing(attempt), 'quest_complete': attempt.completed_at is not None,
+                         'submission_result': event.response_payload if event else None,
+                         'module_complete': bool(claim), 'summary': attempt_summary(attempt),
+                         'module_xp_awarded': rewards['module_xp']})
+
+    @action(detail=True, methods=['post'], url_path='finalize')
+    @transaction.atomic
+    def finalize(self, request, pk=None):
+        from .completion import readable_attempt, finalize_attempt, attempt_summary
+        from sinag_core.models import QuestAttempt
+        run = readable_attempt(request.user, self.get_object(), request.data.get('attempt_id'))
+        Class.objects.select_for_update().get(pk=run.class_ref_id)
+        user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
+        run = QuestAttempt.objects.select_for_update().get(pk=run.pk)
+        result = finalize_attempt(user, run)
+        return Response({**result, 'summary': attempt_summary(run)})
+
     serializer_class = QuestLineSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -818,39 +948,58 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
             enrollments = Enrollment.objects.filter(student=user).select_related('enrolled_class')
             enrolled_classes = [item.enrolled_class_id for item in enrollments]
             grade_levels = [item.enrolled_class.grade_level for item in enrollments]
-            return QuestLine.objects.filter(
-                Q(assigned_class__in=enrolled_classes)
-                | Q(assigned_class__isnull=True, skill__grade_level__in=grade_levels)
+            candidates = QuestLine.objects.filter(
+                Q(assignments__class_ref__in=enrolled_classes, assignments__is_active=True)
                 | Q(lesson_items__module__class_ref__in=enrolled_classes)
             ).distinct().prefetch_related('problems__steps__hints')
+            if user.school_id:
+                candidates = candidates.filter(Q(assignments__class_ref__teacher__school_id=user.school_id) | Q(lesson_items__module__class_ref__teacher__school_id=user.school_id)).distinct()
+            if getattr(self, 'action', 'list') != 'list':
+                return candidates
+            allowed = []
+            for quest in candidates:
+                try:
+                    require_quest_access(user, quest)
+                    allowed.append(quest.pk)
+                except PermissionDenied:
+                    pass
+            return candidates.filter(pk__in=allowed)
         elif user.role == 'teacher':
             return QuestLine.objects.filter(
-                assigned_class__teacher=user
-            ).prefetch_related('problems__steps__hints')
-        elif user.role == 'admin' or user.is_superuser:
+                Q(assignments__class_ref__teacher=user, assignments__is_active=True) | Q(lesson_items__module__class_ref__teacher=user) | Q(created_by=user)
+            ).distinct().prefetch_related('problems__steps__hints')
+        elif user.is_superuser:
             return QuestLine.objects.all().prefetch_related('problems__steps__hints')
+        elif user.role == 'admin' and user.school_id:
+            return QuestLine.objects.filter(assignments__class_ref__teacher__school_id=user.school_id, assignments__is_active=True).distinct().prefetch_related('problems__steps__hints')
         return QuestLine.objects.none()
 
     @action(detail=True, methods=['get'])
+    @transaction.atomic
     def victory_stats(self, request, pk=None):
         quest = self.get_object()
-        from sinag_core.models import UserMastery
-        mastery_obj = UserMastery.objects.filter(user=request.user, skill=quest.skill).first()
-        mastery_percentage = round(mastery_obj.p_l * 100) if mastery_obj else 0
-        
-        # We can calculate XP based on the quest's problem count or from recent interactions,
-        # but for simplicity let's provide standard 150 for quest + potential 50 from module bonus
-        xp_earned = 150
-        
-        # Latest achievement unlocked (if any)
-        latest_achievement = UserAchievement.objects.filter(user=request.user).order_by('-awarded_at').first()
-        badge_name = latest_achievement.achievement.badge_name if latest_achievement else "Quest Master"
-        
+        attempt_id = request.query_params.get('attempt_id')
+        report = None
+        if attempt_id:
+            from .completion import readable_attempt
+            from .reporting import attempt_report
+            attempt = readable_attempt(request.user, quest, attempt_id)
+            Class.objects.select_for_update().get(pk=attempt.class_ref_id)
+            SinagUser.objects.select_for_update().get(pk=request.user.pk)
+            attempt = readable_attempt(request.user, quest, attempt.pk)
+            report = attempt_report(attempt)
+        skill = next((row for row in report['skills'] if row['skill_id'] == str(quest.skill_id)), None) if report else None
+        probability = skill['mastery_after'] if skill else None
+        xp_earned = report['rewards']['step_xp'] if report else None
+        badges = report['rewards']['new_badges'] if report else []
         return Response({
             'skill_name': quest.skill.name,
-            'mastery_percentage': mastery_percentage,
+            'mastery_percentage': round(probability * 100) if probability is not None else None,
+            'mastery_status': skill['mastery_status'] if skill else 'not_assessed',
+            'mastery_threshold': MASTERY_THRESHOLD,
             'xp_earned': xp_earned,
-            'badge_name': badge_name
+            'reward_status': 'confirmed' if xp_earned is not None else 'legacy_unrecorded' if attempt_id else 'unavailable',
+            'badge_name': badges[0]['name'] if badges else None
         })
 
 
@@ -861,16 +1010,26 @@ class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProblemSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def retrieve(self, request, *args, **kwargs):
+        problem = self.get_object()
+        if request.user.role == 'student':
+            require_quest_access(request.user, problem.quest, request.query_params.get('completion_item_id'), request.query_params.get('assignment_id'))
+        return Response(self.get_serializer(problem).data)
+
     def get_queryset(self):
         user = self.request.user
         queryset = Problem.objects.select_related('quest__assigned_class').prefetch_related('steps__hints')
         if user.role == 'student':
-            enrolled_classes = Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True)
-            return queryset.filter(Q(quest__assigned_class__in=enrolled_classes) | Q(quest__assigned_class__isnull=True))
+            quests = QuestLineViewSet()
+            quests.request = self.request
+            quests.action = getattr(self, 'action', 'list')
+            return queryset.filter(quest__in=quests.get_queryset())
         if user.role == 'teacher':
-            return queryset.filter(Q(quest__assigned_class__teacher=user) | Q(quest__assigned_class__isnull=True))
-        if user.role == 'admin' or user.is_superuser:
+            return queryset.filter(Q(quest__assignments__class_ref__teacher=user, quest__assignments__is_active=True) | Q(quest__created_by=user))
+        if user.is_superuser:
             return queryset
+        if user.role == 'admin' and user.school_id:
+            return queryset.filter(quest__assignments__class_ref__teacher__school_id=user.school_id, quest__assignments__is_active=True).distinct()
         return queryset.none()
 
 
@@ -879,33 +1038,40 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
     Teacher portal for reviewing AI-generated lessons.
     """
     serializer_class = LessonReviewQueueSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TeacherWritesStudentReads]
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
 
     def get_queryset(self):
         user = self.request.user
         if user.role != 'teacher':
             return LessonReviewQueue.objects.none()
-        # For now, teachers see all pending templates.
-        return LessonReviewQueue.objects.filter(status='pending').select_related('template', 'skill').order_by('created_at')
+        # Legacy drafts without an established owner remain inaccessible.
+        queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related('template', 'skill').order_by('-created_at')
+        if self.action == 'list':
+            review_status = self.request.query_params.get('status', 'pending')
+            if review_status not in ['pending', 'approved', 'rejected', 'all']:
+                raise APIValidationError('Select a valid review status.')
+            if review_status != 'all':
+                queryset = queryset.filter(status=review_status)
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        raise PermissionDenied('Use the quiz-generation endpoint to create a draft.')
+
+    def partial_update(self, request, *args, **kwargs):
+        raise PermissionDenied('Use the review actions to update a draft.')
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         queue_item = self.get_object()
-        queue_item.status = 'approved'
-        queue_item.reviewed_by = request.user
-        queue_item.save(update_fields=['status', 'reviewed_by'])
-        queue_item.template.approved_by = request.user
-        queue_item.template.approved_at = timezone.now()
-        queue_item.template.save(update_fields=['approved_by', 'approved_at'])
-        return Response({'status': 'approved'})
+        from verification_engine.publication import review_draft
+        return Response(review_draft(request.user, queue_item.pk, 'approved'))
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         queue_item = self.get_object()
-        queue_item.status = 'rejected'
-        queue_item.reviewed_by = request.user
-        queue_item.save(update_fields=['status', 'reviewed_by'])
-        return Response({'status': 'rejected'})
+        from verification_engine.publication import review_draft
+        return Response(review_draft(request.user, queue_item.pk, 'rejected'))
 
     @action(detail=True, methods=['patch'], url_path='update-content')
     def update_content(self, request, pk=None):
@@ -913,8 +1079,8 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         new_payload = request.data.get('content_payload')
         if not new_payload:
             return Response({'error': 'content_payload is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        queue_item.template.content_payload = new_payload
-        queue_item.template.save(update_fields=['content_payload'])
+        from verification_engine.publication import edit_draft
+        edit_draft(request.user, queue_item.pk, new_payload)
         return Response({'status': 'updated'})
 
 # ==============================================================================
@@ -923,17 +1089,21 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
 
 class LessonModuleViewSet(viewsets.ModelViewSet):
     serializer_class = LessonModuleSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TeacherWritesStudentReads]
 
     def get_queryset(self):
         # Allow teachers to see modules of their classes, students see modules of classes they're in.
         if self.request.user.role == 'teacher':
             return LessonModule.objects.filter(class_ref__teacher=self.request.user)
         elif self.request.user.role == 'student':
-            enrollments = Enrollment.objects.filter(student=self.request.user).values_list('classroom_id', flat=True)
-            return LessonModule.objects.filter(class_ref__id__in=enrollments, is_published=True)
+            enrollments = Enrollment.objects.filter(student=self.request.user).values_list('enrolled_class_id', flat=True)
+            candidates = LessonModule.objects.filter(class_ref__id__in=enrollments)
+            if self.request.user.school_id:
+                candidates = candidates.filter(class_ref__teacher__school_id=self.request.user.school_id)
+            return candidates.filter(is_published=True) if self.action == 'list' else candidates
         return LessonModule.objects.none()
 
+    @transaction.atomic
     def perform_create(self, serializer):
         class_id = self.request.data.get('class_ref')
         skill_id = self.request.data.get('skill')
@@ -941,8 +1111,31 @@ class LessonModuleViewSet(viewsets.ModelViewSet):
         from django.shortcuts import get_object_or_404
         classroom = get_object_or_404(Class, id=class_id, teacher=self.request.user)
         skill = get_object_or_404(Skill, id=skill_id)
-        
+        Class.objects.select_for_update().get(pk=classroom.pk)
+        prerequisite = serializer.validated_data.get('prerequisite')
+        from .progression import validate_module_graph
+        validate_module_graph(serializer.instance, prerequisite, classroom)
         serializer.save(class_ref=classroom, skill=skill)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        classroom = serializer.validated_data.get('class_ref', serializer.instance.class_ref)
+        if classroom.teacher_id != self.request.user.id:
+            raise PermissionDenied('You do not own the target class.')
+        Class.objects.select_for_update().get(pk=classroom.pk)
+        serializer.instance.refresh_from_db()
+        prerequisite = serializer.validated_data.get('prerequisite', serializer.instance.prerequisite)
+        from .progression import validate_module_graph
+        validate_module_graph(serializer.instance, prerequisite, classroom)
+        if classroom.pk != serializer.instance.class_ref_id and serializer.instance.dependent_modules.exists():
+            raise APIValidationError('Update dependent modules before moving this module to another class.')
+        serializer.save()
+
+    def retrieve(self, request, *args, **kwargs):
+        module = self.get_object()
+        if request.user.role == 'student':
+            require_module_access(request.user, module)
+        return Response(self.get_serializer(module).data)
 
     @action(detail=True, methods=['patch'], url_path='toggle-publish')
     def toggle_publish(self, request, pk=None):
@@ -957,7 +1150,13 @@ class LessonModuleViewSet(viewsets.ModelViewSet):
 
 class LessonItemViewSet(viewsets.ModelViewSet):
     serializer_class = LessonItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TeacherWritesStudentReads]
+
+    def retrieve(self, request, *args, **kwargs):
+        item = self.get_object()
+        if request.user.role == 'student':
+            require_item_access(request.user, item)
+        return Response(self.get_serializer(item).data)
 
     def get_queryset(self):
         qs = LessonItem.objects.none()
@@ -965,19 +1164,52 @@ class LessonItemViewSet(viewsets.ModelViewSet):
             qs = LessonItem.objects.filter(module__class_ref__teacher=self.request.user)
         elif self.request.user.role == 'student':
             enrollments = Enrollment.objects.filter(student=self.request.user).values_list('enrolled_class_id', flat=True)
-            qs = LessonItem.objects.filter(module__class_ref__id__in=enrollments, module__is_published=True, status='published')
+            qs = LessonItem.objects.filter(module__class_ref__id__in=enrollments)
+            if self.request.user.school_id:
+                qs = qs.filter(module__class_ref__teacher__school_id=self.request.user.school_id)
+            if self.action == 'list':
+                qs = qs.filter(module__is_published=True, status='published')
         
         module_id = self.request.query_params.get('module')
         if module_id:
             qs = qs.filter(module=module_id)
             
+        if self.request.user.role == 'student' and self.action == 'list':
+            allowed = []
+            for item in qs.select_related('module__class_ref__teacher', 'module__skill', 'module__prerequisite'):
+                try:
+                    require_item_access(self.request.user, item)
+                    allowed.append(item.pk)
+                except PermissionDenied:
+                    pass
+            qs = qs.filter(pk__in=allowed)
         return qs
+
+    def perform_update(self, serializer):
+        module = serializer.validated_data.get('module', serializer.instance.module)
+        if module.class_ref.teacher_id != self.request.user.id:
+            raise PermissionDenied('You do not own the target module.')
+        quest = serializer.validated_data.get('quest', serializer.instance.quest)
+        if quest:
+            require_teacher_quest_access(self.request.user, quest)
+            if LessonTemplate.objects.filter(published_quest=quest, remediation__isnull=False).exists():
+                raise APIValidationError('Targeted remediation cannot be embedded in class-wide curriculum.')
+        if quest and not quest.is_shared and quest.assigned_class_id and quest.assigned_class_id != module.class_ref_id:
+            raise APIValidationError('The quest belongs to another class.')
+        serializer.save()
 
     def perform_create(self, serializer):
         module_id = self.request.data.get('module')
         from django.shortcuts import get_object_or_404
         from django.db.models import Max
         module = get_object_or_404(LessonModule, id=module_id, class_ref__teacher=self.request.user)
+        quest = serializer.validated_data.get('quest')
+        if quest:
+            require_teacher_quest_access(self.request.user, quest)
+            if LessonTemplate.objects.filter(published_quest=quest, remediation__isnull=False).exists():
+                raise APIValidationError('Targeted remediation cannot be embedded in class-wide curriculum.')
+        if quest and not quest.is_shared and quest.assigned_class_id and quest.assigned_class_id != module.class_ref_id:
+            raise APIValidationError('The quest belongs to another class.')
         
         # Calculate next order
         max_order = LessonItem.objects.filter(module=module).aggregate(Max('order'))['order__max']
@@ -992,6 +1224,14 @@ class LessonItemViewSet(viewsets.ModelViewSet):
         if request.user.role != 'teacher' or item.module.class_ref.teacher != request.user:
             return Response({'error': 'Unauthorized'}, status=403)
             
+        if item.ai_generated or item.type == 'ai_lesson':
+            if item.status != 'published':
+                raise APIValidationError('Approve this AI lesson through its review action before publication.')
+            item.status = 'pending_review'
+            item.reviewed_by = None
+            item.reviewed_at = None
+            item.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+            return Response({'status': 'success', 'item_status': item.status})
         if item.status == 'published':
             item.status = 'draft'
         else:
@@ -1005,19 +1245,10 @@ class LessonItemViewSet(viewsets.ModelViewSet):
         if request.user.role != 'teacher' or item.module.class_ref.teacher != request.user:
             return Response({'error': 'Unauthorized'}, status=403)
             
-        from django.utils import timezone
-        item.status = 'published'
-        item.reviewed_by = request.user
-        item.reviewed_at = timezone.now()
-        
-        # update title and content if provided
-        if 'title' in request.data:
-            item.title = request.data['title']
-        if 'content' in request.data:
-            item.content = request.data['content']
-            
-        item.save()
-        return Response({'status': 'success'})
+        from verification_engine.publication import review_module_item
+        item = review_module_item(request.user, item.pk, 'approved',
+            {key: request.data[key] for key in ['title', 'content'] if key in request.data})
+        return Response({'status': 'success', 'item_status': item.status})
 
     @action(detail=True, methods=['delete'])
     def reject(self, request, pk=None):
@@ -1025,8 +1256,9 @@ class LessonItemViewSet(viewsets.ModelViewSet):
         if request.user.role != 'teacher' or item.module.class_ref.teacher != request.user:
             return Response({'error': 'Unauthorized'}, status=403)
             
-        item.delete()
-        return Response({'status': 'success'})
+        from verification_engine.publication import review_module_item
+        item = review_module_item(request.user, item.pk, 'rejected')
+        return Response({'status': 'success', 'item_status': item.status})
 
     @action(detail=True, methods=['patch'])
     def reorder(self, request, pk=None):
@@ -1084,6 +1316,8 @@ class MyLessonModulesView(APIView):
             return Response({'error': 'You are not enrolled in any class.'}, status=404)
 
         classroom = enrollment.enrolled_class
+        from .access import require_class_access
+        require_class_access(request.user, classroom)
         now = timezone.now()
 
         modules = (
@@ -1114,15 +1348,10 @@ class MyLessonModulesView(APIView):
             published_items = [i for i in mod.items.all() if i.status == 'published']
             completed_count = sum(1 for i in published_items if i.id in completed_item_ids)
 
-            # Determine lock status
-            is_locked = False
-            lock_reason = None
-            if mod.unlock_at and mod.unlock_at > now:
-                is_locked = True
-                lock_reason = 'date'
-            elif mod.prerequisite_id and mod.prerequisite_id not in completed_module_ids:
-                is_locked = True
-                lock_reason = 'prerequisite'
+            from .availability import module_status
+            availability = module_status(request.user, mod)
+            is_locked = not availability['available']
+            lock_reason = availability['code']
 
             result.append({
                 'id': str(mod.id),
@@ -1130,10 +1359,11 @@ class MyLessonModulesView(APIView):
                 'description': mod.description,
                 'order': mod.order,
                 'skill_name': mod.skill.name,
+                'term_number': mod.skill.term_number,
                 'unlock_at': mod.unlock_at.isoformat() if mod.unlock_at else None,
                 'prerequisite_id': str(mod.prerequisite_id) if mod.prerequisite_id else None,
                 'is_locked': is_locked,
-                'lock_reason': lock_reason,
+                'lock_reason': lock_reason, 'availability': availability,
                 'total_items': len(published_items),
                 'completed_items': completed_count,
                 'is_complete': mod.id in completed_module_ids,
@@ -1147,7 +1377,7 @@ class MyLessonModulesView(APIView):
                         'quest_id': str(item.quest_id) if item.quest_id else None,
                         'is_completed': item.id in completed_item_ids,
                     }
-                    for item in sorted(published_items, key=lambda x: (x.order, x.created_at))
+                    for item in sorted(published_items, key=lambda x: (x.order, x.created_at)) if not is_locked
                 ],
             })
 
@@ -1156,6 +1386,10 @@ class MyLessonModulesView(APIView):
             'class_name': classroom.name,
             'grade_level': classroom.grade_level,
             'modules': result,
+            'terms': [
+                {'term_number': term, 'is_locked': getattr(classroom, f'term{term}_locked')}
+                for term in (1, 2, 3)
+            ],
         })
 
 
@@ -1172,61 +1406,22 @@ class LessonItemCompleteView(APIView):
             return Response({'error': 'Only students can mark items complete.'}, status=403)
 
         item = get_object_or_404(LessonItem, id=item_id, status='published')
-
-        # Verify the student is enrolled in the class that owns this module
-        enrolled = Enrollment.objects.filter(
-            student=request.user,
-            enrolled_class=item.module.class_ref
-        ).exists()
-        if not enrolled:
-            return Response({'error': 'You are not enrolled in this class.'}, status=403)
-
-        progress, created = LessonItemProgress.objects.get_or_create(
-            student=request.user,
-            item=item,
-        )
-
-        # Count module completion to award XP bonus on first completion
-        if created:
-            published_items = LessonItem.objects.filter(
-                module=item.module, status='published'
-            )
-            completed_ids = set(
-                LessonItemProgress.objects
-                .filter(student=request.user, item__module=item.module)
-                .values_list('item_id', flat=True)
-            )
-            all_complete = all(i.id in completed_ids for i in published_items)
-            if all_complete:
-                # Award module completion XP bonus
-                from django.db import transaction as db_transaction
-                with db_transaction.atomic():
-                    user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
-                    if not user.unlimited_xp:
-                        user.current_xp += 50  # Module completion bonus XP
-                        user.save(update_fields=['current_xp'])
-                    
-                    achievement, _ = Achievement.objects.get_or_create(
-                        badge_name=f"Completed: {item.module.title}",
-                        defaults={'description': f"Completed all items in {item.module.title}"}
-                    )
-                    UserAchievement.objects.get_or_create(
-                        user=request.user,
-                        achievement=achievement
-                    )
-                return Response({
-                    'status': 'completed',
-                    'module_complete': True,
-                    'xp_awarded': 50,
-                    'completed_at': progress.completed_at.isoformat(),
-                }, status=201)
-
-        return Response({
-            'status': 'completed',
-            'module_complete': False,
-            'xp_awarded': 0,
-            'completed_at': progress.completed_at.isoformat(),
-        }, status=200 if not created else 201)
+        require_item_access(request.user, item)
+        from .completion import complete_item_locked
+        from sinag_core.models import QuestAttempt
+        with transaction.atomic():
+            Class.objects.select_for_update().get(pk=item.module.class_ref_id)
+            user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
+            if item.type == 'activity':
+                enrollment = Enrollment.objects.get(student=user, enrolled_class=item.module.class_ref)
+                if not QuestAttempt.objects.filter(student=user, item=item, quest=item.quest,
+                        class_ref=item.module.class_ref, started_at__gte=enrollment.enrolled_at,
+                        completed_at__isnull=False).exists():
+                    raise PermissionDenied('Submit a complete activity run before marking it complete.')
+            if item.type == 'poll' and not LessonItemProgress.objects.filter(student=user, item=item).exclude(poll_choice=None).exists():
+                raise PermissionDenied('Respond to the poll before marking it complete.')
+            result, created = complete_item_locked(user, item)
+        return Response(result, status=201 if created else 200)
 
 
 class PollResponseView(APIView):
@@ -1241,20 +1436,25 @@ class PollResponseView(APIView):
             return Response({'error': 'Only students can respond to polls.'}, status=403)
 
         item = get_object_or_404(LessonItem, id=item_id, type='poll', status='published')
+        require_item_access(request.user, item)
         choice = str(request.data.get('choice', '')).strip()
         if not choice:
             return Response({'error': 'choice is required.'}, status=400)
+        options = item.content.get('options', [])
+        choices = {str(opt.get('id')) if isinstance(opt, dict) else f'opt_{index}' for index, opt in enumerate(options)}
+        if choice not in choices:
+            return Response({'error': 'Choose a valid poll option.'}, status=400)
 
-        LessonItemProgress.objects.update_or_create(
-            student=request.user,
-            item=item,
-            defaults={'poll_choice': choice},
-        )
+        from .completion import complete_item_locked
+        with transaction.atomic():
+            Class.objects.select_for_update().get(pk=item.module.class_ref_id)
+            user = SinagUser.objects.select_for_update().get(pk=request.user.pk)
+            completion, _ = complete_item_locked(user, item, poll_choice=choice)
 
         # Return aggregate tally for this poll
         all_responses = (
             LessonItemProgress.objects
-            .filter(item=item)
+            .filter(item=item, student__enrollments__enrolled_class=item.module.class_ref)
             .exclude(poll_choice__isnull=True)
             .exclude(poll_choice='')
         )
@@ -1265,6 +1465,7 @@ class PollResponseView(APIView):
         return Response({
             'status': 'recorded',
             'your_choice': choice,
+            'completion': completion,
             'tally': tally,
             'total_responses': sum(tally.values()),
         })

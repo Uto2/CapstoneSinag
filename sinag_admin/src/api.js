@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
+import { adminApiBaseUrl } from './apiBaseUrl.mjs';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = adminApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.DEV);
 const ACCESS_KEY = 'sinag_admin_token';
 const REFRESH_KEY = 'sinag_admin_refresh_token';
 const api = axios.create({ baseURL: API_BASE });
@@ -70,6 +71,8 @@ function isPublicRequest(url = '') {
 
 api.interceptors.request.use(async (config) => {
   if (isPublicRequest(config.url)) return config;
+  const session = localStorage.getItem(REFRESH_KEY);
+  if (config._sessionRefresh !== undefined && config._sessionRefresh !== session) throw new Error('Session changed');
   let token = localStorage.getItem(ACCESS_KEY);
   if (token && !validToken(token)) {
     try {
@@ -81,14 +84,20 @@ api.interceptors.request.use(async (config) => {
       return Promise.reject(new Error('Session expired'));
     }
   }
+  if (session !== localStorage.getItem(REFRESH_KEY)) throw new Error('Session changed');
+  config._sessionRefresh = session;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config._sessionRefresh !== undefined && response.config._sessionRefresh !== localStorage.getItem(REFRESH_KEY)) throw new Error('Session changed');
+    return response;
+  },
   async (error) => {
     const config = error.config;
+    if (config?._sessionRefresh !== undefined && config._sessionRefresh !== localStorage.getItem(REFRESH_KEY)) return Promise.reject(new Error('Session changed'));
     if (error.response?.status === 401 && config?.headers?.Authorization && !config._retry) {
       config._retry = true;
       try {

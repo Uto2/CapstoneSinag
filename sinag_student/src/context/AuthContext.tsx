@@ -1,7 +1,8 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../lib/authStorage';
 import { jwtDecode } from 'jwt-decode';
 import { logoutStoredSession, isTokenValid, refreshAccessToken, setSessionExpiredHandler } from '../lib/api';
+import { setSessionOwner } from '../lib/sessionScope';
 
 export type UserData = {
   user_id: string;
@@ -55,8 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (activeToken) {
+        if (await SecureStore.getItemAsync('access_token') !== activeToken) return;
         const decoded = jwtDecode<UserData>(activeToken);
-        if (decoded.role === 'student' || decoded.role === 'teacher') setUser(decoded);
+        if (decoded.role === 'student' || decoded.role === 'teacher') { setSessionOwner(decoded.user_id); setUser(decoded); }
         else await logout();
       }
     } catch (e) {
@@ -70,8 +72,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (token: string, refreshToken: string) => {
     const decoded = jwtDecode<UserData>(token);
     if (decoded.role !== 'student' && decoded.role !== 'teacher') throw new Error('A Student or Teacher account is required.');
+    setSessionOwner(null);
     await SecureStore.setItemAsync('access_token', token);
     await SecureStore.setItemAsync('refresh_token', refreshToken);
+    setSessionOwner(decoded.user_id);
     setUser(decoded);
     return decoded;
   };

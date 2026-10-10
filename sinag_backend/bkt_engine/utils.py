@@ -46,8 +46,8 @@ def process_student_interaction(user_mastery, is_correct):
     user_mastery.p_l = new_prob
     
     # Check Mastery Gate threshold
-    if new_prob >= 0.95:
-        user_mastery.is_mastered = True
+    from api.mastery import MASTERY_THRESHOLD
+    user_mastery.is_mastered = new_prob >= MASTERY_THRESHOLD
         
     user_mastery.save()
     return user_mastery

@@ -48,11 +48,13 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
                                 if created:
                                     bonus += badge.xp_bonus
                     if bonus:
-                        student.current_xp += bonus
-                        student.save(update_fields=['current_xp'])
+                        from .rewards import post_reward
+                        post_reward(student, f'login-badges:{today.isoformat()}', bonus, 'achievement')
                         
         data['access'] = str(self.get_access_token(self.user))
         data['refresh'] = create_device_session(self.user)
+        from sinag_core.models import UserSession
+        UserSession.objects.create(user=self.user, school=self.user.school, device_type='password_login')
         return data
 
     def validate_account_type(self, user):
@@ -105,10 +107,43 @@ from sinag_core.models import (
 class LessonItemSerializer(serializers.ModelSerializer):
     quest_id = serializers.UUIDField(source='quest.id', read_only=True, allow_null=True)
     is_completed = serializers.SerializerMethodField()
+    availability = serializers.SerializerMethodField()
+
+    def validate(self, data):
+        from verification_engine.publication import validated_lesson
+        current = self.instance
+        generated = bool((current and (current.ai_generated or current.type == 'ai_lesson')) or data.get('ai_generated') or data.get('type') == 'ai_lesson')
+        if generated:
+            if current and (data.get('ai_generated') is False or ('type' in data and data['type'] != current.type) or ('module' in data and data['module'].pk != current.module_id)):
+                raise serializers.ValidationError('Generated lessons cannot bypass review by changing their identity.')
+            if data.get('status') == 'published':
+                raise serializers.ValidationError('Use the teacher approval action to publish generated lessons.')
+            if current and current.status == 'published' and any(key in data for key in ['title', 'content']):
+                raise serializers.ValidationError('Unpublish the lesson before editing its reviewed content.')
+            if 'title' in data or 'content' in data:
+                validated_lesson(data.get('title', current.title if current else ''), data.get('content', current.content if current else {}))
+            if 'status' not in data and not current:
+                data['status'] = 'pending_review'
+        return data
+
+    def get_availability(self, obj):
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            from .availability import item_status
+            return item_status(request.user, obj)
+        return None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request and request.user.role == 'student' and instance.type == 'activity':
+            data['content'] = {}
+        return data
 
     class Meta:
         model = LessonItem
-        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'quest_id', 'order', 'created_at', 'is_completed']
+        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'quest_id', 'order', 'created_at', 'is_completed', 'availability', 'generation_metadata']
+        read_only_fields = ['generation_metadata']
 
     def get_is_completed(self, obj):
         request = self.context.get('request')
@@ -118,17 +153,27 @@ class LessonItemSerializer(serializers.ModelSerializer):
 
 class LessonModuleSerializer(serializers.ModelSerializer):
     items = serializers.SerializerMethodField()
+    availability = serializers.SerializerMethodField()
+
+    def get_availability(self, obj):
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            from .availability import module_status
+            return module_status(request.user, obj)
+        return None
     
     class Meta:
         model = LessonModule
-        fields = ['id', 'class_ref', 'skill', 'title', 'description', 'order', 'is_published', 'unlock_at', 'prerequisite', 'created_at', 'items']
+        fields = ['id', 'class_ref', 'skill', 'title', 'description', 'order', 'is_published', 'unlock_at', 'prerequisite', 'created_at', 'items', 'availability']
         
     def get_items(self, obj):
         request = self.context.get('request')
         if request and request.user.role == 'student':
+            if not self.get_availability(obj)['available']:
+                return []
             filtered_items = obj.items.filter(status='published')
-            return LessonItemSerializer(filtered_items, many=True).data
-        return LessonItemSerializer(obj.items.all(), many=True).data
+            return LessonItemSerializer(filtered_items, many=True, context=self.context).data
+        return LessonItemSerializer(obj.items.all(), many=True, context=self.context).data
 
 
 class TeacherSerializer(serializers.ModelSerializer):
@@ -147,8 +192,8 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SinagUser
-        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
-        read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'unlimited_xp', 'level']
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
+        read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
 
     def validate_username(self, value):
         value = value.strip()
@@ -243,7 +288,7 @@ class UserInventorySerializer(serializers.ModelSerializer):
 class LessonTemplateSerializer(serializers.ModelSerializer):
     class Meta:
         model = LessonTemplate
-        fields = ['id', 'skill', 'content_payload', 'tier', 'approved_by', 'approved_at', 'created_at']
+        fields = ['id', 'skill', 'content_payload', 'tier', 'approved_by', 'approved_at', 'created_at', 'target_class', 'published_quest', 'generation_metadata', 'remediation', 'purpose']
 
 class LessonReviewQueueSerializer(serializers.ModelSerializer):
     template = LessonTemplateSerializer(read_only=True)
@@ -258,10 +303,24 @@ class LessonReviewQueueSerializer(serializers.ModelSerializer):
 class HintSerializer(serializers.ModelSerializer):
     class Meta:
         model = Hint
-        fields = '__all__'
+        fields = ['id', 'hint_text', 'hint_order', 'xp_cost']
 
 class ScaffoldedStepSerializer(serializers.ModelSerializer):
-    hints = HintSerializer(many=True, read_only=True)
+    hints = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            data.pop('expected_display', None)
+        return data
+
+    def get_hints(self, obj):
+        # Personalized hints are fetched by their owned run, never in shared content.
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            return []
+        return HintSerializer(obj.hints.filter(student__isnull=True, attempt__isnull=True), many=True).data
     
     class Meta:
         model = ScaffoldedStep
@@ -269,13 +328,17 @@ class ScaffoldedStepSerializer(serializers.ModelSerializer):
         fields = ['id', 'step_order', 'xp_reward', 'hints', 'instruction', 'step_type', 'options', 'expected_display']
 
 class ProblemSerializer(serializers.ModelSerializer):
-    steps = ScaffoldedStepSerializer(many=True, read_only=True)
+    steps = serializers.SerializerMethodField()
+
+    def get_steps(self, obj):
+        return ScaffoldedStepSerializer(obj.steps.order_by('step_order', 'pk'), many=True, context=self.context).data
     
     class Meta:
         model = Problem
         fields = ['id', 'text', 'is_generated', 'steps', 'diagram_type', 'diagram_data', 'diagram_alt_text']
 
 class QuestProgressSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
     student_name = serializers.SerializerMethodField()
     student_username = serializers.CharField(source='student.username', read_only=True)
 
@@ -288,16 +351,75 @@ class QuestProgressSerializer(serializers.ModelSerializer):
             return f"{obj.student.first_name} {obj.student.last_name}".strip()
         return obj.student.username
 
+    def get_status(self, obj):
+        from django.utils import timezone
+        assignment = obj.quest.assignments.filter(class_ref=obj.class_ref, is_active=True).first()
+        if obj.status != 'completed' and assignment and assignment.due_date and assignment.due_date < timezone.now():
+            return 'overdue'
+        return obj.status
+
 
 class QuestLineSerializer(serializers.ModelSerializer):
     problems = ProblemSerializer(many=True, read_only=True)
     skill_name = serializers.CharField(source='skill.name', read_only=True)
-    assigned_class_name = serializers.CharField(source='assigned_class.name', read_only=True, allow_null=True)
-    progress = QuestProgressSerializer(many=True, read_only=True)
+    assigned_class_name = serializers.SerializerMethodField()
+    assigned_class = serializers.SerializerMethodField()
+    assignment_id = serializers.SerializerMethodField()
+    due_date = serializers.SerializerMethodField()
+    progress = serializers.SerializerMethodField()
+
+    def assignment(self, obj):
+        classroom = self.context.get('classroom')
+        assignments = obj.assignments.filter(is_active=True)
+        request = self.context.get('request')
+        if request and request.user.role == 'student':
+            from django.db.models import Q
+            assignments = assignments.filter(Q(target_student__isnull=True) | Q(target_student=request.user))
+        if classroom:
+            return assignments.filter(class_ref=classroom).first()
+        if request and request.user.role == 'student':
+            assignments = assignments.filter(class_ref__enrollments__student=request.user)
+        elif request and request.user.role == 'teacher':
+            assignments = assignments.filter(class_ref__teacher=request.user)
+        elif request and not request.user.is_superuser:
+            assignments = assignments.filter(class_ref__teacher__school_id=request.user.school_id) if request.user.school_id else assignments.none()
+        return assignments.first()
+
+    def get_assignment_id(self, obj):
+        assignment = self.assignment(obj)
+        return str(assignment.pk) if assignment else None
+
+    def get_assigned_class(self, obj):
+        assignment = self.assignment(obj)
+        return str(assignment.class_ref_id) if assignment else None
+
+    def get_assigned_class_name(self, obj):
+        assignment = self.assignment(obj)
+        return assignment.class_ref.name if assignment else None
+
+    def get_due_date(self, obj):
+        assignment = self.assignment(obj)
+        return assignment.due_date.isoformat() if assignment and assignment.due_date else None
+
+    def get_progress(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return []
+        user = request.user
+        progress = obj.progress.all()
+        if self.context.get('classroom'):
+            progress = progress.filter(class_ref=self.context['classroom'])
+        if user.role == 'student':
+            progress = progress.filter(student=user)
+        elif user.role == 'teacher':
+            progress = progress.filter(class_ref__teacher=user)
+        elif not user.is_superuser:
+            progress = progress.filter(class_ref__teacher__school_id=user.school_id) if user.school_id else progress.none()
+        return QuestProgressSerializer(progress, many=True).data
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'due_date', 'xp_multiplier', 'problems', 'progress']
+        fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
 
 
 class AppAdminTokenSerializer(SinagTokenObtainPairSerializer):

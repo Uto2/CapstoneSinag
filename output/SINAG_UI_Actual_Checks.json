@@ -1,0 +1,257 @@
+{
+  "scope": "Actual Expo mobile sources, compiled exports and sampled UI checks; not physical device certification",
+  "route_sources": [
+    {
+      "source": "sinag_student/src/app/(tabs)/index.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/(tabs)/leaderboard.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/(tabs)/library.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/(tabs)/profile.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/(tabs)/shop.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/(tabs)/skill-tree.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/avatar-creator.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/curriculum/module/[moduleId].tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/force-password-change.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/forgot-password.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/index.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/join-class.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/leaderboard.tsx",
+      "changed_from_turn_baseline": false,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/offline.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/analytics.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/lesson.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/quiz.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/remedial-sandbox.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/review.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/splash.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/quest/victory.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/register.tsx",
+      "changed_from_turn_baseline": false,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/sign-in.tsx",
+      "changed_from_turn_baseline": false,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/access-rules.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/change-password.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/class/[classId].tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/dashboard.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/profile.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/remediation.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_student/src/app/teacher/review-queue.tsx",
+      "changed_from_turn_baseline": false,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/access-rules.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/change-password.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/class/[classId].tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/content/[classId].tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/dashboard.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/forgot-password.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/index.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/profile.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/remediation.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    },
+    {
+      "source": "sinag_teacher/src/app/review-queue.tsx",
+      "changed_from_turn_baseline": true,
+      "compiled": true
+    }
+  ],
+  "tests": {
+    "backend": {
+      "tests": 294,
+      "skipped": 7,
+      "passed": true
+    },
+    "student_typescript": true,
+    "teacher_typescript": true,
+    "student_client_scripts": [
+      "phase0",
+      "phase4",
+      "phase5",
+      "phase6",
+      "phase7",
+      "phase8",
+      "auth-storage"
+    ],
+    "teacher_client_scripts": [
+      "phase7",
+      "phase8",
+      "auth-storage"
+    ],
+    "student_web_export": true,
+    "teacher_web_export": true
+  },
+  "actual_browser_checks": [
+    "Preserved student login",
+    "Home at 320x740 with wrapped Skill Tree nav label",
+    "Library real trimester release metadata and locked empty state",
+    "Compact skill path",
+    "Preserved Ranks composition",
+    "Preserved dark Profile and scrollable edit sheet",
+    "Preserved Shop at 320x740 with confirmed 113 XP and product preview",
+    "MCQ and diagram answering",
+    "Typed wrong answer, retry and private scratchpad",
+    "Finalized practice results: 10 confirmed quest XP, 92 percent recorded mastery",
+    "Teacher dashboard and class roster",
+    "Teacher curriculum and content type selector",
+    "Teacher AI quiz busy state, approval queue, approved history and homework library",
+    "Teacher weekly assignment sheet and separate assignment action",
+    "Teacher insights",
+    "AI lesson generation error retained the form and published nothing"
+  ],
+  "asset_count": 37,
+  "all_assets_unchanged": true,
+  "all_protected_colors_retained": true,
+  "limitations": [
+    "Browser preview uses copied disposable SQLite and deterministic provider stubs. No shared Supabase writes.",
+    "Not every catalog state has been manually exercised. Source coverage and compilation are separate from runtime checks.",
+    "Physical Android/iOS insets, native keyboard, enlarged OS text, TalkBack/VoiceOver and reduced-motion behavior still require device acceptance.",
+    "AI lesson failure was observed when the disposable preview server became unavailable; it is not evidence that the live provider is unavailable."
+  ]
+}

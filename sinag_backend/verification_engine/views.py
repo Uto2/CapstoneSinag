@@ -2,10 +2,9 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
+from django.db import transaction
 from sinag_core.models import (
-    LessonTemplate, LessonReviewQueue, Skill, 
-    QuestLine, Problem, ScaffoldedStep
+    LessonTemplate, LessonReviewQueue, Skill
 )
 from api.serializers import LessonReviewQueueSerializer
 
@@ -20,8 +19,9 @@ class AISubmitView(APIView):
     All submissions are queued for manual human review.
     """
     # In a real app, you might restrict this to an internal service account.
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsTeacher]
 
+    @transaction.atomic
     def post(self, request):
         skill_id = request.data.get('skill_id')
         payload = request.data.get('payload')
@@ -32,8 +32,16 @@ class AISubmitView(APIView):
             
         skill = get_object_or_404(Skill, id=skill_id)
         
+        from .publication import draft_class, normalized_payload
+        classroom = draft_class(request.user, request.data.get('class_id'), skill)
+        payload = normalized_payload(payload, skill)
+        from rest_framework import serializers
+        tier = serializers.ChoiceField(choices=[key for key, _ in LessonTemplate.TIER_CHOICES]).run_validation(tier)
+
         # Create Template
         template = LessonTemplate.objects.create(
+            created_by=request.user,
+            target_class=classroom,
             skill=skill,
             content_payload=payload,
             tier=tier
@@ -58,7 +66,12 @@ class LessonReviewViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         # Return pending items, prioritized by urgency (low_confidence = urgent/red)
-        return LessonReviewQueue.objects.filter(status='pending').order_by('created_at')
+        from rest_framework.exceptions import ValidationError
+        queryset = LessonReviewQueue.objects.filter(template__created_by=self.request.user).order_by('-created_at')
+        review_status = self.request.query_params.get('status', 'pending')
+        if review_status not in ['pending', 'approved', 'rejected', 'all']:
+            raise ValidationError('Select a valid review status.')
+        return queryset if review_status == 'all' else queryset.filter(status=review_status)
 
 class ReviewActionView(APIView):
     """
@@ -67,65 +80,5 @@ class ReviewActionView(APIView):
     permission_classes = [IsTeacher]
 
     def post(self, request, queue_id):
-        queue_item = get_object_or_404(LessonReviewQueue, id=queue_id)
-        
-        if queue_item.status != 'pending':
-            return Response({"error": "This item has already been reviewed."}, status=status.HTTP_400_BAD_REQUEST)
-            
-        action = request.data.get('status') # 'approved' or 'rejected'
-        edited_payload = request.data.get('edited_payload', None)
-        
-        if action not in ['approved', 'rejected']:
-            return Response({"error": "Status must be 'approved' or 'rejected'."}, status=status.HTTP_400_BAD_REQUEST)
-            
-        queue_item.status = action
-        queue_item.reviewed_by = request.user
-        queue_item.save()
-        
-        if action == 'approved':
-            template = queue_item.template
-            template.approved_by = request.user
-            template.approved_at = timezone.now()
-            
-            # If the teacher edited the payload before approving, save the edits!
-            if edited_payload:
-                template.content_payload = edited_payload
-                
-            template.save()
-            
-            # --- CREATE THE LIVE CONTENT ---
-            # Payload structure expected: {"quest_name": "...", "problem_text": "...", "steps": [{"text": "...", "regex": "..."}]}
-            payload = template.content_payload
-            
-            quest, _ = QuestLine.objects.get_or_create(
-                skill=template.skill,
-                name=payload.get('quest_name', f"AI Quest: {template.skill.name}")
-            )
-            
-            problem = Problem.objects.create(
-                quest=quest,
-                text=payload.get('problem_text', 'Missing problem text.'),
-                is_generated=True,
-                diagram_type=payload.get('diagram_type', 'none'),
-                diagram_data=payload.get('diagram_data', ''),
-                diagram_alt_text=payload.get('diagram_alt_text', '')
-            )
-            
-            steps = payload.get('steps', [])
-            for i, step_data in enumerate(steps):
-                ScaffoldedStep.objects.create(
-                    problem=problem,
-                    skill=template.skill,
-                    step_order=i+1,
-                    expected_regex=step_data.get('regex', '.*'),
-                    xp_reward=10,
-                    instruction=step_data.get('instruction', ''),
-                    step_type=step_data.get('step_type', 'text_input'),
-                    options=step_data.get('options', []),
-                    expected_display=step_data.get('answer_latex', step_data.get('answer_plain', ''))
-                )
-                
-            return Response({"message": "Approved! The AI content is now live for students to play."}, status=status.HTTP_200_OK)
-            
-        elif action == 'rejected':
-            return Response({"message": "Rejected! The AI content has been discarded."}, status=status.HTTP_200_OK)
+        from .publication import review_draft
+        return Response(review_draft(request.user, queue_id, request.data.get('status'), request.data.get('edited_payload')))

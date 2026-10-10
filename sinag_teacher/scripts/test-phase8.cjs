@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const source = fs.readFileSync(path.resolve(__dirname, '../../sinag_shared/teacherWorkspace.ts'), 'utf8');
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const output = { exports: {} };
+vm.runInNewContext(compiled, { module: output, exports: output.exports });
+const { workspaceTab } = output.exports;
+assert.equal(workspaceTab('curriculum'), 'curriculum', 'Lesson-management entry must open Terms rather than Roster');
+assert.equal(workspaceTab('quests'), 'quests', 'AI creation and approved-history entry must open Homework');
+assert.equal(workspaceTab('analytics'), 'analytics');
+assert.equal(workspaceTab('roster'), 'roster');
+for (const invalid of [undefined, null, '', 'unknown', ['quests'], {}, 1]) assert.equal(workspaceTab(invalid), 'roster');
+console.log('Phase 8 teacher checks passed: lesson/homework/analytics entry tabs and invalid route parameters.');

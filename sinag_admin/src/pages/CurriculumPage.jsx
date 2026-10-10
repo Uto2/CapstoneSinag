@@ -9,6 +9,7 @@ export default function CurriculumPage() {
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [gradeLevel, setGradeLevel] = useState('7');
+  const [domain, setDomain] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragOver, setDragOver] = useState(false);
@@ -16,7 +17,6 @@ export default function CurriculumPage() {
   
   // Test RAG State
   const [testTopic, setTestTopic] = useState('');
-  const [testStruggle, setTestStruggle] = useState('');
   const [testResult, setTestResult] = useState(null);
   const [testing, setTesting] = useState(false);
 
@@ -49,6 +49,7 @@ export default function CurriculumPage() {
     const form = new FormData();
     form.append('file', file);
     form.append('grade_level', gradeLevel);
+    form.append('domain', domain.trim());
     try {
       const res = await api.post('/api/v1/admin/curriculum/upload/', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -70,12 +71,13 @@ export default function CurriculumPage() {
   }
 
   async function testRAG() {
-    if (!testTopic || !testStruggle) return toast.error('Enter a topic and student struggle');
+    if (!testTopic.trim()) return toast.error('Enter a topic to check');
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await api.post('/rag/generate-lesson/', { topic: testTopic, struggle: testStruggle });
-      setTestResult({ ok: true, data: res.data.lesson });
+      const res = await api.post('/api/v1/rag/retrieval-preview/', { query: testTopic, grade_level: Number(gradeLevel), domain: domain.trim() });
+      const sources = (res.data.sources || []).map(source => `${source.filename} · chunk ${source.chunk_index} · relevance ${source.score}`).join('\n');
+      setTestResult({ ok: true, data: `Grade ${gradeLevel}${domain ? ` · ${domain}` : ' · domain unspecified'}\n${sources}\n\n${res.data.context}\n\nRead-only retrieval check; no lesson, assessment or mastery update was created.` });
     } catch (e) {
       setTestResult({ ok: false, data: e.response?.data?.error || 'RAG Engine test failed.' });
     } finally {
@@ -115,6 +117,7 @@ export default function CurriculumPage() {
     try {
       const res = await api.get(`/api/v1/admin/curriculum/${doc.filename}/`);
       setEditContent(res.data.content);
+      setEditDoc({ ...doc, domain: res.data.domain || '' });
     } catch (e) {
       toast.error('Failed to load document content');
       setEditModalOpen(false);
@@ -127,7 +130,8 @@ export default function CurriculumPage() {
     try {
       const res = await api.put(`/api/v1/admin/curriculum/${editDoc.filename}/`, {
         content: editContent,
-        grade_level: editDoc.grade_level
+        grade_level: editDoc.grade_level,
+        domain: editDoc.domain || ''
       });
       toast.success(res.data.message || 'Document updated successfully');
       setEditModalOpen(false);
@@ -171,13 +175,12 @@ export default function CurriculumPage() {
           <div className="section-title" style={{ marginBottom:18 }}>Upload Curriculum Document</div>
 
           <div className="form-group">
-            <label className="form-label">Grade Level Coverage</label>
-            <input 
-              className="form-input" 
-              placeholder="e.g. 7, 7-10, All Grades" 
-              value={gradeLevel} 
-              onChange={e => setGradeLevel(e.target.value)} 
-            />
+            <label className="form-label">Curriculum Grade</label>
+            <select className="form-select" value={gradeLevel} onChange={e => setGradeLevel(e.target.value)}>{[7, 8, 9, 10].map(grade => <option key={grade} value={String(grade)}>Grade {grade}</option>)}</select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Domain (optional, matches the skill domain)</label>
+            <input className="form-input" maxLength={80} placeholder="For example: Algebra" value={domain} onChange={e => setDomain(e.target.value)} />
           </div>
 
           <div
@@ -218,17 +221,14 @@ export default function CurriculumPage() {
 
         {/* Test RAG Panel */}
         <div className="section-card" style={{ marginTop: 20 }}>
-          <div className="section-title" style={{ marginBottom: 18 }}>Test RAG Engine</div>
+          <div className="section-title" style={{ marginBottom: 18 }}>Check Curriculum Retrieval</div>
           <div className="form-group">
             <label className="form-label">Math Topic</label>
             <input className="form-input" placeholder="e.g. Linear Equations" value={testTopic} onChange={e => setTestTopic(e.target.value)} />
           </div>
-          <div className="form-group">
-            <label className="form-label">Student Mistake/Struggle</label>
-            <input className="form-input" placeholder="e.g. Always forgets to isolate X" value={testStruggle} onChange={e => setTestStruggle(e.target.value)} />
-          </div>
+          <p className="page-subtitle">Uses the selected grade and domain. Review the returned sources for relevance; this check does not create a lesson.</p>
           <button className="btn btn-primary" onClick={testRAG} disabled={testing} style={{ width: '100%' }}>
-            {testing ? '🧠 Generating Lesson...' : 'Generate AI Lesson'}
+            {testing ? 'Checking relevant sources...' : 'Check relevant sources'}
           </button>
           
           {testResult && (
@@ -269,7 +269,7 @@ export default function CurriculumPage() {
               {docs.map((d, i) => (
                 <tr key={i}>
                   <td style={{ fontFamily:'monospace', fontSize:12, color:'var(--cyan)' }}>{d.filename}</td>
-                  <td><span className="chip">Grade {d.grade_level}</span></td>
+                  <td><span className="chip">Grade {d.grade_level}</span><div style={{ marginTop: 6, fontSize: 12 }}>{d.domain || 'Domain unspecified'}</div></td>
                   <td>{d.chunks}</td>
                   <td style={{ color:'var(--text-secondary)', fontSize:12 }}>
                     {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : '—'}
@@ -296,6 +296,7 @@ export default function CurriculumPage() {
               <div className="section-title">Edit Document: <span style={{color:'var(--cyan)', fontFamily:'monospace', fontSize:14}}>{editDoc?.filename}</span></div>
               <button className="btn btn-outline btn-sm" onClick={() => setEditModalOpen(false)} disabled={savingEdit}><X size={14} /> Close</button>
             </div>
+            <div className="form-group"><label className="form-label">Domain (matches the skill domain)</label><input className="form-input" maxLength={80} value={editDoc?.domain || ''} onChange={e => setEditDoc({ ...editDoc, domain: e.target.value })} disabled={savingEdit} /></div>
             
             <textarea 
               className="form-input" 
@@ -308,7 +309,7 @@ export default function CurriculumPage() {
             <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
               <button className="btn btn-outline" onClick={() => setEditModalOpen(false)} disabled={savingEdit}>Cancel</button>
               <button className="btn btn-primary" onClick={saveEdit} disabled={savingEdit || editContent === 'Loading content...'}>
-                {savingEdit ? '🧠 Generating AI Embeddings... Please wait' : <><Save size={16} /> Save & Re-index</>}
+                {savingEdit ? 'Re-indexing curriculum... Please wait' : <><Save size={16} /> Save & Re-index</>}
               </button>
             </div>
           </div>

@@ -13,6 +13,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('pdf_path', type=str, help='Absolute path to the PDF file')
         parser.add_argument('--grade', type=int, required=True, help='Grade level for this curriculum')
+        parser.add_argument('--domain', default='', help='Optional domain matching Skill.domain (for example Algebra)')
 
     def handle(self, *args, **kwargs):
         pdf_path = kwargs['pdf_path']
@@ -57,5 +58,6 @@ class Command(BaseCommand):
             filename=filename, 
             grade_level=str(grade), 
             text_content=text_content, 
+            domain=kwargs['domain'],
             logger=lambda msg: self.stdout.write(msg)
         )

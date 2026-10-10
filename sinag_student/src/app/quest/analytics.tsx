@@ -1,128 +1,103 @@
-import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, withDelay } from 'react-native-reanimated';
+import React from 'react';
+import { Text, TouchableOpacity, View, ScrollView, ActivityIndicator } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import StudentScreen from '../../components/StudentScreen';
+import { useAttemptReport } from '../../lib/useAttemptReport';
+import { formatAccuracy } from '../../lib/attemptReport';
+
+const probability = (value: number | null) => value === null ? 'Not assessed' : `${(value * 100).toFixed(1)}%`;
+const xp = (value: number | null) => value === null ? 'Unavailable' : `${value} XP`;
 
 export default function AnalyticsScreen() {
   const router = useRouter();
-  
-  const scoreAnimation = useSharedValue(0);
-  const masteryWidth1 = useSharedValue(0);
-  const masteryWidth2 = useSharedValue(0);
-
-  useEffect(() => {
-    scoreAnimation.value = withTiming(1, { duration: 1000, easing: Easing.out(Easing.back(1.5)) });
-    masteryWidth1.value = withDelay(500, withTiming(100, { duration: 1000, easing: Easing.out(Easing.exp) }));
-    masteryWidth2.value = withDelay(700, withTiming(40, { duration: 1000, easing: Easing.out(Easing.exp) }));
-  }, []);
-
-  const animatedScoreStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scoreAnimation.value }],
-      opacity: scoreAnimation.value,
-    };
-  });
-
-  const animatedMastery1 = useAnimatedStyle(() => {
-    return { width: `${masteryWidth1.value}%` };
-  });
-
-  const animatedMastery2 = useAnimatedStyle(() => {
-    return { width: `${masteryWidth2.value}%` };
-  });
-
+  const { questId, attemptId, returnToQuiz } = useLocalSearchParams<{ questId?: string; attemptId?: string; returnToQuiz?: string }>();
+  const { report, error, queueError, loading, queued, reload } = useAttemptReport(questId, attemptId);
   return (
-    <SafeAreaView className="flex-1 bg-surface-bright">
-      
-      {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-4 bg-white border-b border-surface-container-highest shadow-sm z-10">
-        <TouchableOpacity onPress={() => router.back()} className="p-2 rounded-full bg-surface-container-high">
-          <MaterialIcons name="arrow-back" size={24} color="#0061a5" />
+    <StudentScreen className="flex-1 bg-light-card/95">
+      <View className="flex-row items-center justify-between px-5 py-4 border-b border-light-border">
+        <TouchableOpacity accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)' as any)}>
+          <MaterialIcons name="arrow-back" size={26} color="#7A304A" />
         </TouchableOpacity>
-        <Text className="text-lg font-bold text-on-surface flex-1 text-center mr-10">Quiz Analytics</Text>
+        <Text className="text-xl font-black text-light-heading">Attempt Results</Text>
+        <TouchableOpacity accessibilityLabel="Refresh results" onPress={() => void reload()}>
+          <MaterialIcons name="refresh" size={26} color="#7A304A" />
+        </TouchableOpacity>
       </View>
-
-      <ScrollView className="flex-1 px-5 pt-8" contentContainerStyle={{ paddingBottom: 120 }}>
-        
-        {/* Score Section */}
-        <Animated.View style={animatedScoreStyle} className="items-center mb-10 bg-white p-8 rounded-3xl border border-surface-container-highest shadow-sm relative overflow-hidden">
-          <View className="absolute top-0 right-0 w-32 h-32 bg-primary rounded-bl-full opacity-5" />
-          
-          <Text className="text-6xl font-black text-primary-container tracking-tighter mb-2">90%</Text>
-          <Text className="text-xl font-bold text-on-surface-variant mb-6">18 / 20 Correct</Text>
-          
-          <View className="flex-row gap-3">
-            <View className="bg-tertiary-container px-4 py-2 rounded-full flex-row items-center">
-              <MaterialIcons name="bolt" size={16} color="#f96800" />
-              <Text className="text-on-primary font-bold ml-1">+150 XP</Text>
-            </View>
-            <View className="bg-[#4caf50] px-4 py-2 rounded-full flex-row items-center">
-              <MaterialIcons name="stars" size={16} color="#ffffff" />
-              <Text className="text-white font-bold ml-1">Great Job</Text>
-            </View>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+        {loading && !report && <ActivityIndicator color="#7A304A" size="large" />}
+        {!questId || !attemptId ? <Text className="text-light-muted">Open a saved run from its quest to view its results.</Text> : null}
+        {error ? <View className="p-4 mb-4 rounded-2xl bg-light-soft border border-light-border">
+          <Text className="text-light-heading font-bold">{report ? 'Showing last confirmed results' : 'Results unavailable'}</Text>
+          <Text className="text-light-muted mt-2">{error}</Text>
+          <TouchableOpacity onPress={() => void reload()} className="mt-3"><Text className="text-light-primary font-bold">Retry</Text></TouchableOpacity>
+        </View> : null}
+        {(queued.pending.length > 0 || queued.needsAttention.length > 0 || queueError) && <View className="p-5 mb-4 rounded-2xl bg-light-soft border border-light-border">
+          <Text className="text-light-heading font-bold">Saved on this device</Text>
+          <Text className="text-light-muted mt-2">{queued.pending.length} pending server validation · {queued.needsAttention.length} need attention</Text>
+          <Text className="text-light-muted mt-2">These answers are excluded from confirmed accuracy, mastery and XP. Pending results refresh after synchronization.</Text>
+          {queued.needsAttention.length > 0 && <Text className="text-light-muted mt-2">The server rejected or could not identify these saved submissions. Return to the activity or ask your teacher; they have been retained for this account.</Text>}
+          {queueError ? <Text className="text-light-muted mt-2">{queueError}</Text> : null}
+        </View>}
+        {report && <>
+          <View className="bg-light-card rounded-2xl p-6 mb-4 border border-light-border">
+            <Text className="text-2xl font-black text-light-heading">{report.quest_name}</Text>
+            <Text className="text-light-primary font-bold mt-2">{report.mode === 'practice' ? 'Practice' : 'Assessment'} · {report.state === 'finalized' ? 'Submitted' : report.state.replace(/_/g, ' ')}</Text>
+            <Text className="text-light-muted mt-2">Started {new Date(report.started_at).toLocaleString()} · Run {report.attempt_id.slice(0, 8)}</Text>
+            <Text className="text-light-muted mt-2">{report.graded_steps} of {report.required_steps} steps graded · {report.ungraded_steps} without a confirmed grade</Text>
+            {report.unverified_responses > 0 && <Text className="text-light-muted mt-2">{report.unverified_responses} older or unverified responses are excluded. Their grade or rewards cannot be confirmed.</Text>}
+            <Text className="text-light-muted mt-2">Data through {new Date(report.data_through_at).toLocaleString()}</Text>
           </View>
-        </Animated.View>
-
-        {/* Mastered Topics */}
-        <View className="bg-white rounded-2xl p-6 border border-surface-variant shadow-sm mb-6">
-          <View className="flex-row items-center mb-6">
-            <MaterialIcons name="check-circle" size={24} color="#4caf50" className="mr-2" />
-            <Text className="text-lg font-bold text-on-surface">Mastered Topics</Text>
+          <View className="bg-light-card rounded-2xl p-6 mb-4 border border-light-border">
+            <Text className="text-xl font-bold text-light-heading">Confirmed performance</Text>
+            <Text className="text-light-heading font-bold mt-4">First response accuracy: {formatAccuracy(report.first_response_accuracy)}</Text>
+            <Text className="text-light-heading font-bold mt-3">Independent accuracy: {formatAccuracy(report.independent_accuracy)}</Text>
+            <Text className="text-light-muted mt-3">Assisted first responses: {formatAccuracy(report.assisted_response_accuracy)}</Text>
+            <Text className="text-light-muted mt-3">Only graded first responses form the accuracy denominator. Unanswered or pending steps are excluded. Independent accuracy uses new, unassisted assessment evidence.</Text>
+            {report.confirmed_responses === 0 && <Text className="text-light-muted mt-3">No confirmed responses yet. An empty report has no accuracy score.</Text>}
           </View>
-          
-          <View className="mb-4">
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-on-surface-variant font-bold text-sm">Linear Equations</Text>
-              <Text className="text-[#4caf50] font-bold text-sm">100%</Text>
-            </View>
-            <View className="w-full h-2 bg-surface-container rounded-full overflow-hidden">
-              <Animated.View style={animatedMastery1} className="h-full bg-[#4caf50] rounded-full" />
-            </View>
+          <View className="bg-light-card rounded-2xl p-6 mb-4 border border-light-border">
+            <Text className="text-xl font-bold text-light-heading">Recorded rewards</Text>
+            <Text className="text-2xl font-black text-light-primary mt-3">{xp(report.rewards.earned_xp)} earned in this run</Text>
+            <Text className="text-light-muted mt-3">Steps: {xp(report.rewards.step_xp)} · Module: {xp(report.rewards.module_xp)}</Text>
+            <Text className="text-light-muted mt-2">Hint costs: {xp(report.rewards.hint_cost)} · Balance change: {xp(report.rewards.net_balance_change)}</Text>
+            <Text className="text-light-muted mt-3">Rewards are checked against recorded transactions. Previously rewarded steps and modules give no new XP.</Text>
+            {report.rewards.status !== 'confirmed' && <Text className="text-light-muted mt-3">Some reward records cannot be verified. Unavailable values are not treated as zero.</Text>}
+            {report.rewards.new_badges.map(badge => <View key={badge.award_id} className="bg-light-soft p-4 rounded-2xl mt-3">
+              <Text className="text-light-heading font-bold">Badge earned in this run: {badge.name}</Text>
+              <Text className="text-light-muted mt-1">{new Date(badge.awarded_at).toLocaleString()}</Text>
+            </View>)}
+            {report.rewards.badge_attribution_status === 'legacy_unavailable' && <Text className="text-light-muted mt-3">Badge attribution was not recorded for this older module completion.</Text>}
           </View>
-        </View>
-
-        {/* Areas for Improvement */}
-        <View className="bg-white rounded-2xl p-6 border border-surface-variant shadow-sm mb-6">
-          <View className="flex-row items-center justify-between mb-6">
-            <View className="flex-row items-center">
-              <MaterialIcons name="error-outline" size={24} color="#ba1a1a" className="mr-2" />
-              <Text className="text-lg font-bold text-on-surface">Needs Practice</Text>
-            </View>
+          {report.skills.map(skill => <View key={skill.skill_id} className="bg-light-card rounded-2xl p-6 mb-4 border border-light-border">
+            <Text className="text-xl font-bold text-light-heading">{skill.skill_name}</Text>
+            <Text className="text-light-primary font-bold mt-2">{skill.needs_practice ? 'Needs practice' : skill.mastery_status === 'mastered' ? 'Recorded mastery threshold reached' : 'Evidence summary'}</Text>
+            <Text className="text-light-muted mt-3">First responses: {formatAccuracy(skill.first_response_accuracy)}</Text>
+            <Text className="text-light-muted mt-2">Recorded mastery estimate: {probability(skill.mastery_before)} → {probability(skill.mastery_after)}</Text>
+            <Text className="text-light-muted mt-2">{skill.eligible_observations} independent observations · {skill.mastery_change === null ? 'Mastery change unavailable' : `${(skill.mastery_change * 100).toFixed(1)} percentage points from this run`}</Text>
+            {Object.entries(skill.excluded_observations).map(([reason, count]) => <Text key={reason} className="text-light-muted mt-1">{count} excluded from mastery updates: {reason.replace(/_/g, ' ')}</Text>)}
+            <Text className="text-light-muted mt-3">Mastery requires {report.mastery_threshold * 100}%. Completion and accuracy are separate. Incorrect answers identify a skill to practice, not a specific misconception.</Text>
+            {skill.interleaved_evidence && <Text className="text-light-muted mt-2">Other activity evidence occurred between these observations. The change above sums only this run's updates.</Text>}
+            {skill.needs_practice && report.state === 'finalized' && report.mode === 'assessment' && <TouchableOpacity className="bg-light-track rounded-full p-4 mt-4" onPress={() => router.push({ pathname: '/quest/remedial-sandbox', params: { attemptId, skillId: skill.skill_id } } as any)}><Text className="text-light-heading text-center font-bold">Open targeted review and practice plan</Text></TouchableOpacity>}
+            {skill.next_action?.kind === 'practice' ? <TouchableOpacity className="bg-light-primary rounded-full p-4 mt-4" onPress={() => router.push({ pathname: '/quest/splash', params: {
+              questId: skill.next_action!.quest_id, assignmentId: skill.next_action!.assignment_id, completionItemId: skill.next_action!.completion_item_id,
+            } } as any)}><Text className="text-white text-center font-bold">{skill.next_action.label}</Text></TouchableOpacity>
+              : skill.next_action ? <Text className="text-light-heading font-bold mt-3">{skill.next_action.label}</Text> : null}
+          </View>)}
+          <View className="bg-light-card rounded-2xl p-6 mb-4 border border-light-border">
+            <Text className="text-lg font-bold text-light-heading">About these results</Text>
+            <Text className="text-light-muted mt-3">This report covers only your selected run, from its start to its last recorded event. Later activity does not replace its saved mastery observations.</Text>
+            {report.definition_notes.map(note => <Text key={note} className="text-light-muted mt-3">{note}</Text>)}
           </View>
-          
-          <View className="mb-4">
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-on-surface-variant font-bold text-sm">Factoring Quadratics</Text>
-              <Text className="text-[#ba1a1a] font-bold text-sm">40%</Text>
-            </View>
-            <View className="w-full h-2 bg-surface-container rounded-full overflow-hidden">
-              <Animated.View style={animatedMastery2} className="h-full bg-[#ba1a1a] rounded-full" />
-            </View>
-          </View>
-
-          <TouchableOpacity 
-            className="w-full mt-4 bg-primary-fixed py-3 rounded-xl flex-row items-center justify-center border border-primary-container"
-            onPress={() => router.push('/quest/remedial-sandbox')}
-          >
-            <MaterialIcons name="auto-awesome" size={20} color="#0061a5" />
-            <Text className="text-primary font-bold ml-2">Generate RAG Remedial Review</Text>
-          </TouchableOpacity>
-        </View>
-
+          {report.review_available && <TouchableOpacity className="bg-light-primary rounded-full p-4 mb-3" onPress={() => router.push({ pathname: '/quest/review', params: { questId, attemptId } } as any)}><Text className="text-white text-center font-bold">Review submitted answers</Text></TouchableOpacity>}
+          {!report.review_available && report.state !== 'cancelled' && <TouchableOpacity className="bg-light-primary rounded-full p-4 mb-3" onPress={() => {
+            if (returnToQuiz === '1' && router.canGoBack()) router.back();
+            else router.replace({ pathname: '/quest/splash', params: { questId, completionItemId: report.completion_item_id, assignmentId: report.assignment_id } } as any);
+          }}><Text className="text-white text-center font-bold">Return to activity</Text></TouchableOpacity>}
+          {report.module_id && <TouchableOpacity className="bg-light-track rounded-full p-4 mb-3" onPress={() => router.replace({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: report.module_id } } as any)}><Text className="text-light-heading text-center font-bold">Return to module</Text></TouchableOpacity>}
+        </>}
+        <TouchableOpacity onPress={() => router.replace('/(tabs)' as any)} className="bg-light-track rounded-full p-4"><Text className="text-light-heading text-center font-bold">Return to Home</Text></TouchableOpacity>
       </ScrollView>
-
-      {/* Action Footer */}
-      <View className="absolute bottom-0 w-full p-5 bg-white border-t border-surface-container-highest shadow-[0_-10px_20px_rgba(0,0,0,0.05)] z-20">
-        <TouchableOpacity 
-          className="w-full bg-primary py-4 rounded-full flex-row justify-center items-center shadow-lg"
-          onPress={() => router.replace('/(tabs)' as any)}
-        >
-          <Text className="text-white font-bold text-lg mr-2 uppercase tracking-widest">Return to Dashboard</Text>
-          <MaterialIcons name="home" size={24} color="#ffffff" />
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    </StudentScreen>
   );
 }

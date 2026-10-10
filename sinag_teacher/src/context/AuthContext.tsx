@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../lib/authStorage';
 import { jwtDecode } from 'jwt-decode';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { logoutTeacherSession, refreshTeacherAccess, setTeacherSessionExpiredHandler } from '../lib/api';

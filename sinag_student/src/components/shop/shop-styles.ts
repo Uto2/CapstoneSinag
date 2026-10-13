@@ -25,29 +25,29 @@ export const styles = StyleSheet.create({
   activeTabText: { color: '#553A18' },
   tabUnderline: { position: 'absolute', bottom: 2, width: 20, height: 3, borderRadius: 2, backgroundColor: '#EE813C' },
 
-  // Compact wooden item cards sized for the three-column shop grid.
+  // Clean standard cards matching the mockup.
   card: {
-    width: '31.5%', height: 108, marginBottom: 8, borderRadius: 10,
-    paddingHorizontal: 6, paddingTop: 7, paddingBottom: 7,
-    backgroundColor: '#C9782B', borderWidth: 2, borderTopColor: '#FFD285',
-    borderLeftColor: '#F4AD54', borderRightColor: '#AD5A24', borderBottomColor: '#8E411B',
-    overflow: 'hidden', shadowColor: '#4E2117',
-    shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.24, shadowRadius: 2, elevation: 3,
+    width: '31.5%', height: 160, marginBottom: 12, // Larger cards
+    backgroundColor: '#FFF7E8',
+    borderRadius: 10,
+    borderWidth: 1, borderColor: '#D7A574',
+    borderBottomWidth: 5, borderBottomColor: '#C68750', // 3D shadow effect
+    overflow: 'hidden',
   },
-  bannerCard: { paddingHorizontal: 4 },
-  cardInset: {
-    position: 'absolute', top: 3, right: 3, bottom: 3, left: 3,
-    borderRadius: 7, backgroundColor: '#FFF2D8', borderWidth: 1, borderColor: '#F8D79D',
+  previewWrapper: {
+    width: '100%', height: '48%',
+    backgroundColor: '#FFF7E8',
+    borderBottomWidth: 1, borderBottomColor: '#E8D4BE',
   },
   preview: {
-    height: 38, width: '100%', alignItems: 'center', justifyContent: 'center',
-    padding: 2, borderRadius: 6, backgroundColor: '#FFF9EC',
-    borderWidth: 1, borderColor: '#F0D8B2', overflow: 'hidden',
+    flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden',
   },
   bannerPreview: {
-    padding: 0, borderWidth: 0, backgroundColor: '#FFF9EC',
-    borderTopLeftRadius: 6, borderTopRightRadius: 6,
-    borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
+    backgroundColor: '#FFF7E8',
+  },
+  iconPreviewContainer: {
+    backgroundColor: '#F5B759', // Orange background for icons
   },
   bannerImage: { width: '100%', height: '100%' },
   iconPreview: {
@@ -55,29 +55,32 @@ export const styles = StyleSheet.create({
     borderColor: '#FFE9A8', backgroundColor: '#F5A514',
     alignItems: 'center', justifyContent: 'center',
   },
-  cardBody: { flex: 1, width: '100%', paddingHorizontal: 1, paddingTop: 2, alignItems: 'center' },
+  cardBody: {
+    flex: 1, width: '100%', paddingHorizontal: 4, paddingTop: 4, paddingBottom: 6,
+    alignItems: 'center', justifyContent: 'space-between',
+  },
   itemName: {
-    color: '#553A18', fontSize: 8, lineHeight: 10, fontWeight: '900',
-    width: '100%', textAlign: 'center', minHeight: 20, letterSpacing: 0.03,
+    color: '#4A331C', fontSize: 11, fontWeight: '800', textAlign: 'center',
+    lineHeight: 13, width: '100%',
   },
   itemType: {
-    color: '#9A6C32', fontSize: 8, lineHeight: 10, fontWeight: '700',
-    width: '100%', textTransform: 'capitalize', textAlign: 'center', marginBottom: 1,
+    color: '#A97C50', fontSize: 9, fontWeight: '700', textAlign: 'center',
   },
   buyButton: {
-    width: '100%', height: 20, marginTop: 'auto', borderRadius: 6,
-    backgroundColor: '#F57431', borderWidth: 1.5, borderColor: '#FFAE60',
-    flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center',
+    width: '90%', height: 24, borderRadius: 6,
+    backgroundColor: '#F26F2D',
+    flexDirection: 'row', gap: 2, alignItems: 'center', justifyContent: 'center',
   },
-  disabledButton: { backgroundColor: '#E8DDD0', borderColor: '#E8DDD0' },
-  buyText: { color: '#FFFFFF', fontSize: 8, fontWeight: '900' },
-  disabledText: { color: '#756F61' },
+  disabledButton: { backgroundColor: '#E0D4C3' },
+  buyButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  disabledText: { color: '#8A7B68' },
 
   // Loading placeholders use the same card spacing as real products.
   skeletonCard: {
-    width: '31.5%', height: 108, marginBottom: 8, borderRadius: 10,
-    paddingHorizontal: 6, paddingTop: 7, paddingBottom: 7,
-    backgroundColor: '#FFF0D3', borderWidth: 2, borderColor: '#DDA054',
+    width: '31.5%', height: 160, marginBottom: 12,
+    backgroundColor: '#FFF7E8', borderRadius: 10,
+    borderWidth: 1, borderColor: '#D7A574', borderBottomWidth: 5, borderBottomColor: '#C68750',
+    overflow: 'hidden',
   },
   skeletonIcon: {
     width: 24, height: 24, borderRadius: 8, borderWidth: 2,
@@ -88,12 +91,13 @@ export const styles = StyleSheet.create({
     width: 24, height: 24, borderRadius: 12, borderWidth: 3,
     borderColor: '#FFE9A8', backgroundColor: '#F5A514',
   },
-  skeletonName: { width: '85%', height: 16, marginTop: 2, borderRadius: 5, backgroundColor: '#E8DDD0' },
-  skeletonButton: { width: '100%', height: 20, marginTop: 'auto', borderRadius: 7, backgroundColor: '#E8DDD0' },
+  skeletonName: { width: '85%', height: 12, marginTop: 4, borderRadius: 4, backgroundColor: '#E8D4BE' },
+  skeletonName2: { width: '60%', height: 10, marginTop: 4, borderRadius: 4, backgroundColor: '#E8D4BE' },
+  skeletonButton: { width: '90%', height: 24, marginTop: 'auto', borderRadius: 6, backgroundColor: '#E0D4C3' },
 
   // Page controls sit on the shop counter below the item grid.
   pagination: {
-    position: 'absolute', bottom: -39, left: 0, right: 0,
+    position: 'absolute', bottom: -50, left: 0, right: 0,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9,
   },
   pageButton: {
@@ -120,8 +124,8 @@ export const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', padding: 24,
   },
   modalCard: {
-    width: '100%', maxWidth: 380, maxHeight: '90%', backgroundColor: '#FFF8EC',
-    borderRadius: 22, borderWidth: 3, borderColor: '#E9AA56', overflow: 'hidden',
+    width: '100%', maxWidth: 380, maxHeight: '90%', backgroundColor: 'transparent',
+    overflow: 'hidden', padding: 10,
   },
   modalClose: { alignSelf: 'flex-end', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   modalContent: { paddingHorizontal: 20, paddingBottom: 24, gap: 12, alignItems: 'center' },

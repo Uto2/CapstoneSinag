@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, LayoutChangeEvent, View, useWindowDimensions } from 'react-native';
+import { Alert, LayoutChangeEvent, View, useWindowDimensions, ImageBackground } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import api from '../../lib/api';
@@ -54,22 +54,15 @@ export default function ShopScreen() {
   const [error, setError] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
 
-  // The sign, awning, and bottom rail keep their proportions; only the cream panel stretches.
-  const artworkWidth = viewport.width * 1.06;
-  const artworkLeft = (viewport.width - artworkWidth) / 2;
-  const naturalHeight = artworkWidth * SHOP_ARTWORK.height / SHOP_ARTWORK.width;
-  const headerHeight = naturalHeight * SHOP_ARTWORK.headerRatio;
-  const footerHeight = naturalHeight * SHOP_ARTWORK.footerRatio;
-  const middleHeight = Math.max(1, viewport.height - headerHeight - footerHeight);
-  const middleImageHeight = middleHeight / (1 - SHOP_ARTWORK.headerRatio - SHOP_ARTWORK.footerRatio);
-  const tabsTop = headerHeight + 8;
+  // We maximize the content area, keeping space for the shop header.
+  const tabsTop = viewport.height * 0.28; // Estimate based on typical banner height
   const contentTop = tabsTop + 54;
-  const contentBottom = footerHeight + 45;
+  const contentBottom = 80; // Push content bottom down, creating more space for the grid
   const contentHeight = viewport.height - contentTop - contentBottom;
 
-  // Three columns and three rows show nine items without hiding the preview.
-  const productHeight = Math.max(90, Math.floor((contentHeight - (GRID_ROWS - 1) * ROW_GAP) / GRID_ROWS));
-  const previewHeight = Math.max(28, productHeight - 62);
+  // Let the grid use a fixed height from the stylesheet instead of clamping it
+  const productHeight = 160;
+  const previewHeight = productHeight * 0.48;
 
   /** Update card measurements when the available screen size changes. */
   function handleViewportLayout(event: LayoutChangeEvent) {
@@ -176,20 +169,11 @@ export default function ShopScreen() {
   }, [page, pageCount]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.viewport} onLayout={handleViewportLayout}>
-        <View style={[styles.background, { width: viewport.width, height: viewport.height }]}>
-          <ShopArtwork layout={{
-            width: viewport.width,
-            height: viewport.height,
-            artworkWidth,
-            artworkLeft,
-            naturalHeight,
-            headerHeight,
-            middleHeight,
-            middleImageHeight,
-            footerHeight,
-          }} />
+    <ImageBackground source={require('../../../assets/images/shopbackground.png')} style={{ flex: 1 }} resizeMode="cover">
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
+        <View style={styles.viewport} onLayout={handleViewportLayout}>
+          <View style={[styles.background, { width: viewport.width, height: viewport.height }]}>
+
 
           <ShopTabs category={category} top={tabsTop} onChange={changeCategory} />
 
@@ -219,6 +203,7 @@ export default function ShopScreen() {
 
         </View>
       </View>
+    </SafeAreaView>
 
       <ShopPreviewModal
         item={previewItem}
@@ -229,6 +214,6 @@ export default function ShopScreen() {
         onClose={() => setPreviewItem(null)}
         onPurchase={confirmPurchase}
       />
-    </SafeAreaView>
+    </ImageBackground>
   );
 }

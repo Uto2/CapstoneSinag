@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ActivityIndicator, Image, Modal, Pressable, ScrollView,
+  ActivityIndicator, Image, ImageBackground, Modal, Pressable, ScrollView,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -141,13 +141,13 @@ function ItemPreview({ item, height }: { item: ShopItem; height: number }) {
   const isBanner = bannerKeys.includes(item.asset_key);
 
   return (
-    <View style={[styles.preview, isBanner && styles.bannerPreview, { height }]}>
+    <View style={[styles.preview, isBanner ? styles.bannerPreview : styles.iconPreviewContainer]}>
       {isFrame ? (
         <AvatarBorderPreview borderAssetKey={item.asset_key} size={Math.min(48, height - 4)} />
       ) : isBanner ? (
         <ProfileBannerImage assetKey={item.asset_key} contentFit="cover" style={styles.bannerImage} />
       ) : (
-        <CosmeticArtwork item={item} size={Math.min(24, height - 4)} />
+        <CosmeticArtwork item={item} size={Math.min(32, height - 4)} />
       )}
     </View>
   );
@@ -185,14 +185,18 @@ function ShopItemCard({
       accessibilityRole="button"
       accessibilityLabel={`Preview ${item.name}`}
       onPress={() => onPreview(item)}
-      style={[styles.card, isBanner && styles.bannerCard, { height, marginBottom: 0 }]}
+      style={[styles.card, { height, marginBottom: 0 }]}
     >
-      <View pointerEvents="none" style={styles.cardInset} />
-      <ItemPreview item={item} height={previewHeight} />
+      <View style={styles.previewWrapper}>
+        <ItemPreview item={item} height={previewHeight} />
+      </View>
 
       <View style={styles.cardBody}>
         <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1} style={styles.itemName}>
           {item.name}
+        </Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.itemType}>
+          {getItemTypeLabel(item)}
         </Text>
         <TouchableOpacity
           disabled={disabled}
@@ -203,8 +207,8 @@ function ShopItemCard({
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
             <>
-              {!owned && <MaterialIcons name="stars" size={12} color={affordable ? '#FFFFFF' : '#756F61'} />}
-              <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={[styles.buyText, disabled && styles.disabledText]}>
+              {!owned && <MaterialIcons name="stars" size={12} color={affordable ? '#FFFFFF' : '#8A7B68'} />}
+              <Text style={[styles.buyButtonText, disabled && styles.disabledText]}>
                 {owned ? 'Owned' : `${item.xp_cost} XP`}
               </Text>
             </>
@@ -228,15 +232,18 @@ export function ShopLoadingGrid({ category, height, previewHeight }: {
           const isFrame = category === 'frames' || (category === 'featured' && index % 2 === 0);
           return (
             <View key={index} style={[styles.skeletonCard, { height, marginBottom: 0 }]}>
-              <View style={[styles.preview, { height: previewHeight }]}>
-                {isFrame ? <View style={styles.skeletonFrame} /> : (
-                  <View style={styles.skeletonIcon}>
-                    <MaterialIcons name={category === 'avatar' ? 'face' : 'palette'} size={17} color="#FFE0A3" />
-                  </View>
-                )}
+              <View style={styles.previewWrapper}>
+                <View style={[styles.preview, isFrame ? styles.iconPreviewContainer : styles.bannerPreview]}>
+                  {isFrame ? <View style={styles.skeletonFrame} /> : (
+                    <View style={styles.skeletonIcon}>
+                      <MaterialIcons name={category === 'avatar' ? 'face' : 'palette'} size={17} color="#FFE0A3" />
+                    </View>
+                  )}
+                </View>
               </View>
               <View style={styles.cardBody}>
                 <View style={styles.skeletonName} />
+                <View style={styles.skeletonName2} />
                 <View style={styles.skeletonButton} />
               </View>
             </View>
@@ -357,7 +364,7 @@ export function ShopPreviewModal({
       <View style={styles.modalBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close item preview" accessibilityRole="button" onPress={onClose} />
         {item && (
-          <View style={styles.modalCard} accessibilityViewIsModal>
+          <ImageBackground source={cardBg} style={styles.modalCard} resizeMode="stretch" accessibilityViewIsModal>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close item preview" onPress={onClose} style={styles.modalClose}>
               <MaterialIcons name="close" size={24} color="#744519" />
             </TouchableOpacity>
@@ -398,7 +405,7 @@ export function ShopPreviewModal({
                 </Text>
               )}
             </ScrollView>
-          </View>
+          </ImageBackground>
         )}
       </View>
     </Modal>

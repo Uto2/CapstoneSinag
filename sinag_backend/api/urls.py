@@ -1,6 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
+from .pdf_library import PDFLinkView, PDFView
 from .remediation_views import RemediationViewSet
 
 # Router for ViewSets
@@ -18,6 +19,8 @@ router.register(r'items', views.LessonItemViewSet, basename='items')
 router.register(r'teacher/review-queue', views.TeacherReviewQueueViewSet, basename='review-queue')
 
 urlpatterns = [
+    path('library/pdf/', PDFView.as_view(), name='library-pdf'),
+    path('library/<uuid:class_id>/<str:file_id>/open/', PDFLinkView.as_view(), name='library-pdf-link'),
     path('auth/app-admin/login/', views.AppAdminLoginView.as_view(), name='app-admin-login'),
     path('auth/school-admin/login/', views.SchoolAdminLoginView.as_view(), name='school-admin-login'),
     # Health Check

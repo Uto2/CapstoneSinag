@@ -1,8 +1,14 @@
 import React from 'react';
 import { Image, View } from 'react-native';
 import StudentAvatar from './StudentAvatar';
+import { Image as ExpoImage } from 'expo-image';
 
 const frameImages: Record<string, number> = {
+  'avatar-border-heart-wings': require('../../assets/images/avatar-border-heart-wings-v1.png'),
+  'avatar-border-premium-celebration': require('../../assets/images/avatar-border/premium-celebration-v2.gif'),
+  'avatar-border-premium-starlight': require('../../assets/images/avatar-border/premium-starlight-v2.gif'),
+  'avatar-border-premium-peacock': require('../../assets/images/avatar-border/premium-peacock-v2.gif'),
+  'avatar-border-music': require('../../assets/images/avatar-border-music-v1.png'),
   'avatar-border-cosmic': require('../../assets/images/avatar-border-cosmic.png'),
   'avatar-border-crimson': require('../../assets/images/avatar-border-crimson.png'),
   'avatar-border-level-up': require('../../assets/images/avatar-border-level-up.png'),
@@ -12,6 +18,7 @@ const frameKeys = Object.keys(frameImages);
 
 export function AvatarBorderPreview({ borderAssetKey, size = 48 }: { borderAssetKey?: string | null; size?: number }) {
   const source = frameImages[borderAssetKey || ''];
+  if (source && borderAssetKey?.startsWith('avatar-border-premium-')) return <ExpoImage source={source} autoplay contentFit="contain" cachePolicy="memory-disk" transition={0} style={{ width: size, height: size }} />;
   return source ? <Image source={source} resizeMode="contain" style={{ width: size, height: size }} /> : null;
 }
 

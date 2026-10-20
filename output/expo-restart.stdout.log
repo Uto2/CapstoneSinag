@@ -1,0 +1,39 @@
+env: load .env
+env: export EXPO_PUBLIC_API_URL
+Starting project at C:\Users\honey\Desktop\SINAG_CODE\CapstoneSinag\sinag_student
+Using src/app as the root directory for Expo Router.
+Starting Metro Bundler
+
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+Waiting on http://localhost:8081
+
+Logs for your project will appear below.
+Networking has been disabled
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:14144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Android Bundled 9336ms node_modules\expo-router\entry.js (1383 modules)
+Android Bundled 2510ms src\app\(tabs)\shop.tsx (1641 modules)
+Android Bundled 1113ms src\app\(tabs)\profile.tsx (1605 modules)
+Android Bundled 600ms src\app\avatar-creator.tsx (1578 modules)
+Android Bundled 1129ms src\app\(tabs)\shop.tsx (1 module)
+Android Bundled 738ms src\app\(tabs)\profile.tsx (1 module)
+Android Bundled 636ms src\app\avatar-creator.tsx (1 module)
+Android Bundled 1225ms src\app\(tabs)\skill-tree.tsx (1578 modules)
+λ Bundled 39975ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1 module)
+λ Bundled 40248ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1 module)
+Web Bundled 46754ms node_modules\expo-router\entry.js (1309 modules)
+Web Bundled 41434ms node_modules\expo-router\entry.js (1 module)

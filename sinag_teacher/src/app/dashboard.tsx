@@ -18,6 +18,15 @@ export default function DashboardScreen() {
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('');
   const [saving, setSaving] = useState(false);
+  const [updatingQuarter, setUpdatingQuarter] = useState(false);
+  const toggleQuarter = async (classroom: Classroom, quarter: number, locked: boolean) => {
+    setUpdatingQuarter(true);
+    try {
+      await api.patch(`/classes/${classroom.id}/curriculum-terms/`, { term_number: quarter, locked: !locked });
+      setClasses(current => current.map(item => item.id === classroom.id ? { ...item, [`term${quarter}_locked`]: !locked } : item));
+    } catch { Alert.alert('Could not update quarter', 'Please check your connection and try again.'); }
+    finally { setUpdatingQuarter(false); }
+  };
 
   const loadClasses = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -83,6 +92,18 @@ export default function DashboardScreen() {
           <View style={styles.cardDecoration} />
           <View style={styles.cardTopRow}><View style={styles.subjectPill}><Text style={styles.subjectText}>GRADE {item.grade_level}</Text></View><View style={styles.studentRow}><MaterialIcons name="group" size={18} color="#4B5664" /><Text style={styles.studentText}>{item.student_count ?? 0} Students</Text></View></View>
           <Text style={styles.className}>{item.name}</Text><Text style={styles.questText}>Current Quest: {item.current_quest || 'No quest assigned'}</Text>
+          <Text style={styles.questText}>Module quarters (also controls curriculum terms)</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+            {([1, 2, 3] as const).map(quarter => {
+              const locked = item[`term${quarter}_locked`];
+              return <Pressable key={quarter} disabled={updatingQuarter} accessibilityRole="button"
+                accessibilityLabel={`${locked ? 'Unlock' : 'Lock'} Quarter ${quarter}`}
+                onPress={event => { event.stopPropagation(); toggleQuarter(item, quarter, locked); }}
+                style={[styles.viewButton, { opacity: updatingQuarter ? 0.5 : 1 }]}>
+                <Text style={styles.viewButtonText}>Q{quarter}: {locked ? 'Unlock' : 'Lock'}</Text>
+              </Pressable>;
+            })}
+          </View>
           <View style={styles.progressLabels}><Text style={styles.progressLabel}>Quest Progress</Text><Text style={styles.progressLabel}>{hasQuest ? `${Math.round(progress)}%` : '—'}</Text></View>
           <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress}%` }, index > 0 && styles.secondaryProgress]} /></View>
           <View style={styles.cardFooter}><View style={styles.learnerStack}>

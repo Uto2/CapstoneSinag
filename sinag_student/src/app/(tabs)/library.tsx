@@ -3,12 +3,14 @@ import TermStrip, { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, RefreshControl, ScrollView,
-  StyleSheet, Text, TouchableOpacity, View
+  StyleSheet, Text, TextInput, TouchableOpacity, View
 } from 'react-native';
 import StudentScreen from '../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../lib/api';
+import * as WebBrowser from 'expo-web-browser';
+import Svg, { Circle } from 'react-native-svg';
 import { Availability, availabilityMessage } from '../../lib/availability';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -43,6 +45,7 @@ type LessonModule = {
 };
 
 type ModuleLibrary = {
+  pdf_modules?: { id: string; title: string; filename: string; quarter: number; is_locked: boolean }[];
   terms?: TermRelease[];
   class_id: string;
   class_name: string;
@@ -72,14 +75,14 @@ function ProgressRing({ pct }: { pct: number }) {
   const stroke = 4;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
-  const dash = circ * Math.min(pct, 1);
+  const progress = Math.max(0, Math.min(pct, 1));
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {/* Track */}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: stroke, borderColor: '#EFCB76' }]} />
-      {/* Fill — approximated with opacity + solid border */}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: stroke, borderColor: '#7A304A', opacity: pct }]} />
-      <Text style={{ fontSize: 10, fontWeight: '900', color: '#7A304A' }}>{Math.round(pct * 100)}%</Text>
+    <View accessible accessibilityLabel={`${Math.round(progress * 100)} percent complete`} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#EBDDCC" strokeWidth={stroke} />
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#7A304A" strokeWidth={stroke} strokeDasharray={`${circ} ${circ}`} strokeDashoffset={circ * (1 - progress)} rotation={-90} origin={`${size / 2}, ${size / 2}`} />
+      </Svg>
+      <Text style={{ fontSize: 10, fontWeight: '900', color: '#7A304A' }}>{Math.round(progress * 100)}%</Text>
     </View>
   );
 }
@@ -161,6 +164,8 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
 export default function LibraryScreen() {
   const router = useRouter();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [openingFile, setOpeningFile] = useState<string | null>(null);
   const { term } = useLocalSearchParams<{ term?: string }>();
   useEffect(() => { setSelectedTerm(['1', '2', '3'].includes(term ?? '') ? Number(term) : null); }, [term]);
   const [library, setLibrary] = useState<ModuleLibrary | null>(null);
@@ -184,7 +189,12 @@ export default function LibraryScreen() {
       if (assignments.status === 'fulfilled') setHomework(assignments.value.data.modules);
       else { setHomework([]); setHomeworkError('Homework could not be loaded. Pull down to retry.'); }
     } catch (e: any) {
-      setError(e.response?.data?.error || 'Unable to load your curriculum.');
+      const response = e.response?.data;
+      setError(response?.code === 'school_mismatch'
+        ? 'Your account and enrolled class belong to different schools. Ask your school administrator to correct your school or class enrollment.'
+        : typeof response?.error === 'string' ? response.error
+        : typeof response?.detail === 'string' ? response.detail
+        : 'Unable to load your curriculum.');
       setLibrary(null);
     } finally {
       setLoading(false);
@@ -196,28 +206,27 @@ export default function LibraryScreen() {
 
   const total = library?.modules.length ?? 0;
   const completed = library?.modules.filter(m => m.is_complete).length ?? 0;
+  const readyFiles = library?.pdf_modules?.filter(file => !file.is_locked).length ?? 0;
+  const pendingHomework = homework.filter(item => item.progress[0]?.status !== 'completed').length;
 
   return (
     <StudentScreen style={styles.screen} edges={['top', 'left', 'right']}>
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Curriculum</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bannerLabel}>YOUR STUDY SPACE</Text>
+          <Text style={styles.headerTitle}>Learn</Text>
           <Text style={styles.headerSub}>
             {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Your assigned modules'}
           </Text>
         </View>
-        {library && (
+        {library && total > 0 && (
           <View style={styles.overallBadge}>
             <Text style={styles.overallNum}>{completed}/{total}</Text>
             <Text style={styles.overallLabel}>done</Text>
           </View>
         )}
       </View>
-
-      <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/offline' as any)} style={{ marginHorizontal: 20, padding: 14, backgroundColor: '#FFE9CF', borderRadius: 16 }}>
-        <Text style={{ color: '#7A304A', fontWeight: '800' }}>Offline learning and saved work</Text>
-      </TouchableOpacity>
 
       {loading ? (
         <View style={styles.center}>
@@ -234,21 +243,67 @@ export default function LibraryScreen() {
         </View>
       ) : (
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={styles.list}
           contentContainerStyle={{ paddingBottom: 24, paddingTop: 8, paddingHorizontal: 18 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
         >
-          <TermStrip terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
           {/* Class banner */}
           <View style={styles.banner}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.bannerLabel}>YOUR CURRICULUM</Text>
-              <Text style={styles.bannerGrade}>Learn a little. Shine brighter.</Text>
-              <Text style={styles.bannerClass}>Read, practise and build your understanding.</Text>
+              <Text style={styles.bannerLabel}>YOUR LEARNING SHELF</Text>
+              <Text style={styles.bannerGrade}>A little learning.{'\n'}A brighter you.</Text>
+              <Text style={styles.bannerClass}>Explore a worksheet, practice a skill, and keep growing.</Text>
             </View>
             <LightArt size={88} />
           </View>
 
+          <View style={styles.summaryRow}>
+            {[{ value: readyFiles, label: 'Ready to read' }, { value: pendingHomework, label: 'Homework to do' }, { value: completed, label: 'Modules done' }].map(stat => (
+              <View key={stat.label} style={styles.summaryItem}><Text style={styles.summaryValue}>{stat.value}</Text><Text style={styles.summaryLabel}>{stat.label}</Text></View>
+            ))}
+          </View>
+          <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/offline' as any)} style={styles.offlineCard}>
+            <View style={styles.offlineIcon}><MaterialIcons name="offline-pin" size={24} color="#7A304A" /></View>
+            <View style={{ flex: 1 }}><Text style={styles.cardTitle}>Learning on the go</Text><Text style={styles.cardSkill}>Offline lessons and saved work</Text></View>
+            <MaterialIcons name="chevron-right" size={22} color="#7A304A" />
+          </TouchableOpacity>
+
+          <Text style={styles.resourceHeading}>Find your next lesson</Text>
+
+          <View style={styles.searchBox}>
+            <MaterialIcons name="search" size={22} color="#8A675C" />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Find a lesson or worksheet" placeholderTextColor="#8A675C" accessibilityLabel="Search PDF modules" style={styles.searchInput} />
+            {search.length > 0 && <TouchableOpacity accessibilityLabel="Clear search" onPress={() => setSearch('')}><MaterialIcons name="close" size={20} color="#8A675C" /></TouchableOpacity>}
+          </View>
+          <TermStrip quarters terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
+          {[1, 2, 3].filter(quarter => selectedTerm === null || selectedTerm === quarter).map(quarter => {
+            const quarterFiles = library?.pdf_modules?.filter(file => file.quarter === quarter) ?? [];
+            const files = quarterFiles.filter(file => file.title.toLowerCase().includes(search.trim().toLowerCase()));
+            const locked = library?.terms?.find(term => term.term_number === quarter)?.is_locked;
+            return <View key={quarter} style={styles.quarterSection}>
+              <View style={styles.quarterHeading}>
+                <View style={styles.quarterNumber}><Text style={styles.quarterNumberText}>0{quarter}</Text></View>
+                <View style={{ flex: 1 }}><Text style={styles.sectionTitle}>Quarter {quarter}</Text><Text style={styles.cardSkill}>{quarterFiles.length} learning resources</Text></View>
+                <View style={[styles.statusBadge, locked && styles.statusLocked]}><MaterialIcons name={locked ? 'lock-outline' : 'check-circle-outline'} size={13} color={locked ? '#8A675C' : '#31654B'} /><Text style={[styles.statusText, locked && { color: '#8A675C' }]}>{locked ? 'Locked' : 'Available'}</Text></View>
+              </View>
+              {locked ? <View style={styles.lockPanel}><View style={styles.lockCircle}><MaterialIcons name="lock-outline" size={26} color="#8A675C" /></View><Text style={styles.lockTitle}>More learning ahead</Text><Text style={styles.lockCopy}>Your teacher will unlock these resources when your class is ready.</Text></View> : files.length === 0 ?
+                <Text style={styles.cardSkill}>{search.trim() ? 'No matching PDFs in this quarter.' : 'New resources will appear here soon.'}</Text> : files.map((file, index) =>
+                <TouchableOpacity key={file.id} style={styles.pdfCard} disabled={openingFile !== null} accessibilityRole="button" accessibilityLabel={`View ${file.title}`}
+                  onPress={async () => {
+                    setOpeningFile(file.id);
+                    try {
+                      const { data } = await api.post<{ url: string }>(`/library/${library!.class_id}/${file.id}/open/`, {}, { _requireOnline: true });
+                      await WebBrowser.openBrowserAsync(data.url);
+                    } catch { Alert.alert('Module unavailable', 'The quarter may be locked or your connection was interrupted. Refresh the library and try again.'); }
+                    finally { setOpeningFile(null); }
+                  }}>
+                  <View style={styles.pdfIcon}><MaterialIcons name="picture-as-pdf" size={25} color="#9A4260" /></View>
+                  <View style={styles.cardBody}><Text style={styles.pdfEyebrow}>WORKSHEET {String(index + 1).padStart(2, '0')} / PDF</Text><Text style={styles.pdfTitle}>{file.title}</Text><Text style={styles.pdfAction}>Read worksheet</Text></View>
+                  {openingFile === file.id ? <ActivityIndicator color="#7A304A" /> : <View style={styles.openIcon}><MaterialIcons name="arrow-forward" size={19} color="#7A304A" /></View>}
+                </TouchableOpacity>)}
+            </View>;
+          })}
           <Text style={[styles.cardTitle, { marginBottom: 12 }]}>Assigned homework</Text>
           {homeworkError ? <Text style={styles.errorText}>{homeworkError}</Text> : homework.length === 0 ? (
             <Text style={[styles.cardSkill, { marginBottom: 18 }]}>No released homework for this class.</Text>
@@ -298,13 +353,39 @@ export default function LibraryScreen() {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const styles = learningStyles({
+  summaryRow: { flexDirection: 'row', backgroundColor: '#FFFEF9', borderRadius: 18, borderWidth: 1, borderColor: '#EBDDCC', paddingVertical: 18, marginBottom: 14 },
+  summaryItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
+  summaryValue: { color: '#7A304A', fontSize: 24, fontWeight: '800' },
+  summaryLabel: { color: '#77675F', fontSize: 12, textAlign: 'center', marginTop: 4 },
+  offlineCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: '#F7EDDD', marginBottom: 24 },
+  offlineIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFFEF9', justifyContent: 'center', alignItems: 'center' },
+  resourceHeading: { color: '#3F2B32', fontSize: 19, fontWeight: '700', marginBottom: 12 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFCF5', borderWidth: 1, borderColor: '#E9D9BF', borderRadius: 18, paddingHorizontal: 15, minHeight: 52 },
+  searchInput: { flex: 1, minWidth: 0, color: '#542E43', fontSize: 14, paddingVertical: 14 },
+  quarterSection: { marginBottom: 26, gap: 10 },
+  quarterHeading: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 4 },
+  quarterNumber: { width: 43, height: 43, borderRadius: 14, backgroundColor: '#F0DFBD', alignItems: 'center', justifyContent: 'center' },
+  quarterNumberText: { fontSize: 17, fontWeight: '900', color: '#7A304A' },
+  sectionTitle: { fontSize: 18, fontWeight: '900', color: '#542E43' },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 20, backgroundColor: '#E7F0E6' },
+  statusLocked: { backgroundColor: '#EFE5D5' },
+  statusText: { fontSize: 10, fontWeight: '800', color: '#31654B' },
+  pdfCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFCF5', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#E9D9BF', shadowColor: '#7A304A', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.04, shadowRadius: 10, elevation: 1 },
+  pdfIcon: { width: 46, height: 56, borderRadius: 13, backgroundColor: '#F6E7E9', alignItems: 'center', justifyContent: 'center' },
+  pdfEyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 1, color: '#937A6F', marginBottom: 5 },
+  pdfTitle: { fontSize: 14, fontWeight: '800', color: '#542E43', lineHeight: 21 },
+  pdfAction: { fontSize: 11, fontWeight: '700', color: '#9A4260', marginTop: 7 },
+  openIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#F8EEDC', alignItems: 'center', justifyContent: 'center' },
+  lockPanel: { alignItems: 'center', backgroundColor: '#F4EAD8', borderWidth: 1, borderStyle: 'dashed', borderColor: '#D8C5A7', borderRadius: 20, padding: 24 },
+  lockCircle: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#EBDFC9', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  lockTitle: { color: '#6E564C', fontSize: 15, fontWeight: '800' },
+  lockCopy: { color: '#8A675C', fontSize: 12, lineHeight: 19, textAlign: 'center', maxWidth: 260, marginTop: 6 },
   screen: { flex: 1, backgroundColor: '#FFF4DD' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12,
-    backgroundColor: 'rgba(255, 250, 231, 0.90)', borderWidth: 1, borderColor: '#E9BC58', borderRadius: 18, marginHorizontal: 14, marginTop: 10, marginBottom: 8, shadowColor: '#A64A25', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, shadowRadius: 16, elevation: 4,
+    paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14, gap: 12,
   },
-  headerTitle: { fontSize: 23, fontWeight: '900', color: '#542E43', letterSpacing: -0.5 },
+  headerTitle: { fontSize: 32, fontWeight: '900', color: '#542E43', letterSpacing: -1, marginTop: 4 },
   headerSub: { fontSize: 13, color: '#8A675C', marginTop: 2 },
   overallBadge: {
     backgroundColor: '#FFF0DC', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8,

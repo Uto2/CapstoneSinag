@@ -1,4 +1,5 @@
 from .mastery import MASTERY_THRESHOLD
+from .pdf_library import catalog as pdf_catalog
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1359,6 +1360,7 @@ class MyLessonModulesView(APIView):
                 'description': mod.description,
                 'order': mod.order,
                 'skill_name': mod.skill.name,
+                'skill_id': str(mod.skill_id),
                 'term_number': mod.skill.term_number,
                 'unlock_at': mod.unlock_at.isoformat() if mod.unlock_at else None,
                 'prerequisite_id': str(mod.prerequisite_id) if mod.prerequisite_id else None,
@@ -1381,11 +1383,24 @@ class MyLessonModulesView(APIView):
                 ],
             })
 
+        from .learning_overview import learning_overview
+        from sinag_core.models import UserMastery
+        mastery_records = {str(record.skill_id): record for record in
+            UserMastery.objects.filter(user=request.user, skill_id__in=[mod.skill_id for mod in modules])}
+        overview = learning_overview(result, mastery_records)
+
         return Response({
+            'learning_overview': overview,
             'class_id': str(classroom.id),
             'class_name': classroom.name,
             'grade_level': classroom.grade_level,
             'modules': result,
+            'pdf_modules': [
+                {key: value for key, value in entry.items() if key != 'path'} | {
+                    'is_locked': getattr(classroom, f'term{entry["quarter"]}_locked'),
+                }
+                for entry in pdf_catalog(classroom.grade_level)
+            ],
             'terms': [
                 {'term_number': term, 'is_locked': getattr(classroom, f'term{term}_locked')}
                 for term in (1, 2, 3)

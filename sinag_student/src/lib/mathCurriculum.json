@@ -1,0 +1,1388 @@
+[
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Draw and describe regular and irregular polygons with 5, 6, 8, or 10 sides, based on measurements of sides and angles, using a ruler and protractor."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Draw triangles, quadrilaterals, and regular polygons (5, 6, 8, or 10 sides) with given angle measures."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Describe and explain the relationships between angle pairs based on their measures."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Classify polygons according to the number of sides, whether they are regular or irregular, and whether they are convex or non-convex."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Deduce the relationship between the exterior angle and adjacent interior angle of a polygon."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Determine the measures of angles and the number of sides of polygons."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving: a. percentage increase b. percentage decrease"
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve money problems involving percentages (e.g., discount, commission, sales tax, simple interest)."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Create a financial plan."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Identify and explain the uses of rates."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving rates (e.g., speed)."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Describe given rational numbers as fractions, decimals, or percentages."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Order rational numbers on a number line."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 8 to 9",
+    "domain": "Number and Algebra",
+    "objective": "Perform operations on rational numbers."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Determine the square roots of perfect squares and the cube roots of perfect cubes."
+  },
+  {
+    "grade": 7,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Identify irrational numbers involving square roots and cube roots, and their locations on the number line."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 1 to 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Convert units of measure within the International System of Units (SI) and across different systems of measure."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Explain inductively the volume of a cylinder using the area of a circle, leading to the identification of the formula."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Find the volume of a cylinder."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving the volumes of cylinders."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 4",
+    "domain": "Measurement and Geometry",
+    "objective": "Explore inductively the volume of square and rectangular pyramids using rectangular prisms, leading to the identification of the formula."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 4",
+    "domain": "Measurement and Geometry",
+    "objective": "Estimate volumes of square and rectangular pyramids."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 4",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving volumes of square or rectangular pyramids."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Describe sets and their subsets, the union of sets, and the intersection of sets."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate sets and their subsets, the union of sets, and the intersection of sets, through the use of Venn diagrams."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate the different subsets of real numbers."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Data and Probability",
+    "objective": "Investigate different data collection and sampling techniques."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 7 to 8",
+    "domain": "Data and Probability",
+    "objective": "Organize statistical data in a frequency distribution table."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 7 to 8",
+    "domain": "Data and Probability",
+    "objective": "Use appropriate graphs to represent organized data: pie graph, bar graph, line graph, and stem-and-leaf plot."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 7 to 8",
+    "domain": "Data and Probability",
+    "objective": "Interpret statistical graphs."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Describe the set of integers."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Use positive and negative numbers to describe directions or opposites in real-life situations."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Locate integers on the number line."
+  },
+  {
+    "grade": 7,
+    "term": 2,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Compare and order integers."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Number and Algebra",
+    "objective": "Add and subtract integers; using concrete models (e.g., counters, integer chips), pictorial models (e.g., bar models, number lines), and with integers written as numerals."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 2",
+    "domain": "Number and Algebra",
+    "objective": "Multiply and divide integers."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 2",
+    "domain": "Number and Algebra",
+    "objective": "Simplify numerical expressions involving integers using number properties and the order of operations (GEMDAS)."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 3",
+    "domain": "Number and Algebra",
+    "objective": "Identify the absolute value of an integer, and its meaning on the number line."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 3",
+    "domain": "Number and Algebra",
+    "objective": "Solve simple equations represented by bar models to find unknowns."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Distinguish a variable from a constant in an algebraic expression."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Evaluate algebraic expressions given the value/s of the variable/s."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Translate verbal phrases into algebraic expressions."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate the properties of equality."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve one variable in terms of the other variables in a formula."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Write equations in algebraic form."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Find the value of an unknown in an equation where the unknown is non-negative."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving algebraic expressions and formulas."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 8",
+    "domain": "Data and Probability",
+    "objective": "Collect data from experiments (e.g., number of heads obtained when tossing a coin a number of times, number of prime numbers obtained when rolling a die a number of times)."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 8",
+    "domain": "Data and Probability",
+    "objective": "Express outcomes in words and/or symbols, and represent outcomes in tables and/or graphs."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Solve problems using the outcomes of experiments."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Write numbers in scientific notation to represent very large or very small numbers, and vice versa."
+  },
+  {
+    "grade": 7,
+    "term": 3,
+    "week": "Week 10",
+    "domain": "Data and Probability",
+    "objective": "Perform operations on numbers expressed in scientific notation."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Data and Probability",
+    "objective": "Determine measures of central tendency of ungrouped data."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Data and Probability",
+    "objective": "Draw conclusions from statistical data using the measures of central tendency."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Model real-life situations using algebraic expressions."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Add and subtract simple monomials."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Multiply and divide simple monomials, leading to the derivation of the laws of exponents."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Multiply simple monomials and binomials with simple binomials and multinomials, using the distributive property with various techniques and models."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Use special product patterns to multiply binomials."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Completely factor different types of polynomials (polynomials with common monomial factor; difference of two squares; quadratic trinomials, including perfect square trinomials)."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 3 to 5",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving special products and factors of polynomials."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 6 to 8",
+    "domain": "Number and Algebra",
+    "objective": "Simplify rational algebraic expressions."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 6 to 8",
+    "domain": "Number and Algebra",
+    "objective": "Perform operations on rational algebraic expressions."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 6 to 8",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving simple rational algebraic equations (using cross-multiplication)."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Formulate the rule for finding the next term in a sequence by looking for patterns."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate and describe the Cartesian coordinate plane."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Plot points on the Cartesian coordinate plane and determine the coordinates of a point on the plane."
+  },
+  {
+    "grade": 8,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving distance between two points and midpoint of a line segment on the Cartesian coordinate plane."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Explore inductively the volume of pyramids other than square and rectangular pyramids."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Find the volume of pyramids other than square and rectangular pyramids."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving the volume of pyramids."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Explore inductively the volumes of cones and spheres, leading to their formulas."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Find the volumes of cones and spheres."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving the volume of cones and spheres."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Apply the Pythagorean Theorem in finding the missing side of a right triangle, and its converse in classifying triangles."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Apply the triangle inequality theorems to establish results for angles and sides in triangles."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve financial problems involving: a. earning money b. profit and loss c. buying amounts of products that represent the best value ('best buys') d. buying on terms ('instalment plan')"
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Solve linear equations in one variable."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems (e.g., number problems, geometry problems, and money problems) involving linear equations in one variable."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve linear inequalities in one variable."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Graph on a number line the solution of linear inequalities in one variable."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving linear inequalities in one variable."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Describe a linear equation in two variables and express its solution using ordered pairs."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 8 to 9",
+    "domain": "Number and Algebra",
+    "objective": "Define and determine the slope and intercepts of a line."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 8 to 9",
+    "domain": "Number and Algebra",
+    "objective": "Find the equation of a line given: a. two points b. the slope and a point c. the slope and y-intercept d. the x– and y– intercepts."
+  },
+  {
+    "grade": 8,
+    "term": 2,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Sketch the graph (straight line) of a linear equation given: a. any two points on the line b. the x– and y– intercepts c. the slope and a point on the line"
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Number and Algebra",
+    "objective": "Define and illustrate a system of linear equations in two variables."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Number and Algebra",
+    "objective": "Solve a system of linear equations (with integer solutions) by graphing."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 2 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Classify the types of systems of linear equations based on the number of solutions."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 2 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve algebraically a system of linear equations in two variables."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 2 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving systems of linear equations in two variables."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Recognize and solve problems involving linear inequalities in two variables."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Data and Probability",
+    "objective": "Calculate the measures of variability (range, mean deviation, and standard deviation) for ungrouped data."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Data and Probability",
+    "objective": "Draw conclusions from statistical data using the measures of variability."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Data and Probability",
+    "objective": "Investigate, interpret, and analyze graphs from primary data (e.g., examination scores)."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 7",
+    "domain": "Data and Probability",
+    "objective": "Investigate, interpret, and analyze graphs from secondary data."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 7",
+    "domain": "Data and Probability",
+    "objective": "Differentiate theoretical from experimental probability by conducting an experiment or an investigation."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 8",
+    "domain": "Data and Probability",
+    "objective": "Describe the sample space of an experiment."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 8",
+    "domain": "Data and Probability",
+    "objective": "Use the Fundamental Counting Principle to determine the number of possible outcomes of an experiment."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Calculate the theoretical probability of a single event by listing all possible outcomes."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Describe probability as a measure of the chance of an event occurring."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 10",
+    "domain": "Data and Probability",
+    "objective": "Calculate the probability of simple combined events by listing, or by possibility diagrams or tree diagrams."
+  },
+  {
+    "grade": 8,
+    "term": 3,
+    "week": "Week 10",
+    "domain": "Data and Probability",
+    "objective": "Solve problems involving experimental probability and/or theoretical probability using the Fundamental Counting Principle."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Illustrate and describe point, line, ray, line segment, angle, and plane using models and geometric"
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Construct perpendicular and parallel lines."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Identify the relationships between angles formed by parallel lines cut by a transversal."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Determine angle measures involving angle pairs, parallel and perpendicular lines, and parallel lines cut by a transversal."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Identify relations that are functions based on the definitions of relations and functions."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Determine the domain and the range of a function expressed in different representations."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Express the relationship between two variables as a function."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Determine the slopes (as rate of change) and the zeros of linear functions represented in: a. graphs b. equations c. tables of values"
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Graph a linear function and determine its: a. domain b. range c. intercepts d. slope"
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Represent linear relationships found in real-life situations using different representations."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving linear functions."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 6",
+    "domain": "Measurement and Geometry",
+    "objective": "Determine conditions that guarantee parallelism and perpendicularity of lines."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Classify quadrilaterals based on formal definitions."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Use properties of parallelograms to find measures of angles, sides, perpendicular height, and diagonals."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 9",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving parallelograms, rectangles, squares, or rhombuses by applying their different properties."
+  },
+  {
+    "grade": 9,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Measurement and Geometry",
+    "objective": "Prove properties of parallelograms by applying the relevant theorems."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 1 to 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Derive the properties of trapezoids and kites by exploring the relationship between their parts and secondary parts."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 1 to 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems on trapezoids and kites by applying their properties."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 1 to 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Distinguish inductive and deductive reasoning for establishing proofs."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "State postulates and theorems about defined and undefined terms in geometry, and formulates proofs involving them."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Use the triangle congruence postulates and theorems to illustrate congruence of triangles, including CPCTC (definition of congruent triangles)."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 4",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving right triangle congruence theorems, isosceles triangle theorem, perpendicular bisector theorem, and midline theorem."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Measurement and Geometry",
+    "objective": "Construct and justify the construction of segments, angles and triangles, including, but not limited to, the triangle's secondary parts and centers, using the triangle congruence postulates and theorems."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Measurement and Geometry",
+    "objective": "Construct congruence proofs involving triangles or corresponding parts of triangles using a two-column proof."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Represent real-life situations that can be modelled using quadratic relationships"
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Graph equations in two variables to represent quadratic relationships, such as y=ax2, y=ax2+b, y=a(x-b)2."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Interpret features of a parabola such as vertex, axis of symmetry, x–intercepts, opening direction, minimum or maximum value, zeros, and increasing and decreasing intervals."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Transform the quadratic functions y=ax2, y=ax2+b, y=a(x-b)2 and y=ax2+bx+c into the form y=a(x-h)2+k and vice versa."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 8",
+    "domain": "Number and Algebra",
+    "objective": "Sketch the graph of quadratic functions expressed in equation form."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 8",
+    "domain": "Number and Algebra",
+    "objective": "Analyze the effect of changing the values of the parameters on the behavior of its graph and on the"
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Find the zeros of quadratic functions in factored and standard form, graphically and algebraically."
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 9",
+    "domain": "Number and Algebra",
+    "objective": "Solve quadratic equations by: a. extracting square roots b. factoring c. using the quadratic formula"
+  },
+  {
+    "grade": 9,
+    "term": 2,
+    "week": "Week 10",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving quadratic functions and equations."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Data and Probability",
+    "objective": "Evaluate statistical reports by linking claims to displays, statistics, and representative data."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Data and Probability",
+    "objective": "Illustrate mutually exclusive events and non-mutually exclusive events."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Data and Probability",
+    "objective": "Identify complementary events."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Data and Probability",
+    "objective": "Solve probability problems involving: a. union and intersection of events, including mutually and non-mutually exclusive events b. dependent and independent events, including conditional probability where the solution is limited to the use of contingency tables or Venn diagrams c. complementary events"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Number and Algebra",
+    "objective": "Explore inductively the relationship between simple interest and compound interest."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Calculate compound interest by repeated applications of simple interest"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving compound interest by repeated applications of simple interest."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Explain inductively the formulas for compound interest and depreciation."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Explore inductively the differences in the amount of compound interest obtained on amounts of money invested: a. annually b. quarterly c. monthly"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve real-life problems involving: a. compound interest b. depreciation"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Establish properties and relationships for central angles, inscribed angles, secants, and tangents, of a circle."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving: a. central angles b. inscribed angles c. angles formed by two intersecting chords d. angles formed by two secants intersecting outside the circle e. angles formed by two intersecting tangents f. angles formed by intersecting secant and tangent"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Establish properties and relationships for chords, secants, and tangents."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving lengths of: a. intersecting chords b. two secant segments intersecting outside a circle c. two intersecting tangent segments"
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Measurement and Geometry",
+    "objective": "Define sectors and segments of a circle and find their areas."
+  },
+  {
+    "grade": 9,
+    "term": 3,
+    "week": "Week 10",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving area of a sector of a circle, segment of a circle, and shaded regions in other figures that involve sectors or segments."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 1",
+    "domain": "Measurement and Geometry",
+    "objective": "Apply laws of sines in solving oblique triangles, including ambiguous cases."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 2",
+    "domain": "Measurement and Geometry",
+    "objective": "Apply laws of cosines in solving oblique triangles."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Describe the position of points in the Cartesian plane."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 3",
+    "domain": "Measurement and Geometry",
+    "objective": "Describe translations, reflections, and rotations, in the Cartesian plane using coordinates."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 4",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving laws of sines and cosines, including bearings."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 5 to 6",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate on the number line quadratic inequalities in one variable."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 5 to 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve quadratic inequalities in one variable and express solutions in various notations."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 5 to 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving quadratic inequalities in one variable."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 5 to 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve quadratic inequalities in two variables."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Determine the region of solutions of a linear or quadratic inequality in two variables."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Solve absolute value equations in one variable and express solutions in various notations."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 7",
+    "domain": "Number and Algebra",
+    "objective": "Solve absolute value inequalities in one variable and express solutions in various notations."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 8",
+    "domain": "Data and Probability",
+    "objective": "Illustrate measures of position (quartiles, deciles, and percentiles)."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Construct and interpret box-and-whisker plots and cumulative frequency histograms and polygons."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 9",
+    "domain": "Data and Probability",
+    "objective": "Calculate a specified measure of position, interquartile range, and outliers, from ungrouped data."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Data and Probability",
+    "objective": "Calculate the percentile rank of a given score from ungrouped data."
+  },
+  {
+    "grade": 10,
+    "term": 1,
+    "week": "Week 10",
+    "domain": "Data and Probability",
+    "objective": "Draw conclusions from statistical data using the measures of position."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 1",
+    "domain": "Number and Algebra",
+    "objective": "Illustrate the laws of rational non-integral exponents."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 1",
+    "domain": "Number and Algebra",
+    "objective": "Simplify radical expressions."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 2",
+    "domain": "Number and Algebra",
+    "objective": "Perform operations involving radical expressions, including rationalizing the denominator."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Determine the nature of roots of a quadratic equation using the discriminant."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Determine the equation of a quadratic function given: a. a table of values b. its graph c. its zeros"
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 3 to 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve equations reducible to quadratic equations, e.g., y=x⁴+5x²+4=0."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving quadratic functions."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve radical equations, including equations reducible to linear or quadratic equations."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Transform the equation of a circle from center-radius form to general form, and vice versa."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 7 to 8",
+    "domain": "Number and Algebra",
+    "objective": "Determine the center and the radius of a circle from a given equation."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 7 to 8",
+    "domain": "Number and Algebra",
+    "objective": "Sketch the graph of a circle given its equation."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 9 to 10",
+    "domain": "Number and Algebra",
+    "objective": "Find the equation of a circle from given conditions, e.g., given two points as the endpoints of a diameter."
+  },
+  {
+    "grade": 10,
+    "term": 2,
+    "week": "Week 9 to 10",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving geometric figures on the Cartesian plane."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Data and Probability",
+    "objective": "Evaluate statistical reports by linking claims to displays, statistics, and representative data."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 1",
+    "domain": "Data and Probability",
+    "objective": "Illustrate mutually exclusive events and non-mutually exclusive events."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Data and Probability",
+    "objective": "Identify complementary events."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Data and Probability",
+    "objective": "Solve probability problems involving: a. union and intersection of events, including mutually and non-mutually exclusive events b. dependent and independent events, including conditional probability where the solution is limited to the use of contingency tables or Venn diagrams c. complementary events"
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 2 to 3",
+    "domain": "Number and Algebra",
+    "objective": "Explore inductively the relationship between simple interest and compound interest."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Calculate compound interest by repeated applications of simple interest."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 4",
+    "domain": "Number and Algebra",
+    "objective": "Solve problems involving compound interest by repeated applications of simple interest."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Explain inductively the formulas for compound interest and depreciation."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 5",
+    "domain": "Number and Algebra",
+    "objective": "Explore inductively the differences in the amount of compound interest obtained on amounts of money invested: a. annually b. quarterly c. monthly"
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 6",
+    "domain": "Number and Algebra",
+    "objective": "Solve real-life problems involving: a. compound interest b. depreciation"
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Establish properties and relationships for central angles, inscribed angles, secants, and tangents, of a circle."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving: a. central angles b. inscribed angles c. angles formed by two intersecting chords d. angles formed by two secants intersecting outside the circle e. angles formed by two intersecting tangents f. angles formed by intersecting secant and tangent"
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 7 to 8",
+    "domain": "Measurement and Geometry",
+    "objective": "Establish properties and relationships for chords, secants, and tangents."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving lengths of: a. intersecting chords b. two secant segments intersecting outside a circle c. two intersecting tangent segments"
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 9",
+    "domain": "Measurement and Geometry",
+    "objective": "Define sectors and segments of a circle and find their areas."
+  },
+  {
+    "grade": 10,
+    "term": 3,
+    "week": "Week 10",
+    "domain": "Measurement and Geometry",
+    "objective": "Solve problems involving area of a sector of a circle, segment of a circle, and shaded regions in other figures that involve sectors or segments."
+  }
+]

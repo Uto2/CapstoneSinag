@@ -16,7 +16,11 @@ from .rewards import post_reward
 def quest_snapshot(quest):
     rows = list(ScaffoldedStep.objects.filter(problem__quest=quest).order_by('pk').values(
         'id', 'problem_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
-        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward'))
+        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward', 'assessment_metadata'))
+    for row in rows:
+        # Empty metadata is omitted so existing content hashes and runs stay valid.
+        if not row['assessment_metadata']:
+            row.pop('assessment_metadata')
     # Match the nested quest payload's problem order and each problem's steps.
     # Retain UUID array order for compatibility with saved content versions.
     problems = {pk: index for index, pk in enumerate(quest.problems.values_list('pk', flat=True))}
@@ -81,11 +85,15 @@ def attempt_timing(attempt):
             'expired': attempt.completed_at is None and deadline is not None and now >= deadline}
 
 
-def readable_attempt(user, quest, attempt_id):
+def readable_attempt(user, quest, attempt_id, *, lock=False):
     from django.shortcuts import get_object_or_404
     from rest_framework import serializers
     attempt_id = serializers.UUIDField().run_validation(attempt_id)
     attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt_id, student=user, quest=quest)
+    if lock:
+        Class.objects.select_for_update().get(pk=attempt.class_ref_id)
+        SinagUser.objects.select_for_update().get(pk=user.pk)
+        attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt.pk, student=user, quest=quest)
     classroom = require_quest_access(user, quest, attempt.item_id, attempt.assignment_id)
     enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
     if classroom.pk != attempt.class_ref_id or enrollment.enrolled_at > attempt.started_at:
@@ -143,6 +151,7 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
                 content_version=version, mode=assignment.mode if assignment else 'assessment',
+                evidence_policy_version=classroom.mastery_evidence_policy,
             )
             attempt.expires_at = attempt.started_at + timedelta(seconds=assignment.time_limit_seconds if assignment else 900) if attempt.mode == 'assessment' else None
             attempt.save(update_fields=['expires_at'])
@@ -150,19 +159,23 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
         return attempt
 
 
-def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False):
+def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False, authorized_classroom=None):
     from django.shortcuts import get_object_or_404
     from uuid import UUID
     try:
         attempt_id = UUID(str(attempt_id))
     except (ValueError, TypeError, AttributeError):
         raise ValidationError({'attempt_id': 'A valid quest run is required.'})
-    attempt = get_object_or_404(QuestAttempt.objects.select_for_update(), pk=attempt_id, student=user)
+    attempt = get_object_or_404(
+        QuestAttempt.objects.select_for_update().select_related('quest__skill', 'class_ref', 'item__module'),
+        pk=attempt_id,
+        student=user,
+    )
     if attempt.quest_id != step.problem.quest_id or str(step.pk) not in attempt.step_ids:
         raise PermissionDenied('This step does not belong to your quest run.')
     if str(attempt.item_id or '') != str(item_id or ''):
         raise PermissionDenied('This quest run belongs to a different activity.')
-    classroom = require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
+    classroom = authorized_classroom or require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
     enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
     if classroom.pk != attempt.class_ref_id or enrollment.enrolled_at > attempt.started_at:
         raise PermissionDenied('This quest run belongs to an earlier enrollment or assignment.')
@@ -178,10 +191,14 @@ def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False):
         raise ValidationError({'code': 'answer_already_submitted', 'detail': 'Assessment answers are final. Reopen the run to continue with its next step.'})
     if attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
         raise ValidationError({'detail': 'Time has expired for this quest run. Saved answers remain recorded; no new answers can be graded.', 'code': 'attempt_expired'})
-    if quest_steps(attempt.quest) != attempt.step_ids:
+    current_snapshot = quest_snapshot(attempt.quest)
+    current_steps = sorted(str(row['id']) for row in current_snapshot)
+    if current_steps != attempt.step_ids:
         raise ValidationError('The activity content changed during this run.')
-    if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
+    if attempt.content_version and content_version(current_snapshot) != attempt.content_version:
         raise ValidationError('The activity content changed during this run.')
+    attempt._verified_snapshot = current_snapshot
+    attempt._verified_access = True
     return attempt
 
 
@@ -230,9 +247,10 @@ def finalize_attempt(user, attempt):
     submitted = set(str(pk) for pk in rows.values_list('step_id', flat=True))
     if submitted != set(attempt.step_ids) or not submitted:
         return {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
-    if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
-        raise ValidationError('The activity content changed during this run.')
-    require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
+    if not getattr(attempt, '_verified_access', False):
+        if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
+            raise ValidationError('The activity content changed during this run.')
+        require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
     attempt.submitted_at = timezone.now()
     attempt.state = 'submitted'
     attempt.save(update_fields=['state', 'submitted_at'])

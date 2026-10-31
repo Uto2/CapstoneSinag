@@ -95,7 +95,7 @@ export async function syncQueue(api: AxiosInstance, userId: string) {
           method: item.method, url: item.url, data: item.data,
           _sessionOwner: userId, _sessionEpoch: scope.epoch,
           headers: { 'X-Offline-Sync': 'true' },
-          timeout: 12000,
+          timeout: 20000,
         });
         if (response.data?.offline) break;
         const payload = item.data as any;
@@ -183,9 +183,12 @@ export async function submitSavedAnswer(api: AxiosInstance, payload: any) {
     // Root's scheduler and report refresh reconcile this durable pending result.
     return { data: { offline: true } };
   }
+  let releaseWorker: (() => void) | undefined;
+  const directGuard = new Promise<void>(resolve => { releaseWorker = resolve; });
+  workers.set(scope.owner, directGuard);
   try {
     const response = await api.post('/bkt/interaction/', payload, { _sessionOwner: scope.owner, _sessionEpoch: scope.epoch,
-      headers: { 'X-Offline-Sync': 'true' }, timeout: 12000 });
+      headers: { 'X-Offline-Sync': 'true' }, timeout: 20000 });
     if (!matchesSession(scope.owner, scope.epoch)) throw new Error('Session changed.');
     await recordOfflineConfirmation(scope.owner, payload, response.data);
     await updateQueue(scope.owner, rows => rows.filter(row => (row.data as any)?.event_id !== payload.event_id));
@@ -200,5 +203,8 @@ export async function submitSavedAnswer(api: AxiosInstance, payload: any) {
       throw error;
     }
     return { data: { offline: true } };
+  } finally {
+    releaseWorker?.();
+    if (workers.get(scope.owner) === directGuard) workers.delete(scope.owner);
   }
 }

@@ -1,0 +1,61 @@
+"""Prospective, opt-in independent-assessment evidence; no automatic access changes."""
+import hashlib
+import json
+from datetime import datetime
+from django.utils import timezone
+from sinag_core.models import QuestAttempt, Interaction
+
+REVIEWED_POLICY = 'reviewed-first-v3'
+REVIEW_KEYS = ('id', 'problem_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
+    'problem__diagram_alt_text', 'skill_id', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display')
+
+
+def review_fingerprint(row):
+    meta = row.get('assessment_metadata') or {}
+    tags = {key: meta.get(key) for key in ('purpose', 'support_level', 'family_id', 'subskill_id')} if isinstance(meta, dict) else {}
+    return hashlib.sha256(json.dumps({**{key: row.get(key) for key in REVIEW_KEYS}, 'reviewed_tags': tags},
+        sort_keys=True, default=str).encode()).hexdigest()
+
+
+def reviewed_exclusion(row, teacher_id):
+    meta = row.get('assessment_metadata') or {}
+    if not isinstance(meta, dict):
+        return 'unreviewed_assessment'
+    if meta.get('purpose') != 'independent_assessment':
+        return 'not_independent_assessment'
+    if meta.get('support_level') != 'none':
+        return 'scaffolded_assessment'
+    if not all(isinstance(meta.get(key), str) and meta[key].strip() for key in ['family_id', 'subskill_id']):
+        return 'missing_evidence_tags'
+    if (meta.get('review_status') != 'approved' or str(meta.get('reviewed_by')) != str(teacher_id)
+            or meta.get('review_fingerprint') != review_fingerprint(row)):
+        return 'unreviewed_assessment'
+    try:
+        if not isinstance(meta.get('reviewed_at'), str):
+            return 'unreviewed_assessment'
+        reviewed_at = datetime.fromisoformat(meta.get('reviewed_at', '').replace('Z', '+00:00'))
+        if reviewed_at.tzinfo is None or reviewed_at > timezone.now():
+            return 'unreviewed_assessment'
+    except (ValueError, TypeError):
+        return 'unreviewed_assessment'
+    return ''
+
+
+def evidence_audit(user, attempt, row, teacher_id, existing_exclusion):
+    row = row or {}
+    meta = row.get('assessment_metadata') or {}
+    exclusion = existing_exclusion or reviewed_exclusion(row, teacher_id)
+    family = meta.get('family_id') if isinstance(meta, dict) else None
+    if not exclusion and family:
+        # Include unanswered prior exposures. A resumed run is not a new exposure.
+        snapshots = QuestAttempt.objects.filter(student=user, quest__skill_id=row.get('skill_id')).exclude(pk=attempt.pk).values_list('content_snapshot', flat=True)
+        if any(isinstance(step.get('assessment_metadata'), dict) and step['assessment_metadata'].get('family_id') == family
+                and str(step.get('skill_id')) == str(row.get('skill_id')) for snapshot in snapshots for step in snapshot):
+            exclusion = 'previously_exposed_family'
+        elif Interaction.objects.filter(user=user, attempt=attempt, mastery_eligible=True,
+                evidence_audit__family_id=family).exists():
+            exclusion = 'repeated_problem_family'
+    return {'policy_version': REVIEWED_POLICY, 'family_id': family,
+        'subskill_id': meta.get('subskill_id') if isinstance(meta, dict) else None,
+        'candidate_eligible': not exclusion, 'candidate_exclusion': exclusion,
+        'enforced': attempt.evidence_policy_version == REVIEWED_POLICY}

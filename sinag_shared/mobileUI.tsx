@@ -5,15 +5,28 @@ import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Path, Line, Rect } from 'react-native-svg';
 
 /** Opt-in learning/teacher design. Never applied to the student cosmetic or login screens. */
-export const light = { background: '#FFF8EA', surface: '#FFFEF9', ink: '#3F2B32', muted: '#77675F', student: '#7A304A', teacher: '#874723', gold: '#F2BD50', orange: '#EA9152', border: '#EBDDCC', success: '#326B50', pending: '#855C18' };
+export const light = {
+  background: '#F8F6F2',
+  surface: '#FFFFFF',
+  ink: '#1C1917',
+  muted: '#57534E',
+  student: '#7A304A',
+  teacher: '#8C4A27',
+  gold: '#F2BD50',
+  orange: '#EA9152',
+  border: '#E6DFD3',
+  success: '#15803D',
+  pending: '#B45309',
+};
 
 // Convert legacy learning surfaces while preserving semantic error/success colors.
-const surfaces = new Set(['#fff', '#ffffff', '#fff4dd', '#f8fafd', '#f6f9fc', '#f5f8fc', '#f3f7fd', '#f6f9ff', '#f8fafc']);
-const soft = new Set(['#f0f4f8', '#eaf0f6', '#dff3fe', '#e1f2fc', '#dff2fe', '#dff3ff', '#eaf6fd', '#e1f3fe', '#ffe9cf', '#fff0dc', '#f0f3f6', '#eaf0f7', '#f3f6fa', '#f0f5fa', '#eaf2fc', '#e7f3fb', '#f1f8fd']);
-const accents = new Set(['#0061a5', '#0878bd', '#0798ed', '#075e99', '#075f9c', '#0099ff', '#2667a0']);
+const surfaces = new Set(['#fff', '#ffffff', '#fff4dd', '#f8fafd', '#f6f9fc', '#f5f8fc', '#f3f7fd', '#f6f9ff', '#f8fafc', '#f4f8fb', '#f3f6fa']);
+const soft = new Set(['#f0f4f8', '#eaf0f6', '#dff3fe', '#e1f2fc', '#dff2fe', '#dff3ff', '#eaf6fd', '#e1f3fe', '#e1f4fe', '#ffe9cf', '#fff0dc', '#f0f3f6', '#eaf0f7', '#f3f6fa', '#f0f5fa', '#eaf2fc', '#e7f3fb', '#f1f8fd', '#f1f5f9', '#edf1f5']);
+const accents = new Set(['#0061a5', '#0878bd', '#0798ed', '#075e99', '#075f9c', '#0099ff', '#2667a0', '#0667aa', '#0b75b8', '#159de7', '#16a9f1']);
 const inks = new Set(['#172b4d', '#17212b', '#152033', '#171b20', '#171c21', '#542e43', '#593848', '#522c4c', '#513451', '#5a1832']);
 const muted = new Set(['#66717f', '#778292', '#6f7b89', '#788391', '#768291', '#6d7886', '#778392', '#788493', '#697686', '#7b8794', '#8a675c', '#8a7772', '#707884', '#5e6875']);
 type Style = ViewStyle & TextStyle & ImageStyle;
+
 export function learningStyles<T extends Record<string, Style>>(input: T, role: 'student' | 'teacher' = 'student'): T {
   const accent = light[role];
   const result: Record<string, Style> = {};
@@ -24,22 +37,24 @@ export function learningStyles<T extends Record<string, Style>>(input: T, role: 
       const c = value.toLowerCase();
       if (accents.has(c)) style[prop] = accent;
       else if (prop === 'backgroundColor' && (surfaces.has(c) || c.startsWith('rgba(255, 25'))) style[prop] = /screen|background|loading/.test(key) ? light.background : light.surface;
-      else if (prop === 'backgroundColor' && soft.has(c)) style[prop] = '#F7EDDD';
+      else if (prop === 'backgroundColor' && soft.has(c)) style[prop] = '#F3EFE6';
       else if (prop === 'color' && inks.has(c)) style[prop] = light.ink;
       else if (prop === 'color' && muted.has(c)) style[prop] = light.muted;
-      else if (prop.toLowerCase().includes('border') && /#e[789abcdef]|#edf|#f0f/.test(c)) style[prop] = light.border;
+      else if (prop.toLowerCase().includes('border') && /#e[23789abcdef]|#dde|#edf|#f0f/.test(c)) style[prop] = light.border;
     }
     if (typeof style.shadowOpacity === 'number') style.shadowOpacity = Math.min(style.shadowOpacity, .06);
-    if (typeof style.elevation === 'number') style.elevation = Math.min(style.elevation, 1);
-    if (typeof style.borderRadius === 'number' && style.borderRadius > 18 && style.borderRadius < 100) style.borderRadius = 18;
-    if (/button|btn|close|remove|regenerate|back$|tab$|chip$|select$/i.test(key) && !/text|label/i.test(key)) {
-      if (typeof style.height === 'number') { style.minHeight = Math.max(48, style.height > 58 ? 48 : style.height); delete style.height; }
-      else style.minHeight = Math.max(48, typeof style.minHeight === 'number' ? style.minHeight : 0);
-      if (typeof style.width === 'number' && style.width < 48) style.width = 48;
-      if (typeof style.paddingVertical === 'number') style.paddingVertical = Math.min(style.paddingVertical, 12);
+    if (typeof style.elevation === 'number') style.elevation = Math.min(style.elevation, 2);
+    if (role === 'student') {
+      if (typeof style.borderRadius === 'number' && style.borderRadius > 18 && style.borderRadius < 100) style.borderRadius = 18;
+      if (/button|btn|close|remove|regenerate|back$|tab$|chip$|select$/i.test(key) && !/text|label/i.test(key)) {
+        if (typeof style.height === 'number') { style.minHeight = Math.max(48, style.height > 58 ? 48 : style.height); delete style.height; }
+        else style.minHeight = Math.max(48, typeof style.minHeight === 'number' ? style.minHeight : 0);
+        if (typeof style.width === 'number' && style.width < 48) style.width = 48;
+        if (typeof style.paddingVertical === 'number') style.paddingVertical = Math.min(style.paddingVertical, 12);
+      }
+      if (style.fontWeight === '900' || style.fontWeight === '800') style.fontWeight = '700';
     }
-    if (style.fontWeight === '900' || style.fontWeight === '800') style.fontWeight = '700';
-    if (typeof style.fontSize === 'number' && style.fontSize < 12) style.fontSize = 12;
+    if (typeof style.fontSize === 'number' && style.fontSize < 11) style.fontSize = 11;
     if (typeof style.lineHeight === 'number' && typeof style.fontSize === 'number') style.lineHeight = Math.max(style.lineHeight, style.fontSize * 1.35);
     if (/copy|headerTitle|titleCopy|sheetHeader/.test(key)) style.flexShrink = 1;
     result[key] = style;
@@ -109,7 +124,7 @@ export function NoticeProvider({ children, role = 'student' }: { children: React
     ? { surface: '#2B2D35', ink: '#F3F3F6', muted: '#B9BBC5', accent: '#6E79C8', soft: '#363840', border: '#383A42' }
     : notice?.appearance === 'shop'
       ? { surface: '#FFF8EC', ink: '#553A18', muted: '#9A6C32', accent: '#F57431', soft: '#FFF3C7', border: '#E9AA56' }
-      : { surface: light.surface, ink: light.ink, muted: light.muted, accent: light[role], soft: '#F7EDDD', border: light.border };
+      : { surface: light.surface, ink: light.ink, muted: light.muted, accent: light[role], soft: '#F3EFE6', border: light.border };
   const dismiss = () => setQueue(q => q.slice(1));
   const cancel = () => { if (!notice || !notice.options?.cancelable) return; dismiss(); notice.options?.onDismiss?.(); };
   const buttons = notice?.buttons?.length ? notice.buttons : [{ text: 'Continue' }];
@@ -124,4 +139,4 @@ export function NoticeProvider({ children, role = 'student' }: { children: React
     </View></View>
   </Modal></>;
 }
-const noticeStyles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: '#25192280' }, card: { width: '100%', maxWidth: 440, alignSelf: 'center', padding: 22, backgroundColor: light.surface, borderWidth: 1, borderColor: light.border, borderRadius: 22 }, badge: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#F7EDDD', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }, title: { fontSize: 20, fontWeight: '700', color: light.ink, marginBottom: 10 }, message: { fontSize: 15, lineHeight: 23, color: light.muted }, actions: { gap: 8, marginTop: 20 }, button: { minHeight: 48, padding: 12, borderRadius: 14, justifyContent: 'center' } });
+const noticeStyles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: '#25192280' }, card: { width: '100%', maxWidth: 440, alignSelf: 'center', padding: 22, backgroundColor: light.surface, borderWidth: 1, borderColor: light.border, borderRadius: 22 }, badge: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#F3EFE6', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }, title: { fontSize: 20, fontWeight: '700', color: light.ink, marginBottom: 10 }, message: { fontSize: 15, lineHeight: 23, color: light.muted }, actions: { gap: 8, marginTop: 20 }, button: { minHeight: 48, padding: 12, borderRadius: 14, justifyContent: 'center' } });

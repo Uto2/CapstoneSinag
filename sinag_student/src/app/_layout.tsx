@@ -80,7 +80,7 @@ function RootLayoutNav() {
   if (isLoading) return <View style={{ flex: 1 }}><AppSplash /></View>;
 
   return (
-    <><Stack screenOptions={{ headerShown: false }}>
+    <><Stack key={user ? `${user.user_id}:${user.role}:${user.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="register" />

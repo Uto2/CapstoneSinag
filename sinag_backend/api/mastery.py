@@ -1,5 +1,6 @@
 MASTERY_THRESHOLD = 0.95
 EVIDENCE_POLICY = 'independent-first-v2'
+BKT_MODEL_VERSION = 'format-aware-guess-v1'
 
 
 def mastery_state(record):

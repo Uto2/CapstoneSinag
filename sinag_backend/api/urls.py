@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
 from .remediation_views import RemediationViewSet
+from .recommendations import MyRecommendationsView
 
 # Router for ViewSets
 router = DefaultRouter()
@@ -38,6 +39,7 @@ urlpatterns = [
     path('classes/my-leaderboard/', views.MyClassLeaderboardView.as_view(), name='class-leaderboard'),
     path('classes/my-modules/', views.MyClassModulesView.as_view(), name='class-modules'),
     path('classes/my-lesson-modules/', views.MyLessonModulesView.as_view(), name='class-lesson-modules'),
+    path('classes/my-recommendations/', MyRecommendationsView.as_view(), name='class-recommendations'),
     path('items/<uuid:item_id>/complete/', views.LessonItemCompleteView.as_view(), name='item-complete'),
     path('items/<uuid:item_id>/poll-response/', views.PollResponseView.as_view(), name='item-poll-response'),
     path('shop/buy/', views.BuyItemView.as_view(), name='shop-buy'),

@@ -1,0 +1,367 @@
+{
+  "status": "draft_teacher_review_required",
+  "provenance": "Original SINAG draft questions; not verified official DepEd assessment items.",
+  "scope": "Narrow pilot competencies only; not whole-topic mastery certification.",
+  "notes": [
+    "Family tags and diagnostic/follow-up comparability require teacher approval.",
+    "Do not expose teacher_solution or expected_display during independent assessment.",
+    "Candidate-selection questions are explicitly multiple_choice so live guessing reflects the options.",
+    "No question is imported or published by this artifact."
+  ],
+  "items": [
+    {
+      "draft_id": "pilot-01",
+      "skill_key": "fractions",
+      "form": "diagnostic",
+      "prompt": "What is 2/5 + 1/3?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "11/15",
+      "expected_regex": "11/15",
+      "teacher_solution": "6/15 + 5/15 = 11/15.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "fraction_add_unlike",
+        "subskill_id": "addition_subtraction",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-02",
+      "skill_key": "fractions",
+      "form": "diagnostic",
+      "prompt": "What is 3/4 multiplied by 2/5?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "3/10",
+      "expected_regex": "3/10",
+      "teacher_solution": "6/20 simplifies to 3/10.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "fraction_multiply",
+        "subskill_id": "multiplication_division",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-03",
+      "skill_key": "fractions",
+      "form": "diagnostic",
+      "prompt": "A jug contains 9/4 litres of juice. Each full serving uses 3/8 litre. How many full servings can be poured?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "6",
+      "expected_regex": "6",
+      "teacher_solution": "(9/4) divided by (3/8) = 6.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "portion_count",
+        "subskill_id": "context_transfer",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-04",
+      "skill_key": "fractions",
+      "form": "followup",
+      "prompt": "What is 7/8 minus 1/3?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "13/24",
+      "expected_regex": "13/24",
+      "teacher_solution": "21/24 - 8/24 = 13/24.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "fraction_subtract_unlike",
+        "subskill_id": "addition_subtraction",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-05",
+      "skill_key": "fractions",
+      "form": "followup",
+      "prompt": "What is 5/6 divided by 2/3?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "5/4",
+      "expected_regex": "5/4",
+      "teacher_solution": "(5/6) multiplied by (3/2) = 5/4.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "fraction_divide",
+        "subskill_id": "multiplication_division",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-06",
+      "skill_key": "fractions",
+      "form": "followup",
+      "prompt": "A ribbon is 7/2 metres long. A piece measuring 3/4 metre is cut off. How many metres of ribbon remain?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "11/4",
+      "expected_regex": "11/4",
+      "teacher_solution": "14/4 - 3/4 = 11/4.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "remaining_length",
+        "subskill_id": "context_transfer",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-07",
+      "skill_key": "angles",
+      "form": "diagnostic",
+      "prompt": "Two adjacent angles form a straight angle. One measures 68 degrees. What is the measure of the other angle in degrees?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "112",
+      "expected_regex": "112",
+      "teacher_solution": "180 - 68 = 112.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "linear_pair_missing",
+        "subskill_id": "angle_sum",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-08",
+      "skill_key": "angles",
+      "form": "diagnostic",
+      "prompt": "Two parallel lines are cut by a transversal. One angle measures 74 degrees. What is the measure in degrees of its corresponding angle?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "74",
+      "expected_regex": "74",
+      "teacher_solution": "Corresponding angles on parallel lines are equal.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "parallel_corresponding",
+        "subskill_id": "parallel_relationship",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-09",
+      "skill_key": "angles",
+      "form": "diagnostic",
+      "prompt": "Two straight lines intersect. One of the angles measures 123 degrees. What is the measure in degrees of the angle directly opposite it?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "123",
+      "expected_regex": "123",
+      "teacher_solution": "Vertically opposite angles are equal.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "vertical_angle_transfer",
+        "subskill_id": "relationship_application",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-10",
+      "skill_key": "angles",
+      "form": "followup",
+      "prompt": "Two angles together form a right angle. One measures 37 degrees. What is the measure of the other angle in degrees?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "53",
+      "expected_regex": "53",
+      "teacher_solution": "90 - 37 = 53.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "complement_missing",
+        "subskill_id": "angle_sum",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-11",
+      "skill_key": "angles",
+      "form": "followup",
+      "prompt": "Two parallel lines are cut by a transversal. A pair of same-side interior angles includes an angle measuring 116 degrees. What is the measure of the other angle in degrees?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "64",
+      "expected_regex": "64",
+      "teacher_solution": "Same-side interior angles sum to 180 degrees: 180 - 116 = 64.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "parallel_same_side",
+        "subskill_id": "parallel_relationship",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-12",
+      "skill_key": "angles",
+      "form": "followup",
+      "prompt": "Two straight lines intersect. One angle measures 47 degrees. What is the measure in degrees of either adjacent angle?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "133",
+      "expected_regex": "133",
+      "teacher_solution": "Adjacent angles form a straight angle: 180 - 47 = 133.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "intersection_adjacent_transfer",
+        "subskill_id": "relationship_application",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-13",
+      "skill_key": "algebra",
+      "form": "diagnostic",
+      "prompt": "Find x: 5x + 7 = 32.",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "5",
+      "expected_regex": "5",
+      "teacher_solution": "5x = 25, so x = 5.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "two_step_integer",
+        "subskill_id": "equation_solving",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-14",
+      "skill_key": "algebra",
+      "form": "diagnostic",
+      "prompt": "Four identical notebooks and a pen costing 12 pesos cost 80 pesos altogether. How much does one notebook cost in pesos?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "17",
+      "expected_regex": "17",
+      "teacher_solution": "4n + 12 = 80; n = 17.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "equal_purchase_cost",
+        "subskill_id": "context_modeling",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-15",
+      "skill_key": "algebra",
+      "form": "diagnostic",
+      "prompt": "Which value satisfies 3x - 4 = 17: 5, 6, 7, or 8? Enter the value.",
+      "instruction": "Select one answer.",
+      "step_type": "multiple_choice",
+      "expected_display": "7",
+      "expected_regex": "7",
+      "teacher_solution": "3(7) - 4 = 17.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "verify_candidate",
+        "subskill_id": "solution_checking",
+        "review_status": "pending"
+      },
+      "publication_status": "draft",
+      "options": [
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    {
+      "draft_id": "pilot-16",
+      "skill_key": "algebra",
+      "form": "followup",
+      "prompt": "Find x: x/3 + 4 = 9.",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "15",
+      "expected_regex": "15",
+      "teacher_solution": "x/3 = 5, so x = 15.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "division_then_addition",
+        "subskill_id": "equation_solving",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-17",
+      "skill_key": "algebra",
+      "form": "followup",
+      "prompt": "A rectangle has perimeter 34 centimetres and length 11 centimetres. What is its width in centimetres?",
+      "instruction": "Enter your answer. Fractions or equivalent decimals are accepted where exact.",
+      "step_type": "text_input",
+      "expected_display": "6",
+      "expected_regex": "6",
+      "teacher_solution": "2(11 + w) = 34; w = 6. Requires perimeter knowledge; teacher must confirm suitability.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "perimeter_unknown_side",
+        "subskill_id": "context_modeling",
+        "review_status": "pending"
+      },
+      "publication_status": "draft"
+    },
+    {
+      "draft_id": "pilot-18",
+      "skill_key": "algebra",
+      "form": "followup",
+      "prompt": "Which value satisfies 2(x + 3) = 20: 4, 5, 6, or 7? Enter the value.",
+      "instruction": "Select one answer.",
+      "step_type": "multiple_choice",
+      "expected_display": "7",
+      "expected_regex": "7",
+      "teacher_solution": "2(7 + 3) = 20. Requires brackets; teacher must confirm suitability.",
+      "assessment_metadata": {
+        "purpose": "independent_assessment",
+        "support_level": "none",
+        "family_id": "verify_balance",
+        "subskill_id": "solution_checking",
+        "review_status": "pending"
+      },
+      "publication_status": "draft",
+      "options": [
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
+    }
+  ]
+}

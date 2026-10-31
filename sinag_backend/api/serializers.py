@@ -130,7 +130,8 @@ class LessonItemSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if request and request.user.role == 'student':
             from .availability import item_status
-            return item_status(request.user, obj)
+            policy = self.context.get('item_availability_contexts', {}).get(obj.module.class_ref_id)
+            return item_status(request.user, obj, policy)
         return None
 
     def to_representation(self, instance):
@@ -148,6 +149,10 @@ class LessonItemSerializer(serializers.ModelSerializer):
     def get_is_completed(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated and request.user.role == 'student':
+            policy = self.context.get('item_availability_contexts', {}).get(obj.module.class_ref_id)
+            if policy:
+                policy.check_scope(request.user, obj.module.class_ref)
+                return obj.pk in policy.completed
             return LessonItemProgress.objects.filter(student=request.user, item=obj).exists()
         return False
 
@@ -230,7 +235,11 @@ class RosterStudentSerializer(serializers.ModelSerializer):
 
 class ClassSerializer(serializers.ModelSerializer):
     teacher = TeacherSerializer(read_only=True)
-    student_count = serializers.IntegerField(source='enrollments.count', read_only=True)
+    student_count = serializers.SerializerMethodField()
+
+    def get_student_count(self, obj):
+        count = getattr(obj, 'enrollment_count', None)
+        return count if count is not None else obj.enrollments.count()
     
     class Meta:
         model = Class
@@ -369,8 +378,16 @@ class QuestLineSerializer(serializers.ModelSerializer):
     progress = serializers.SerializerMethodField()
 
     def assignment(self, obj):
+        cache = getattr(self, '_assignment_cache', None)
+        if cache is None:
+            cache = self._assignment_cache = {}
+        if obj.pk not in cache:
+            cache[obj.pk] = self._find_assignment(obj)
+        return cache[obj.pk]
+
+    def _find_assignment(self, obj):
         classroom = self.context.get('classroom')
-        assignments = obj.assignments.filter(is_active=True)
+        assignments = obj.assignments.filter(is_active=True).select_related('class_ref')
         request = self.context.get('request')
         if request and request.user.role == 'student':
             from django.db.models import Q
@@ -420,6 +437,12 @@ class QuestLineSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuestLine
         fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
+
+
+class HomeworkSummarySerializer(QuestLineSerializer):
+    """Listing metadata only; detail/start endpoints retain content validation."""
+    class Meta(QuestLineSerializer.Meta):
+        fields = [field for field in QuestLineSerializer.Meta.fields if field != 'problems']
 
 
 class AppAdminTokenSerializer(SinagTokenObtainPairSerializer):

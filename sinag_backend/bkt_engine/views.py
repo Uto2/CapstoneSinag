@@ -5,13 +5,14 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction, IntegrityError
 from datetime import timedelta
 from api.grading import grade_answer, InvalidAnswerPattern
-from api.mastery import mastery_state, EVIDENCE_POLICY
+from api.mastery import mastery_state, EVIDENCE_POLICY, BKT_MODEL_VERSION
 from sinag_core.models import ScaffoldedStep, Interaction, UserMastery, Skill, Class, QuestAttempt, Hint
-from .utils import process_student_interaction
+from .utils import process_student_interaction, effective_guess_probability, validate_bkt_parameters
 from api.access import authorized_step, require_quest_access
 from api.completion import validate_attempt, finalize_attempt
 from api.events import submission_event, EventConflict
 from api.rewards import post_reward
+
 
 class SubmitInteractionView(APIView):
     """
@@ -25,7 +26,7 @@ class SubmitInteractionView(APIView):
         # 1. Only students can submit interactions
         if request.user.role != 'student':
             return Response({"error": "Only students can submit answers."}, status=status.HTTP_403_FORBIDDEN)
-            
+
         step_id = request.data.get('step_id')
         answer = str(request.data.get('answer', ''))
         used_hint = request.data.get('used_hint', False)
@@ -36,34 +37,41 @@ class SubmitInteractionView(APIView):
         # 2. Fetch the Math Step and its Associated Skill
         # Resolve the authorized class through the owned run, never arbitrary client IDs.
         from rest_framework import serializers
+        from uuid import UUID
+        item_id = request.data.get('completion_item_id')
         if not request.data.get('attempt_id'):
-            authorized_step(request.user, step_id, request.data.get('completion_item_id'))
+            authorized_step(request.user, step_id, item_id)
+        try:
+            UUID(str(step_id))
+        except (ValueError, TypeError, AttributeError):
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'step_id': 'A valid step ID is required.'})
         run_id = serializers.UUIDField().run_validation(request.data.get('attempt_id'))
         run = get_object_or_404(QuestAttempt, pk=run_id, student=request.user)
         assignment_id = run.assignment_id
-        step = authorized_step(request.user, step_id, request.data.get('completion_item_id'), assignment_id)
-        classroom = require_quest_access(request.user, step.problem.quest, request.data.get('completion_item_id'), assignment_id)
-        Class.objects.select_for_update().get(pk=classroom.pk)
-        step = authorized_step(request.user, step_id, request.data.get('completion_item_id'), assignment_id)
-        if require_quest_access(request.user, step.problem.quest, request.data.get('completion_item_id'), assignment_id).pk != classroom.pk:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied('The assignment changed. Reload your class library.')
-        skill = step.skill
+        Class.objects.select_for_update().get(pk=run.class_ref_id)
         user = type(request.user).objects.select_for_update().get(pk=request.user.pk)
+        step = authorized_step(user, step_id, item_id, assignment_id)
+        classroom = getattr(step, '_authorized_classroom', None) or require_quest_access(user, step.problem.quest, item_id, assignment_id)
+        if classroom.pk != run.class_ref_id:
+            Class.objects.select_for_update().get(pk=classroom.pk)
+        skill = step.skill
         event_id, occurred_at, payload_hash = submission_event(request.data)
         existing = Interaction.objects.filter(event_id=event_id).first()
         if existing:
             if existing.user_id != user.pk or existing.payload_hash != payload_hash:
                 raise EventConflict()
-            validate_attempt(user, step, run_id, request.data.get('completion_item_id'), replay=True)
+            validate_attempt(user, step, run_id, item_id, replay=True, authorized_classroom=classroom)
             return Response(existing.response_payload)
-        attempt = validate_attempt(user, step, run_id, request.data.get('completion_item_id'))
+        attempt = validate_attempt(user, step, run_id, item_id, authorized_classroom=classroom)
         if 'content_version' in request.data and request.data.get('content_version') != attempt.content_version:
             return Response({'code': 'content_version_mismatch', 'detail': 'The saved activity version does not match this run. Reconnect and ask your teacher to review the saved work.'}, status=409)
         if occurred_at < attempt.started_at - timedelta(minutes=5):
             from rest_framework.exceptions import ValidationError
             raise ValidationError('Submission time precedes this run.')
-        used_hint = Hint.objects.filter(student=user, attempt=attempt, step=step).exists()
+        hint_attempt_ids = set(Hint.objects.filter(student=user, step=step).values_list('attempt_id', flat=True))
+        used_hint = attempt.pk in hint_attempt_ids
+        ever_hinted = bool(hint_attempt_ids)
         snapshot = next((row for row in attempt.content_snapshot if str(row['id']) == str(step.pk)), None)
 
         try:
@@ -74,14 +82,17 @@ class SubmitInteractionView(APIView):
             return Response({'error': 'This step has an invalid or unsafe answer pattern. Ask your teacher to repair it.', 'code': 'invalid_answer_pattern'}, status=500)
         except ValueError as error:
             return Response({'error': str(error)}, status=400)
-        seen_step = Interaction.objects.filter(user=user, step=step).exists()
-        ever_hinted = Hint.objects.filter(student=user, step=step).exists()
+        prior_interactions = list(Interaction.objects.filter(user=user, step=step).values('attempt_id', 'is_correct'))
+        seen_step = bool(prior_interactions)
         exclusion = 'practice' if attempt.mode == 'practice' else 'hinted' if ever_hinted else 'previously_seen' if seen_step else ''
+        from api.assessment_policy import evidence_audit
+        audit = evidence_audit(user, attempt, snapshot, classroom.teacher_id, exclusion)
+        if audit['enforced']:
+            exclusion = audit['candidate_exclusion']
         eligible = not exclusion
 
-        already_rewarded = Interaction.objects.filter(
-            user=request.user, step=step, is_correct=True
-        ).exists()
+        already_rewarded = any(row['is_correct'] for row in prior_interactions)
+        attempt_step_submissions = sum(1 for row in prior_interactions if row['attempt_id'] == attempt.pk)
 
         # 3. Create the raw Interaction Log
         try:
@@ -94,25 +105,39 @@ class SubmitInteractionView(APIView):
                     used_hint=used_hint,
                     xp_awarded=0, normalized_answer=normalized,
                     mastery_eligible=eligible, evidence_exclusion_reason=exclusion,
+                    evidence_audit=audit,
                     event_id=event_id, occurred_at=occurred_at, payload_hash=payload_hash,
-                    submission_index=1 + Interaction.objects.filter(attempt=attempt, step=step).count(),
+                    submission_index=1 + attempt_step_submissions,
                 )
         except IntegrityError:
             if Interaction.objects.filter(event_id=event_id).exists():
                 raise EventConflict()
             raise
 
-        mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+        if eligible:
+            mastery, _ = UserMastery.objects.get_or_create(user=user, skill=skill)
+        else:
+            mastery = UserMastery.objects.filter(user=user, skill=skill).first()
         was_mastered_before = mastery_state(mastery)['is_mastered']
         needs_remedial = False
         struggle_topic = skill.name
-        if eligible:
-            mastery, _ = UserMastery.objects.get_or_create(user=user, skill=skill)
         interaction.mastery_before = mastery.p_l if mastery else None
         interaction.mastery_parameters = {'p_t': mastery.p_t, 'p_s': mastery.p_s, 'p_g': mastery.p_g} if mastery else {}
-        interaction.evidence_policy_version = EVIDENCE_POLICY
+        interaction.evidence_policy_version = attempt.evidence_policy_version
         if eligible:
-            mastery = process_student_interaction(mastery, is_correct)
+            try:
+                effective_p_g = effective_guess_probability(mastery.p_g,
+                    snapshot['step_type'] if snapshot else step.step_type,
+                    snapshot['options'] if snapshot else step.options)
+                validate_bkt_parameters(mastery.p_l, mastery.p_t, mastery.p_s, effective_p_g)
+            except ValueError:
+                # The interaction and any newly created mastery row must also roll back.
+                transaction.set_rollback(True)
+                return Response({'code': 'invalid_mastery_configuration',
+                    'error': 'This assessment cannot update mastery safely. Ask your teacher to review it.'}, status=500)
+            interaction.mastery_parameters.update(p_g=effective_p_g, baseline_p_g=mastery.p_g,
+                model_version=BKT_MODEL_VERSION)
+            mastery = process_student_interaction(mastery, is_correct, effective_p_g=effective_p_g)
             mastery.consecutive_failures = mastery.consecutive_failures + 1 if not is_correct else 0
             if mastery.consecutive_failures >= 3 or mastery.p_l < .40:
                 needs_remedial = True
@@ -127,7 +152,7 @@ class SubmitInteractionView(APIView):
             if used_hint:
                 # Optionally deduct XP if a hint was used, or just halve it. Let's halve it for now.
                 xp_awarded = max(1, xp_awarded // 2)
-            
+
             post_reward(user, f'step:{step.pk}', xp_awarded, 'step_completion', metadata={'attempt_id': str(attempt.pk), 'event_id': str(event_id)})
 
         interaction.xp_awarded = xp_awarded

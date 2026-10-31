@@ -1,0 +1,137 @@
+OFFICIAL DEPED MATATAG MATHEMATICS CURRICULUM & THREE-TERM BUDGET OF WORK (BOW)
+Grade Level: Grade 8
+Content Domain: Data and Probability
+Official Sources: DepEd FINAL MATATAG Mathematics CG (August 2023) & DepEd Three-Term Budget of Work for Mathematics Grade 8 (Updated April 17, 2026)
+================================================================================
+
+[SECTION 1: OFFICIAL DEPED THREE-TERM BUDGET OF WORK (BOW) — GRADE 8 (DATA AND PROBABILITY)]
+
+--- DepEd Grade 8 Three-Term BOW (Page 2, First Term) ---
+GENERAL MATHEMATICS Grade 8 Three-Term Budget Of Work For Learning Competencies
+
+First Term
+
+Content Standard The learners should have knowledge and understanding of…
+• measures of central tendency of ungrouped data
+• algebraic expressions and operations with monomials, binomials, and multinomials
+• special products for binomials, and factorization of polynomials
+• rational algebraic expressions and equations
+• rules for obtaining terms in sequences
+• plotting points, and finding distance and the midpoint of line segments on the Cartesian coordinate plane
+
+Performance Standard By the end of the term, the learners are able to…
+• determine measures of central tendency of ungrouped data and use the measures to draw conclusions.
+• add and subtract monomials, and multiply combinations of monomials, binomials, and multinomials.
+• obtain special binomial products.
+• factorize different types of polynomials.
+• simplify, and operate with, rational algebraic expressions and solve simple rational algebraic equations.
+• obtain the rule for finding the next term in a sequence.
+• plot points, find the distance between two points, and find the midpoint of line segments, on the Cartesian coordinate plane. Page 1 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 3, First Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Week Learning Competency 1 Data and Probability
+• Determine measures of central tendency of ungrouped data.
+• Draw conclusions from statistical data using the measures of central tendency. Number and Algebra
+• Model real-life situations using algebraic expressions. 2 Number and Algebra
+• Add and subtract simple monomials.
+• Multiply and divide simple monomials, leading to the derivation of the laws of exponents. 3 to 5 Number and Algebra
+• Multiply simple monomials and binomials with simple binomials and multinomials, using the distributive property with various techniques and models.
+• Use special product patterns to multiply binomials.
+• Completely factor different types of polynomials (polynomials with common monomial factor; difference of two squares; quadratic trinomials, including perfect square trinomials). 6 to 8 Number and Algebra
+• Solve problems involving special products and factors of polynomials.
+• Simplify rational algebraic expressions.
+• Perform operations on rational algebraic expressions.
+• Solve problems involving simple rational algebraic equations (using cross-multiplication). 9 Number and Algebra
+• Formulate the rule for finding the next term in a sequence by looking for patterns.
+• Illustrate and describe the Cartesian coordinate plane. 10 Number and Algebra Page 2 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 5, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Second Term
+
+Content Standard The learners should have knowledge and understanding of…
+• volume of pyramids (other than square and rectangular pyramids), cones, and spheres
+• the Pythagorean Theorem
+• triangle inequality theorems
+• earning money, profit and loss, ‘best buys’, buying on terms
+• linear equations in one variable
+• linear inequalities in one variable and their graphs
+• linear equations in two variables and their graphs
+
+Performance Standard By the end of the term, the learners are able to…
+• finds the volume of pyramids other than square and rectangular pyramids, and the volumes of cones and spheres.
+• use the Pythagorean theorem to find sides in right triangles and its converse to classify triangles.
+• use the triangle inequality theorems to establish results for angles and sides in triangles.
+• solve financial problems involving earning money, profit and loss, “best buys,” and buying on terms.
+• solve linear equations and linear inequalities in one variable.
+• graph linear inequalities in one variable.
+• graph linear equations in two variables.
+
+Week Learning Competency 1 Measurement and Geometry
+• Explore inductively the volume of pyramids other than square and rectangular pyramids. Page 4 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 8, Third Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Third Term
+
+Content Standard The learners should have knowledge and understanding of…
+• linear equations in two variables and their graphs
+• systems of linear equations in two variables
+• linear inequalities in two variables
+• measures of variability for ungrouped data
+• interpretation and analysis of graphs from primary and secondary data
+• experimental and theoretical probability
+• the Fundamental Counting Principle
+
+Performance Standard By the end of the term, the learners are able to…
+• graph linear equations in two variables.
+• solve a system of linear equations graphically and algebraically.
+• use linear inequalities in two variables in the solution of problems.
+• calculate measures of variability for ungrouped data.
+• interpret and analyze graphs from primary and secondary data.
+• determine the number of possible outcomes of an experiment using the Fundamental Counting Principle.
+• calculate the probability of a single event and the probability of simple combined events.
+
+Week Learning Competency 1 Number and Algebra
+• Define and illustrate a system of linear equations in two variables.
+• Solve a system of linear equations (with integer solutions) by graphing. 2 to 4 Number and Algebra Page 7 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 9, Third Term) ---
+` Budget of Work Grade 8 | Mathematics
+• Classify the types of systems of linear equations based on the number of solutions.
+• Solve algebraically a system of linear equations in two variables.
+• Solve problems involving systems of linear equations in two variables. 5 Number and Algebra
+• Recognize and solve problems involving linear inequalities in two variables. 6 Data and Probability
+• Calculate the measures of variability (range, mean deviation, and standard deviation) for ungrouped data.
+• Draw conclusions from statistical data using the measures of variability.
+• Investigate, interpret, and analyze graphs from primary data (e.g., examination scores). 7 Data and Probability
+• Investigate, interpret, and analyze graphs from secondary data.
+• Differentiate theoretical from experimental probability by conducting an experiment or an investigation. 8 Data and Probability
+• Describe the sample space of an experiment.
+• Use the Fundamental Counting Principle to determine the number of possible outcomes of an experiment. 9 Data and Probability
+• Calculate the theoretical probability of a single event by listing all possible outcomes.
+• Describe probability as a measure of the chance of an event occurring. 10 Data and Probability
+• Calculate the probability of simple combined events by listing, or by possibility diagrams or tree diagrams. Page 8 of 9 Last updated April 17, 2026
+
+
+[SECTION 2: OFFICIAL DEPED MATATAG CURRICULUM GUIDE — GRADE 8 (DATA AND PROBABILITY)]
+
+--- DepEd MATATAG Mathematics CG (Page 56, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 56 of 73 GRADE 8 – QUARTER 1 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Data and Probability (DP) 1. measures of central tendency of ungrouped data. 1. determine measures of central tendency of ungrouped data. 2. draw conclusions from statistical data using the measures of central tendency. Number and Algebra (NA) 2. algebraic expressions and operations with monomials, binomials, and multinomials. 3, special products for binomials, and factorization of polynomials. 4. rational algebraic expressions and equations. 5. rules for obtaining terms in sequences. 3. model real-life situations using algebraic expressions. 4. add and subtract simple monomials. 5. multiply and divide simple monomials, leading to the derivation of the laws of exponents. 6. multiply simple monomials and binomials with simple binomials and multinomials, using the distributive property with various techniques and models. 7. use special product patterns to multiply binomials. 8. completely factor different types of polynomials (polynomials with common monomial factor; difference of two squares; quadratic trinomials, including perfect square trinomials). 9. solve problems involving special products and factors of polynomials. 10. simplify rational algebraic expressions. 11. perform operations on rational algebraic expressions. 12. solve problems involving simple rational algebraic equations (using cross-multiplication). 13. formulate the rule for finding the next term in a sequence by looking for patterns. Performance Standards By the end of the quarter, the learners are able to …
+• determine measures of central tendency of ungrouped data and use the measures to draw conclusions. (DP)
+• add and subtract monomials, and multiply combinations of monomials, binomials, and multinomials. (NA)
+• obtain special binomial products. (NA)
+• factorize different types of polynomials. (NA)
+• simplify, and operate with, rational algebraic expressions and solve simple rational algebraic equations. (NA)
+• obtain the rule for finding the next term in a sequence. (NA)
+
+--- DepEd MATATAG Mathematics CG (Page 59, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 59 of 73 GRADE 8 – QUARTER 4 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Data and Probability (D/P) 1. measures of variability for ungrouped data. 2. interpretation and analysis of graphs from primary and secondary data. 3. experimental and theoretical probability. 4. the Fundamental Counting Principle. 1. calculate the measures of variability (range, mean deviation, and standard deviation) for ungrouped data. 2. draw conclusions from statistical data using the measures of variability. 3. investigate, interpret, and analyze graphs from primary data (e.g., examination scores). 4. investigate, interpret, and analyze graphs from secondary data. 5. differentiate theoretical from experimental probability by conducting an experiment or an investigation. 6. describe the sample space of an experiment. 7. use the Fundamental Counting Principle to determine the number of possible outcomes of an experiment. 8. calculate the theoretical probability of a single event by listing all possible outcomes. 9. describe probability as a measure of the chance of an event occurring. 10. calculate the probability of simple combined events by listing, or by possibility diagrams or tree diagrams. 11. solve problems involving experimental probability and/or theoretical probability using the Fundamental Counting Principle. Performance Standards By the end of the quarter, the learners are able to …
+• calculate measures of variability for ungrouped data. (DP)
+• interpret and analyze graphs from primary and secondary data. (DP)
+• determine the number of possible outcomes of an experiment using the Fundamental Counting Principle. (DP)
+• calculate the probability of a single event and the probability of simple combined events. (DP)

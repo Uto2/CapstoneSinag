@@ -1,0 +1,1146 @@
+// Verified read-only on 29 October 2026: 83 physical tables, 717 columns, 115 declared foreign keys.
+Project SINAG_Complete {
+  database_type: 'PostgreSQL'
+}
+
+Table auth."audit_log_entries" {
+  "instance_id" uuid
+  "id" uuid [pk, not null]
+  "payload" json
+  "created_at" timestamptz
+  "ip_address" varchar(64) [not null]
+}
+
+Table auth."custom_oauth_providers" {
+  "id" uuid [pk, not null]
+  "provider_type" text [not null]
+  "identifier" text [not null, unique]
+  "name" text [not null]
+  "client_id" text [not null]
+  "client_secret" text [not null]
+  "acceptable_client_ids" text[] [not null]
+  "scopes" text[] [not null]
+  "pkce_enabled" boolean [not null]
+  "attribute_mapping" jsonb [not null]
+  "authorization_params" jsonb [not null]
+  "enabled" boolean [not null]
+  "email_optional" boolean [not null]
+  "issuer" text
+  "discovery_url" text
+  "skip_nonce_check" boolean [not null]
+  "cached_discovery" jsonb
+  "discovery_cached_at" timestamptz
+  "authorization_url" text
+  "token_url" text
+  "userinfo_url" text
+  "jwks_uri" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "custom_claims_allowlist" text[] [not null]
+}
+
+Table auth."flow_state" {
+  "id" uuid [pk, not null]
+  "user_id" uuid
+  "auth_code" text
+  "code_challenge_method" auth.code_challenge_method
+  "code_challenge" text
+  "provider_type" text [not null]
+  "provider_access_token" text
+  "provider_refresh_token" text
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "authentication_method" text [not null]
+  "auth_code_issued_at" timestamptz
+  "invite_token" text
+  "referrer" text
+  "oauth_client_state_id" uuid
+  "linking_target_id" uuid
+  "email_optional" boolean [not null]
+}
+
+Table auth."identities" {
+  "provider_id" text [not null]
+  "user_id" uuid [not null]
+  "identity_data" jsonb [not null]
+  "provider" text [not null]
+  "last_sign_in_at" timestamptz
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "email" text
+  "id" uuid [pk, not null]
+  indexes {
+    ("provider_id", "provider") [unique]
+  }
+}
+
+Table auth."instances" {
+  "id" uuid [pk, not null]
+  "uuid" uuid
+  "raw_base_config" text
+  "created_at" timestamptz
+  "updated_at" timestamptz
+}
+
+Table auth."mfa_amr_claims" {
+  "session_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "authentication_method" text [not null]
+  "id" uuid [pk, not null]
+  indexes {
+    ("session_id", "authentication_method") [unique]
+  }
+}
+
+Table auth."mfa_challenges" {
+  "id" uuid [pk, not null]
+  "factor_id" uuid [not null]
+  "created_at" timestamptz [not null]
+  "verified_at" timestamptz
+  "ip_address" inet [not null]
+  "otp_code" text
+  "web_authn_session_data" jsonb
+}
+
+Table auth."mfa_factors" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null]
+  "friendly_name" text
+  "factor_type" auth.factor_type [not null]
+  "status" auth.factor_status [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "secret" text
+  "phone" text
+  "last_challenged_at" timestamptz [unique]
+  "web_authn_credential" jsonb
+  "web_authn_aaguid" uuid
+  "last_webauthn_challenge_data" jsonb
+}
+
+Table auth."mfa_recovery_code_sets" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null, unique]
+  "mfa_factor_id" uuid [not null, unique]
+  "failed_verification_count" integer [not null]
+  "verification_locked_until" timestamptz
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table auth."mfa_recovery_codes" {
+  "id" uuid [pk, not null]
+  "mfa_recovery_code_set_id" uuid [not null]
+  "code_hash" text [not null]
+  "consumed_at" timestamptz
+  "created_at" timestamptz [not null]
+}
+
+Table auth."oauth_authorizations" {
+  "id" uuid [pk, not null]
+  "authorization_id" text [not null, unique]
+  "client_id" uuid [not null]
+  "user_id" uuid
+  "redirect_uri" text [not null]
+  "scope" text [not null]
+  "state" text
+  "resource" text
+  "code_challenge" text
+  "code_challenge_method" auth.code_challenge_method
+  "response_type" auth.oauth_response_type [not null]
+  "status" auth.oauth_authorization_status [not null]
+  "authorization_code" text [unique]
+  "created_at" timestamptz [not null]
+  "expires_at" timestamptz [not null]
+  "approved_at" timestamptz
+  "nonce" text
+}
+
+Table auth."oauth_client_states" {
+  "id" uuid [pk, not null]
+  "provider_type" text [not null]
+  "code_verifier" text
+  "created_at" timestamptz [not null]
+}
+
+Table auth."oauth_clients" {
+  "id" uuid [pk, not null]
+  "client_secret_hash" text
+  "registration_type" auth.oauth_registration_type [not null]
+  "redirect_uris" text [not null]
+  "grant_types" text [not null]
+  "client_name" text
+  "client_uri" text
+  "logo_uri" text
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "deleted_at" timestamptz
+  "client_type" auth.oauth_client_type [not null]
+  "token_endpoint_auth_method" text [not null]
+}
+
+Table auth."oauth_consents" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null]
+  "client_id" uuid [not null]
+  "scopes" text [not null]
+  "granted_at" timestamptz [not null]
+  "revoked_at" timestamptz
+  indexes {
+    ("user_id", "client_id") [unique]
+  }
+}
+
+Table auth."one_time_tokens" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null]
+  "token_type" auth.one_time_token_type [not null]
+  "token_hash" text [not null]
+  "relates_to" text [not null]
+  "created_at" timestamp [not null]
+  "updated_at" timestamp [not null]
+  "expires_at" timestamptz
+}
+
+Table auth."refresh_tokens" {
+  "instance_id" uuid
+  "id" bigint [pk, not null]
+  "token" varchar(255) [unique]
+  "user_id" varchar(255)
+  "revoked" boolean
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "parent" varchar(255)
+  "session_id" uuid
+}
+
+Table auth."saml_providers" {
+  "id" uuid [pk, not null]
+  "sso_provider_id" uuid [not null]
+  "entity_id" text [not null, unique]
+  "metadata_xml" text [not null]
+  "metadata_url" text
+  "attribute_mapping" jsonb
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "name_id_format" text
+}
+
+Table auth."saml_relay_states" {
+  "id" uuid [pk, not null]
+  "sso_provider_id" uuid [not null]
+  "request_id" text [not null]
+  "for_email" text
+  "redirect_to" text
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "flow_state_id" uuid
+}
+
+Table auth."schema_migrations" {
+  "version" varchar(255) [pk, not null]
+}
+
+Table auth."scim_tokens" {
+  "id" uuid [pk, not null]
+  "sso_provider_id" uuid [not null]
+  "token_hash" text [not null]
+  "prefix" text [not null]
+  "created_at" timestamptz [not null]
+  "expires_at" timestamptz
+  "revoked_at" timestamptz
+  "last_used_at" timestamptz
+}
+
+Table auth."scim_users" {
+  "id" uuid [pk, not null]
+  "sso_provider_id" uuid [not null]
+  "user_id" uuid
+  "resource" jsonb [not null]
+  "user_name" text [not null]
+  "external_id" text
+  "active" boolean [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "deleted_at" timestamptz
+}
+
+Table auth."sessions" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null]
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "factor_id" uuid
+  "aal" auth.aal_level
+  "not_after" timestamptz
+  "refreshed_at" timestamp
+  "user_agent" text
+  "ip" inet
+  "tag" text
+  "oauth_client_id" uuid
+  "refresh_token_hmac_key" text
+  "refresh_token_counter" bigint
+  "scopes" text
+}
+
+Table auth."sso_domains" {
+  "id" uuid [pk, not null]
+  "sso_provider_id" uuid [not null]
+  "domain" text [not null]
+  "created_at" timestamptz
+  "updated_at" timestamptz
+}
+
+Table auth."sso_providers" {
+  "id" uuid [pk, not null]
+  "resource_id" text
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "disabled" boolean
+}
+
+Table auth."users" {
+  "instance_id" uuid
+  "id" uuid [pk, not null]
+  "aud" varchar(255)
+  "role" varchar(255)
+  "email" varchar(255)
+  "encrypted_password" varchar(255)
+  "email_confirmed_at" timestamptz
+  "invited_at" timestamptz
+  "confirmation_token" varchar(255)
+  "confirmation_sent_at" timestamptz
+  "recovery_token" varchar(255)
+  "recovery_sent_at" timestamptz
+  "email_change_token_new" varchar(255)
+  "email_change" varchar(255)
+  "email_change_sent_at" timestamptz
+  "last_sign_in_at" timestamptz
+  "raw_app_meta_data" jsonb
+  "raw_user_meta_data" jsonb
+  "is_super_admin" boolean
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "phone" text [unique]
+  "phone_confirmed_at" timestamptz
+  "phone_change" text
+  "phone_change_token" varchar(255)
+  "phone_change_sent_at" timestamptz
+  "confirmed_at" timestamptz
+  "email_change_token_current" varchar(255)
+  "email_change_confirm_status" smallint
+  "banned_until" timestamptz
+  "reauthentication_token" varchar(255)
+  "reauthentication_sent_at" timestamptz
+  "is_sso_user" boolean [not null]
+  "deleted_at" timestamptz
+  "is_anonymous" boolean [not null]
+}
+
+Table auth."webauthn_challenges" {
+  "id" uuid [pk, not null]
+  "user_id" uuid
+  "challenge_type" text [not null]
+  "session_data" jsonb [not null]
+  "created_at" timestamptz [not null]
+  "expires_at" timestamptz [not null]
+}
+
+Table auth."webauthn_credentials" {
+  "id" uuid [pk, not null]
+  "user_id" uuid [not null]
+  "credential_id" bytea [not null]
+  "public_key" bytea [not null]
+  "attestation_type" text [not null]
+  "aaguid" uuid
+  "sign_count" bigint [not null]
+  "transports" jsonb [not null]
+  "backup_eligible" boolean [not null]
+  "backed_up" boolean [not null]
+  "friendly_name" text [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "last_used_at" timestamptz
+}
+
+Table public."ACHIEVEMENTS" {
+  "Achievement_ID" uuid [pk, not null]
+  "Achievement_BadgeName" varchar(100) [not null]
+  "Achievement_Desc" text [not null]
+  "Achievement_Icon" varchar(255) [not null]
+  "Achievement_XpBonus" integer [not null]
+}
+
+Table public."CLASSES" {
+  "Class_ID" uuid [pk, not null]
+  "Class_Name" varchar(100) [not null]
+  "Class_InviteCode" varchar(10) [not null, unique]
+  "Class_GradeLevel" integer [not null]
+  "Class_Term1_Locked" boolean [not null]
+  "Class_Term2_Locked" boolean [not null]
+  "Class_Term3_Locked" boolean [not null]
+  "Class_UserId" uuid [not null]
+}
+
+Table public."CURRICULUM_DOCUMENTS" {
+  "CurrDoc_ID" uuid [pk, not null]
+  "CurrDoc_GradeLevel" varchar(50) [not null]
+  "CurrDoc_Filename" varchar(255) [not null]
+  "CurrDoc_ChunkIndex" integer [not null]
+  "CurrDoc_Content" text [not null]
+  "CurrDoc_UploadedAt" timestamptz [not null]
+  "domain" varchar(80) [not null]
+}
+
+Table public."DOCUMENT_EMBEDDINGS" {
+  "Embed_ID" uuid [pk, not null]
+  "Embed_DocId" uuid [not null, unique]
+  "Embed_CreatedAt" timestamptz [not null]
+  "Embed_Vector" jsonb [not null]
+  "Embed_ModelVersion" varchar(100) [not null]
+}
+
+Table public."ENROLLMENTS" {
+  "Enrollment_ID" uuid [pk, not null]
+  "Enrollment_CreatedAt" timestamptz [not null]
+  "Enrollment_ClasId" uuid [not null]
+  "Enrollment_UserId" uuid [not null]
+  indexes {
+    ("Enrollment_ClasId", "Enrollment_UserId") [unique]
+  }
+}
+
+Table public."HINTS" {
+  "Hint_ID" uuid [pk, not null]
+  "Hint_Text" text [not null]
+  "Hint_Order" integer [not null]
+  "Hint_XpCost" integer [not null]
+  "Hint_ScafId" uuid [not null]
+  "attempt_id" uuid
+  "created_at" timestamptz
+  "event_id" uuid [unique]
+  "student_id" uuid
+  "generation_metadata" jsonb [not null]
+}
+
+Table public."INTERACTIONS" {
+  "Interaction_ID" uuid [pk, not null]
+  "Interaction_IsCorrect" boolean [not null]
+  "Interaction_UsedHint" boolean [not null]
+  "Interaction_Timestamp" timestamptz [not null]
+  "Interaction_LastSynced" timestamptz
+  "Interaction_UserId" uuid [not null]
+  "Interaction_StepId" uuid [not null]
+  "attempt_id" uuid
+  "xp_awarded" integer
+  "event_id" uuid [unique]
+  "evidence_policy_version" varchar(40) [not null]
+  "mastery_after" double
+  "mastery_before" double
+  "mastery_parameters" jsonb [not null]
+  "occurred_at" timestamptz
+  "payload_hash" varchar(64) [not null]
+  "response_payload" jsonb [not null]
+  "submission_index" integer
+  "evidence_exclusion_reason" varchar(40) [not null]
+  "mastery_eligible" boolean
+  "normalized_answer" varchar(128) [not null]
+}
+
+Table public."LESSON_ITEMS" {
+  "Item_ID" uuid [pk, not null]
+  "Item_Type" varchar(20) [not null]
+  "Item_Title" varchar(200) [not null]
+  "Item_Content" jsonb [not null]
+  "Item_Order" integer [not null]
+  "Item_Created" timestamptz [not null]
+  "Item_QuestId" uuid
+  "Item_ModuleId" uuid [not null]
+  "Item_AIGen" boolean [not null]
+  "Item_Url" varchar(200) [not null]
+  "Item_ReviewDate" timestamptz
+  "Item_ReviewerId" uuid
+  "Item_Status" varchar(20) [not null]
+  "generation_metadata" jsonb [not null]
+}
+
+Table public."LESSON_ITEM_PROGRESS" {
+  "ItemProg_ID" uuid [pk, not null]
+  "ItemProg_CompletedAt" timestamptz [not null]
+  "ItemProg_PollChoice" varchar(200)
+  "ItemProg_ItemId" uuid [not null]
+  "ItemProg_UserId" uuid [not null]
+  indexes {
+    ("ItemProg_UserId", "ItemProg_ItemId") [unique]
+  }
+}
+
+Table public."LESSON_MODULES" {
+  "Module_ID" uuid [pk, not null]
+  "Module_Title" varchar(200) [not null]
+  "Module_Desc" text [not null]
+  "Module_Order" integer [not null]
+  "Module_IsPub" boolean [not null]
+  "Module_Created" timestamptz [not null]
+  "Module_ClassId" uuid [not null]
+  "Module_SkillId" uuid [not null]
+  "Module_PrereqId" uuid
+  "Module_UnlockAt" timestamptz
+}
+
+Table public."LESSON_REVIEW_QUEUE" {
+  "Queue_ID" uuid [pk, not null]
+  "Queue_Tier" varchar(20) [not null]
+  "Queue_Status" varchar(20) [not null]
+  "Queue_CreatedAt" timestamptz [not null]
+  "Queue_EscalatesAt" timestamptz
+  "Queue_ReviewedBy" uuid
+  "Queue_TempId" uuid [not null]
+  "Queue_SkilId" uuid [not null]
+}
+
+Table public."LESSON_TEMPLATES" {
+  "Template_ID" uuid [pk, not null]
+  "Template_Payload" jsonb [not null]
+  "Template_Tier" varchar(20) [not null]
+  "Template_ApprovedAt" timestamptz
+  "Template_CreatedAt" timestamptz [not null]
+  "Template_ApprovedBy" uuid
+  "Template_SkilId" uuid [not null]
+  "created_by_id" uuid
+  "published_quest_id" uuid [unique]
+  "target_class_id" uuid
+  "generation_metadata" jsonb [not null]
+  "purpose" varchar(20) [not null]
+  "remediation_id" uuid
+}
+
+Table public."PROBLEMS" {
+  "Problem_ID" uuid [pk, not null]
+  "Problem_Text" text [not null]
+  "Problem_IsGenerated" boolean [not null]
+  "Problem_QuesId" uuid [not null]
+  "Problem_DiagramAlt" varchar(255) [not null]
+  "Problem_DiagramData" text
+  "Problem_DiagramType" varchar(20) [not null]
+}
+
+Table public."QUEST_LINES" {
+  "Quest_ID" uuid [pk, not null]
+  "Quest_Name" varchar(100) [not null]
+  "Quest_DueDate" timestamptz
+  "Quest_XpMultiplier" double [not null]
+  "Quest_ClassId" uuid
+  "Quest_SkilId" uuid [not null]
+  "is_shared" boolean [not null]
+  "created_by_id" uuid
+}
+
+Table public."QUEST_PROGRESS" {
+  "Prog_ID" uuid [pk, not null]
+  "Prog_Status" varchar(20) [not null]
+  "Prog_CompletedAt" timestamptz
+  "Prog_Class" uuid [not null]
+  "Prog_Quest" uuid [not null]
+  "Prog_Student" uuid [not null]
+  indexes {
+    ("Prog_Student", "Prog_Quest", "Prog_Class") [unique]
+  }
+}
+
+Table public."SCAFFOLDED_STEPS" {
+  "Step_ID" uuid [pk, not null]
+  "Step_Order" integer [not null]
+  "Step_Expected" varchar(255) [not null]
+  "Step_XpReward" integer [not null]
+  "Step_ProblemId" uuid [not null]
+  "Step_SkilId" uuid [not null]
+  "Step_ExpectedDisplay" varchar(255) [not null]
+  "Step_Instruction" text [not null]
+  "Step_Options" jsonb
+  "Step_Type" varchar(25) [not null]
+}
+
+Table public."SCHOOLS" {
+  "School_ID" uuid [pk, not null]
+  "School_Name" varchar(150) [not null]
+  "School_Code" varchar(10) [not null, unique]
+  "School_Region" varchar(100) [not null]
+  "School_CreatedAt" timestamptz [not null]
+}
+
+Table public."SESSIONS" {
+  "Session_ID" uuid [pk, not null]
+  "Session_LoginTime" timestamptz [not null]
+  "Session_LogoutTime" timestamptz
+  "Session_DeviceType" varchar(50)
+  "Session_UserId" uuid [not null]
+  "school_id" uuid
+}
+
+Table public."SHOP_ITEMS" {
+  "ShopItem_ID" uuid [pk, not null]
+  "ShopItem_Name" varchar(100) [not null]
+  "ShopItem_Type" varchar(20) [not null]
+  "ShopItem_XpCost" integer [not null]
+  "ShopItem_Asset" varchar(100) [not null]
+}
+
+Table public."SKILLS" {
+  "Skill_ID" uuid [pk, not null]
+  "Skill_Name" varchar(100) [not null]
+  "Skill_DepedCode" varchar(50)
+  "Skill_TermNumber" integer [not null]
+  "Skill_GradeLevel" integer [not null]
+  "Skill_SkilId" uuid
+  "domain" varchar(80) [not null]
+}
+
+Table public."TELEMETRY_LOGS" {
+  "Tele_ID" uuid [pk, not null]
+  "Tele_Endpoint" varchar(255) [not null]
+  "Tele_LatencyMs" integer [not null]
+  "Tele_TokenCount" integer [not null]
+  "Tele_Timestamp" timestamptz [not null]
+  "Tele_IsSuccess" boolean [not null]
+  "Tele_ErrorMsg" text
+  "estimated_cost_usd" numeric(18,8)
+  "input_tokens" integer
+  "model_name" varchar(100) [not null]
+  "output_tokens" integer
+  "pricing_version" varchar(100) [not null]
+  "school_id" uuid
+}
+
+Table public."USERS" {
+  "password" varchar(128) [not null]
+  "last_login" timestamptz
+  "is_superuser" boolean [not null]
+  "username" varchar(150) [not null, unique]
+  "first_name" varchar(150) [not null]
+  "last_name" varchar(150) [not null]
+  "email" varchar(254) [not null]
+  "is_staff" boolean [not null]
+  "is_active" boolean [not null]
+  "date_joined" timestamptz [not null]
+  "User_ID" uuid [pk, not null]
+  "User_Role" varchar(20) [not null]
+  "User_StudentId" varchar(50)
+  "User_IsFirstLogin" boolean [not null]
+  "User_CurrentXp" integer [not null]
+  "User_Streak" integer [not null]
+  "User_LastLoginDate" date
+  "User_AssignedGrades" jsonb [not null]
+  "User_CreatedBy" uuid
+  "User_SchoId" uuid
+  "User_Status" varchar(20) [not null]
+  "User_TeacherId" varchar(6) [unique]
+  "User_AvatarId" smallint [not null]
+  "User_UnlimitedXp" boolean [not null]
+  "User_Level" integer [not null]
+  "User_ProfileBio" varchar(160) [not null]
+  "User_ProfileBanner" varchar(20) [not null]
+  "lifetime_xp" integer [not null]
+  "lifetime_xp_is_estimate" boolean [not null]
+}
+
+Table public."USERS_groups" {
+  "id" bigint [pk, not null, increment]
+  "sinaguser_id" uuid [not null]
+  "group_id" integer [not null]
+  indexes {
+    ("sinaguser_id", "group_id") [unique]
+  }
+}
+
+Table public."USERS_user_permissions" {
+  "id" bigint [pk, not null, increment]
+  "sinaguser_id" uuid [not null]
+  "permission_id" integer [not null]
+  indexes {
+    ("sinaguser_id", "permission_id") [unique]
+  }
+}
+
+Table public."USER_ACHIEVEMENTS" {
+  "UserAchievement_ID" uuid [pk, not null]
+  "UserAchievement_AwardedAt" timestamptz [not null]
+  "UserAchievement_AchiId" uuid [not null]
+  "UserAchievement_UserId" uuid [not null]
+  indexes {
+    ("UserAchievement_UserId", "UserAchievement_AchiId") [unique]
+  }
+}
+
+Table public."USER_INVENTORIES" {
+  "Inventory_ID" uuid [pk, not null]
+  "Inventory_PurchasedAt" timestamptz [not null]
+  "Inventory_IsEquipped" boolean [not null]
+  "Inventory_ItemId" uuid [not null]
+  "Inventory_UserId" uuid [not null]
+  indexes {
+    ("Inventory_UserId", "Inventory_ItemId") [unique]
+  }
+}
+
+Table public."USER_MASTERY" {
+  "Mastery_ID" uuid [pk, not null]
+  "Mastery_PL" double [not null]
+  "Mastery_PT" double [not null]
+  "Mastery_PS" double [not null]
+  "Mastery_PG" double [not null]
+  "Mastery_IsMastered" boolean [not null]
+  "Mastery_LastUpdated" timestamptz [not null]
+  "Mastery_SkilId" uuid [not null]
+  "Mastery_UserId" uuid [not null]
+  "Mastery_ConsecutiveFailures" integer [not null]
+  indexes {
+    ("Mastery_UserId", "Mastery_SkilId") [unique]
+  }
+}
+
+Table public."auth_group" {
+  "id" integer [pk, not null, increment]
+  "name" varchar(150) [not null, unique]
+}
+
+Table public."auth_group_permissions" {
+  "id" bigint [pk, not null, increment]
+  "group_id" integer [not null]
+  "permission_id" integer [not null]
+  indexes {
+    ("group_id", "permission_id") [unique]
+  }
+}
+
+Table public."auth_permission" {
+  "id" integer [pk, not null, increment]
+  "name" varchar(255) [not null]
+  "content_type_id" integer [not null]
+  "codename" varchar(100) [not null]
+  indexes {
+    ("content_type_id", "codename") [unique]
+  }
+}
+
+Table public."django_admin_log" {
+  "id" integer [pk, not null, increment]
+  "action_time" timestamptz [not null]
+  "object_id" text
+  "object_repr" varchar(200) [not null]
+  "action_flag" smallint [not null]
+  "change_message" text [not null]
+  "content_type_id" integer
+  "user_id" uuid [not null]
+}
+
+Table public."django_content_type" {
+  "id" integer [pk, not null, increment]
+  "app_label" varchar(100) [not null]
+  "model" varchar(100) [not null]
+  indexes {
+    ("app_label", "model") [unique]
+  }
+}
+
+Table public."django_migrations" {
+  "id" bigint [pk, not null, increment]
+  "app" varchar(255) [not null]
+  "name" varchar(255) [not null]
+  "applied" timestamptz [not null]
+}
+
+Table public."django_session" {
+  "session_key" varchar(40) [pk, not null]
+  "session_data" text [not null]
+  "expire_date" timestamptz [not null]
+}
+
+Table public."sinag_core_admininvitation" {
+  "id" bigint [pk, not null, increment]
+  "email" varchar(254) [not null]
+  "token_hash" varchar(64) [not null, unique]
+  "expires_at" timestamptz [not null]
+  "used_at" timestamptz
+  "created_at" timestamptz [not null]
+  "created_by_id" uuid [not null]
+  "school_id" uuid
+  "school_name" varchar(150) [not null]
+}
+
+Table public."sinag_core_classskillprerequisite" {
+  "id" bigint [pk, not null, increment]
+  "class_ref_id" uuid [not null]
+  "required_skill_id" uuid [not null]
+  "skill_id" uuid [not null]
+  indexes {
+    ("class_ref_id", "skill_id", "required_skill_id") [unique]
+  }
+}
+
+Table public."sinag_core_learningaccessoverride" {
+  "id" uuid [pk, not null]
+  "reason" varchar(500) [not null]
+  "gates" jsonb [not null]
+  "expires_at" timestamptz [not null]
+  "revoked_at" timestamptz
+  "created_at" timestamptz [not null]
+  "assignment_id" uuid
+  "granted_by_id" uuid [not null]
+  "module_id" uuid
+  "student_id" uuid [not null]
+}
+
+Table public."sinag_core_modulecompletion" {
+  "id" bigint [pk, not null, increment]
+  "xp_awarded" integer [not null]
+  "completed_at" timestamptz [not null]
+  "module_id" uuid [not null]
+  "student_id" uuid [not null]
+  indexes {
+    ("student_id", "module_id") [unique]
+  }
+}
+
+Table public."sinag_core_passwordresetotp" {
+  "id" uuid [pk, not null]
+  "otp_code" varchar(128) [not null]
+  "created_at" timestamptz [not null]
+  "expires_at" timestamptz [not null]
+  "is_used" boolean [not null]
+  "user_id" uuid [not null]
+  "failed_attempts" smallint [not null]
+}
+
+Table public."sinag_core_questassignment" {
+  "id" uuid [pk, not null]
+  "due_date" timestamptz
+  "is_active" boolean [not null]
+  "mode" varchar(20) [not null]
+  "time_limit_seconds" integer [not null]
+  "assigned_at" timestamptz [not null]
+  "class_ref_id" uuid [not null]
+  "quest_id" uuid [not null]
+  "target_student_id" uuid
+  indexes {
+    ("quest_id", "class_ref_id") [unique]
+  }
+}
+
+Table public."sinag_core_questattempt" {
+  "id" uuid [pk, not null]
+  "step_ids" jsonb [not null]
+  "started_at" timestamptz [not null]
+  "completed_at" timestamptz
+  "class_ref_id" uuid [not null]
+  "item_id" uuid
+  "quest_id" uuid [not null]
+  "student_id" uuid [not null]
+  "expires_at" timestamptz
+  "content_snapshot" jsonb [not null]
+  "content_version" varchar(64) [not null]
+  "evidence_policy_version" varchar(40) [not null]
+  "mode" varchar(20) [not null]
+  "state" varchar(24) [not null]
+  "submitted_at" timestamptz
+  "assignment_id" uuid
+}
+
+Table public."sinag_core_remediationplan" {
+  "id" uuid [pk, not null]
+  "explanation" text [not null]
+  "generation_metadata" jsonb [not null]
+  "released_at" timestamptz
+  "created_at" timestamptz [not null]
+  "followup_assignment_id" uuid [unique]
+  "followup_attempt_id" uuid [unique]
+  "practice_assignment_id" uuid [unique]
+  "practice_attempt_id" uuid [unique]
+  "released_by_id" uuid
+  "skill_id" uuid [not null]
+  "source_attempt_id" uuid [not null]
+  indexes {
+    ("source_attempt_id", "skill_id") [unique]
+  }
+}
+
+Table public."sinag_core_remembereddevice" {
+  "id" bigint [pk, not null, increment]
+  "token_hash" varchar(64) [not null, unique]
+  "password_hash" varchar(128) [not null]
+  "created_at" timestamptz [not null]
+  "user_id" uuid [not null]
+}
+
+Table public."sinag_core_rewardledger" {
+  "id" uuid [pk, not null]
+  "source_key" varchar(160) [not null]
+  "kind" varchar(32) [not null]
+  "balance_delta" integer [not null]
+  "earned_delta" integer [not null]
+  "balance_after" integer [not null]
+  "created_at" timestamptz [not null]
+  "metadata" jsonb [not null]
+  "user_id" uuid [not null]
+  indexes {
+    ("user_id", "source_key") [unique]
+  }
+}
+
+Table realtime."messages" {
+  "topic" text [not null]
+  "extension" text [not null]
+  "payload" jsonb
+  "event" text
+  "private" boolean
+  "updated_at" timestamp [not null]
+  "inserted_at" timestamp [pk, not null]
+  "id" uuid [pk, not null]
+  "binary_payload" bytea
+  "skip_broadcast" boolean [not null]
+  indexes {
+    ("id", "inserted_at") [pk]
+  }
+}
+
+Table realtime."schema_migrations" {
+  "version" bigint [pk, not null]
+  "inserted_at" "timestamp(0) without time zone"
+}
+
+Table realtime."subscription" {
+  "id" bigint [pk, not null, increment]
+  "subscription_id" uuid [not null]
+  "entity" regclass [not null]
+  "filters" realtime.user_defined_filter[] [not null]
+  "claims" jsonb [not null]
+  "claims_role" regrole [not null]
+  "created_at" timestamp [not null]
+  "action_filter" text
+  "selected_columns" text[]
+}
+
+Table storage."buckets" {
+  "id" text [pk, not null]
+  "name" text [not null]
+  "owner" uuid
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "public" boolean
+  "avif_autodetection" boolean
+  "file_size_limit" bigint
+  "allowed_mime_types" text[]
+  "owner_id" text
+  "type" storage.buckettype [not null]
+  "versioning_status" text [not null]
+  "lifecycle_configuration" jsonb
+  "lifecycle_configuration_generation" uuid
+}
+
+Table storage."buckets_analytics" {
+  "name" text [not null]
+  "type" storage.buckettype [not null]
+  "format" text [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+  "id" uuid [pk, not null]
+  "deleted_at" timestamptz
+}
+
+Table storage."buckets_vectors" {
+  "id" text [pk, not null]
+  "type" storage.buckettype [not null]
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table storage."migrations" {
+  "id" integer [pk, not null]
+  "name" varchar(100) [not null, unique]
+  "hash" varchar(40) [not null]
+  "executed_at" timestamp
+}
+
+Table storage."objects" {
+  "id" uuid [pk, not null]
+  "bucket_id" text
+  "name" text
+  "owner" uuid
+  "created_at" timestamptz
+  "updated_at" timestamptz
+  "last_accessed_at" timestamptz
+  "metadata" jsonb
+  "path_tokens" text[]
+  "version" text
+  "owner_id" text
+  "user_metadata" jsonb
+  "archived_at" timestamptz
+  "is_delete_marker" boolean [not null]
+  "is_versioned" boolean [not null]
+}
+
+Table storage."s3_multipart_uploads" {
+  "id" text [pk, not null]
+  "in_progress_size" bigint [not null]
+  "upload_signature" text [not null]
+  "bucket_id" text [not null]
+  "key" text [not null]
+  "version" text [not null]
+  "owner_id" text
+  "created_at" timestamptz [not null]
+  "user_metadata" jsonb
+  "metadata" jsonb
+}
+
+Table storage."s3_multipart_uploads_parts" {
+  "id" uuid [pk, not null]
+  "upload_id" text [not null]
+  "size" bigint [not null]
+  "part_number" integer [not null]
+  "bucket_id" text [not null]
+  "key" text [not null]
+  "etag" text [not null]
+  "owner_id" text
+  "version" text [not null]
+  "created_at" timestamptz [not null]
+}
+
+Table storage."vector_indexes" {
+  "id" text [pk, not null]
+  "name" text [not null]
+  "bucket_id" text [not null]
+  "data_type" text [not null]
+  "dimension" integer [not null]
+  "distance_metric" text [not null]
+  "metadata_configuration" jsonb
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Table vault."secrets" {
+  "id" uuid [pk, not null]
+  "name" text
+  "description" text [not null]
+  "secret" text [not null]
+  "key_id" uuid
+  "nonce" bytea
+  "created_at" timestamptz [not null]
+  "updated_at" timestamptz [not null]
+}
+
+Ref: auth."identities"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_amr_claims"."session_id" > auth."sessions"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_challenges"."factor_id" > auth."mfa_factors"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_factors"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_recovery_code_sets"."mfa_factor_id" - auth."mfa_factors"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_recovery_code_sets"."user_id" - auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."mfa_recovery_codes"."mfa_recovery_code_set_id" > auth."mfa_recovery_code_sets"."id" [delete: cascade, update: no action]
+Ref: auth."oauth_authorizations"."client_id" > auth."oauth_clients"."id" [delete: cascade, update: no action]
+Ref: auth."oauth_authorizations"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."oauth_consents"."client_id" > auth."oauth_clients"."id" [delete: cascade, update: no action]
+Ref: auth."oauth_consents"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."one_time_tokens"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."refresh_tokens"."session_id" > auth."sessions"."id" [delete: cascade, update: no action]
+Ref: auth."saml_providers"."sso_provider_id" > auth."sso_providers"."id" [delete: cascade, update: no action]
+Ref: auth."saml_relay_states"."flow_state_id" > auth."flow_state"."id" [delete: cascade, update: no action]
+Ref: auth."saml_relay_states"."sso_provider_id" > auth."sso_providers"."id" [delete: cascade, update: no action]
+Ref: auth."scim_tokens"."sso_provider_id" > auth."sso_providers"."id" [delete: cascade, update: no action]
+Ref: auth."scim_users"."sso_provider_id" > auth."sso_providers"."id" [delete: cascade, update: no action]
+Ref: auth."scim_users"."user_id" > auth."users"."id" [delete: set null, update: no action]
+Ref: auth."sessions"."oauth_client_id" > auth."oauth_clients"."id" [delete: cascade, update: no action]
+Ref: auth."sessions"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."sso_domains"."sso_provider_id" > auth."sso_providers"."id" [delete: cascade, update: no action]
+Ref: auth."webauthn_challenges"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: auth."webauthn_credentials"."user_id" > auth."users"."id" [delete: cascade, update: no action]
+Ref: public."CLASSES"."Class_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."DOCUMENT_EMBEDDINGS"."Embed_DocId" - public."CURRICULUM_DOCUMENTS"."CurrDoc_ID" [delete: no action, update: no action]
+Ref: public."ENROLLMENTS"."Enrollment_ClasId" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."ENROLLMENTS"."Enrollment_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."HINTS"."Hint_ScafId" > public."SCAFFOLDED_STEPS"."Step_ID" [delete: no action, update: no action]
+Ref: public."HINTS"."attempt_id" > public."sinag_core_questattempt"."id" [delete: no action, update: no action]
+Ref: public."HINTS"."student_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."INTERACTIONS"."Interaction_StepId" > public."SCAFFOLDED_STEPS"."Step_ID" [delete: no action, update: no action]
+Ref: public."INTERACTIONS"."Interaction_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."INTERACTIONS"."attempt_id" > public."sinag_core_questattempt"."id" [delete: no action, update: no action]
+Ref: public."LESSON_ITEMS"."Item_ModuleId" > public."LESSON_MODULES"."Module_ID" [delete: no action, update: no action]
+Ref: public."LESSON_ITEMS"."Item_QuestId" > public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."LESSON_ITEMS"."Item_ReviewerId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."LESSON_ITEM_PROGRESS"."ItemProg_ItemId" > public."LESSON_ITEMS"."Item_ID" [delete: no action, update: no action]
+Ref: public."LESSON_ITEM_PROGRESS"."ItemProg_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."LESSON_MODULES"."Module_ClassId" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."LESSON_MODULES"."Module_PrereqId" > public."LESSON_MODULES"."Module_ID" [delete: no action, update: no action]
+Ref: public."LESSON_MODULES"."Module_SkillId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."LESSON_REVIEW_QUEUE"."Queue_ReviewedBy" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."LESSON_REVIEW_QUEUE"."Queue_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."LESSON_REVIEW_QUEUE"."Queue_TempId" > public."LESSON_TEMPLATES"."Template_ID" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."Template_ApprovedBy" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."Template_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."created_by_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."published_quest_id" - public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."remediation_id" > public."sinag_core_remediationplan"."id" [delete: no action, update: no action]
+Ref: public."LESSON_TEMPLATES"."target_class_id" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."PROBLEMS"."Problem_QuesId" > public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."QUEST_LINES"."Quest_ClassId" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."QUEST_LINES"."Quest_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."QUEST_LINES"."created_by_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."QUEST_PROGRESS"."Prog_Class" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."QUEST_PROGRESS"."Prog_Quest" > public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."QUEST_PROGRESS"."Prog_Student" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."SCAFFOLDED_STEPS"."Step_ProblemId" > public."PROBLEMS"."Problem_ID" [delete: no action, update: no action]
+Ref: public."SCAFFOLDED_STEPS"."Step_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."SESSIONS"."Session_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."SESSIONS"."school_id" > public."SCHOOLS"."School_ID" [delete: no action, update: no action]
+Ref: public."SKILLS"."Skill_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."TELEMETRY_LOGS"."school_id" > public."SCHOOLS"."School_ID" [delete: no action, update: no action]
+Ref: public."USERS"."User_CreatedBy" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."USERS"."User_SchoId" > public."SCHOOLS"."School_ID" [delete: no action, update: no action]
+Ref: public."USERS_groups"."group_id" > public."auth_group"."id" [delete: no action, update: no action]
+Ref: public."USERS_groups"."sinaguser_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."USERS_user_permissions"."permission_id" > public."auth_permission"."id" [delete: no action, update: no action]
+Ref: public."USERS_user_permissions"."sinaguser_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."USER_ACHIEVEMENTS"."UserAchievement_AchiId" > public."ACHIEVEMENTS"."Achievement_ID" [delete: no action, update: no action]
+Ref: public."USER_ACHIEVEMENTS"."UserAchievement_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."USER_INVENTORIES"."Inventory_ItemId" > public."SHOP_ITEMS"."ShopItem_ID" [delete: no action, update: no action]
+Ref: public."USER_INVENTORIES"."Inventory_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."USER_MASTERY"."Mastery_SkilId" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."USER_MASTERY"."Mastery_UserId" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."auth_group_permissions"."permission_id" > public."auth_permission"."id" [delete: no action, update: no action]
+Ref: public."auth_group_permissions"."group_id" > public."auth_group"."id" [delete: no action, update: no action]
+Ref: public."auth_permission"."content_type_id" > public."django_content_type"."id" [delete: no action, update: no action]
+Ref: public."django_admin_log"."content_type_id" > public."django_content_type"."id" [delete: no action, update: no action]
+Ref: public."django_admin_log"."user_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_admininvitation"."created_by_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_admininvitation"."school_id" > public."SCHOOLS"."School_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_classskillprerequisite"."class_ref_id" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_classskillprerequisite"."required_skill_id" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_classskillprerequisite"."skill_id" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_learningaccessoverride"."assignment_id" > public."sinag_core_questassignment"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_learningaccessoverride"."granted_by_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_learningaccessoverride"."module_id" > public."LESSON_MODULES"."Module_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_learningaccessoverride"."student_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_modulecompletion"."module_id" > public."LESSON_MODULES"."Module_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_modulecompletion"."student_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_passwordresetotp"."user_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questassignment"."class_ref_id" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questassignment"."quest_id" > public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questassignment"."target_student_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questattempt"."assignment_id" > public."sinag_core_questassignment"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_questattempt"."class_ref_id" > public."CLASSES"."Class_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questattempt"."item_id" > public."LESSON_ITEMS"."Item_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questattempt"."quest_id" > public."QUEST_LINES"."Quest_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_questattempt"."student_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."followup_assignment_id" - public."sinag_core_questassignment"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."followup_attempt_id" - public."sinag_core_questattempt"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."practice_assignment_id" - public."sinag_core_questassignment"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."practice_attempt_id" - public."sinag_core_questattempt"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."released_by_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."source_attempt_id" > public."sinag_core_questattempt"."id" [delete: no action, update: no action]
+Ref: public."sinag_core_remediationplan"."skill_id" > public."SKILLS"."Skill_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_remembereddevice"."user_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: public."sinag_core_rewardledger"."user_id" > public."USERS"."User_ID" [delete: no action, update: no action]
+Ref: storage."objects"."bucket_id" > storage."buckets"."id" [delete: no action, update: no action]
+Ref: storage."s3_multipart_uploads"."bucket_id" > storage."buckets"."id" [delete: no action, update: no action]
+Ref: storage."s3_multipart_uploads_parts"."bucket_id" > storage."buckets"."id" [delete: no action, update: no action]
+Ref: storage."s3_multipart_uploads_parts"."upload_id" > storage."s3_multipart_uploads"."id" [delete: cascade, update: no action]
+Ref: storage."vector_indexes"."bucket_id" > storage."buckets_vectors"."id" [delete: no action, update: no action]

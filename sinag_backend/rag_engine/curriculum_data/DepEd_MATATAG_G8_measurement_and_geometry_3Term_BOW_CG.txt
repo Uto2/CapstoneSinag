@@ -1,0 +1,108 @@
+OFFICIAL DEPED MATATAG MATHEMATICS CURRICULUM & THREE-TERM BUDGET OF WORK (BOW)
+Grade Level: Grade 8
+Content Domain: Measurement and Geometry
+Official Sources: DepEd FINAL MATATAG Mathematics CG (August 2023) & DepEd Three-Term Budget of Work for Mathematics Grade 8 (Updated April 17, 2026)
+================================================================================
+
+[SECTION 1: OFFICIAL DEPED THREE-TERM BUDGET OF WORK (BOW) — GRADE 8 (MEASUREMENT AND GEOMETRY)]
+
+--- DepEd Grade 8 Three-Term BOW (Page 2, First Term) ---
+GENERAL MATHEMATICS Grade 8 Three-Term Budget Of Work For Learning Competencies
+
+First Term
+
+Content Standard The learners should have knowledge and understanding of…
+• measures of central tendency of ungrouped data
+• algebraic expressions and operations with monomials, binomials, and multinomials
+• special products for binomials, and factorization of polynomials
+• rational algebraic expressions and equations
+• rules for obtaining terms in sequences
+• plotting points, and finding distance and the midpoint of line segments on the Cartesian coordinate plane
+
+Performance Standard By the end of the term, the learners are able to…
+• determine measures of central tendency of ungrouped data and use the measures to draw conclusions.
+• add and subtract monomials, and multiply combinations of monomials, binomials, and multinomials.
+• obtain special binomial products.
+• factorize different types of polynomials.
+• simplify, and operate with, rational algebraic expressions and solve simple rational algebraic equations.
+• obtain the rule for finding the next term in a sequence.
+• plot points, find the distance between two points, and find the midpoint of line segments, on the Cartesian coordinate plane. Page 1 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 5, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Second Term
+
+Content Standard The learners should have knowledge and understanding of…
+• volume of pyramids (other than square and rectangular pyramids), cones, and spheres
+• the Pythagorean Theorem
+• triangle inequality theorems
+• earning money, profit and loss, ‘best buys’, buying on terms
+• linear equations in one variable
+• linear inequalities in one variable and their graphs
+• linear equations in two variables and their graphs
+
+Performance Standard By the end of the term, the learners are able to…
+• finds the volume of pyramids other than square and rectangular pyramids, and the volumes of cones and spheres.
+• use the Pythagorean theorem to find sides in right triangles and its converse to classify triangles.
+• use the triangle inequality theorems to establish results for angles and sides in triangles.
+• solve financial problems involving earning money, profit and loss, “best buys,” and buying on terms.
+• solve linear equations and linear inequalities in one variable.
+• graph linear inequalities in one variable.
+• graph linear equations in two variables.
+
+Week Learning Competency 1 Measurement and Geometry
+• Explore inductively the volume of pyramids other than square and rectangular pyramids. Page 4 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 6, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+• Find the volume of pyramids other than square and rectangular pyramids.
+• Solve problems involving the volume of pyramids. 2 Measurement and Geometry
+• Explore inductively the volumes of cones and spheres, leading to their formulas.
+• Find the volumes of cones and spheres.
+• Solve problems involving the volume of cones and spheres. 3 Measurement and Geometry
+• Apply the Pythagorean Theorem in finding the missing side of a right triangle, and its converse in classifying triangles.
+• Apply the triangle inequality theorems to establish results for angles and sides in triangles. 4 Number and Algebra
+• Solve financial problems involving: a. earning money b. profit and loss c. buying amounts of products that represent the best value (‘best buys’) d. buying on terms (‘instalment plan’) 5 Number and Algebra
+• Solve linear equations in one variable.
+• Solve problems (e.g., number problems, geometry problems, and money problems) involving linear equations in one variable. 6 Number and Algebra
+• Solve linear inequalities in one variable.
+• Graph on a number line the solution of linear inequalities in one variable. 7 Number and Algebra Page 5 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 8, Third Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Third Term
+
+Content Standard The learners should have knowledge and understanding of…
+• linear equations in two variables and their graphs
+• systems of linear equations in two variables
+• linear inequalities in two variables
+• measures of variability for ungrouped data
+• interpretation and analysis of graphs from primary and secondary data
+• experimental and theoretical probability
+• the Fundamental Counting Principle
+
+Performance Standard By the end of the term, the learners are able to…
+• graph linear equations in two variables.
+• solve a system of linear equations graphically and algebraically.
+• use linear inequalities in two variables in the solution of problems.
+• calculate measures of variability for ungrouped data.
+• interpret and analyze graphs from primary and secondary data.
+• determine the number of possible outcomes of an experiment using the Fundamental Counting Principle.
+• calculate the probability of a single event and the probability of simple combined events.
+
+Week Learning Competency 1 Number and Algebra
+• Define and illustrate a system of linear equations in two variables.
+• Solve a system of linear equations (with integer solutions) by graphing. 2 to 4 Number and Algebra Page 7 of 9 Last updated April 17, 2026
+
+
+[SECTION 2: OFFICIAL DEPED MATATAG CURRICULUM GUIDE — GRADE 8 (MEASUREMENT AND GEOMETRY)]
+
+--- DepEd MATATAG Mathematics CG (Page 57, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 57 of 73 GRADE 8 – QUARTER 2 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Number and Algebra (NA) 1. plotting points, and finding distance and the midpoint of line segments on the Cartesian coordinate plane. 1. illustrate and describe the Cartesian coordinate plane. 2. plot points on the Cartesian coordinate plane and determine the coordinates of a point on the plane. 3. solve problems involving distance between two points and midpoint of a line segment on the Cartesian coordinate plane. Measurement and Geometry (MG) 2. volume of pyramids (other than square and rectangular pyramids), cones, and spheres. 3. the Pythagorean Theorem. 4. triangle inequality theorems. 4. explore inductively the volume of pyramids other than square and rectangular pyramids. 5. find the volume of pyramids other than square and rectangular pyramids. 6. solve problems involving volume of pyramids. 7. explore inductively the volumes of cones and spheres, leading to their formulas. 8. find the volumes of cones and spheres. 9. solve problems involving the volume of cones and spheres. 10. apply the Pythagorean Theorem in finding the missing side of a right triangle, and its converse in classifying triangles. 11. apply the triangle inequality theorems to establish results for angles and sides in triangles. Number and Algebra (NA) 5. earning money, profit and loss, ‘best buys’, buying on terms. 12. solve financial problems involving: a. earning money, b. profit and loss, c. buying amounts of products that represent the best value (‘best buys’), and d. buying on terms (‘instalment plan’). Performance Standards By the end of the quarter, the learners are able to …
+• plot points, find the distance between two points, and find the midpoint of line segments, on the Cartesian coordinate plane. (NA)
+• finds the volume of pyramids other than square and rectangular pyramids, and the volumes of cones and spheres. (MG)
+• use the Pythagorean theorem to find sides in right triangles and its converse to classify triangles. (MG)
+• use the triangle inequality theorems to establish results for angles and sides in triangles. (MG)
+• solve financial problems involving earning money, profit and loss, “best buys,” and buying on terms. (NA)

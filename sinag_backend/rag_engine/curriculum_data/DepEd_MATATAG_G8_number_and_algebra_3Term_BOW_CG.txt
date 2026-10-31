@@ -1,0 +1,202 @@
+OFFICIAL DEPED MATATAG MATHEMATICS CURRICULUM & THREE-TERM BUDGET OF WORK (BOW)
+Grade Level: Grade 8
+Content Domain: Number and Algebra
+Official Sources: DepEd FINAL MATATAG Mathematics CG (August 2023) & DepEd Three-Term Budget of Work for Mathematics Grade 8 (Updated April 17, 2026)
+================================================================================
+
+[SECTION 1: OFFICIAL DEPED THREE-TERM BUDGET OF WORK (BOW) — GRADE 8 (NUMBER AND ALGEBRA)]
+
+--- DepEd Grade 8 Three-Term BOW (Page 2, First Term) ---
+GENERAL MATHEMATICS Grade 8 Three-Term Budget Of Work For Learning Competencies
+
+First Term
+
+Content Standard The learners should have knowledge and understanding of…
+• measures of central tendency of ungrouped data
+• algebraic expressions and operations with monomials, binomials, and multinomials
+• special products for binomials, and factorization of polynomials
+• rational algebraic expressions and equations
+• rules for obtaining terms in sequences
+• plotting points, and finding distance and the midpoint of line segments on the Cartesian coordinate plane
+
+Performance Standard By the end of the term, the learners are able to…
+• determine measures of central tendency of ungrouped data and use the measures to draw conclusions.
+• add and subtract monomials, and multiply combinations of monomials, binomials, and multinomials.
+• obtain special binomial products.
+• factorize different types of polynomials.
+• simplify, and operate with, rational algebraic expressions and solve simple rational algebraic equations.
+• obtain the rule for finding the next term in a sequence.
+• plot points, find the distance between two points, and find the midpoint of line segments, on the Cartesian coordinate plane. Page 1 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 3, First Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Week Learning Competency 1 Data and Probability
+• Determine measures of central tendency of ungrouped data.
+• Draw conclusions from statistical data using the measures of central tendency. Number and Algebra
+• Model real-life situations using algebraic expressions. 2 Number and Algebra
+• Add and subtract simple monomials.
+• Multiply and divide simple monomials, leading to the derivation of the laws of exponents. 3 to 5 Number and Algebra
+• Multiply simple monomials and binomials with simple binomials and multinomials, using the distributive property with various techniques and models.
+• Use special product patterns to multiply binomials.
+• Completely factor different types of polynomials (polynomials with common monomial factor; difference of two squares; quadratic trinomials, including perfect square trinomials). 6 to 8 Number and Algebra
+• Solve problems involving special products and factors of polynomials.
+• Simplify rational algebraic expressions.
+• Perform operations on rational algebraic expressions.
+• Solve problems involving simple rational algebraic equations (using cross-multiplication). 9 Number and Algebra
+• Formulate the rule for finding the next term in a sequence by looking for patterns.
+• Illustrate and describe the Cartesian coordinate plane. 10 Number and Algebra Page 2 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 5, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Second Term
+
+Content Standard The learners should have knowledge and understanding of…
+• volume of pyramids (other than square and rectangular pyramids), cones, and spheres
+• the Pythagorean Theorem
+• triangle inequality theorems
+• earning money, profit and loss, ‘best buys’, buying on terms
+• linear equations in one variable
+• linear inequalities in one variable and their graphs
+• linear equations in two variables and their graphs
+
+Performance Standard By the end of the term, the learners are able to…
+• finds the volume of pyramids other than square and rectangular pyramids, and the volumes of cones and spheres.
+• use the Pythagorean theorem to find sides in right triangles and its converse to classify triangles.
+• use the triangle inequality theorems to establish results for angles and sides in triangles.
+• solve financial problems involving earning money, profit and loss, “best buys,” and buying on terms.
+• solve linear equations and linear inequalities in one variable.
+• graph linear inequalities in one variable.
+• graph linear equations in two variables.
+
+Week Learning Competency 1 Measurement and Geometry
+• Explore inductively the volume of pyramids other than square and rectangular pyramids. Page 4 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 6, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+• Find the volume of pyramids other than square and rectangular pyramids.
+• Solve problems involving the volume of pyramids. 2 Measurement and Geometry
+• Explore inductively the volumes of cones and spheres, leading to their formulas.
+• Find the volumes of cones and spheres.
+• Solve problems involving the volume of cones and spheres. 3 Measurement and Geometry
+• Apply the Pythagorean Theorem in finding the missing side of a right triangle, and its converse in classifying triangles.
+• Apply the triangle inequality theorems to establish results for angles and sides in triangles. 4 Number and Algebra
+• Solve financial problems involving: a. earning money b. profit and loss c. buying amounts of products that represent the best value (‘best buys’) d. buying on terms (‘instalment plan’) 5 Number and Algebra
+• Solve linear equations in one variable.
+• Solve problems (e.g., number problems, geometry problems, and money problems) involving linear equations in one variable. 6 Number and Algebra
+• Solve linear inequalities in one variable.
+• Graph on a number line the solution of linear inequalities in one variable. 7 Number and Algebra Page 5 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 7, Second Term) ---
+` Budget of Work Grade 8 | Mathematics
+• Solve problems involving linear inequalities in one variable.
+• Describe a linear equation in two variables and express its solution using ordered pairs. 8 to 9 Number and Algebra
+• Define and determine the slope and intercepts of a line.
+• Find the equation of a line given: a. two points b. the slope and a point c. the slope and y-intercept d. the x– and y– intercepts. 10 Number and Algebra
+• Sketch the graph (straight line) of a linear equation given: a. any two points on the line b. the x– and y– intercepts c. the slope and a point on the line Page 6 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 8, Third Term) ---
+` Budget of Work Grade 8 | Mathematics
+
+Third Term
+
+Content Standard The learners should have knowledge and understanding of…
+• linear equations in two variables and their graphs
+• systems of linear equations in two variables
+• linear inequalities in two variables
+• measures of variability for ungrouped data
+• interpretation and analysis of graphs from primary and secondary data
+• experimental and theoretical probability
+• the Fundamental Counting Principle
+
+Performance Standard By the end of the term, the learners are able to…
+• graph linear equations in two variables.
+• solve a system of linear equations graphically and algebraically.
+• use linear inequalities in two variables in the solution of problems.
+• calculate measures of variability for ungrouped data.
+• interpret and analyze graphs from primary and secondary data.
+• determine the number of possible outcomes of an experiment using the Fundamental Counting Principle.
+• calculate the probability of a single event and the probability of simple combined events.
+
+Week Learning Competency 1 Number and Algebra
+• Define and illustrate a system of linear equations in two variables.
+• Solve a system of linear equations (with integer solutions) by graphing. 2 to 4 Number and Algebra Page 7 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 8 Three-Term BOW (Page 9, Third Term) ---
+` Budget of Work Grade 8 | Mathematics
+• Classify the types of systems of linear equations based on the number of solutions.
+• Solve algebraically a system of linear equations in two variables.
+• Solve problems involving systems of linear equations in two variables. 5 Number and Algebra
+• Recognize and solve problems involving linear inequalities in two variables. 6 Data and Probability
+• Calculate the measures of variability (range, mean deviation, and standard deviation) for ungrouped data.
+• Draw conclusions from statistical data using the measures of variability.
+• Investigate, interpret, and analyze graphs from primary data (e.g., examination scores). 7 Data and Probability
+• Investigate, interpret, and analyze graphs from secondary data.
+• Differentiate theoretical from experimental probability by conducting an experiment or an investigation. 8 Data and Probability
+• Describe the sample space of an experiment.
+• Use the Fundamental Counting Principle to determine the number of possible outcomes of an experiment. 9 Data and Probability
+• Calculate the theoretical probability of a single event by listing all possible outcomes.
+• Describe probability as a measure of the chance of an event occurring. 10 Data and Probability
+• Calculate the probability of simple combined events by listing, or by possibility diagrams or tree diagrams. Page 8 of 9 Last updated April 17, 2026
+
+
+[SECTION 2: OFFICIAL DEPED MATATAG CURRICULUM GUIDE — GRADE 8 (NUMBER AND ALGEBRA)]
+
+--- DepEd MATATAG Mathematics CG (Page 56, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 56 of 73 GRADE 8 – QUARTER 1 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Data and Probability (DP) 1. measures of central tendency of ungrouped data. 1. determine measures of central tendency of ungrouped data. 2. draw conclusions from statistical data using the measures of central tendency. Number and Algebra (NA) 2. algebraic expressions and operations with monomials, binomials, and multinomials. 3, special products for binomials, and factorization of polynomials. 4. rational algebraic expressions and equations. 5. rules for obtaining terms in sequences. 3. model real-life situations using algebraic expressions. 4. add and subtract simple monomials. 5. multiply and divide simple monomials, leading to the derivation of the laws of exponents. 6. multiply simple monomials and binomials with simple binomials and multinomials, using the distributive property with various techniques and models. 7. use special product patterns to multiply binomials. 8. completely factor different types of polynomials (polynomials with common monomial factor; difference of two squares; quadratic trinomials, including perfect square trinomials). 9. solve problems involving special products and factors of polynomials. 10. simplify rational algebraic expressions. 11. perform operations on rational algebraic expressions. 12. solve problems involving simple rational algebraic equations (using cross-multiplication). 13. formulate the rule for finding the next term in a sequence by looking for patterns. Performance Standards By the end of the quarter, the learners are able to …
+• determine measures of central tendency of ungrouped data and use the measures to draw conclusions. (DP)
+• add and subtract monomials, and multiply combinations of monomials, binomials, and multinomials. (NA)
+• obtain special binomial products. (NA)
+• factorize different types of polynomials. (NA)
+• simplify, and operate with, rational algebraic expressions and solve simple rational algebraic equations. (NA)
+• obtain the rule for finding the next term in a sequence. (NA)
+
+--- DepEd MATATAG Mathematics CG (Page 57, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 57 of 73 GRADE 8 – QUARTER 2 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Number and Algebra (NA) 1. plotting points, and finding distance and the midpoint of line segments on the Cartesian coordinate plane. 1. illustrate and describe the Cartesian coordinate plane. 2. plot points on the Cartesian coordinate plane and determine the coordinates of a point on the plane. 3. solve problems involving distance between two points and midpoint of a line segment on the Cartesian coordinate plane. Measurement and Geometry (MG) 2. volume of pyramids (other than square and rectangular pyramids), cones, and spheres. 3. the Pythagorean Theorem. 4. triangle inequality theorems. 4. explore inductively the volume of pyramids other than square and rectangular pyramids. 5. find the volume of pyramids other than square and rectangular pyramids. 6. solve problems involving volume of pyramids. 7. explore inductively the volumes of cones and spheres, leading to their formulas. 8. find the volumes of cones and spheres. 9. solve problems involving the volume of cones and spheres. 10. apply the Pythagorean Theorem in finding the missing side of a right triangle, and its converse in classifying triangles. 11. apply the triangle inequality theorems to establish results for angles and sides in triangles. Number and Algebra (NA) 5. earning money, profit and loss, ‘best buys’, buying on terms. 12. solve financial problems involving: a. earning money, b. profit and loss, c. buying amounts of products that represent the best value (‘best buys’), and d. buying on terms (‘instalment plan’). Performance Standards By the end of the quarter, the learners are able to …
+• plot points, find the distance between two points, and find the midpoint of line segments, on the Cartesian coordinate plane. (NA)
+• finds the volume of pyramids other than square and rectangular pyramids, and the volumes of cones and spheres. (MG)
+• use the Pythagorean theorem to find sides in right triangles and its converse to classify triangles. (MG)
+• use the triangle inequality theorems to establish results for angles and sides in triangles. (MG)
+• solve financial problems involving earning money, profit and loss, “best buys,” and buying on terms. (NA)
+
+--- DepEd MATATAG Mathematics CG (Page 58, Grade 8) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 58 of 73 GRADE 8 – QUARTER 3 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of... LEARNING COMPETENCIES The learners… Number and Algebra (NA) 1. linear equations in one variable. 2. linear inequalities in one variable and their graphs. 3. linear equations in two variables and their graphs. 4. systems of linear equations in two variables. 5. linear inequalities in two variables. 1. solve linear equations in one variable. 2. solve problems (e.g., number problems, geometry problems, and money problems) involving linear equations in one variable. 3. solve linear inequalities in one variable. 4. graph on a number line the solution of linear inequalities in one variable. 5. solve problems involving linear inequalities in one variable. 6. describe a linear equation in two variables and express its solution using ordered pairs. 7. define and determine the slope and intercepts of a line. 8. find the equation of a line given: a. two points, b. the slope and a point, c. the slope and y-intercept, and d. the x– and y– intercepts. 9. sketch the graph (straight line) of a linear equation given: a. any two points on the line, b. the x– and y– intercepts, and c. the slope and a point on the line. 10. define and illustrate a system of linear equations in two variables. 11. solve a system of linear equations (with integer solutions) by graphing. 12. classify the types of systems of linear equations based on the number of solutions. 13. solve algebraically a system of linear equations in two variables. 14. solve problems involving systems of linear equations in two variables. 15. recognize and solve problems involving linear inequalities in two variables. Performance Standards By the end of the quarter, the learners are able to …
+• solve linear equations and linear inequalities in one variable. (NA)
+• graph linear inequalities in one variable. (NA)
+• graph linear equations in two variables. (NA)
+• solve a system of linear equations graphically and algebraically. (NA)
+• use linear inequalities in two variables in the solution of problems. (NA)
+
+
+[SECTION 3: OFFICIAL DEPED SELF-LEARNING MODULE (SLM) EXCERPTS — GRADE 8 NUMBER AND ALGEBRA]
+
+--- G8_T1_Factoring_Quadratic_Trinomials_SLM.pdf (Page 5, Mapped to First Term (Weeks 3-5): Factoring Perfect Square and General Quadratic Trinomials) ---
+1 CO_Q1_Mathematics8_Module1B What I Need to Know This module is designed and written to help you factor polynomials completely using different techniques. In all lessons, you are given the opportunity to use your prior knowledge and skills in multiplying and dividing polynomials. Activities are also given to process yo ur knowledge and skills acquired, deepen and transfer your understanding of the different lessons. The scope of this module enables you to use it in many different learning situations. The lessons are arranged to follow the standard sequence of the course . But the order in which you read them can be changed to correspond with the textbook you are now using. This module contains the following lessons: Lesson 1 : Factoring Perfect Square T rinomials Lesson 2: Factoring General Trinomials After going through this module, you are expected to: 1. determine patterns in factoring polynomials; and 2. factor perfect square trinomials and general trinomials completely.
+
+--- G8_T1_Factoring_Quadratic_Trinomials_SLM.pdf (Page 6, Mapped to First Term (Weeks 3-5): Factoring Perfect Square and General Quadratic Trinomials) ---
+2 CO_Q1_Mathematics8_Module1B What I Know Directions: Choo se the letter of the correct answer. Write your answer s on a separate sheet of paper. 1. What is the result when you square a binomial? A. binomial C. difference of two squares B. sum of two squares D. perfect square trinomial For items 2 – 4. Expand (2x−4)2and answer what is asked. 2. What is the last ter m? A. 4𝑥2 B. -16 C. 16 D. −4𝑥2 3. What is the middle term ? A. 8x B. -8x C. 16x D. -16x 4. What is the first term? A. 4x2 B. −4x2 C. 2x2 D. −2x2 5. Which of the following is the expanded form of (𝑥−5)2? A. x2−25 C. x2−10x +25 B. B. x2−5x−25 D. x2−10x +25 6. Which of the following is a perfect square trinomial? A. 𝑥2−2𝑥+4 C. 𝑥2−4𝑦+2𝑦2 B. 4𝑥2+12𝑥+9 D. 9𝑥2−6𝑥𝑦−𝑦2 7. All of the following are perfect square trinomials EXCEPT one. Which is it? A. 4𝑥2+12𝑥𝑦+ 9𝑦2 C. 𝑥2𝑦2−4𝑥2𝑦2+4𝑥2𝑦2 B. 9𝑎2−36𝑎+36 D. 𝑎2𝑏2+4𝑎3𝑏+4𝑎2 8. What is the complete factored form of 4𝑥2+16𝑥𝑦+16𝑦2? A. (2𝑥+4𝑦)2 C.(2𝑥−4𝑦)2 B. (2𝑥+4𝑦)(2𝑥−4𝑦) D. (2𝑥−4𝑦)(2𝑥−4𝑦) 9. What are the two numbers whose sum is 1 and whose product is -12? A. 3 and -4 C. -3 and -4 B. B. -3 and 4 D. 3 and 4 10. What are the two expressions whose sum is 7x and whose product is 10𝑥2? A. 2x and 5x C. 2x and -5x B. B. -2x and 5x D. -2x and – 5x
+
+--- G8_T1_Factoring_Quadratic_Trinomials_SLM.pdf (Page 7, Mapped to First Term (Weeks 3-5): Factoring Perfect Square and General Quadratic Trinomials) ---
+3 CO_Q1_Mathematics8_Module1B 11. If one factor of x2−5x−24 is x+3, what is the other factor? A. x – 3 C. x + 8 B. x – 8 D. 2x – 8 12. What is the complete factored form of x2+7x+10? A. (x+2)(x+5) C. (x+1)(x+10) B. (x−2)(x+5) D. (x−1)(x+10) 13. If one factor of 3x2+17x +10 is 3x+2, what is the other factor? A. x−5 C. 3x−2 B. x+5 D. 2x+5 14. What is the complete factored form of 2𝑥2+5𝑥−3? A. (2𝑥−1)(𝑥−3) C. (2𝑥−1)(𝑥+3) B. (2𝑥+1)(𝑥+3) D. (2𝑥+1)(𝑥−3) 15. The rectangle has an area of (2x2+8x+8) square units. If the length is (2x+4) 𝑢𝑛𝑖𝑡𝑠 , find the width of the rectangle. A. (𝑥+2)𝑢𝑛𝑖𝑡𝑠 C. (−x−2)𝑢𝑛𝑖𝑡𝑠 B. (𝑥−2)𝑢𝑛𝑖𝑡𝑠 D. (−x+2)𝑢𝑛𝑖𝑡𝑠
+
+--- G8_T1_Factoring_Quadratic_Trinomials_SLM.pdf (Page 8, Mapped to First Term (Weeks 3-5): Factoring Perfect Square and General Quadratic Trinomials) ---
+4 CO_Q1_Mathematics8_Module1B Another factoring technique that you are going to explore is factoring perfe ct square trinomials. B efore you will start learning thi s topic , recall the pattern to square a binomial as this is very important in understanding this factoring technique. Do the following activity to refresh your learning in squaring a binomial. What’s In Patterns in squaring binomial 1. (a+b)2= a2+2ab +b2 2. (a−b)2= a2−2ab +b2 Activity: Remember Me! Directions: Following the pattern in squaring a binomial , fill-in the missing term. Write your answer on your answer sheet. 1. (x+2)2= ____+4𝑥 + 4 2. (2x−3)2= 4𝑥2−_____+9 3. (3x+4)2=9𝑥2+24𝑥+_____ 4. (x−y)2= ____−2𝑥𝑦+𝑦2 5. (2x+3y)2= 4𝑥2+_____+9𝑦2 Questions: 1. What did you do to find the first term of the product? the second term? the last term? 2. How will you determine the sign of the middle term? 3. What do you call the product of squaring a binomial? What’s New Recall that squaring a binomial is a perfect square trinomial. Say, (2x+1)2= 4x2+4x+1 thus, 4𝑥2+4𝑥+1 is a perfect square trinomial. The following activity will test your ability in determining perfect square trinomial. Lesson 1 Factoring Perfect Square Trinomials
+
+--- G8_T2_Linear_Equations_Two_Variables_SLM.pdf (Page 5, Mapped to Second Term (Weeks 7-10): Illustrating and Graphing Linear Equations in Two Variables) ---
+1 CO_Q1_Mathematics8_M7 What I Need to Know In this module, you will be acquainted with linear equations in two variables which will help you know how the value of a quantity be predicted given the rate of change. The scope of this module enables you to use it in many different learning situations. The lesson is arranged to follow the standard sequence of the course. But the order in which you read them can be changed to correspond with the textbook you are now using. This module contains: Lesson 1 - Linear Equations in Two Variables After going t hrough this module, you are expected to: 1. define linear equations in two variables; 2. determine the value of A, B, and C in 𝐴𝑥+𝐵𝑦=𝐶; 3. evaluate linear equations in two variables; and 4. model real life situations using linear equations in two variables.
+
+--- G8_T2_Linear_Equations_Two_Variables_SLM.pdf (Page 6, Mapped to Second Term (Weeks 7-10): Illustrating and Graphing Linear Equations in Two Variables) ---
+2 CO_Q1_Mathematics8_M7 What I Know Directions: Read the questions carefully and choose the letter of the correct answer. Write your answer on a separate sheet of paper. 1. If 𝐴, 𝐵, and 𝐶 are real numbers and if 𝐴 and 𝐵 are both not equal to 0 then 𝐴𝑥 + 𝐵𝑦 = 𝐶 is called a __________. A. linear equation in one variable C. system of linear equations B. linear equation in two variables D. system of linear inequalities 2. Which of the following is the standard form of a linear equation in two variables? A. 𝑦 = 𝑚𝑥 + 𝑏 C. 𝐴𝑥 + 𝐵𝑦 = 𝐶 B. 𝑦 = 𝑚𝑥 – 𝑏 D. 𝐴𝑥− 𝐵𝑦 = 𝐶 3. What is 𝐶 in the equation 𝐴𝑥 + 𝐵𝑦 = 𝐶? A. coefficient C. slope B. constant D. variable 4. If written in standard form, what is the value of 𝐵 in the equation 4𝑦− 5=𝑥? A. −5 C. 0 B. −4 D. 1 5. On his notes on linear equation in two variables, Joshua found an equation 2𝑥+3𝑦=10. If you were Joshua, how would you describe the equation according to its form? A. It has constant C. It is in standard form B. It has variables D. It is in slope -interce pt form 6. Which statement below DOES NOT satisfy the definition of linear equation in two variables? A. It has no variable inside a radical sign. B. The equation has variable in the denominator. C. The standard form of the equation is 𝐴𝑥+𝐵𝑦=𝐶. D. The highest expon ent of the variable in each term is 1.
+
+--- G8_T2_Linear_Equations_Two_Variables_SLM.pdf (Page 7, Mapped to Second Term (Weeks 7-10): Illustrating and Graphing Linear Equations in Two Variables) ---
+3 CO_Q1_Mathematics8_M7 7. In the equation 𝐴𝑥 + 𝐵𝑦 = 5, what happens when 𝐴 and 𝐵 are both zero? A. The equation remains true B. The equation is not defined C. The graph of the equation is vertical D. The graph of the equation is horizontal 8. What value of 𝑥 would make 𝑦 = 1 in the equation 3𝑥 + 𝑦=4? A. −1 C. 1 B. 0 D. 2 9. The following are situations which can be modelled by linear equations in two variables EXCEPT ONE. Which is it? A. calculating the perimeter of a rectangle B. calculating the wage of an employee based on hourly rate C. finding the total number of bacteria that dou bles every hour D. cost of hiring a car when a deposit is paid and there is a daily charge 10. What is 10(𝑥 2−1 5=𝑦) in standard form? A. 5𝑥−10𝑦=2 C. 5𝑥+𝑦=1 5 B. 5𝑥+10𝑦=−2 D. 10 2𝑥+𝑦=−1 5 11. If written in standard form, what are the values of 𝐴, 𝐵, and 𝐶 in the equation −21−5𝑥=9−3𝑦? A. 𝐴=−5,𝐵=−30,𝐶=−3 C. 𝐴=−3,𝐵=−5,𝐶=−30 B. 𝐴=5,𝐵=−3,𝐶=−30 D. 𝐴=3,𝐵=5,𝐶=−30 12. Which ordered pair satisfies the linear equation 2𝑥 −3𝑦=12? A. (−5,2) C. (2,−5) B. (−3,2) D. (3,−2) 13. What makes −3𝑦2= −2𝑥−11 NOT a linear equation in two variables? A. Its degree is not one. B. It is not written in standard form. C. It does not start with a positive term. D. Each of its terms has negative sign.
+
+--- G8_T3_Solving_Systems_Linear_Equations_SLM.pdf (Page 5, Mapped to Third Term (Weeks 1-4): Solving Systems of Linear Equations in Two Variables) ---
+1 CO_Q1_Mathematics8_M1 6 This module was designed and written with you in mind. It is here to help you solve problems involving system s of linear equations in two variables using graphical and algebraic (substitution and elimination) methods. Throughout this module, you will be provided with varied a ctivities to process your knowledge and skills acquired, deepen, and transfer your underst anding of the algebraic methods of solving systems of linear equations in two variables. The lessons are arranged to follow the standard sequence of the course. But the order in which you read them can be changed to correspond with the textbook you are no w using. This module contains: Lesson 1: Solving Problems Involving Systems of Linear Equation in Two Variables After going through this module, you are expected to: 1. solve systems of linear equations in two variables by substitution and elimination methods; 2. solve problems involving systems of linear equations in two variables by graphing, substitution and elimination; and 3. determine the most efficient method in solving system of linear equations in two variables. What I Need to Know
+
+--- G8_T3_Solving_Systems_Linear_Equations_SLM.pdf (Page 6, Mapped to Third Term (Weeks 1-4): Solving Systems of Linear Equations in Two Variables) ---
+2 CO_Q1_Mathematics8_M1 6 What I Know Directions: Read the questions carefully and choose the letter of the correct answer. Write your answer on a separate sheet of paper. 1. What do you call the process of adding the equations to eliminate either 𝑥 or 𝑦 from the system of linear equations? A. cancellation B. elimination C. graphing D. substitution 2. Determine which coordinates satisfy the system { 5𝑥+𝑦=14 4𝑥−𝑦=4 . A. (−4,6) B. (4,−2) C. (2,4) D. (6,4) 3. Is the ordered pair (2,0) a solution to the system of linear equations {𝑥+2𝑦=2 2𝑥−𝑦=4? A. No, (2,0) is not a solution. B. Yes, (2, 0) completely satisfies the system . C. The given is NOT a system of linear equation. D. There is not enough data given to solve the system . 4. What do you call the process of solving one of th e equations for one variable and replacing the resulting expression to the other equation to solve for the other variable without changing the value of the original expression? A. elimination B. graphing C. substitution D. transformation 5. What is the first step to solve this system of linear equations { 5𝑥−3𝑦=−2 4𝑥+3𝑦=20 by elimination ? A. Add the 2 equations . B. Subtract the 2 equations . C. Multiply the second equation by 3. D. Multiply the first equation by 1 5. 6. Which of the following is the most efficient method to use in solving the system of linear equations { 4𝑥+𝑦=5 2𝑥−𝑦=1? A. cancellation B. elimination C. graphing D. substitution
+
+--- G8_T3_Solving_Systems_Linear_Equations_SLM.pdf (Page 7, Mapped to Third Term (Weeks 1-4): Solving Systems of Linear Equations in Two Variables) ---
+3 CO_Q1_Mathematics8_M1 6 7. What is the value of 𝑦 in the system of linear equati ons { 𝑥+3𝑦=2 2𝑥+2𝑦=8 ? A. −5 B. −1 C. 1 D. 5 8. Using the elimination method , what is the value of variable 𝑥 in this system of linear equation s {𝑥−2𝑦=6 𝑥+2𝑦=12 ? A. 𝑥=−6 B. 𝑥=3 C. 𝑥=9 D. 𝑥=18 9. In this system of linear equation s {3𝑥+6𝑦 =6 6𝑥−12𝑦=24, what should we multiply to equation 1 so that the coefficients of 𝑥 in both equatio ns will become opposites? A. −3 B. −2 C. 2 D. 3 10. Which ordered pair is the solution to this system of linear equations { 𝑥+5𝑦=4 −𝑥−2𝑦=5 ? A. (−11,3) B. (11,−3) C. (−1,3) D. (3,−11) 11. Gio was asked by his teacher to solve the system of linear equations {𝑥+2𝑦=5 𝑦=𝑥−4. He then presented his solution in the following manner: 𝑥+2𝑦 = 5 Given (Equation 1) Step 1. 𝑥+2𝑥−4 = 5 Substitute for 𝑦: 𝑦 = 𝑥 − 4 Step 2. 3𝑥−4 = 5 Combine like terms Step 3. 3𝑥−4+4 = 5+4 Add 4 to both sides Step 4. 3𝑥 = 9 Simplify Step 5. 1 3(3𝑥) = 1 3(9) Multiply both sides by 1 3 Step 6. 𝑥 = 3 Solve for x What was Gio’s computational error? A. In Step 1, Gio wrongly substituted the value of 𝑦. It should have been 𝒙+2(𝑥−4)=5. B. In Step 3, Gio wrongly added 4 to both sides of the equation. It should have been 3𝑥−4− 4=5−4. C. In Step 5, Gio wrongly multiplied 1 3 to both sides of the equation. It should have been 3(3𝑥)=3 (9).

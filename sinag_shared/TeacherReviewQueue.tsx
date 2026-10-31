@@ -1,31 +1,56 @@
 import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, FlatList, Modal, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View
+  ScrollView, Text, TextInput, View,
 } from 'react-native';
 import { latexToReadable } from './latexToReadable';
 import type { TeacherApi } from './teacherApi';
 import SinagDiagram from './TeacherDiagram';
+import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
+import { teacherCardShadow, teacherColors } from './teacherTheme';
 
 type Step = {
   instruction?: string;
+  step_type?: 'text_input' | 'multiple_choice' | 'equation_input';
+  options?: string[];
   answer_plain?: string;
   answer_latex?: string;
-  // Legacy fields (old regex-based quizzes)
+  hints?: (string | { hint_text?: string })[];
   expected_display?: string;
   regex?: string;
 };
 
-type ContentPayload = {
+type ProblemPayload = {
+  problem_text?: string;
   diagram_type?: 'none' | 'svg' | 'image_url';
   diagram_data?: string | null;
   diagram_alt_text?: string;
-  quest_name?: string;
-  problem_text?: string;
   steps?: Step[];
+};
+
+type ContentPayload = ProblemPayload & {
+  quest_name?: string;
+  problems?: ProblemPayload[];
+};
+
+type RevisionEntry = {
+  instruction?: string;
+  change_summary?: string;
+  timestamp?: string;
+};
+
+type GenerationMeta = {
+  sources?: unknown[];
+  grade?: number;
+  config_version?: string;
+  target_module_id?: string;
+  target_module_title?: string;
+  last_change_summary?: string | null;
+  revision_history?: RevisionEntry[];
+  cloned_from_title?: string;
 };
 
 type LessonReview = {
@@ -35,14 +60,92 @@ type LessonReview = {
   tier: string;
   created_at: string;
   status: 'pending' | 'approved' | 'rejected';
-  template?: { id: string; content_payload: ContentPayload; target_class: string | null; published_quest: string | null; remediation?: string | null; purpose?: string; generation_metadata?: { sources?: unknown[]; grade?: number; config_version?: string } };
+  template?: {
+    id: string;
+    content_payload: ContentPayload;
+    target_class: string | null;
+    published_quest: string | null;
+    remediation?: string | null;
+    purpose?: string;
+    generation_metadata?: GenerationMeta;
+  };
+};
+
+type ModuleLessonItem = {
+  id: string;
+  module: string;
+  module_title?: string;
+  class_id?: string;
+  class_name?: string;
+  grade_level?: number;
+  skill_id?: string;
+  skill_name?: string;
+  type: string;
+  status: 'pending_review' | 'published' | 'rejected' | 'draft';
+  title: string;
+  content?: { text?: string };
+  created_at: string;
+  generation_metadata?: GenerationMeta;
+};
+
+type EditableStep = {
+  instruction: string;
+  step_type: 'text_input' | 'multiple_choice';
+  options: string[];
+  answer_plain: string;
+  answer_latex: string;
+  hints: string[];
+};
+
+type EditableProblem = {
+  problem_text: string;
+  diagram_type?: 'none' | 'svg' | 'image_url';
+  diagram_data?: string | null;
+  diagram_alt_text?: string;
+  steps: EditableStep[];
 };
 
 type EditState = {
   quest_name: string;
-  problem_text: string;
-  steps: { instruction: string; answer_plain: string; answer_latex: string }[];
+  problems: EditableProblem[];
 };
+
+const QUIZ_QUICK_CHIPS = [
+  'Use simpler numbers',
+  'Add a Filipino real-world word problem',
+  'Convert questions to 4-option Multiple Choice',
+  'Improve guiding hints without spoilers',
+];
+
+const LESSON_QUICK_CHIPS = [
+  'Simplify explanation for struggling learners',
+  'Add a Filipino real-world example',
+  'Add another step-by-step worked example',
+  'Make concise with a quick summary table',
+];
+
+function extractProblems(cp?: ContentPayload): ProblemPayload[] {
+  if (!cp) return [];
+  if (Array.isArray(cp.problems) && cp.problems.length > 0) return cp.problems;
+  if (cp.problem_text || (cp.steps && cp.steps.length > 0)) {
+    return [{
+      problem_text: cp.problem_text,
+      diagram_type: cp.diagram_type,
+      diagram_data: cp.diagram_data,
+      diagram_alt_text: cp.diagram_alt_text,
+      steps: cp.steps,
+    }];
+  }
+  return [];
+}
+
+function normalizeHints(raw?: (string | { hint_text?: string })[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((h) => (typeof h === 'string' ? h : h?.hint_text || ''))
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 /** Get the best readable label for a step answer */
 function getStepDisplay(step: Step): string {
@@ -52,7 +155,6 @@ function getStepDisplay(step: Step): string {
   return '—';
 }
 
-/** Rendered answer chip — shows Unicode-converted LaTeX or plain text */
 function AnswerChip({ step }: { step: Step }) {
   const text = getStepDisplay(step);
   return (
@@ -62,69 +164,315 @@ function AnswerChip({ step }: { step: Step }) {
   );
 }
 
-export default function TeacherReviewQueue({ api, classRoute, remediationRoute }: { api: TeacherApi; classRoute: string; remediationRoute: string }) {
+export default function TeacherReviewQueue({
+  api,
+  classRoute,
+  remediationRoute,
+}: {
+  api: TeacherApi;
+  classRoute: string;
+  remediationRoute: string;
+}) {
   const router = useRouter();
-  const [queue, setQueue] = useState<LessonReview[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [editingItem, setEditingItem] = useState<LessonReview | null>(null);
-  const [editState, setEditState] = useState<EditState | null>(null);
-  const [saving, setSaving] = useState(false);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [contentKind, setContentKind] = useState<'quizzes' | 'lessons'>(
+    params.tab === 'lessons' ? 'lessons' : 'quizzes',
+  );
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
+
+  const [queue, setQueue] = useState<LessonReview[]>([]);
+  const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>([]);
+  const [pendingCounts, setPendingCounts] = useState({ quizzes: 0, lessons: 0 });
+  const [loading, setLoading] = useState(true);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const queueLoad = useRef(0);
   const [notice, setNotice] = useState('');
   const [errorText, setErrorText] = useState('');
 
+  // Quiz Manual Edit & AI Co-Pilot Modal
+  const [editingItem, setEditingItem] = useState<LessonReview | null>(null);
+  const [editState, setEditState] = useState<EditState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [quizPrompt, setQuizPrompt] = useState('');
+  const [refiningQuiz, setRefiningQuiz] = useState(false);
+  const [quizModalError, setQuizModalError] = useState('');
+  const [quizModalNotice, setQuizModalNotice] = useState('');
+
+  // Module Lesson Co-Pilot Studio Modal
+  const [activeLesson, setActiveLesson] = useState<ModuleLessonItem | null>(null);
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonMarkdown, setLessonMarkdown] = useState('');
+  const [lessonViewMode, setLessonViewMode] = useState<'preview' | 'edit'>('preview');
+  const [lessonPrompt, setLessonPrompt] = useState('');
+  const [refiningLesson, setRefiningLesson] = useState(false);
+  const [actingLesson, setActingLesson] = useState(false);
+  const [lessonModalError, setLessonModalError] = useState('');
+  const [lessonModalNotice, setLessonModalNotice] = useState('');
+
+  const buildEditState = (cp?: ContentPayload): EditState => {
+    const probs = extractProblems(cp);
+    const mapped: EditableProblem[] = (probs.length ? probs : [{ problem_text: '', steps: [{}] }]).map((p) => ({
+      problem_text: p.problem_text || '',
+      diagram_type: p.diagram_type || 'none',
+      diagram_data: p.diagram_data || null,
+      diagram_alt_text: p.diagram_alt_text || '',
+      steps: ((p.steps && p.steps.length ? p.steps : [{}]) as Step[]).map((s) => {
+        const isMC = s.step_type === 'multiple_choice';
+        const rawOpts = Array.isArray(s.options) ? s.options : [];
+        const paddedOpts = isMC
+          ? [rawOpts[0] || '', rawOpts[1] || '', rawOpts[2] || '', rawOpts[3] || '']
+          : rawOpts;
+        const ans = s.answer_plain || s.expected_display || (isMC ? paddedOpts[0] : '');
+        const hints = normalizeHints(s.hints);
+        return {
+          instruction: s.instruction || '',
+          step_type: isMC ? 'multiple_choice' : 'text_input',
+          options: paddedOpts,
+          answer_plain: ans,
+          answer_latex: s.answer_latex || '',
+          hints: [hints[0] || '', hints[1] || ''],
+        };
+      }),
+    }));
+    return { quest_name: cp?.quest_name || '', problems: mapped };
+  };
+
   const loadQueue = useCallback(async () => {
     const loadId = ++queueLoad.current;
     setErrorText('');
+    const lessonStatusParam =
+      statusFilter === 'pending' ? 'pending_review' : statusFilter === 'approved' ? 'published' : 'rejected';
     try {
-      const response = await api.get('/teacher/review-queue/', { params: { status: statusFilter } });
-      if (loadId === queueLoad.current) setQueue(response.data.results ?? response.data);
+      const [quizRes, summaryRes] = await Promise.all([
+        api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
+        api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } }),
+      ]);
+      if (loadId !== queueLoad.current) return;
+      setQueue(quizRes.data.results ?? quizRes.data ?? []);
+      setLessonItems(summaryRes.data?.lesson_items ?? []);
+      setPendingCounts({
+        quizzes: Number(summaryRes.data?.pending_quizzes ?? 0),
+        lessons: Number(summaryRes.data?.pending_lessons ?? 0),
+      });
     } catch {
-      if (loadId === queueLoad.current) setErrorText('Could not load the review queue. Connect and refresh.');
+      if (loadId === queueLoad.current) {
+        setErrorText('Could not load the review queue. Connect and refresh.');
+      }
     } finally {
       if (loadId === queueLoad.current) setLoading(false);
     }
-  }, [statusFilter]);
+  }, [api, statusFilter]);
 
-  useEffect(() => { setQueue([]); setLoading(true); loadQueue(); }, [loadQueue]);
+  useEffect(() => {
+    setLoading(true);
+    void loadQueue();
+  }, [loadQueue]);
 
-  const openEdit = (item: LessonReview) => {
-    const cp = item.template?.content_payload || {};
-    const steps = (cp.steps || []).map((s: Step) => ({
-      instruction: s.instruction || '',
-      answer_plain: s.answer_plain || s.expected_display || '',
-      answer_latex: s.answer_latex || '',
-    }));
-    setEditState({ quest_name: cp.quest_name || '', problem_text: cp.problem_text || '', steps });
+  const openQuizStudio = (item: LessonReview) => {
+    setQuizModalError('');
+    setQuizModalNotice('');
+    setQuizPrompt('');
+    setEditState(buildEditState(item.template?.content_payload));
     setEditingItem(item);
   };
 
-  const updateStep = (idx: number, field: keyof EditState['steps'][0], value: string) => {
+  const updateProblemText = (pIdx: number, text: string) => {
     if (!editState) return;
-    const newSteps = [...editState.steps];
-    newSteps[idx] = { ...newSteps[idx], [field]: value };
-    setEditState({ ...editState, steps: newSteps });
+    const next = [...editState.problems];
+    next[pIdx] = { ...next[pIdx], problem_text: text };
+    setEditState({ ...editState, problems: next });
   };
 
-  const saveEdit = async () => {
+  const addProblem = () => {
+    if (!editState || editState.problems.length >= 10) return;
+    setEditState({
+      ...editState,
+      problems: [
+        ...editState.problems,
+        {
+          problem_text: '',
+          diagram_type: 'none',
+          diagram_data: null,
+          diagram_alt_text: '',
+          steps: [{
+            instruction: 'Solve the problem',
+            step_type: 'text_input',
+            options: [],
+            answer_plain: '',
+            answer_latex: '',
+            hints: ['', ''],
+          }],
+        },
+      ],
+    });
+  };
+
+  const removeProblem = (pIdx: number) => {
+    if (!editState || editState.problems.length <= 1) return;
+    setEditState({
+      ...editState,
+      problems: editState.problems.filter((_, i) => i !== pIdx),
+    });
+  };
+
+  const updateStepField = (pIdx: number, sIdx: number, updater: (prev: EditableStep) => EditableStep) => {
+    if (!editState) return;
+    const probs = [...editState.problems];
+    const steps = [...probs[pIdx].steps];
+    steps[sIdx] = updater(steps[sIdx]);
+    probs[pIdx] = { ...probs[pIdx], steps };
+    setEditState({ ...editState, problems: probs });
+  };
+
+  const addStep = (pIdx: number) => {
+    if (!editState) return;
+    const probs = [...editState.problems];
+    if (probs[pIdx].steps.length >= 10) return;
+    probs[pIdx] = {
+      ...probs[pIdx],
+      steps: [
+        ...probs[pIdx].steps,
+        {
+          instruction: '',
+          step_type: 'text_input',
+          options: [],
+          answer_plain: '',
+          answer_latex: '',
+          hints: ['', ''],
+        },
+      ],
+    };
+    setEditState({ ...editState, problems: probs });
+  };
+
+  const removeStep = (pIdx: number, sIdx: number) => {
+    if (!editState) return;
+    const probs = [...editState.problems];
+    if (probs[pIdx].steps.length <= 1) return;
+    probs[pIdx] = {
+      ...probs[pIdx],
+      steps: probs[pIdx].steps.filter((_, idx) => idx !== sIdx),
+    };
+    setEditState({ ...editState, problems: probs });
+  };
+
+  const serializeEditPayload = (): ContentPayload => {
+    const original = editingItem?.template?.content_payload || {};
+    const problemsOut: ProblemPayload[] = (editState?.problems || []).map((p) => ({
+      problem_text: p.problem_text.trim(),
+      diagram_type: p.diagram_type || 'none',
+      diagram_data: p.diagram_data || null,
+      diagram_alt_text: p.diagram_alt_text || '',
+      steps: p.steps.map((s) => {
+        const cleanOptions = s.step_type === 'multiple_choice'
+          ? s.options.map((o) => o.trim()).filter(Boolean)
+          : [];
+        const cleanHints = s.hints.map((h) => h.trim()).filter(Boolean);
+        return {
+          instruction: s.instruction.trim(),
+          step_type: s.step_type,
+          options: cleanOptions,
+          answer_plain: s.answer_plain.trim(),
+          answer_latex: s.answer_latex.trim(),
+          hints: cleanHints,
+        };
+      }),
+    }));
+    const first = problemsOut[0] || { problem_text: '', steps: [] };
+    if (editingItem?.template?.remediation && problemsOut.length === 1) {
+      const copy: Record<string, unknown> = { ...original };
+      delete copy.problems;
+      return {
+        ...(copy as ContentPayload),
+        quest_name: (editState?.quest_name || '').trim(),
+        problem_text: first.problem_text,
+        diagram_type: first.diagram_type,
+        diagram_data: first.diagram_data,
+        diagram_alt_text: first.diagram_alt_text,
+        steps: first.steps,
+      };
+    }
+    return {
+      quest_name: (editState?.quest_name || '').trim(),
+      problem_text: first.problem_text,
+      diagram_type: first.diagram_type,
+      diagram_data: first.diagram_data,
+      diagram_alt_text: first.diagram_alt_text,
+      steps: first.steps,
+      problems: problemsOut,
+    };
+  };
+
+  const saveEdit = async (andApprove = false) => {
     if (!editingItem || !editState) return;
     setSaving(true);
-    setErrorText('');
+    setQuizModalError('');
+    setQuizModalNotice('');
     try {
-      const original = editingItem.template?.content_payload || {};
-      const updated = { ...original, ...editState, steps: editState.steps.map((step, index) => ({ ...original.steps?.[index], ...step })) };
+      const updated = serializeEditPayload();
       await api.patch(`/teacher/review-queue/${editingItem.id}/update-content/`, {
         content_payload: updated,
       });
-      setEditingItem(null);
-      setNotice('Changes saved. The draft still requires approval.');
-      loadQueue();
+      if (andApprove) {
+        const { data } = await api.post(`/teacher/review-queue/${editingItem.id}/approve/`);
+        setEditingItem(null);
+        setNotice(data.message || 'Approved quiz published.');
+        Alert.alert('Quiz approved', data.message || 'Quiz approved and ready for students.');
+      } else {
+        setEditingItem(null);
+        setNotice('Changes saved. Draft remains pending teacher approval.');
+      }
+      await loadQueue();
     } catch (error: any) {
-      setErrorText(JSON.stringify(error.response?.data || 'Failed to save changes.'));
+      setQuizModalError(formatTeacherError(error, 'Failed to save changes. Check that every step has a valid answer.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRefineQuizWithAI = async (customInstruction?: string) => {
+    if (!editingItem) return;
+    const instruction = (customInstruction ?? quizPrompt).trim();
+    if (!instruction) return;
+    setRefiningQuiz(true);
+    setQuizModalError('');
+    setQuizModalNotice('');
+    try {
+      const { data } = await api.post('/rag/refine-quiz-draft/', {
+        queue_id: editingItem.id,
+        instruction,
+      });
+      const updatedQueueItem: LessonReview = data.queue_item;
+      setEditingItem(updatedQueueItem);
+      setEditState(buildEditState(updatedQueueItem.template?.content_payload));
+      setQuizPrompt('');
+      setQuizModalNotice(data.change_summary || 'AI updated the draft. Review below before approving.');
+      await loadQueue();
+    } catch (error: any) {
+      setQuizModalError(formatTeacherError(error, 'AI quiz refinement failed. Your draft was not modified.'));
+    } finally {
+      setRefiningQuiz(false);
+    }
+  };
+
+  const handleUndoQuizRevision = async () => {
+    if (!editingItem) return;
+    setRefiningQuiz(true);
+    setQuizModalError('');
+    setQuizModalNotice('');
+    try {
+      const { data } = await api.post('/rag/undo-quiz-draft/', {
+        queue_id: editingItem.id,
+      });
+      const updatedQueueItem: LessonReview = data.queue_item;
+      setEditingItem(updatedQueueItem);
+      setEditState(buildEditState(updatedQueueItem.template?.content_payload));
+      setQuizModalNotice('Reverted to the previous draft snapshot. Still pending approval.');
+      await loadQueue();
+    } catch (error: any) {
+      setQuizModalError(formatTeacherError(error, 'Could not undo revision.'));
+    } finally {
+      setRefiningQuiz(false);
     }
   };
 
@@ -137,230 +485,943 @@ export default function TeacherReviewQueue({ api, classRoute, remediationRoute }
       setNotice(data.message || 'Approved content is retained in your private library.');
       Alert.alert('Quiz approved', data.message || 'Open the class Homework tab and assign it from the available library.');
       await loadQueue();
-    } catch (error: any) { setErrorText(JSON.stringify(error.response?.data || 'Failed to approve. The draft remains available.')); }
-    finally { setReviewingId(null); }
+    } catch (error: any) {
+      setErrorText(formatTeacherError(error, 'Failed to approve. The draft remains available.'));
+    } finally {
+      setReviewingId(null);
+    }
   };
 
   const rejectLesson = async (id: string) => {
     if (reviewingId) return;
     setReviewingId(id);
     setErrorText('');
-    try { await api.post(`/teacher/review-queue/${id}/reject/`); setNotice('Rejected draft retained in history.'); await loadQueue(); }
-    catch { setErrorText('Failed to reject. The draft remains available.'); }
-    finally { setReviewingId(null); }
+    try {
+      await api.post(`/teacher/review-queue/${id}/reject/`);
+      setNotice('Rejected draft retained in history.');
+      await loadQueue();
+    } catch (error: any) {
+      setErrorText(formatTeacherError(error, 'Failed to reject. The draft remains available.'));
+    } finally {
+      setReviewingId(null);
+    }
   };
 
-  const renderItem = ({ item }: { item: LessonReview }) => {
+  // ===== Module Lesson Co-Pilot Handlers =====
+  const openLessonStudio = (item: ModuleLessonItem) => {
+    setLessonModalError('');
+    setLessonModalNotice('');
+    setLessonPrompt('');
+    setLessonViewMode('preview');
+    setActiveLesson(item);
+    setLessonTitle(item.title || '');
+    setLessonMarkdown(item.content?.text || '');
+  };
+
+  const handleRefineModuleLesson = async (customInstruction?: string) => {
+    if (!activeLesson) return;
+    const instruction = (customInstruction ?? lessonPrompt).trim();
+    if (!instruction) return;
+    setRefiningLesson(true);
+    setLessonModalError('');
+    setLessonModalNotice('');
+    try {
+      const { data } = await api.post('/rag/refine-module-lesson/', {
+        item_id: activeLesson.id,
+        instruction,
+      });
+      const updated: ModuleLessonItem = {
+        ...activeLesson,
+        ...data.item,
+      };
+      setActiveLesson(updated);
+      setLessonTitle(updated.title || '');
+      setLessonMarkdown(updated.content?.text || '');
+      setLessonPrompt('');
+      setLessonModalNotice(
+        data.cloned_from_published
+          ? `Created a new pending review draft copy (live lesson untouched). ${data.change_summary || ''}`
+          : data.change_summary || 'AI updated the lesson draft. Review before approving.',
+      );
+      await loadQueue();
+    } catch (error: any) {
+      setLessonModalError(formatTeacherError(error, 'AI lesson refinement failed. Your draft was not modified.'));
+    } finally {
+      setRefiningLesson(false);
+    }
+  };
+
+  const handleUndoModuleLesson = async () => {
+    if (!activeLesson) return;
+    setRefiningLesson(true);
+    setLessonModalError('');
+    setLessonModalNotice('');
+    try {
+      const { data } = await api.post('/rag/undo-module-lesson/', {
+        item_id: activeLesson.id,
+      });
+      const updated: ModuleLessonItem = { ...activeLesson, ...data.item };
+      setActiveLesson(updated);
+      setLessonTitle(updated.title || '');
+      setLessonMarkdown(updated.content?.text || '');
+      setLessonModalNotice('Reverted to the previous draft snapshot. Still pending approval.');
+      await loadQueue();
+    } catch (error: any) {
+      setLessonModalError(formatTeacherError(error, 'Could not undo revision.'));
+    } finally {
+      setRefiningLesson(false);
+    }
+  };
+
+  const handleApproveModuleLesson = async () => {
+    if (!activeLesson) return;
+    setActingLesson(true);
+    setLessonModalError('');
+    try {
+      if (activeLesson.status === 'rejected') {
+        await api.patch(`/items/${activeLesson.id}/reopen-review/`);
+      }
+      await api.patch(`/items/${activeLesson.id}/approve/`, {
+        title: lessonTitle.trim(),
+        content: { text: lessonMarkdown },
+      });
+      setActiveLesson(null);
+      setNotice('AI Module Lesson approved and published to your class module.');
+      await loadQueue();
+    } catch (error: any) {
+      setLessonModalError(formatTeacherError(error, 'Could not approve lesson.'));
+    } finally {
+      setActingLesson(false);
+    }
+  };
+
+  const handleSaveModuleLessonDraft = async () => {
+    if (!activeLesson) return;
+    setActingLesson(true);
+    setLessonModalError('');
+    try {
+      await api.patch(`/items/${activeLesson.id}/`, {
+        title: lessonTitle.trim(),
+        content: { text: lessonMarkdown },
+      });
+      setActiveLesson(null);
+      setNotice('Draft edits saved. Lesson remains pending teacher approval.');
+      await loadQueue();
+    } catch (error: any) {
+      setLessonModalError(formatTeacherError(error, 'Could not save draft changes.'));
+    } finally {
+      setActingLesson(false);
+    }
+  };
+
+  const handleRejectModuleLesson = async () => {
+    if (!activeLesson) return;
+    setActingLesson(true);
+    setLessonModalError('');
+    try {
+      await api.delete(`/items/${activeLesson.id}/reject/`);
+      setActiveLesson(null);
+      setNotice('Lesson draft rejected and retained in Rejected history.');
+      await loadQueue();
+    } catch (error: any) {
+      setLessonModalError(formatTeacherError(error, 'Could not reject lesson.'));
+    } finally {
+      setActingLesson(false);
+    }
+  };
+
+  const renderQuizItem = ({ item }: { item: LessonReview }) => {
     const cp = item.template?.content_payload;
-    const isHigh = item.tier === 'high_confidence';
+    const problems = extractProblems(cp);
+    const meta = item.template?.generation_metadata;
+    const revCount = meta?.revision_history?.length || 0;
     return (
       <View style={styles.card}>
-        {/* Header */}
         <View style={styles.cardHeader}>
           <View style={styles.skillBadge}>
             <MaterialIcons name="auto-awesome" size={13} color="#874723" />
-            <Text style={styles.skillBadgeText}>{item.skill_name || 'Unknown Skill'}</Text>
+            <Text style={styles.skillBadgeText}>{item.skill_name || 'Curriculum Skill'}</Text>
           </View>
-          <View style={[styles.tierPill, isHigh ? styles.tierHigh : styles.tierLow]}>
-            <Text style={[styles.tierText, isHigh ? styles.tierHigh_text : styles.tierLow_text]}>
-              {isHigh ? 'High confidence' : 'Low confidence'}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={styles.countPill}>
+              <Text style={styles.countPillText}>{problems.length} {problems.length === 1 ? 'Problem' : 'Problems'}</Text>
+            </View>
+            <View style={[styles.tierPill, item.status === 'approved' ? styles.tierHigh : styles.tierLow]}>
+              <Text style={[styles.tierText, item.status === 'approved' ? styles.tierHigh_text : styles.tierLow_text]}>
+                {item.status === 'pending' ? 'Needs Approval' : item.status === 'approved' ? 'Approved' : 'Rejected'}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Content */}
         {cp ? (
           <View style={styles.contentBox}>
             {cp.quest_name ? <Text style={styles.questName}>{cp.quest_name}</Text> : null}
-            {cp.problem_text ? <Text style={styles.problemText}>{cp.problem_text}</Text> : null}
-            {item.template?.remediation && <Text style={styles.problemText}>Remediation: {item.template.purpose} · release through the student’s recorded plan.</Text>}
-            {item.template?.generation_metadata && <Text style={styles.problemText}>{item.template.generation_metadata.sources?.length || 0} recorded curriculum chunks · Grade {item.template.generation_metadata.grade ?? 'unavailable'} · {item.template.generation_metadata.config_version || 'Source provenance unavailable'}</Text>}
-            {cp.diagram_type && <SinagDiagram type={cp.diagram_type} data={cp.diagram_data || null} altText={cp.diagram_alt_text} />}
-
-            {cp.steps && cp.steps.length > 0 && (
-              <View style={styles.stepsArea}>
-                <Text style={styles.stepsLabel}>EXPECTED ANSWERS</Text>
-                {cp.steps.map((step: Step, idx: number) => (
-                  <View key={idx} style={styles.stepRow}>
-                    <View style={styles.stepBadge}>
-                      <Text style={styles.stepBadgeText}>{idx + 1}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      {step.instruction ? (
-                        <Text style={styles.stepInstruction}>{step.instruction}</Text>
-                      ) : null}
-                      <AnswerChip step={step} />
-                    </View>
-                  </View>
-                ))}
+            {meta?.target_module_title ? (
+              <View style={styles.moduleLinkBadge}>
+                <MaterialIcons name="folder-special" size={14} color="#0A558C" />
+                <Text style={styles.moduleLinkText}>Publishes directly to module: {meta.target_module_title}</Text>
               </View>
-            )}
+            ) : null}
+            {item.template?.remediation ? (
+              <Text style={styles.metaLine}>Targeted Remediation ({item.template.purpose}) · release through student’s recorded plan.</Text>
+            ) : null}
+            {meta ? (
+              <Text style={styles.metaLine}>
+                {meta.sources?.length || 0} DepEd RAG chunks · Grade {meta.grade ?? '—'}{revCount > 0 ? ` · ${revCount} AI revision${revCount === 1 ? '' : 's'}` : ''}
+              </Text>
+            ) : null}
+            {meta?.last_change_summary ? (
+              <View style={styles.summaryBanner}>
+                <MaterialIcons name="chat" size={14} color="#5B21B6" />
+                <Text style={styles.summaryBannerText}>Last AI adjustment: {meta.last_change_summary}</Text>
+              </View>
+            ) : null}
+
+            {problems.map((prob, pIdx) => (
+              <View key={pIdx} style={styles.problemCard}>
+                {problems.length > 1 && (
+                  <Text style={styles.problemIndexLabel}>PROBLEM {pIdx + 1} OF {problems.length}</Text>
+                )}
+                {prob.problem_text ? <Text style={styles.problemText}>{prob.problem_text}</Text> : null}
+                {prob.diagram_type && prob.diagram_type !== 'none' && (
+                  <SinagDiagram type={prob.diagram_type} data={prob.diagram_data || null} altText={prob.diagram_alt_text} />
+                )}
+
+                {prob.steps && prob.steps.length > 0 && (
+                  <View style={styles.stepsArea}>
+                    <Text style={styles.stepsLabel}>STEPS & EXPECTED ANSWERS</Text>
+                    {prob.steps.map((step: Step, idx: number) => {
+                      const stepHints = normalizeHints(step.hints);
+                      return (
+                        <View key={idx} style={styles.stepRow}>
+                          <View style={styles.stepBadge}>
+                            <Text style={styles.stepBadgeText}>{idx + 1}</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                              <Text style={styles.stepTypeTag}>
+                                {step.step_type === 'multiple_choice' ? 'MULTIPLE CHOICE' : 'TEXT / MATH INPUT'}
+                              </Text>
+                            </View>
+                            {step.instruction ? <Text style={styles.stepInstruction}>{step.instruction}</Text> : null}
+                            {step.step_type === 'multiple_choice' && Array.isArray(step.options) && step.options.length > 0 && (
+                              <View style={{ gap: 4, marginBottom: 8 }}>
+                                {step.options.map((opt, oIdx) => {
+                                  const isCorrect = opt.trim() === (step.answer_plain || '').trim();
+                                  return (
+                                    <View key={oIdx} style={[styles.mcOptionPill, isCorrect && styles.mcOptionPillCorrect]}>
+                                      <MaterialIcons
+                                        name={isCorrect ? 'check-circle' : 'radio-button-unchecked'}
+                                        size={14}
+                                        color={isCorrect ? '#1A7A43' : '#788898'}
+                                      />
+                                      <Text style={[styles.mcOptionText, isCorrect && styles.mcOptionTextCorrect]}>{opt}</Text>
+                                    </View>
+                                  );
+                                })}
+                              </View>
+                            )}
+                            <AnswerChip step={step} />
+                            {stepHints.length > 0 && (
+                              <View style={styles.hintsPreview}>
+                                <MaterialIcons name="lightbulb-outline" size={13} color="#8A5A00" />
+                                <Text style={styles.hintsPreviewText}>
+                                  {stepHints.length} pre-baked hint{stepHints.length === 1 ? '' : 's'}: {stepHints[0]}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            ))}
           </View>
         ) : (
           <Text style={styles.noContent}>No content generated.</Text>
         )}
 
-        {/* Actions */}
-        {item.status === 'pending' ? <View style={styles.actions}>
-          <Pressable disabled={!!reviewingId} style={styles.editBtn} onPress={() => openEdit(item)}>
-            <MaterialIcons name="edit" size={14} color="#8A5A00" />
-            <Text style={styles.editBtnText}>Edit</Text>
-          </Pressable>
-          <View style={{ flex: 1 }} />
-          <Pressable disabled={!!reviewingId} style={styles.rejectBtn} onPress={() => rejectLesson(item.id)}>
-            <Text style={styles.rejectBtnText}>Reject</Text>
-          </Pressable>
-          <Pressable disabled={!!reviewingId} style={styles.approveBtn} onPress={() => approveLesson(item.id)}>
-            <Text style={styles.approveBtnText}>Approve</Text>
-          </Pressable>
-        </View> : <View style={styles.actions}>
-          <Text style={styles.problemText}>{item.status === 'rejected' ? 'Rejected · retained for reference' : item.template?.published_quest ? 'Approved · available in your homework library' : 'Approved earlier · publication needs repair'}</Text>
-          {item.status === 'approved' && !item.template?.published_quest && <Pressable disabled={!!reviewingId} style={styles.approveBtn} onPress={() => approveLesson(item.id)}><Text style={styles.approveBtnText}>Publish to library</Text></Pressable>}
-          {item.status === 'approved' && item.template?.published_quest && item.template?.target_class && <Pressable style={styles.approveBtn} onPress={() => router.push({ pathname: item.template?.remediation ? remediationRoute : classRoute, params: { classId: item.template!.target_class!, initialTab: 'quests' } } as any)}><Text style={styles.approveBtnText}>{item.template.remediation ? 'Open plan' : 'Open homework'}</Text></Pressable>}
-        </View>}
+        {item.status === 'pending' ? (
+          <View style={styles.actions}>
+            <Pressable disabled={!!reviewingId} style={styles.copilotBtn} onPress={() => openQuizStudio(item)}>
+              <MaterialIcons name="auto-awesome" size={15} color="#5B21B6" />
+              <Text style={styles.copilotBtnText}>AI Co-Pilot & Edit</Text>
+            </Pressable>
+            <View style={{ flex: 1 }} />
+            <Pressable disabled={!!reviewingId} style={styles.rejectBtn} onPress={() => rejectLesson(item.id)}>
+              <Text style={styles.rejectBtnText}>Reject</Text>
+            </Pressable>
+            <Pressable disabled={!!reviewingId} style={styles.approveBtn} onPress={() => approveLesson(item.id)}>
+              <Text style={styles.approveBtnText}>Approve</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.actions}>
+            <Text style={[styles.metaLine, { flex: 1, marginBottom: 0 }]}>
+              {item.status === 'rejected'
+                ? 'Rejected · retained for reference'
+                : item.template?.published_quest
+                  ? meta?.target_module_title
+                    ? `Approved · published in ${meta.target_module_title}`
+                    : 'Approved · available in your homework library'
+                  : 'Approved earlier · publication needs repair'}
+            </Text>
+            {item.status === 'approved' && !item.template?.published_quest && (
+              <Pressable disabled={!!reviewingId} style={styles.approveBtn} onPress={() => approveLesson(item.id)}>
+                <Text style={styles.approveBtnText}>Publish</Text>
+              </Pressable>
+            )}
+            {item.status === 'approved' && item.template?.published_quest && item.template?.target_class && (
+              <Pressable
+                style={styles.approveBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: item.template?.remediation ? remediationRoute : classRoute,
+                    params: {
+                      classId: item.template!.target_class!,
+                      initialTab: meta?.target_module_id ? 'curriculum' : 'quests',
+                    },
+                  } as any)
+                }
+              >
+                <Text style={styles.approveBtnText}>
+                  {item.template.remediation ? 'Open plan' : meta?.target_module_id ? 'Open module' : 'Open homework'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
-
-
     );
   };
+
+  const renderModuleLessonItem = ({ item }: { item: ModuleLessonItem }) => {
+    const snippet = (item.content?.text || '').slice(0, 360);
+    const meta = item.generation_metadata;
+    const revCount = meta?.revision_history?.length || 0;
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.skillBadge}>
+            <MaterialIcons name="menu-book" size={14} color="#5B21B6" />
+            <Text style={[styles.skillBadgeText, { color: '#5B21B6' }]}>
+              {item.class_name ? `${item.class_name} (G${item.grade_level}) · ` : ''}{item.module_title || 'Module Lesson'}
+            </Text>
+          </View>
+          <View style={[styles.tierPill, item.status === 'published' ? styles.tierHigh : styles.tierLow]}>
+            <Text style={[styles.tierText, item.status === 'published' ? styles.tierHigh_text : styles.tierLow_text]}>
+              {item.status === 'pending_review' ? 'Needs Approval' : item.status === 'published' ? 'Published' : 'Rejected'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.contentBox}>
+          <Text style={styles.questName}>{item.title}</Text>
+          <Text style={styles.metaLine}>
+            Skill: {item.skill_name || 'Curriculum'}
+            {revCount > 0 ? ` · ${revCount} AI revision${revCount === 1 ? '' : 's'}` : ''}
+            {meta?.cloned_from_title ? ` · Draft copy of "${meta.cloned_from_title}"` : ''}
+          </Text>
+          {meta?.last_change_summary ? (
+            <View style={styles.summaryBanner}>
+              <MaterialIcons name="chat" size={14} color="#5B21B6" />
+              <Text style={styles.summaryBannerText}>Last AI adjustment: {meta.last_change_summary}</Text>
+            </View>
+          ) : null}
+          <View style={[styles.problemCard, { maxHeight: 180, overflow: 'hidden' }]}>
+            <TeacherMarkdownPreview content={snippet + ((item.content?.text?.length || 0) > 360 ? '\n\n*...tap Review & Co-Pilot to read full lesson*' : '')} />
+          </View>
+        </View>
+
+        <View style={styles.actions}>
+          {item.status !== 'published' && (
+            <Pressable style={styles.copilotBtn} onPress={() => openLessonStudio(item)}>
+              <MaterialIcons name="auto-awesome" size={15} color="#5B21B6" />
+              <Text style={styles.copilotBtnText}>Review & AI Co-Pilot</Text>
+            </Pressable>
+          )}
+          <View style={{ flex: 1 }} />
+          {item.class_id && (
+            <Pressable
+              style={styles.approveBtn}
+              onPress={() => router.push({ pathname: classRoute, params: { classId: item.class_id, initialTab: 'curriculum' } } as any)}
+            >
+              <Text style={styles.approveBtnText}>Open Class</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  const quizHistory = editingItem?.template?.generation_metadata?.revision_history || [];
+  const lessonHistory = activeLesson?.generation_metadata?.revision_history || [];
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="arrow-back" size={24} color="#26323E" />
+        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
+          <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
         </Pressable>
-        <Text style={styles.headerTitle}>AI Review Queue</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerEyebrow}>SINAG EDUCATOR STUDIO</Text>
+          <Text style={styles.headerTitle}>AI Review & Approval Queue</Text>
+          <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
+            All AI-generated lessons & quizzes require teacher approval
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => { setLoading(true); void loadQueue(); }}
+          style={styles.refreshBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh review queue"
+        >
+          <MaterialIcons name="refresh" size={20} color={teacherColors.primary} />
+        </Pressable>
       </View>
-      {notice ? <Text style={{ paddingHorizontal: 20, paddingVertical: 10, color: '#25784B' }}>{notice}</Text> : null}
-      {errorText ? <Text accessibilityRole="alert" style={{ paddingHorizontal: 20, paddingVertical: 10, color: '#A12B33' }}>{errorText}</Text> : null}
 
-      <View style={{ flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 10, gap: 8 }}>
-        {(['pending', 'approved', 'rejected'] as const).map(value => (
-          <Pressable key={value} disabled={!!reviewingId} onPress={() => setStatusFilter(value)} accessibilityRole="tab" accessibilityState={{ selected: statusFilter === value }}
-            style={[styles.editBtn, { flex: 1, justifyContent: 'center', backgroundColor: statusFilter === value ? '#F7EDDD' : '#F4F6F8' }]}>
-            <Text style={styles.editBtnText}>{value[0].toUpperCase() + value.slice(1)}</Text>
+      {notice ? <Text style={{ paddingHorizontal: 20, paddingTop: 10, color: teacherColors.success, fontWeight: '700', fontSize: 13 }}>{notice}</Text> : null}
+      {errorText ? <Text accessibilityRole="alert" style={{ paddingHorizontal: 20, paddingTop: 10, color: teacherColors.danger, fontWeight: '700', fontSize: 13 }}>{errorText}</Text> : null}
+
+      {/* Content Type Switcher: AI Quizzes vs AI Module Lessons */}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 18, paddingTop: 12, gap: 8 }}>
+        <Pressable
+          onPress={() => setContentKind('quizzes')}
+          style={[styles.kindTab, contentKind === 'quizzes' && styles.kindTabActive]}
+        >
+          <MaterialIcons name="quiz" size={16} color={contentKind === 'quizzes' ? '#FFF' : teacherColors.inkMuted} />
+          <Text style={[styles.kindTabText, contentKind === 'quizzes' && styles.kindTabTextActive]}>
+            AI Quizzes {pendingCounts.quizzes > 0 ? `(${pendingCounts.quizzes})` : ''}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setContentKind('lessons')}
+          style={[styles.kindTab, contentKind === 'lessons' && styles.kindTabActive]}
+        >
+          <MaterialIcons name="auto-stories" size={16} color={contentKind === 'lessons' ? '#FFF' : teacherColors.inkMuted} />
+          <Text style={[styles.kindTabText, contentKind === 'lessons' && styles.kindTabTextActive]}>
+            AI Module Lessons {pendingCounts.lessons > 0 ? `(${pendingCounts.lessons})` : ''}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Status Filter */}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 18, paddingVertical: 10, gap: 8 }}>
+        {(['pending', 'approved', 'rejected'] as const).map((value) => (
+          <Pressable
+            key={value}
+            disabled={!!reviewingId}
+            onPress={() => setStatusFilter(value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: statusFilter === value }}
+            style={[
+              styles.editBtn,
+              {
+                flex: 1,
+                justifyContent: 'center',
+                backgroundColor: statusFilter === value ? teacherColors.primarySoft : teacherColors.surface,
+                borderWidth: 1,
+                borderColor: statusFilter === value ? teacherColors.primary : teacherColors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.editBtnText, { color: statusFilter === value ? teacherColors.primary : teacherColors.inkMuted }]}>
+              {value[0].toUpperCase() + value.slice(1)}
+            </Text>
           </Pressable>
         ))}
       </View>
 
       {loading ? (
         <ActivityIndicator size="large" color="#874723" style={styles.loader} />
-      ) : (
+      ) : contentKind === 'quizzes' ? (
         <FlatList
           data={queue}
-          keyExtractor={i => i.id}
-          renderItem={renderItem}
+          keyExtractor={(i) => i.id}
+          renderItem={renderQuizItem}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.empty}>
               <MaterialIcons name="done-all" size={48} color="#874723" />
-              <Text style={styles.emptyText}>No {statusFilter} AI drafts.</Text>
+              <Text style={styles.emptyText}>No {statusFilter} AI quiz drafts.</Text>
+            </View>
+          }
+        />
+      ) : (
+        <FlatList
+          data={lessonItems}
+          keyExtractor={(i) => i.id}
+          renderItem={renderModuleLessonItem}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <MaterialIcons name="done-all" size={48} color="#874723" />
+              <Text style={styles.emptyText}>No {statusFilter} AI module lessons.</Text>
             </View>
           }
         />
       )}
 
-      {/* ===== EDIT MODAL ===== */}
+      {/* ===== QUIZ CO-PILOT & MULTI-PROBLEM EDIT MODAL ===== */}
       <Modal animationType="slide" transparent visible={!!editingItem} onRequestClose={() => setEditingItem(null)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>Edit Quiz Content</Text>
-                <Text style={styles.sheetSubtitle}>Write answers in plain text — math renders automatically for students.</Text>
+                <Text style={styles.sheetTitle}>AI Quiz Co-Pilot & Editor</Text>
+                <Text style={styles.sheetSubtitle}>
+                  Pending Teacher Approval · Students cannot see this draft until you approve.
+                </Text>
               </View>
               <Pressable onPress={() => setEditingItem(null)} style={{ padding: 4 }}>
                 <MaterialIcons name="close" size={25} color="#66717F" />
               </Pressable>
             </View>
 
-            <ScrollView style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {quizModalNotice ? (
+              <View style={styles.noticeBox}>
+                <MaterialIcons name="check-circle" size={16} color="#1A7A43" />
+                <Text style={styles.noticeBoxText}>{quizModalNotice}</Text>
+              </View>
+            ) : null}
+            {quizModalError ? (
+              <View style={styles.errorBox}>
+                <MaterialIcons name="error-outline" size={16} color="#A12B33" />
+                <Text style={styles.errorBoxText}>{quizModalError}</Text>
+              </View>
+            ) : null}
 
-              {/* Quest Name */}
-              <Text style={styles.inputLabel}>QUEST NAME</Text>
+            <ScrollView style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {/* Conversational AI Co-Pilot Box */}
+              <View style={styles.copilotPanel}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <MaterialIcons name="auto-awesome" size={18} color="#5B21B6" />
+                    <Text style={styles.copilotPanelTitle}>Talk to SINAG AI to Adjust Quiz</Text>
+                  </View>
+                  {quizHistory.length > 0 && (
+                    <Pressable disabled={refiningQuiz} onPress={handleUndoQuizRevision} style={styles.undoBtn}>
+                      <MaterialIcons name="undo" size={14} color="#5B21B6" />
+                      <Text style={styles.undoBtnText}>Undo ({quizHistory.length})</Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {quizHistory.length > 0 && (
+                  <View style={{ marginBottom: 8, gap: 4 }}>
+                    {quizHistory.slice(-2).map((turn, tIdx) => (
+                      <View key={tIdx} style={styles.historyBubble}>
+                        <Text style={styles.historyPrompt}>You: “{turn.instruction}”</Text>
+                        {turn.change_summary ? <Text style={styles.historyReply}>AI: {turn.change_summary}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {QUIZ_QUICK_CHIPS.map((chip) => (
+                      <Pressable
+                        key={chip}
+                        disabled={refiningQuiz}
+                        onPress={() => handleRefineQuizWithAI(chip)}
+                        style={styles.quickChip}
+                      >
+                        <Text style={styles.quickChipText}>{chip}</Text>
+                      </Pressable>
+                    ))}
+                    {!editingItem?.template?.remediation && (
+                      <Pressable
+                        disabled={refiningQuiz}
+                        onPress={() => handleRefineQuizWithAI('Add 1 more distinct problem testing this competency')}
+                        style={styles.quickChip}
+                      >
+                        <Text style={styles.quickChipText}>+ Add 1 more AI question</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </ScrollView>
+
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+                  <TextInput
+                    style={[styles.textInput, { flex: 1, minHeight: 46, backgroundColor: '#FFF' }]}
+                    value={quizPrompt}
+                    onChangeText={setQuizPrompt}
+                    placeholder="Tell AI what to adjust (e.g. Make Problem 2 about jeepney fares)..."
+                    placeholderTextColor="#9AA4B2"
+                    multiline
+                  />
+                  <Pressable
+                    disabled={!quizPrompt.trim() || refiningQuiz}
+                    onPress={() => handleRefineQuizWithAI()}
+                    style={[styles.askAiBtn, (!quizPrompt.trim() || refiningQuiz) && { opacity: 0.5 }]}
+                  >
+                    {refiningQuiz ? <ActivityIndicator color="#FFF" size="small" /> : <MaterialIcons name="send" size={18} color="#FFF" />}
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Manual Fine-Tuning */}
+              <Text style={styles.inputLabel}>QUIZ TITLE</Text>
               <TextInput
                 style={styles.textInput}
                 value={editState?.quest_name || ''}
-                onChangeText={t => editState && setEditState({ ...editState, quest_name: t })}
-                placeholder="e.g. Formula Flip"
+                onChangeText={(t) => editState && setEditState({ ...editState, quest_name: t })}
+                placeholder="e.g. Percentage Increase & Decrease Check"
                 placeholderTextColor="#9AA4B2"
               />
 
-              {/* Problem Text */}
-              <Text style={styles.inputLabel}>PROBLEM TEXT</Text>
-              <TextInput
-                style={[styles.textInput, { minHeight: 90 }]}
-                multiline textAlignVertical="top"
-                value={editState?.problem_text || ''}
-                onChangeText={t => editState && setEditState({ ...editState, problem_text: t })}
-                placeholder="e.g. Given y = mx + b, isolate x in terms of y, m, and b."
-                placeholderTextColor="#9AA4B2"
-              />
-
-              {/* Steps */}
-              <Text style={styles.inputLabel}>STEPS & EXPECTED ANSWERS</Text>
-              <View style={styles.hintBox}>
-                <MaterialIcons name="lightbulb-outline" size={16} color="#8A5A00" />
-                <Text style={styles.hintText}>
-                  Type what you want the student to enter. For fractions write: (y - b) / m.
-                  For exponents write: x^2. Plain text only — no math symbols needed.
-                </Text>
-              </View>
-
-              {editState?.steps.map((step, idx) => (
-                <View key={idx} style={styles.stepFormCard}>
-                  <View style={styles.stepFormHeader}>
-                    <View style={styles.stepBadge}>
-                      <Text style={styles.stepBadgeText}>{idx + 1}</Text>
-                    </View>
-                    <Text style={styles.stepFormTitle}>Step {idx + 1}</Text>
+              {editState?.problems.map((prob, pIdx) => (
+                <View key={pIdx} style={styles.problemEditorBox}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <Text style={styles.problemEditorHeading}>PROBLEM {pIdx + 1}</Text>
+                    {editState.problems.length > 1 && !editingItem?.template?.remediation && (
+                      <Pressable onPress={() => removeProblem(pIdx)} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <MaterialIcons name="delete-outline" size={16} color="#B3261E" />
+                        <Text style={{ color: '#B3261E', fontSize: 12, fontWeight: '800' }}>Remove</Text>
+                      </Pressable>
+                    )}
                   </View>
 
-                  <Text style={styles.inputLabel}>What should the student do?</Text>
                   <TextInput
-                    style={styles.textInput}
-                    value={step.instruction}
-                    onChangeText={t => updateStep(idx, 'instruction', t)}
-                    placeholder="e.g. Subtract b from both sides"
+                    style={[styles.textInput, { minHeight: 80, backgroundColor: '#FFF' }]}
+                    multiline
+                    textAlignVertical="top"
+                    value={prob.problem_text}
+                    onChangeText={(t) => updateProblemText(pIdx, t)}
+                    placeholder="Write the full math question..."
                     placeholderTextColor="#9AA4B2"
                   />
 
-                  <Text style={styles.inputLabel}>Expected answer (plain text)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={step.answer_plain}
-                    onChangeText={t => updateStep(idx, 'answer_plain', t)}
-                    placeholder="e.g. mx = y - b"
-                    placeholderTextColor="#9AA4B2"
-                  />
+                  {prob.steps.map((step, sIdx) => (
+                    <View key={sIdx} style={styles.stepFormCard}>
+                      <View style={styles.stepFormHeader}>
+                        <View style={styles.stepBadge}>
+                          <Text style={styles.stepBadgeText}>{sIdx + 1}</Text>
+                        </View>
+                        <Text style={[styles.stepFormTitle, { flex: 1 }]}>Step {sIdx + 1}</Text>
+                        {prob.steps.length > 1 && (
+                          <Pressable onPress={() => removeStep(pIdx, sIdx)}>
+                            <MaterialIcons name="close" size={18} color="#B3261E" />
+                          </Pressable>
+                        )}
+                      </View>
 
-                  {/* Live preview */}
-                  {step.answer_plain || step.answer_latex ? (
-                    <View style={styles.previewBox}>
-                      <Text style={styles.previewLabel}>STUDENT WILL SEE:</Text>
-                      <Text style={styles.previewMath}>
-                        {step.answer_latex
-                          ? latexToReadable(step.answer_latex)
-                          : step.answer_plain}
-                      </Text>
+                      {/* Answer Type Toggle */}
+                      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                        {(['text_input', 'multiple_choice'] as const).map((st) => {
+                          const active = step.step_type === st;
+                          return (
+                            <Pressable
+                              key={st}
+                              onPress={() =>
+                                updateStepField(pIdx, sIdx, (prev) => {
+                                  const nextOpts =
+                                    st === 'multiple_choice'
+                                      ? [
+                                          prev.options[0] || prev.answer_plain || '',
+                                          prev.options[1] || '',
+                                          prev.options[2] || '',
+                                          prev.options[3] || '',
+                                        ]
+                                      : prev.options;
+                                  return {
+                                    ...prev,
+                                    step_type: st,
+                                    options: nextOpts,
+                                    answer_plain: st === 'multiple_choice' ? (nextOpts.includes(prev.answer_plain) ? prev.answer_plain : nextOpts[0]) : prev.answer_plain,
+                                  };
+                                })
+                              }
+                              style={[styles.modeToggleBtn, active && styles.modeToggleBtnActive]}
+                            >
+                              <Text style={[styles.modeToggleText, active && styles.modeToggleTextActive]}>
+                                {st === 'multiple_choice' ? 'Multiple Choice' : 'Text / Math Input'}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+
+                      <Text style={styles.smallLabel}>Step Instruction</Text>
+                      <TextInput
+                        style={[styles.textInput, { backgroundColor: '#FFF' }]}
+                        value={step.instruction}
+                        onChangeText={(t) => updateStepField(pIdx, sIdx, (prev) => ({ ...prev, instruction: t }))}
+                        placeholder="e.g. Select the simplified fraction"
+                        placeholderTextColor="#9AA4B2"
+                      />
+
+                      {step.step_type === 'multiple_choice' ? (
+                        <View style={{ marginTop: 10 }}>
+                          <Text style={styles.smallLabel}>Choices (tap radio button to mark correct answer)</Text>
+                          {[0, 1, 2, 3].map((oIdx) => {
+                            const val = step.options[oIdx] || '';
+                            const isSelected = Boolean(val.trim()) && step.answer_plain.trim() === val.trim();
+                            return (
+                              <View key={oIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                                <Pressable
+                                  onPress={() => {
+                                    if (val.trim()) {
+                                      updateStepField(pIdx, sIdx, (prev) => ({ ...prev, answer_plain: val.trim() }));
+                                    }
+                                  }}
+                                >
+                                  <MaterialIcons
+                                    name={isSelected ? 'radio-button-checked' : 'radio-button-unchecked'}
+                                    size={22}
+                                    color={isSelected ? '#1A7A43' : '#94A3B8'}
+                                  />
+                                </Pressable>
+                                <TextInput
+                                  style={[styles.textInput, { flex: 1, paddingVertical: 10, backgroundColor: '#FFF', borderColor: isSelected ? '#1A7A43' : '#DDE4ED' }]}
+                                  value={val}
+                                  onChangeText={(t) =>
+                                    updateStepField(pIdx, sIdx, (prev) => {
+                                      const nextOpts = [...prev.options];
+                                      const wasCorrect = prev.answer_plain === prev.options[oIdx];
+                                      nextOpts[oIdx] = t;
+                                      return {
+                                        ...prev,
+                                        options: nextOpts,
+                                        answer_plain: wasCorrect ? t : prev.answer_plain,
+                                      };
+                                    })
+                                  }
+                                  placeholder={`Choice ${String.fromCharCode(65 + oIdx)}`}
+                                  placeholderTextColor="#9AA4B2"
+                                />
+                              </View>
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <View style={{ marginTop: 10 }}>
+                          <Text style={styles.smallLabel}>Expected Answer (plain text, e.g. 25 or (y - b)/m)</Text>
+                          <TextInput
+                            style={[styles.textInput, { backgroundColor: '#FFF' }]}
+                            value={step.answer_plain}
+                            onChangeText={(t) => updateStepField(pIdx, sIdx, (prev) => ({ ...prev, answer_plain: t }))}
+                            placeholder="Exact answer"
+                            placeholderTextColor="#9AA4B2"
+                          />
+                        </View>
+                      )}
+
+                      {/* Pre-baked Student Hints */}
+                      <Text style={[styles.smallLabel, { marginTop: 10 }]}>Guiding Hint (optional, works offline)</Text>
+                      <TextInput
+                        style={[styles.textInput, { backgroundColor: '#FFF', paddingVertical: 10 }]}
+                        value={step.hints[0] || ''}
+                        onChangeText={(t) =>
+                          updateStepField(pIdx, sIdx, (prev) => ({ ...prev, hints: [t, prev.hints[1] || ''] }))
+                        }
+                        placeholder="Non-spoiler hint for struggling students..."
+                        placeholderTextColor="#9AA4B2"
+                      />
                     </View>
-                  ) : null}
+                  ))}
+
+                  <Pressable onPress={() => addStep(pIdx)} style={styles.secondaryAddBtn}>
+                    <MaterialIcons name="add" size={16} color="#874723" />
+                    <Text style={styles.secondaryAddText}>Add scaffolded step</Text>
+                  </Pressable>
                 </View>
               ))}
+
+              {!editingItem?.template?.remediation && (
+                <Pressable onPress={addProblem} style={[styles.secondaryAddBtn, { justifyContent: 'center', paddingVertical: 12, marginTop: 12 }]}>
+                  <MaterialIcons name="add-circle-outline" size={18} color="#874723" />
+                  <Text style={styles.secondaryAddText}>Add Another Problem ({editState?.problems.length || 0}/10)</Text>
+                </Pressable>
+              )}
 
               <View style={{ height: 24 }} />
             </ScrollView>
 
-            <Pressable
-              onPress={saveEdit}
-              disabled={saving}
-              style={[styles.confirmButton, saving && { opacity: 0.55 }]}
-            >
-              {saving
-                ? <ActivityIndicator color="#FFF" />
-                : <Text style={styles.confirmButtonText}>Save changes</Text>}
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <Pressable
+                onPress={() => saveEdit(false)}
+                disabled={saving || refiningQuiz}
+                style={[styles.confirmButton, { flex: 1, backgroundColor: '#F7EDDD', marginTop: 0 }, (saving || refiningQuiz) && { opacity: 0.55 }]}
+              >
+                <Text style={[styles.confirmButtonText, { color: '#874723', fontSize: 13 }]}>Save Draft</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => saveEdit(true)}
+                disabled={saving || refiningQuiz}
+                style={[styles.confirmButton, { flex: 1.4, backgroundColor: '#2A8550', marginTop: 0 }, (saving || refiningQuiz) && { opacity: 0.55 }]}
+              >
+                {saving ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.confirmButtonText, { fontSize: 13 }]}>Approve & Publish</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </SheetBackdrop>
+      </Modal>
+
+      {/* ===== MODULE LESSON AI CO-PILOT STUDIO MODAL ===== */}
+      <Modal animationType="slide" transparent visible={!!activeLesson} onRequestClose={() => setActiveLesson(null)}>
+        <SheetBackdrop style={styles.overlay}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetTitle}>AI Lesson Co-Pilot Studio</Text>
+                <Text style={styles.sheetSubtitle}>
+                  Pending Teacher Approval · {activeLesson?.class_name ? `${activeLesson.class_name} · ` : ''}{activeLesson?.module_title || 'Module'}
+                </Text>
+              </View>
+              <Pressable onPress={() => setActiveLesson(null)} style={{ padding: 4 }}>
+                <MaterialIcons name="close" size={25} color="#66717F" />
+              </Pressable>
+            </View>
+
+            {lessonModalNotice ? (
+              <View style={styles.noticeBox}>
+                <MaterialIcons name="check-circle" size={16} color="#1A7A43" />
+                <Text style={styles.noticeBoxText}>{lessonModalNotice}</Text>
+              </View>
+            ) : null}
+            {lessonModalError ? (
+              <View style={styles.errorBox}>
+                <MaterialIcons name="error-outline" size={16} color="#A12B33" />
+                <Text style={styles.errorBoxText}>{lessonModalError}</Text>
+              </View>
+            ) : null}
+
+            <ScrollView style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {/* Conversational AI Co-Pilot Panel */}
+              <View style={styles.copilotPanel}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <MaterialIcons name="auto-awesome" size={18} color="#5B21B6" />
+                    <Text style={styles.copilotPanelTitle}>Talk to SINAG AI to Adjust Lesson</Text>
+                  </View>
+                  {lessonHistory.length > 0 && (
+                    <Pressable disabled={refiningLesson} onPress={handleUndoModuleLesson} style={styles.undoBtn}>
+                      <MaterialIcons name="undo" size={14} color="#5B21B6" />
+                      <Text style={styles.undoBtnText}>Undo ({lessonHistory.length})</Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {lessonHistory.length > 0 && (
+                  <View style={{ marginBottom: 8, gap: 4 }}>
+                    {lessonHistory.slice(-2).map((turn, tIdx) => (
+                      <View key={tIdx} style={styles.historyBubble}>
+                        <Text style={styles.historyPrompt}>You: “{turn.instruction}”</Text>
+                        {turn.change_summary ? <Text style={styles.historyReply}>AI: {turn.change_summary}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {LESSON_QUICK_CHIPS.map((chip) => (
+                      <Pressable
+                        key={chip}
+                        disabled={refiningLesson}
+                        onPress={() => handleRefineModuleLesson(chip)}
+                        style={styles.quickChip}
+                      >
+                        <Text style={styles.quickChipText}>{chip}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </ScrollView>
+
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+                  <TextInput
+                    style={[styles.textInput, { flex: 1, minHeight: 46, backgroundColor: '#FFF' }]}
+                    value={lessonPrompt}
+                    onChangeText={setLessonPrompt}
+                    placeholder="Ask AI to adjust anything (e.g. Add a sari-sari store discount example)..."
+                    placeholderTextColor="#9AA4B2"
+                    multiline
+                  />
+                  <Pressable
+                    disabled={!lessonPrompt.trim() || refiningLesson}
+                    onPress={() => handleRefineModuleLesson()}
+                    style={[styles.askAiBtn, (!lessonPrompt.trim() || refiningLesson) && { opacity: 0.5 }]}
+                  >
+                    {refiningLesson ? <ActivityIndicator color="#FFF" size="small" /> : <MaterialIcons name="send" size={18} color="#FFF" />}
+                  </Pressable>
+                </View>
+              </View>
+
+              <Text style={styles.inputLabel}>LESSON TITLE</Text>
+              <TextInput
+                style={styles.textInput}
+                value={lessonTitle}
+                onChangeText={setLessonTitle}
+                placeholder="Lesson Title"
+                placeholderTextColor="#9AA4B2"
+              />
+
+              {/* Student Preview vs Markdown Edit Toggle */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 }}>
+                <Text style={[styles.inputLabel, { marginTop: 0, marginBottom: 0 }]}>LESSON CONTENT</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <Pressable
+                    onPress={() => setLessonViewMode('preview')}
+                    style={[styles.modeToggleBtn, lessonViewMode === 'preview' && styles.modeToggleBtnActive]}
+                  >
+                    <Text style={[styles.modeToggleText, lessonViewMode === 'preview' && styles.modeToggleTextActive]}>Student Preview</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setLessonViewMode('edit')}
+                    style={[styles.modeToggleBtn, lessonViewMode === 'edit' && styles.modeToggleBtnActive]}
+                  >
+                    <Text style={[styles.modeToggleText, lessonViewMode === 'edit' && styles.modeToggleTextActive]}>Edit Markdown</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {lessonViewMode === 'preview' ? (
+                <View style={styles.markdownPreviewCard}>
+                  <TeacherMarkdownPreview content={lessonMarkdown} />
+                </View>
+              ) : (
+                <TextInput
+                  style={[styles.textInput, { minHeight: 280 }]}
+                  multiline
+                  textAlignVertical="top"
+                  value={lessonMarkdown}
+                  onChangeText={setLessonMarkdown}
+                  placeholder="Write or refine lesson Markdown..."
+                  placeholderTextColor="#9AA4B2"
+                />
+              )}
+
+              <View style={{ height: 20 }} />
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Pressable
+                disabled={actingLesson || refiningLesson}
+                onPress={handleRejectModuleLesson}
+                style={[styles.confirmButton, { flex: 0.8, backgroundColor: '#FDECEB', marginTop: 0 }]}
+              >
+                <Text style={[styles.confirmButtonText, { color: '#B3261E', fontSize: 12 }]}>Reject</Text>
+              </Pressable>
+              <Pressable
+                disabled={actingLesson || refiningLesson}
+                onPress={handleSaveModuleLessonDraft}
+                style={[styles.confirmButton, { flex: 1, backgroundColor: '#F7EDDD', marginTop: 0 }]}
+              >
+                <Text style={[styles.confirmButtonText, { color: '#874723', fontSize: 12 }]}>Save Draft</Text>
+              </Pressable>
+              <Pressable
+                disabled={actingLesson || refiningLesson}
+                onPress={handleApproveModuleLesson}
+                style={[styles.confirmButton, { flex: 1.5, backgroundColor: '#2A8550', marginTop: 0 }]}
+              >
+                {actingLesson ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.confirmButtonText, { fontSize: 12 }]}>Approve & Publish</Text>}
+              </Pressable>
+            </View>
           </View>
         </SheetBackdrop>
       </Modal>
@@ -369,73 +1430,164 @@ export default function TeacherReviewQueue({ api, classRoute, remediationRoute }
 }
 
 const styles = learningStyles({
-  screen: { flex: 1, backgroundColor: '#F0F4FA' },
-  topBar: { height: 64, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderBottomWidth: 1, borderBottomColor: '#E1E6ED' },
-  backButton: { marginRight: 15 },
-  headerTitle: { fontSize: 20, fontWeight: '900', color: '#171B20' },
+  screen: { flex: 1, backgroundColor: teacherColors.canvas },
+  topBar: {
+    minHeight: 68,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: teacherColors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: teacherColors.border,
+  },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: teacherColors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  refreshBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: teacherColors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  headerEyebrow: { fontSize: 10, fontWeight: '900', color: teacherColors.primary, letterSpacing: 1 },
+  headerTitle: { fontSize: 19, fontWeight: '900', color: teacherColors.ink },
   loader: { flex: 1 },
-  list: { padding: 16, paddingBottom: 48 },
+  list: { padding: 18, paddingBottom: 48 },
+
+  kindTab: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  kindTabActive: { backgroundColor: teacherColors.primary, borderColor: teacherColors.primary },
+  kindTabText: { color: teacherColors.inkMuted, fontSize: 12, fontWeight: '800' },
+  kindTabTextActive: { color: '#FFFFFF' },
 
   // Card
-  card: { backgroundColor: '#FFF', borderRadius: 22, marginBottom: 16, overflow: 'hidden', elevation: 3, shadowColor: '#0A1929', shadowOpacity: 0.08, shadowRadius: 14 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 8 },
-  skillBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#E7F3FE', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, flexShrink: 1 },
-  skillBadgeText: { color: '#874723', fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  card: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 20,
+    marginBottom: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    ...teacherCardShadow,
+  },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 8, flexWrap: 'wrap' },
+  skillBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, flexShrink: 1 },
+  skillBadgeText: { color: teacherColors.primary, fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  countPill: { backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  countPillText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800' },
   tierPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  tierHigh: { backgroundColor: '#E4F8EE' },
-  tierLow: { backgroundColor: '#FFF4DE' },
+  tierHigh: { backgroundColor: teacherColors.successSoft },
+  tierLow: { backgroundColor: teacherColors.warningSoft },
   tierText: { fontSize: 11, fontWeight: '800' },
-  tierHigh_text: { color: '#1A7A43' },
-  tierLow_text: { color: '#8A5A00' },
+  tierHigh_text: { color: teacherColors.success },
+  tierLow_text: { color: teacherColors.warning },
   contentBox: { paddingHorizontal: 16, paddingBottom: 14 },
-  questName: { fontSize: 17, fontWeight: '900', color: '#17212B', marginBottom: 6 },
-  problemText: { fontSize: 14, color: '#3D4E60', lineHeight: 22, marginBottom: 14 },
-  noContent: { padding: 16, color: '#9AA4B2', fontSize: 13 },
+  questName: { fontSize: 17, fontWeight: '900', color: teacherColors.ink, marginBottom: 4 },
+  metaLine: { fontSize: 12, color: teacherColors.inkMuted, marginBottom: 8 },
+  moduleLinkBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: teacherColors.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, marginBottom: 8, alignSelf: 'flex-start' },
+  moduleLinkText: { color: teacherColors.primary, fontSize: 11, fontWeight: '800' },
+  summaryBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: teacherColors.aiVioletSoft, borderRadius: 10, padding: 9, marginBottom: 10, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  summaryBannerText: { flex: 1, color: teacherColors.aiViolet, fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  problemCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 16, padding: 12, marginTop: 8, borderWidth: 1, borderColor: teacherColors.borderSubtle },
+  problemIndexLabel: { fontSize: 10, fontWeight: '900', color: teacherColors.primary, letterSpacing: 1, marginBottom: 6 },
+  problemText: { fontSize: 14, color: teacherColors.ink, lineHeight: 21, marginBottom: 10, fontWeight: '600' },
+  noContent: { padding: 16, color: teacherColors.inkSubtle, fontSize: 13 },
 
   // Steps display
-  stepsArea: { backgroundColor: '#F2F6FC', borderRadius: 16, padding: 14 },
-  stepsLabel: { fontSize: 10, fontWeight: '900', color: '#788898', letterSpacing: 1.1, marginBottom: 12 },
+  stepsArea: { backgroundColor: teacherColors.surface, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: teacherColors.border },
+  stepsLabel: { fontSize: 10, fontWeight: '900', color: teacherColors.inkMuted, letterSpacing: 1.1, marginBottom: 10 },
   stepRow: { flexDirection: 'row', marginBottom: 12, gap: 10 },
-  stepBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#874723', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  stepBadge: { width: 25, height: 25, borderRadius: 13, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   stepBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '900' },
-  stepInstruction: { fontSize: 12, color: '#5A6878', marginBottom: 5, fontStyle: 'italic' },
-  answerChip: { backgroundColor: '#FFF', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: '#DCEAF7', alignSelf: 'flex-start' },
-  answerChipText: { fontSize: 17, fontWeight: '700', color: '#17212B', letterSpacing: 0.3 },
+  stepTypeTag: { fontSize: 9, fontWeight: '900', color: teacherColors.inkMuted, backgroundColor: teacherColors.surfaceMuted, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, letterSpacing: 0.5 },
+  stepInstruction: { fontSize: 12, color: teacherColors.inkMuted, marginBottom: 6, fontStyle: 'italic' },
+  mcOptionPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: teacherColors.surfaceWarm, borderWidth: 1, borderColor: teacherColors.border },
+  mcOptionPillCorrect: { backgroundColor: teacherColors.successSoft, borderColor: '#6EE7B7' },
+  mcOptionText: { fontSize: 13, color: teacherColors.ink },
+  mcOptionTextCorrect: { color: teacherColors.success, fontWeight: '800' },
+  answerChip: { backgroundColor: teacherColors.primarySoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: teacherColors.border, alignSelf: 'flex-start' },
+  answerChipText: { fontSize: 14, fontWeight: '800', color: teacherColors.primary },
+  hintsPreview: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  hintsPreviewText: { flex: 1, fontSize: 11, color: teacherColors.warning, fontStyle: 'italic' },
 
   // Actions
-  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: '#EFF3F8', gap: 10 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFF0C9', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
-  editBtnText: { color: '#8A5A00', fontWeight: '900', fontSize: 13 },
-  rejectBtn: { backgroundColor: '#FDECEB', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
-  rejectBtnText: { color: '#B3261E', fontWeight: '900', fontSize: 13 },
-  approveBtn: { backgroundColor: '#E0F3FD', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
-  approveBtnText: { color: '#874723', fontWeight: '900', fontSize: 13 },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 13, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, gap: 8, flexWrap: 'wrap' },
+  copilotBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  copilotBtnText: { color: teacherColors.aiViolet, fontWeight: '900', fontSize: 12 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.warningSoft, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
+  editBtnText: { color: teacherColors.warning, fontWeight: '900', fontSize: 13 },
+  rejectBtn: { backgroundColor: teacherColors.dangerSoft, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+  rejectBtnText: { color: teacherColors.danger, fontWeight: '900', fontSize: 13 },
+  approveBtn: { backgroundColor: teacherColors.success, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+  approveBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
 
-  empty: { alignItems: 'center', justifyContent: 'center', marginTop: 100, gap: 12 },
-  emptyText: { fontSize: 16, color: '#596473', fontWeight: '600' },
+  empty: { alignItems: 'center', justifyContent: 'center', marginTop: 90, gap: 12 },
+  emptyText: { fontSize: 15, color: teacherColors.inkMuted, fontWeight: '600' },
 
-  // Edit Modal
-  overlay: { flex: 1, backgroundColor: 'rgba(10,24,40,0.55)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#FFF', borderTopLeftRadius: 30, borderTopRightRadius: 30, height: '92%', paddingHorizontal: 22, paddingTop: 22, paddingBottom: 16 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 18 },
-  sheetTitle: { color: '#17212B', fontSize: 21, fontWeight: '900' },
-  sheetSubtitle: { color: '#66717F', fontSize: 12, marginTop: 3, lineHeight: 18 },
+  // Studio Modal
+  overlay: { flex: 1, backgroundColor: 'rgba(28,25,23,0.55)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: teacherColors.surface, borderTopLeftRadius: 30, borderTopRightRadius: 30, height: '94%', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
+  sheetTitle: { color: teacherColors.ink, fontSize: 20, fontWeight: '900' },
+  sheetSubtitle: { color: teacherColors.warning, fontSize: 11, fontWeight: '700', marginTop: 3 },
   formScroll: { flex: 1 },
 
-  inputLabel: { color: '#4A5A6A', fontSize: 11, fontWeight: '900', marginTop: 18, marginBottom: 8, letterSpacing: 0.9 },
-  textInput: { backgroundColor: '#F4F7FA', borderRadius: 13, padding: 14, fontSize: 15, color: '#171B20', borderWidth: 1, borderColor: '#DDE4ED' },
+  noticeBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.successSoft, borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, padding: 10, marginBottom: 10 },
+  noticeBoxText: { flex: 1, color: teacherColors.success, fontSize: 12, fontWeight: '700' },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.dangerSoft, borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, padding: 10, marginBottom: 10 },
+  errorBoxText: { flex: 1, color: teacherColors.danger, fontSize: 12, fontWeight: '700' },
 
-  hintBox: { flexDirection: 'row', gap: 8, backgroundColor: '#FFF6E0', padding: 13, borderRadius: 12, marginBottom: 4, alignItems: 'flex-start' },
-  hintText: { flex: 1, fontSize: 13, color: '#7A5200', lineHeight: 19 },
+  copilotPanel: { backgroundColor: teacherColors.aiVioletSoft, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, marginBottom: 6 },
+  copilotPanelTitle: { fontSize: 13, fontWeight: '900', color: teacherColors.aiViolet },
+  undoBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  undoBtnText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800' },
+  historyBubble: { backgroundColor: teacherColors.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  historyPrompt: { fontSize: 11, fontWeight: '700', color: teacherColors.ink },
+  historyReply: { fontSize: 11, color: teacherColors.aiViolet, marginTop: 2 },
+  quickChip: { backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16 },
+  quickChipText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '700' },
+  askAiBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: teacherColors.aiViolet, alignItems: 'center', justifyContent: 'center' },
 
-  stepFormCard: { backgroundColor: '#F8FAFD', borderRadius: 18, padding: 16, marginTop: 14, borderWidth: 1, borderColor: '#E2EAF4' },
-  stepFormHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
-  stepFormTitle: { fontSize: 15, fontWeight: '800', color: '#17212B' },
+  inputLabel: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 6, letterSpacing: 0.8 },
+  smallLabel: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '800', marginBottom: 5 },
+  textInput: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 12, padding: 12, fontSize: 14, color: teacherColors.ink, borderWidth: 1, borderColor: teacherColors.border },
 
-  previewBox: { marginTop: 12, backgroundColor: '#EFF8FF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#C6E4F8' },
-  previewLabel: { fontSize: 10, fontWeight: '900', color: '#7AAAC5', letterSpacing: 0.8, marginBottom: 6 },
-  previewMath: { fontSize: 19, fontWeight: '700', color: '#0A3A5A', letterSpacing: 0.5 },
+  problemEditorBox: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 18, padding: 14, marginTop: 14, borderWidth: 1, borderColor: teacherColors.border },
+  problemEditorHeading: { fontSize: 12, fontWeight: '900', color: teacherColors.primary, letterSpacing: 0.8 },
+  stepFormCard: { backgroundColor: teacherColors.surface, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1, borderColor: teacherColors.border },
+  stepFormHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  stepFormTitle: { fontSize: 14, fontWeight: '800', color: teacherColors.ink },
 
-  confirmButton: { height: 54, borderRadius: 27, backgroundColor: '#874723', alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  confirmButtonText: { color: '#FFF', fontWeight: '900', fontSize: 15, letterSpacing: 0.5 },
+  modeToggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: teacherColors.surfaceMuted, borderWidth: 1, borderColor: teacherColors.border },
+  modeToggleBtnActive: { backgroundColor: teacherColors.primary, borderColor: teacherColors.primary },
+  modeToggleText: { fontSize: 11, fontWeight: '800', color: teacherColors.inkMuted },
+  modeToggleTextActive: { color: '#FFFFFF' },
+
+  secondaryAddBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: teacherColors.primarySoft, alignSelf: 'flex-start' },
+  secondaryAddText: { color: teacherColors.primary, fontSize: 12, fontWeight: '800' },
+
+  markdownPreviewCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: teacherColors.border, minHeight: 220 },
+
+  confirmButton: { height: 50, borderRadius: 16, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  confirmButtonText: { color: '#FFF', fontWeight: '900', fontSize: 14, letterSpacing: 0.4 },
 }, 'teacher');

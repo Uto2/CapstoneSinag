@@ -7,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { queueRequest } from './offlineSync';
 import { cacheKey, matchesSession, sessionScope, setSessionOwner } from './sessionScope';
 import { apiBaseUrl } from './apiBaseUrl';
+import { studentReads } from './serverReads';
+import type { ReadOptions } from '../../../sinag_shared/serverReads';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -48,6 +50,7 @@ export function isTokenValid(token: string | null): boolean {
 
 export async function clearStoredSession() {
   setSessionOwner(null);
+  studentReads.clear();
   await SecureStore.deleteItemAsync('access_token');
   await SecureStore.deleteItemAsync('refresh_token');
 }
@@ -128,9 +131,13 @@ api.interceptors.response.use(
     }
     // Cache specific GET responses for offline support
     const config = response.config;
+    if (config.method && !['get', 'head', 'options'].includes(config.method.toLowerCase())) {
+      if (config.url?.includes('/classes/join/')) studentReads.clear();
+      else studentReads.invalidate();
+    }
     if (config && config.method?.toLowerCase() === 'get') {
       const url = config.url || '';
-      if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/')) {
+      if (url.includes('/classes/my-lesson-modules/') || url.includes('/items/') || url.includes('/student-summary/')) {
         if (config._sessionOwner && matchesSession(config._sessionOwner, config._sessionEpoch!)) {
           await AsyncStorage.setItem(cacheKey(config._sessionOwner, url), JSON.stringify(response.data));
         }
@@ -140,6 +147,7 @@ api.interceptors.response.use(
   },
   async (error) => {
     const config = error.config;
+    if (error.code === 'ERR_CANCELED') return Promise.reject(error);
     if (config?._sessionOwner && !matchesSession(config._sessionOwner, config._sessionEpoch!)) {
       return Promise.reject(new Error('Session changed.'));
     }
@@ -163,9 +171,17 @@ api.interceptors.response.use(
       // Handle Offline Caching for GET requests
       if (method === 'get') {
         const url = config.url || '';
-        if (!config._requireOnline && (url.includes('/classes/my-lesson-modules/') || url.includes('/items/'))) {
+        if (!config._requireOnline && (url.includes('/classes/my-lesson-modules/') || url.includes('/items/') || url.includes('/student-summary/'))) {
           try {
-            const cachedData = await AsyncStorage.getItem(cacheKey(config._sessionOwner, url));
+            let cachedData = await AsyncStorage.getItem(cacheKey(config._sessionOwner, url));
+            // Older/downloaded libraries already hold module headers. Keep
+            // those usable offline when the new summary route was not visited.
+            if (!cachedData && url.includes('/student-summary/')) {
+              const moduleId = url.match(/^\/modules\/([^/]+)\/student-summary\/$/)?.[1];
+              const library = await AsyncStorage.getItem(cacheKey(config._sessionOwner, '/classes/my-lesson-modules/'));
+              const summary = library && moduleId ? JSON.parse(library).modules?.find((row: any) => row.id === moduleId) : null;
+              if (summary) cachedData = JSON.stringify(summary);
+            }
             if (!matchesSession(config._sessionOwner, config._sessionEpoch!)) throw new Error('Session changed.');
             if (cachedData) {
               console.log(`[OfflineSync] Serving ${url} from cache`);
@@ -190,4 +206,10 @@ api.interceptors.response.use(
   }
 );
 
+export function readGet<T = any>(url: string, options?: ReadOptions) {
+  return studentReads.get<T>((path, config) => api.get(path, config), url, options);
+}
+
+// Shared teacher screens can use the same session-isolated read policy.
+Object.assign(api, { readGet });
 export default api;

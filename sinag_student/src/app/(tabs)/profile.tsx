@@ -4,15 +4,16 @@ import React, { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';           // Auth context for user data & logout
-import api from '../../lib/api';                               // Axios instance for API calls
+import api, { readGet } from '../../lib/api';
+import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder'; // Avatar with decorative frame
 import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';                 // Banner image component
 
 // ─── Type Definitions ───────────────────────────────────────────────────────
 // Shape of user profile data returned from the API
-type Profile = { username: string; first_name: string; last_name: string; avatar_id: number; level: number; profile_bio: string; profile_banner: string };
+type Profile = { username: string; first_name: string; last_name: string; avatar_id: number; level: number; current_xp?: number; currency_coins?: number; login_streak?: number; profile_bio: string; profile_banner: string };
 // Shape of an inventory item (frames and banners the student owns)
 type Inventory = { id: string; is_equipped: boolean; item: { asset_key: string; name: string } };
 // Shape of a badge/achievement the student has earned
@@ -37,18 +38,18 @@ export default function ProfileScreen() {
   const profileRevision = useRef(0);                                            // Tracks profile saves to prevent stale fetches from overwriting newer data
 
   // ── Data Fetching (runs every time the tab gains focus) ──
-  useFocusEffect(useCallback(() => {
+  useReadRefresh(useCallback(() => {
     let active = true;                        // Cleanup flag to prevent setting state on unmounted component
     const revision = profileRevision.current; // Capture current revision to compare later
 
     // Fetch profile data; only update state if no new save happened since this fetch started
-    api.get<Profile>('/auth/profile/').then(({ data }) => { if (active && revision === profileRevision.current) { setProfile(data); setBio(data.profile_bio || ''); } }).catch(() => { });
+    readGet<Profile>('/auth/profile/').then(({ data }) => { if (active && revision === profileRevision.current) { setProfile(data); setBio(data.profile_bio || ''); } }).catch(() => { });
 
     // Fetch inventory (handles both array and paginated { results: [] } responses)
-    api.get<Inventory[] | { results: Inventory[] }>('/inventory/').then(({ data }) => { if (active) setInventory(Array.isArray(data) ? data : data.results || []); }).catch(() => { });
+    readGet<Inventory[] | { results: Inventory[] }>('/inventory/').then(({ data }) => { if (active) setInventory(Array.isArray(data) ? data : data.results || []); }).catch(() => { });
 
     // Fetch achievements/badges
-    api.get<Badge[] | { results: Badge[] }>('/my-achievements/').then(({ data }) => { if (active) { setBadges(Array.isArray(data) ? data : data.results || []); setBadgesError(false); } }).catch(() => { if (active) setBadgesError(true); });
+    readGet<Badge[] | { results: Badge[] }>('/my-achievements/').then(({ data }) => { if (active) { setBadges(Array.isArray(data) ? data : data.results || []); setBadgesError(false); } }).catch(() => { if (active) setBadgesError(true); });
 
     // Cleanup: mark as inactive so pending API calls don't update state
     return () => { active = false; };
@@ -157,18 +158,34 @@ export default function ProfileScreen() {
           <Text style={styles.name}>{name}</Text>
           <Text style={styles.muted}>@{profile?.username || user?.username || 'student'}  ·  Level {profile?.level || 1}</Text>
 
+          {/* Player XP, Coins & Streak Summary Strip */}
+          <View style={styles.statsStrip}>
+            <View style={styles.statChip}>
+              <MaterialIcons name="bolt" size={16} color="#D97706" />
+              <Text style={styles.statChipText}>{(profile?.current_xp ?? 0).toLocaleString()} XP</Text>
+            </View>
+            <View style={styles.statChip}>
+              <MaterialIcons name="local-fire-department" size={16} color="#EA580C" />
+              <Text style={styles.statChipText}>{profile?.login_streak ?? 0}d Streak</Text>
+            </View>
+            <View style={styles.statChip}>
+              <MaterialIcons name="workspace-premium" size={16} color="#7A304A" />
+              <Text style={styles.statChipText}>{badges.length} Badges</Text>
+            </View>
+          </View>
+
           {/* Action buttons row: avatar, frame, and profile editors */}
           <View style={styles.actionRow}>
             <TouchableOpacity style={styles.actionButton} onPress={() => router.push('/avatar-creator')}>
-              <MaterialIcons name="face" size={18} color="#D9DDF1" />
+              <MaterialIcons name="face" size={18} color="#7A304A" />
               <Text style={styles.actionText}>Edit Avatar</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionButton} onPress={() => setEditor('frame')}>
-              <MaterialIcons name="filter-frames" size={18} color="#E6C37E" />
+              <MaterialIcons name="filter-frames" size={18} color="#B45309" />
               <Text style={styles.actionText}>Change Frame</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionButton} onPress={() => { setBio(profile?.profile_bio || ''); setEditor('profile'); }}>
-              <MaterialIcons name="edit" size={18} color="#E5E8F3" />
+              <MaterialIcons name="edit" size={18} color="#7A304A" />
               <Text style={styles.actionText}>Edit Profile</Text>
             </TouchableOpacity>
           </View>
@@ -206,8 +223,8 @@ export default function ProfileScreen() {
 
       {/* ── Logout Button ── */}
       <TouchableOpacity style={styles.logout} onPress={async () => { await logout(); router.replace('/sign-in'); }}>
-        <MaterialIcons name="logout" size={18} color="#AEB4C7" />
-        <Text style={styles.muted}>Log out</Text>
+        <MaterialIcons name="logout" size={18} color="#7A304A" />
+        <Text style={[styles.muted, { color: '#7A304A', fontWeight: '800', marginTop: 0 }]}>Log out</Text>
       </TouchableOpacity>
 
     </ScrollView>
@@ -222,7 +239,7 @@ export default function ProfileScreen() {
           {/* Modal header with dynamic title and close button */}
           <View style={styles.heading}>
             <Text style={styles.title}>{editor === 'banner' ? 'Choose banner' : editor === 'frame' ? 'Choose frame' : 'Edit profile'}</Text>
-            <TouchableOpacity accessibilityLabel="Close editor" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setEditor(null)}><MaterialIcons name="close" size={24} color="#EEF0F7" /></TouchableOpacity>
+            <TouchableOpacity accessibilityLabel="Close editor" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setEditor(null)}><MaterialIcons name="close" size={24} color="#3D2230" /></TouchableOpacity>
           </View>
 
           {/* ── Profile Bio Editor ── */}
@@ -294,11 +311,11 @@ export default function ProfileScreen() {
 // ─── Styles ─────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   // Screen & layout
-  screen: { flex: 1, backgroundColor: '#24252B' },                // Full-screen dark background
-  content: { paddingBottom: 24 },                                 // Bottom padding so content doesn't hide behind tab bar
+  screen: { flex: 1, backgroundColor: '#FFF4DD' },                // Warm SINAG sunlit background
+  content: { paddingBottom: 28 },                                 // Bottom padding so content doesn't hide behind tab bar
 
   // Profile card (wraps banner + identity)
-  profileCard: { marginTop: 14, marginHorizontal: 16, borderRadius: 22, backgroundColor: '#24252B', overflow: 'hidden' },
+  profileCard: { marginTop: 12, marginHorizontal: 16, borderRadius: 22, backgroundColor: '#FFFDF8', borderWidth: 1.5, borderColor: '#E9BC58', overflow: 'hidden', shadowColor: '#8C4A27', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 3 },
 
   // Banner area at top of profile card
   banner: { height: 170, overflow: 'hidden', backgroundColor: '#6E4A35' },  // Banner container with fallback brown background
@@ -308,38 +325,41 @@ const styles = StyleSheet.create({
   // Identity section (below banner)
   identity: { paddingHorizontal: 20, paddingBottom: 22, alignItems: 'flex-start' },
   avatar: { marginTop: -65, width: 130, height: 130, alignItems: 'center', justifyContent: 'center' },  // Negative margin pulls avatar up to overlap banner
-  avatarEdit: { minWidth: 40, minHeight: 40, position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#586AC0', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, // Blue edit circle on avatar
-  name: { color: '#F5F5F8', fontSize: 25, fontWeight: '800', marginTop: 10 },           // Student display name
-  muted: { color: '#B9BBC5', fontSize: 13, marginTop: 5 },                               // Muted/secondary text (username, level, placeholders)
-  actionRow: { flexDirection: 'row', gap: 8, marginTop: 18, alignSelf: 'stretch' },      // Row of action buttons
-  actionButton: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: '#363840' }, // Individual action button
-  actionText: { flexShrink: 1, textAlign: 'center', color: '#E8E9EF', fontSize: 12, fontWeight: '700' },                     // Action button label
-  buttonText: { color: '#F0F0F4', fontSize: 13, fontWeight: '700' },                     // Shared button text style
+  avatarEdit: { minWidth: 40, minHeight: 40, position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#7A304A', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, // SINAG maroon edit circle on avatar
+  name: { color: '#3D2230', fontSize: 24, fontWeight: '900', marginTop: 10 },           // Student display name
+  muted: { color: '#6E5A4F', fontSize: 13, marginTop: 5, fontWeight: '600' },           // Muted/secondary text (username, level, placeholders)
+  statsStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  statChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFF6E5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: '#E9BC58' },
+  statChipText: { color: '#3D2230', fontSize: 12, fontWeight: '800' },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 16, alignSelf: 'stretch' },      // Row of action buttons
+  actionButton: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: '#FFE9CF', borderWidth: 1, borderColor: '#E9BC58' }, // Individual action button
+  actionText: { flexShrink: 1, textAlign: 'center', color: '#3D2230', fontSize: 12, fontWeight: '800' },                     // Action button label
+  buttonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },                     // Shared button text style
 
   // Content sections (About Me, Badges)
-  section: { marginHorizontal: 24, paddingVertical: 19, borderTopWidth: 1, borderTopColor: '#383A42' },  // Section with top border separator
-  label: { color: '#A8ACB9', fontSize: 11, fontWeight: '700', letterSpacing: 1 },                        // Section label (e.g., "ABOUT ME")
-  body: { color: '#E7E8EE', fontSize: 14, lineHeight: 21, marginTop: 10 },                               // Body text for bio content
+  section: { marginHorizontal: 16, marginTop: 14, padding: 18, borderRadius: 20, backgroundColor: '#FFFDF8', borderWidth: 1.5, borderColor: '#E9BC58' },  // Card section
+  label: { color: '#8C4A27', fontSize: 11, fontWeight: '800', letterSpacing: 1 },                        // Section label (e.g., "ABOUT ME")
+  body: { color: '#3D2230', fontSize: 14, lineHeight: 21, marginTop: 10 },                               // Body text for bio content
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }, // Section heading row (title + count)
-  title: { color: '#F3F3F6', fontSize: 21, fontWeight: '800', marginTop: 4 },                            // Section title (e.g., "Badges")
-  count: { color: '#E6C37E', fontWeight: '800', backgroundColor: '#3A3840', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 }, // Badge count pill
+  title: { color: '#3D2230', fontSize: 20, fontWeight: '900', marginTop: 4 },                            // Section title (e.g., "Badges")
+  count: { color: '#78350F', fontWeight: '900', backgroundColor: '#FEF3C7', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: '#F59E0B' }, // Badge count pill
 
   // Badges grid
-  empty: { minHeight: 125, borderRadius: 14, backgroundColor: '#303138', alignItems: 'center', justifyContent: 'center', padding: 18 },  // Empty state container
+  empty: { minHeight: 120, borderRadius: 14, backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#EAD7B7', alignItems: 'center', justifyContent: 'center', padding: 18 },  // Empty state container
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },                                              // Grid layout for badge cards
-  badge: { width: '31%', minHeight: 108, borderRadius: 12, backgroundColor: '#303138', alignItems: 'center', padding: 9 },               // Individual badge card
-  badgeIcon: { width: 57, height: 57, borderRadius: 29, backgroundColor: '#4C423C', alignItems: 'center', justifyContent: 'center' },    // Badge icon circle
-  badgeName: { color: '#E9E9EE', fontSize: 11, textAlign: 'center', marginTop: 6, fontWeight: '700' },    // Badge name text
+  badge: { width: '31%', minHeight: 108, borderRadius: 14, backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#E9BC58', alignItems: 'center', padding: 9 },               // Individual badge card
+  badgeIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center' },    // Badge icon circle
+  badgeName: { color: '#3D2230', fontSize: 11, textAlign: 'center', marginTop: 6, fontWeight: '800' },    // Badge name text
 
   // Logout button
-  logout: { flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'center', marginTop: 20, padding: 12 },
+  logout: { flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'center', marginTop: 18, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, backgroundColor: '#FFE9CF', borderWidth: 1, borderColor: '#E9BC58' },
 
   // Modal (shared by profile editor, banner picker, frame picker)
-  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' },                                // Dark overlay behind the modal
-  sheet: { backgroundColor: '#2B2D35', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, paddingBottom: 36, maxHeight: '75%' }, // Bottom sheet container
-  input: { minHeight: 90, borderRadius: 10, padding: 12, color: '#FFFFFF', backgroundColor: '#393B44', textAlignVertical: 'top', marginTop: 8 }, // Bio text input
-  limit: { color: '#A8AAB6', textAlign: 'right', marginTop: 5, fontSize: 11 },                             // Character count (e.g., "42/160")
-  save: { backgroundColor: '#6E79C8', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 18 }, // Save button (purple)
+  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28, 25, 23, 0.5)' },                                // Dark overlay behind the modal
+  sheet: { backgroundColor: '#FFFDF8', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 36, maxHeight: '75%', borderTopWidth: 2, borderColor: '#E9BC58' }, // Bottom sheet container
+  input: { minHeight: 90, borderRadius: 12, padding: 12, color: '#3D2230', backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#E9BC58', textAlignVertical: 'top', marginTop: 8 }, // Bio text input
+  limit: { color: '#6E5A4F', textAlign: 'right', marginTop: 5, fontSize: 11 },                             // Character count (e.g., "42/160")
+  save: { backgroundColor: '#7A304A', borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 18 }, // Save button (SINAG Maroon)
 
   // Banner picker options
   bannerOption: { height: 86, borderRadius: 12, marginBottom: 10, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 14 },  // Each banner option row
@@ -347,10 +367,10 @@ const styles = StyleSheet.create({
   optionOverlay: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 7, backgroundColor: '#1B202BCC' },   // Semi-transparent label overlay
   optionStatus: { color: '#F2D69B', fontSize: 11 },                                                         // Status text (e.g., "In use", "Owned")
   optionCheck: { position: 'absolute', right: 14, top: 30 },                                                // Checkmark icon position
-  bannerError: { color: '#FFAD9C', fontSize: 13, marginTop: 10 },                                           // Error text for banner issues
-  selected: { borderWidth: 2, borderColor: '#F0CB84' },                                                     // Gold border for selected option
+  bannerError: { color: '#B91C1C', fontSize: 13, marginTop: 10, fontWeight: '700' },                        // Error text for banner issues
+  selected: { borderWidth: 2.5, borderColor: '#F59E0B' },                                                   // Gold border for selected option
 
   // Frame picker options
   frameList: { flexShrink: 1, maxHeight: 350 },                                                              // Scrollable list container
-  frameOption: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 10, padding: 8, marginBottom: 8, backgroundColor: '#383A43' }, // Each frame option row
+  frameOption: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, padding: 10, marginBottom: 8, backgroundColor: '#3D2230' }, // Each frame option row
 });

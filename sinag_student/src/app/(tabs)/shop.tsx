@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import api from '../../lib/api';
+import api, { readGet } from '../../lib/api';
 import { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
 
@@ -61,7 +61,7 @@ export default function ShopScreen() {
 
   const loadCatalog = useCallback(async () => {
     try {
-      const shop = await api.get<ShopItem[] | { results: ShopItem[] }>('/shop/');
+      const shop = await readGet<ShopItem[] | { results: ShopItem[] }>('/shop/', { staleTime: 60000 });
       const shopItems = Array.isArray(shop.data) ? shop.data : shop.data.results;
       if (!Array.isArray(shopItems) || !shopItems.every(item => item && typeof item.asset_key === 'string')) {
         throw new Error('Invalid shop response');

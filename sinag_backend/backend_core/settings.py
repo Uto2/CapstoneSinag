@@ -66,6 +66,7 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = 'sinag_core.SinagUser'
 
 MIDDLEWARE = [
+    'api.performance.PerformanceMiddleware',
     'corsheaders.middleware.CorsMiddleware', # MUST be placed before CommonMiddleware
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -76,6 +77,15 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# Optional diagnostics: no SQL text, request bodies, tokens or student data.
+SINAG_PERFORMANCE_LOGS = os.getenv('SINAG_PERFORMANCE_LOGS', 'False').lower() == 'true'
+if SINAG_PERFORMANCE_LOGS:
+    LOGGING = {
+        'version': 1, 'disable_existing_loggers': False,
+        'handlers': {'performance_console': {'class': 'logging.StreamHandler'}},
+        'loggers': {'sinag.performance': {'handlers': ['performance_console'], 'level': 'INFO', 'propagate': False}},
+    }
 
 ROOT_URLCONF = 'backend_core.urls'
 
@@ -111,6 +121,8 @@ if USE_CLOUD_DB:
             'PASSWORD': os.getenv('SUPABASE_DB_PASSWORD'),
             'HOST': os.getenv('SUPABASE_DB_HOST'),
             'PORT': os.getenv('SUPABASE_DB_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {'sslmode': os.getenv('SINAG_DB_SSLMODE', 'prefer' if DEBUG else 'require'), 'connect_timeout': 10},
         }
     }
@@ -123,6 +135,8 @@ else:
             'PASSWORD': os.getenv('DB_PASSWORD'),
             'HOST': os.getenv('DB_HOST', 'localhost'),
             'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
+            'CONN_HEALTH_CHECKS': True,
         }
     }
 
@@ -195,6 +209,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'password_reset_request': '5/hour',
         'password_reset_confirm': '20/hour',
+        'ai_generation': '60/hour',
     },
 }
 

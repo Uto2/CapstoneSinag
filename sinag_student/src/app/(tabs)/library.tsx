@@ -1,14 +1,24 @@
-import { learningStyles, LightArt, AppAlert as Alert } from '../../../../sinag_shared/mobileUI';
+import { AppAlert as Alert, LightArt } from '../../../../sinag_shared/mobileUI';
 import TermStrip, { TermRelease } from '../../components/TermStrip';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, RefreshControl, ScrollView,
-  StyleSheet, Text, TouchableOpacity, View
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import StudentScreen from '../../components/StudentScreen';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import api from '../../lib/api';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { readGet } from '../../lib/api';
+import { studentReads } from '../../lib/serverReads';
+import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
+import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -29,6 +39,7 @@ type LessonModule = {
   title: string;
   description: string;
   order: number;
+  skill_id?: string;
   skill_name: string;
   term_number?: number;
   unlock_at: string | null;
@@ -51,7 +62,10 @@ type ModuleLibrary = {
 };
 
 type Homework = {
-  id: string; name: string; skill_name: string; due_date: string | null;
+  id: string;
+  name: string;
+  skill_name: string;
+  due_date: string | null;
   completion_item_id: string | null;
   assignment_id?: string;
   availability?: Availability;
@@ -59,38 +73,66 @@ type Homework = {
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const ITEM_ICONS: Record<ItemType, { name: string; color: string; bg: string }> = {
-  note:      { name: 'menu-book',   color: '#7A304A', bg: '#FFE9CF' },
-  ai_lesson: { name: 'auto-awesome', color: '#9A4260', bg: '#F8E2E5' },
-  activity:  { name: 'sports-esports', color: '#c2410c', bg: '#ffedd5' },
-  resource:  { name: 'link',        color: '#047857', bg: '#d1fae5' },
-  poll:      { name: 'poll',        color: '#b45309', bg: '#fef3c7' },
+const ITEM_ICONS: Record<ItemType, { name: string; label: string; color: string; bg: string }> = {
+  note: { name: 'menu-book', label: 'Note', color: '#7A304A', bg: '#FFE9CF' },
+  ai_lesson: { name: 'auto-awesome', label: 'AI Lesson', color: '#9A4260', bg: '#F8E2E5' },
+  activity: { name: 'sports-esports', label: 'Quest', color: '#C2410C', bg: '#FFEDD5' },
+  resource: { name: 'link', label: 'Link', color: '#047857', bg: '#D1FAE5' },
+  poll: { name: 'poll', label: 'Poll', color: '#B45309', bg: '#FEF3C7' },
 };
 
-function ProgressRing({ pct }: { pct: number }) {
-  const size = 44;
-  const stroke = 4;
+function SvgProgressRing({ pct }: { pct: number }) {
+  const size = 48;
+  const stroke = 4.5;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
-  const dash = circ * Math.min(pct, 1);
+  const clamped = Math.min(1, Math.max(0, pct));
+  const offset = circ * (1 - clamped);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {/* Track */}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: stroke, borderColor: '#EFCB76' }]} />
-      {/* Fill — approximated with opacity + solid border */}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: stroke, borderColor: '#7A304A', opacity: pct }]} />
-      <Text style={{ fontSize: 10, fontWeight: '900', color: '#7A304A' }}>{Math.round(pct * 100)}%</Text>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke="#F2DFBE"
+          strokeWidth={stroke}
+          fill="none"
+        />
+        {clamped > 0 && (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke="#7A304A"
+            strokeWidth={stroke}
+            strokeDasharray={`${circ} ${circ}`}
+            strokeDashoffset={offset}
+            strokeLinecap="round"
+            fill="none"
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
+      </Svg>
+      <Text style={{ fontSize: 11, fontWeight: '900', color: '#7A304A' }}>
+        {Math.round(clamped * 100)}%
+      </Text>
     </View>
   );
 }
 
-function timeUntil(iso: string): string {
-  const diff = new Date(iso).getTime() - Date.now();
-  if (diff <= 0) return 'soon';
+function formatDueRelative(iso: string | null): { label: string; urgent: boolean } {
+  if (!iso) return { label: 'Flexible due date', urgent: false };
+  const dueMs = new Date(iso).getTime();
+  const diff = dueMs - Date.now();
+  if (diff <= 0) {
+    return { label: `Due ${new Date(iso).toLocaleDateString()}`, urgent: true };
+  }
   const days = Math.floor(diff / 86400000);
   const hours = Math.floor((diff % 86400000) / 3600000);
-  if (days > 0) return `${days}d ${hours}h`;
-  return `${hours}h`;
+  if (days === 0) return { label: `Due in ${Math.max(1, hours)}h`, urgent: true };
+  if (days <= 2) return { label: `Due in ${days}d ${hours}h`, urgent: true };
+  return { label: `Due ${new Date(iso).toLocaleDateString()}`, urgent: false };
 }
 
 // ── Module Card ───────────────────────────────────────────────────────────────
@@ -98,61 +140,123 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
   const pct = module.total_items > 0 ? module.completed_items / module.total_items : 0;
 
   if (module.is_locked) {
+    const lockMsg = availabilityMessage(module.availability);
     return (
-      <View style={styles.cardLocked}>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => Alert.alert('Module locked', lockMsg)}
+        style={styles.cardLocked}
+      >
         <View style={styles.lockIcon}>
-          <MaterialIcons name="lock" size={22} color="#A5755B" />
+          <Feather
+            name={module.lock_reason === 'scheduled_release' ? 'clock' : 'lock'}
+            size={20}
+            color="#8A675C"
+          />
         </View>
         <View style={styles.cardBody}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{module.title}</Text>
-          <Text style={styles.cardSkill}>{module.skill_name}</Text>
+          <View style={styles.cardTopMeta}>
+            {module.term_number ? (
+              <Text style={styles.termTag}>TRIMESTER {module.term_number}</Text>
+            ) : null}
+          </View>
+          <Text style={[styles.cardTitle, { color: '#6E5A4F' }]} numberOfLines={2}>
+            {module.title}
+          </Text>
+          {module.description ? (
+            <Text style={styles.cardDesc} numberOfLines={1}>
+              {module.description}
+            </Text>
+          ) : null}
           <View style={styles.lockBadge}>
             <MaterialIcons
               name={module.lock_reason === 'scheduled_release' ? 'schedule' : 'lock-outline'}
               size={12}
               color="#8A675C"
             />
-            <Text style={styles.lockBadgeText}>
-              {availabilityMessage(module.availability)}
+            <Text style={styles.lockBadgeText} numberOfLines={2}>
+              {lockMsg}
             </Text>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   }
 
   return (
-    <TouchableOpacity style={[styles.card, module.is_complete && styles.cardComplete]} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity
+      style={[styles.card, module.is_complete && styles.cardComplete]}
+      onPress={onPress}
+      activeOpacity={0.85}
+    >
       {module.is_complete ? (
-        <View style={[styles.progressArea, { backgroundColor: '#dcfce7' }]}>
-          <MaterialIcons name="check-circle" size={28} color="#16a34a" />
+        <View style={[styles.progressArea, { backgroundColor: '#DCFCE7' }]}>
+          <MaterialIcons name="check-circle" size={28} color="#16A34A" />
         </View>
       ) : (
         <View style={styles.progressArea}>
-          <ProgressRing pct={pct} />
+          <SvgProgressRing pct={pct} />
         </View>
       )}
       <View style={styles.cardBody}>
-        <Text style={styles.cardTitle} numberOfLines={2}>{module.title}</Text>
-        <Text style={styles.cardSkill}>{module.skill_name}</Text>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {module.title}
+        </Text>
+        {module.description ? (
+          <Text style={styles.cardDesc} numberOfLines={1}>
+            {module.description}
+          </Text>
+        ) : null}
+
+        {/* Mini horizontal progress bar */}
+        {module.total_items > 0 && (
+          <View style={styles.inlineBarWrap}>
+            <View style={styles.inlineBarTrack}>
+              <View
+                style={[
+                  styles.inlineBarFill,
+                  {
+                    width: `${Math.min(100, Math.round(pct * 100))}%`,
+                    backgroundColor: module.is_complete ? '#16A34A' : '#7A304A',
+                  },
+                ]}
+              />
+            </View>
+            <Text style={styles.itemCount}>
+              {module.completed_items}/{module.total_items}
+            </Text>
+          </View>
+        )}
+
         <View style={styles.itemMeta}>
-          <Text style={styles.itemCount}>{module.total_items ? `${module.completed_items}/${module.total_items} activities` : 'No published activities'}</Text>
-          {/* Type badges */}
+          {module.total_items === 0 && (
+            <Text style={styles.itemCountMuted}>No published activities yet</Text>
+          )}
           <View style={styles.typeBadges}>
             {(['note', 'ai_lesson', 'activity', 'resource', 'poll'] as ItemType[])
               .filter(t => module.items.some(i => i.type === t))
               .map(t => {
                 const cfg = ITEM_ICONS[t];
+                const count = module.items.filter(i => i.type === t).length;
                 return (
                   <View key={t} style={[styles.typeBadge, { backgroundColor: cfg.bg }]}>
-                    <MaterialIcons name={cfg.name as any} size={10} color={cfg.color} />
+                    <MaterialIcons name={cfg.name as any} size={11} color={cfg.color} />
+                    <Text style={[styles.typeBadgeLabel, { color: cfg.color }]}>
+                      {count > 1 ? `${count} ${cfg.label}s` : cfg.label}
+                    </Text>
                   </View>
                 );
               })}
           </View>
         </View>
       </View>
-      <MaterialIcons name="chevron-right" size={22} color="#A5755B" />
+      <View style={styles.chevronCircle}>
+        <MaterialIcons
+          name="chevron-right"
+          size={20}
+          color={module.is_complete ? '#15803D' : '#7A304A'}
+        />
+      </View>
     </TouchableOpacity>
   );
 }
@@ -161,133 +265,515 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
 export default function LibraryScreen() {
   const router = useRouter();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<'modules' | 'homework'>('modules');
+  const [searchQuery, setSearchQuery] = useState('');
   const { term } = useLocalSearchParams<{ term?: string }>();
-  useEffect(() => { setSelectedTerm(['1', '2', '3'].includes(term ?? '') ? Number(term) : null); }, [term]);
-  const [library, setLibrary] = useState<ModuleLibrary | null>(null);
-  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setSelectedTerm(['1', '2', '3'].includes(term ?? '') ? Number(term) : null);
+  }, [term]);
+
+  const [library, setLibrary] = useState<ModuleLibrary | null>(
+    () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
+  );
+  const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [homework, setHomework] = useState<Homework[]>([]);
+  const [homework, setHomework] = useState<Homework[]>(
+    () => studentReads.peek<{ modules: Homework[] }>('/classes/my-modules/?summary=1')?.data.modules ?? [],
+  );
   const [homeworkError, setHomeworkError] = useState('');
+  const [homeworkLoading, setHomeworkLoading] = useState(
+    () => !studentReads.peek('/classes/my-modules/?summary=1'),
+  );
 
+  const requestSequence = useRef(0);
   const load = useCallback(async (refresh = false) => {
-    refresh ? setRefreshing(true) : setLoading(true);
+    const sequence = ++requestSequence.current;
+    const current = () => sequence === requestSequence.current;
+    const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
+    const cachedHomework = studentReads.peek<{ modules: Homework[] }>('/classes/my-modules/?summary=1');
+    if (cached) setLibrary(cached.data);
+    if (cachedHomework) setHomework(cachedHomework.data.modules);
+    setHomeworkLoading(!cachedHomework);
+    refresh ? setRefreshing(true) : setLoading(!cached);
     setError('');
     setHomeworkError('');
     try {
-      const [curriculum, assignments] = await Promise.allSettled([
-        api.get<ModuleLibrary>('/classes/my-lesson-modules/'),
-        api.get<{ modules: Homework[] }>('/classes/my-modules/'),
+      await Promise.all([
+        readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force: refresh })
+          .then(({ data }) => {
+            if (current()) {
+              setLibrary(data);
+              setLoading(false);
+            }
+          })
+          .catch(err => {
+            if (!current()) return;
+            setError(err.response?.data?.error || 'Unable to refresh your curriculum.');
+            if (!cached || [401, 403, 404].includes(err.response?.status)) setLibrary(null);
+            setLoading(false);
+          }),
+        readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force: refresh })
+          .then(({ data }) => {
+            if (current()) {
+              setHomework(data.modules);
+              setHomeworkLoading(false);
+            }
+          })
+          .catch(() => {
+            if (current()) {
+              setHomework([]);
+              setHomeworkLoading(false);
+              setHomeworkError('Homework could not be loaded. Pull down to retry.');
+            }
+          }),
       ]);
-      if (curriculum.status === 'rejected') throw curriculum.reason;
-      setLibrary(curriculum.value.data);
-      if (assignments.status === 'fulfilled') setHomework(assignments.value.data.modules);
-      else { setHomework([]); setHomeworkError('Homework could not be loaded. Pull down to retry.'); }
     } catch (e: any) {
-      setError(e.response?.data?.error || 'Unable to load your curriculum.');
-      setLibrary(null);
+      if (current()) setError(e.response?.data?.error || 'Unable to load your curriculum.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (current()) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useReadRefresh(
+    useCallback(() => {
+      void load();
+      return () => {
+        requestSequence.current += 1;
+      };
+    }, [load]),
+  );
 
   const total = library?.modules.length ?? 0;
   const completed = library?.modules.filter(m => m.is_complete).length ?? 0;
 
+  // Filtered modules by trimester + search query, grouped by skill topic
+  const filteredModules = useMemo(() => {
+    const list = library?.modules ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    return list.filter(mod => {
+      if (selectedTerm !== null && mod.term_number !== selectedTerm) return false;
+      if (!q) return true;
+      return (
+        mod.title.toLowerCase().includes(q) ||
+        mod.skill_name.toLowerCase().includes(q) ||
+        (mod.description && mod.description.toLowerCase().includes(q))
+      );
+    });
+  }, [library?.modules, selectedTerm, searchQuery]);
+
+  const groupedBySkill = useMemo(() => {
+    const groups = new Map<string, { skillName: string; termNumber?: number; modules: LessonModule[] }>();
+    for (const mod of filteredModules) {
+      const key = mod.skill_name || 'General Topic';
+      const existing = groups.get(key);
+      if (existing) {
+        existing.modules.push(mod);
+      } else {
+        groups.set(key, {
+          skillName: key,
+          termNumber: mod.term_number,
+          modules: [mod],
+        });
+      }
+    }
+    return [...groups.values()];
+  }, [filteredModules]);
+
+  const pendingHomework = useMemo(
+    () => homework.filter(h => (h.progress[0]?.status || 'pending') !== 'completed'),
+    [homework],
+  );
+  const completedHomework = useMemo(
+    () => homework.filter(h => h.progress[0]?.status === 'completed'),
+    [homework],
+  );
+
+  useJourneyReady('student.library', !loading && !!library && !error);
+
   return (
     <StudentScreen style={styles.screen} edges={['top', 'left', 'right']}>
-      {/* Header */}
+      {/* Top Header Card with Offline Pill + Progress Badge */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Curriculum</Text>
-          <Text style={styles.headerSub}>
-            {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Your assigned modules'}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Study Library</Text>
+          <Text style={styles.headerSub} numberOfLines={1}>
+            {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Modules & Homework Quests'}
           </Text>
         </View>
-        {library && (
-          <View style={styles.overallBadge}>
-            <Text style={styles.overallNum}>{completed}/{total}</Text>
-            <Text style={styles.overallLabel}>done</Text>
-          </View>
-        )}
+
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Offline learning and saved work"
+            onPress={() => router.push('/offline' as any)}
+            style={styles.offlineBtn}
+          >
+            <Feather name="download-cloud" size={14} color="#7A304A" />
+            <Text style={styles.offlineBtnText}>Offline</Text>
+          </TouchableOpacity>
+
+          {library && (
+            <View style={styles.overallBadge}>
+              <Text style={styles.overallNum}>
+                {completed}/{total}
+              </Text>
+              <Text style={styles.overallLabel}>DONE</Text>
+            </View>
+          )}
+        </View>
       </View>
 
-      <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/offline' as any)} style={{ marginHorizontal: 20, padding: 14, backgroundColor: '#FFE9CF', borderRadius: 16 }}>
-        <Text style={{ color: '#7A304A', fontWeight: '800' }}>Offline learning and saved work</Text>
-      </TouchableOpacity>
+      {/* Segmented Switcher: Modules & Lessons vs Homework Quests */}
+      <View style={styles.segmentContainer}>
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'modules' }}
+          onPress={() => setActiveTab('modules')}
+          style={[styles.segmentTab, activeTab === 'modules' && styles.segmentTabActive]}
+        >
+          <MaterialIcons
+            name="menu-book"
+            size={17}
+            color={activeTab === 'modules' ? '#FFFFFF' : '#542E43'}
+          />
+          <Text style={[styles.segmentText, activeTab === 'modules' && styles.segmentTextActive]}>
+            Modules ({total})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'homework' }}
+          onPress={() => setActiveTab('homework')}
+          style={[styles.segmentTab, activeTab === 'homework' && styles.segmentTabActive]}
+        >
+          <MaterialIcons
+            name="assignment"
+            size={17}
+            color={activeTab === 'homework' ? '#FFFFFF' : '#542E43'}
+          />
+          <Text style={[styles.segmentText, activeTab === 'homework' && styles.segmentTextActive]}>
+            Homework Quests
+          </Text>
+          {pendingHomework.length > 0 && (
+            <View
+              style={[
+                styles.homeworkCountPill,
+                activeTab === 'homework' && { backgroundColor: '#FDE68A' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.homeworkCountText,
+                  activeTab === 'homework' && { color: '#78350F' },
+                ]}
+              >
+                {pendingHomework.length}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#7A304A" />
-          <Text style={styles.loadingText}>Loading curriculum…</Text>
+          <Text style={styles.loadingText}>Loading your study library…</Text>
         </View>
-      ) : error ? (
+      ) : error && !library ? (
         <View style={styles.center}>
           <MaterialIcons name="menu-book" size={64} color="#EFCB76" />
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => load()}>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => load(true)}>
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <ScrollView
           style={styles.list}
-          contentContainerStyle={{ paddingBottom: 24, paddingTop: 8, paddingHorizontal: 18 }}
+          contentContainerStyle={{ paddingBottom: 32, paddingTop: 4 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
+          showsVerticalScrollIndicator={false}
         >
-          <TermStrip terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
-          {/* Class banner */}
-          <View style={styles.banner}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerLabel}>YOUR CURRICULUM</Text>
-              <Text style={styles.bannerGrade}>Learn a little. Shine brighter.</Text>
-              <Text style={styles.bannerClass}>Read, practise and build your understanding.</Text>
-            </View>
-            <LightArt size={88} />
-          </View>
+          {!!error && (
+            <Text accessibilityRole="alert" style={[styles.errorText, { marginHorizontal: 18, marginBottom: 8 }]}>
+              {error} Showing previously loaded content.
+            </Text>
+          )}
 
-          <Text style={[styles.cardTitle, { marginBottom: 12 }]}>Assigned homework</Text>
-          {homeworkError ? <Text style={styles.errorText}>{homeworkError}</Text> : homework.length === 0 ? (
-            <Text style={[styles.cardSkill, { marginBottom: 18 }]}>No released homework for this class.</Text>
-          ) : homework.map(quest => {
-            const status = quest.progress[0]?.status || 'pending';
-            return (
-              <TouchableOpacity key={quest.id} style={styles.card} accessibilityLabel={`Open homework: ${quest.name}`}
-                onPress={() => quest.availability?.available === false ? Alert.alert('Homework locked', availabilityMessage(quest.availability)) : router.push({ pathname: '/quest/splash', params: {
-                  questId: quest.id, assignmentId: quest.assignment_id, ...(quest.completion_item_id ? { completionItemId: quest.completion_item_id } : {}),
-                } } as any)}>
-                <MaterialIcons name={status === 'completed' ? 'assignment-turned-in' : 'assignment'} size={26} color="#7A304A" />
-                <View style={styles.cardBody}>
-                  <Text style={styles.cardTitle}>{quest.name}</Text>
-                  <Text style={styles.cardSkill}>{quest.skill_name}</Text>
-                  {quest.availability?.available === false && <Text style={styles.cardSkill}>{availabilityMessage(quest.availability)}</Text>}
-                  <Text style={styles.itemCount}>{status === 'completed' ? 'Submitted' : status === 'overdue' ? 'Overdue · late submissions accepted' : 'Not submitted'}</Text>
-                  {quest.due_date && <Text style={styles.cardSkill}>Due {new Date(quest.due_date).toLocaleString()}</Text>}
-                </View>
-                <MaterialIcons name="chevron-right" size={22} color="#A5755B" />
-              </TouchableOpacity>
-            );
-          })}
-          <Text style={[styles.cardTitle, { marginVertical: 12 }]}>Learning modules{selectedTerm ? ` · Trimester ${selectedTerm}` : ''}</Text>
-          {selectedTerm !== null && !library?.modules.some(mod => mod.term_number === selectedTerm) && <Text style={styles.cardSkill}>No published modules in this trimester.</Text>}
-          {library?.modules.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <MaterialIcons name="hourglass-empty" size={48} color="#EFCB76" />
-              <Text style={styles.emptyTitle}>No modules yet</Text>
-              <Text style={styles.emptySub}>Your teacher hasn't published any modules yet.</Text>
-            </View>
-          ) : (
-            <View style={styles.moduleList}>
-              {library?.modules.filter(mod => selectedTerm === null || mod.term_number === selectedTerm).map(mod => (
-                <ModuleCard
-                  key={mod.id}
-                  module={mod}
-                  onPress={() => router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: mod.id } } as any)}
+          {activeTab === 'modules' ? (
+            <>
+              <TermStrip terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
+
+              {/* Search Bar */}
+              <View style={styles.searchBar}>
+                <Feather name="search" size={16} color="#8A675C" />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder="Search modules or DepEd topics…"
+                  placeholderTextColor="#9A8478"
+                  style={styles.searchInput}
                 />
-              ))}
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                    onPress={() => setSearchQuery('')}
+                  >
+                    <MaterialIcons name="cancel" size={18} color="#8A675C" />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {library?.modules.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <MaterialIcons name="hourglass-empty" size={48} color="#E9BC58" />
+                  <Text style={styles.emptyTitle}>No modules published yet</Text>
+                  <Text style={styles.emptySub}>
+                    Your teacher hasn’t published any learning modules for this class yet.
+                  </Text>
+                </View>
+              ) : filteredModules.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <MaterialIcons name="filter-list-off" size={44} color="#E9BC58" />
+                  <Text style={styles.emptyTitle}>No matching modules</Text>
+                  <Text style={styles.emptySub}>
+                    Try clearing your search or selecting “All Terms” above.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.groupsContainer}>
+                  {groupedBySkill.map(group => {
+                    const doneInGroup = group.modules.filter(m => m.is_complete).length;
+                    return (
+                      <View key={group.skillName} style={styles.skillGroup}>
+                        <View style={styles.skillGroupHeader}>
+                          <View style={styles.skillGroupIcon}>
+                            <MaterialIcons name="auto-stories" size={15} color="#7A304A" />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.skillGroupTitle} numberOfLines={1}>
+                              {group.skillName}
+                            </Text>
+                            {group.termNumber ? (
+                              <Text style={styles.skillGroupSub}>Trimester {group.termNumber}</Text>
+                            ) : null}
+                          </View>
+                          <View style={styles.skillGroupPill}>
+                            <Text style={styles.skillGroupPillText}>
+                              {doneInGroup}/{group.modules.length} done
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.moduleList}>
+                          {group.modules.map(mod => (
+                            <ModuleCard
+                              key={mod.id}
+                              module={mod}
+                              onPress={() =>
+                                router.push({
+                                  pathname: '/curriculum/module/[moduleId]',
+                                  params: { moduleId: mod.id },
+                                } as any)
+                              }
+                            />
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
+              {/* Homework Hero Banner */}
+              <View style={styles.banner}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bannerLabel}>ASSIGNED QUESTS</Text>
+                  <Text style={styles.bannerGrade}>Practice & Earn Bonus XP</Text>
+                  <Text style={styles.bannerClass}>
+                    Complete your teacher’s assigned quests to boost your BKT skill mastery and class rank.
+                  </Text>
+                </View>
+                <LightArt size={76} />
+              </View>
+
+              {homeworkLoading ? (
+                <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                  <ActivityIndicator accessibilityLabel="Loading homework" color="#7A304A" size="large" />
+                  <Text style={styles.loadingText}>Loading assigned homework…</Text>
+                </View>
+              ) : homeworkError ? (
+                <Text style={styles.errorText}>{homeworkError}</Text>
+              ) : homework.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <MaterialIcons name="assignment-turned-in" size={48} color="#E9BC58" />
+                  <Text style={styles.emptyTitle}>All caught up!</Text>
+                  <Text style={styles.emptySub}>
+                    No released homework quests for this class right now.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {pendingHomework.length > 0 && (
+                    <View style={{ marginBottom: 18 }}>
+                      <Text style={styles.hwSectionTitle}>
+                        To Do ({pendingHomework.length})
+                      </Text>
+                      <View style={styles.moduleList}>
+                        {pendingHomework.map(quest => {
+                          const status = quest.progress[0]?.status || 'pending';
+                          const isLocked = quest.availability?.available === false;
+                          const dueInfo = formatDueRelative(quest.due_date);
+                          return (
+                            <TouchableOpacity
+                              key={quest.id}
+                              style={[
+                                styles.card,
+                                status === 'overdue' && { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
+                              ]}
+                              accessibilityLabel={`Open homework: ${quest.name}`}
+                              onPress={() =>
+                                isLocked
+                                  ? Alert.alert('Homework locked', availabilityMessage(quest.availability))
+                                  : router.push({
+                                      pathname: '/quest/splash',
+                                      params: {
+                                        questId: quest.id,
+                                        assignmentId: quest.assignment_id,
+                                        ...(quest.completion_item_id
+                                          ? { completionItemId: quest.completion_item_id }
+                                          : {}),
+                                      },
+                                    } as any)
+                              }
+                            >
+                              <View
+                                style={[
+                                  styles.hwIconBox,
+                                  status === 'overdue'
+                                    ? { backgroundColor: '#FEF3C7' }
+                                    : { backgroundColor: '#FFE9CF' },
+                                ]}
+                              >
+                                <MaterialIcons
+                                  name={
+                                    isLocked
+                                      ? 'lock'
+                                      : status === 'overdue'
+                                        ? 'Notification-important' as any
+                                        : 'sports-esports'
+                                  }
+                                  size={24}
+                                  color={status === 'overdue' ? '#D97706' : '#7A304A'}
+                                />
+                              </View>
+                              <View style={styles.cardBody}>
+                                <View style={styles.hwBadgeRow}>
+                                  <View
+                                    style={[
+                                      styles.hwStatusPill,
+                                      status === 'overdue'
+                                        ? { backgroundColor: '#FEF3C7' }
+                                        : { backgroundColor: '#F8E2E5' },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.hwStatusText,
+                                        status === 'overdue' && { color: '#B45309' },
+                                      ]}
+                                    >
+                                      {status === 'overdue'
+                                        ? 'OVERDUE · LATE ACCEPTED'
+                                        : 'PENDING QUEST'}
+                                    </Text>
+                                  </View>
+                                  {quest.due_date && (
+                                    <Text
+                                      style={[
+                                        styles.hwDueText,
+                                        dueInfo.urgent && { color: '#B45309', fontWeight: '800' },
+                                      ]}
+                                    >
+                                      {dueInfo.label}
+                                    </Text>
+                                  )}
+                                </View>
+                                <Text style={styles.cardTitle}>{quest.name}</Text>
+                                <Text style={styles.cardSkill}>{quest.skill_name}</Text>
+                                {isLocked && (
+                                  <Text style={[styles.lockBadgeText, { marginTop: 4 }]}>
+                                    {availabilityMessage(quest.availability)}
+                                  </Text>
+                                )}
+                              </View>
+                              <View style={styles.chevronCircle}>
+                                <MaterialIcons name="play-arrow" size={20} color="#7A304A" />
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  {completedHomework.length > 0 && (
+                    <View>
+                      <Text style={styles.hwSectionTitle}>
+                        Submitted ({completedHomework.length})
+                      </Text>
+                      <View style={styles.moduleList}>
+                        {completedHomework.map(quest => (
+                          <TouchableOpacity
+                            key={quest.id}
+                            style={[styles.card, styles.cardComplete]}
+                            accessibilityLabel={`Open homework: ${quest.name}`}
+                            onPress={() =>
+                              quest.availability?.available === false
+                                ? Alert.alert('Homework locked', availabilityMessage(quest.availability))
+                                : router.push({
+                                    pathname: '/quest/splash',
+                                    params: {
+                                      questId: quest.id,
+                                      assignmentId: quest.assignment_id,
+                                      ...(quest.completion_item_id
+                                        ? { completionItemId: quest.completion_item_id }
+                                        : {}),
+                                    },
+                                  } as any)
+                            }
+                          >
+                            <View style={[styles.hwIconBox, { backgroundColor: '#DCFCE7' }]}>
+                              <MaterialIcons name="assignment-turned-in" size={24} color="#16A34A" />
+                            </View>
+                            <View style={styles.cardBody}>
+                              <View style={styles.hwBadgeRow}>
+                                <View style={[styles.hwStatusPill, { backgroundColor: '#DCFCE7' }]}>
+                                  <Text style={[styles.hwStatusText, { color: '#15803D' }]}>
+                                    SUBMITTED
+                                  </Text>
+                                </View>
+                              </View>
+                              <Text style={styles.cardTitle}>{quest.name}</Text>
+                              <Text style={styles.cardSkill}>{quest.skill_name}</Text>
+                            </View>
+                            <MaterialIcons name="chevron-right" size={22} color="#15803D" />
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                </>
+              )}
             </View>
           )}
         </ScrollView>
@@ -297,78 +783,305 @@ export default function LibraryScreen() {
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-const styles = learningStyles({
+const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF4DD' },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12,
-    backgroundColor: 'rgba(255, 250, 231, 0.90)', borderWidth: 1, borderColor: '#E9BC58', borderRadius: 18, marginHorizontal: 14, marginTop: 10, marginBottom: 8, shadowColor: '#A64A25', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, shadowRadius: 16, elevation: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    backgroundColor: 'rgba(255, 250, 235, 0.96)',
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+    borderRadius: 20,
+    marginHorizontal: 14,
+    marginTop: 10,
+    marginBottom: 8,
+    shadowColor: '#8C4A27',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.11,
+    shadowRadius: 12,
+    elevation: 3,
   },
-  headerTitle: { fontSize: 23, fontWeight: '900', color: '#542E43', letterSpacing: -0.5 },
-  headerSub: { fontSize: 13, color: '#8A675C', marginTop: 2 },
+  headerTitle: { fontSize: 22, fontWeight: '900', color: '#3D2230', letterSpacing: -0.4 },
+  headerSub: { fontSize: 12.5, color: '#6E5A4F', marginTop: 2, fontWeight: '600' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFE9CF',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+    minHeight: 38,
+  },
+  offlineBtnText: { color: '#7A304A', fontSize: 12, fontWeight: '800' },
   overallBadge: {
-    backgroundColor: '#FFF0DC', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8,
-    alignItems: 'center', borderWidth: 1, borderColor: '#E9BC58',
+    backgroundColor: '#F8E2E5',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#DDA7B5',
   },
-  overallNum: { fontSize: 18, fontWeight: '900', color: '#9A4260' },
-  overallLabel: { fontSize: 9, fontWeight: '700', color: '#9A4260', textTransform: 'uppercase' },
+  overallNum: { fontSize: 14, fontWeight: '900', color: '#7A304A' },
+  overallLabel: { fontSize: 9, fontWeight: '800', color: '#7A304A' },
+
+  // Segmented Switcher
+  segmentContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 6,
+    padding: 5,
+    backgroundColor: '#F5E8D0',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+  },
+  segmentTab: {
+    flex: 1,
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+  },
+  segmentTabActive: {
+    backgroundColor: '#7A304A',
+    shadowColor: '#541D31',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  segmentText: { color: '#542E43', fontSize: 12.5, fontWeight: '800' },
+  segmentTextActive: { color: '#FFFFFF' },
+  homeworkCountPill: {
+    backgroundColor: '#7A304A',
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  homeworkCountText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+
+  // Search Bar
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    backgroundColor: '#FFFDF8',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#3D2230',
+    paddingVertical: 8,
+  },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  loadingText: { marginTop: 12, color: '#8A675C', fontSize: 14 },
-  errorText: { fontSize: 15, fontWeight: '700', color: '#593848', textAlign: 'center', marginTop: 16 },
-  retryBtn: { marginTop: 16, backgroundColor: '#7A304A', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 999 },
-  retryText: { color: '#fff', fontWeight: '700' },
+  loadingText: { marginTop: 12, color: '#6E5A4F', fontSize: 14, fontWeight: '600' },
+  errorText: { fontSize: 14, fontWeight: '700', color: '#593848', textAlign: 'center', marginTop: 12 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: '#7A304A',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 999,
+  },
+  retryText: { color: '#fff', fontWeight: '800' },
 
   list: { flex: 1 },
 
-  banner: {
-    marginHorizontal: 0, marginBottom: 20, marginTop: 8,
-    backgroundColor: 'rgba(255, 250, 231, 0.94)', borderWidth: 1, borderColor: '#E9BC58', borderRadius: 18, padding: 16,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    shadowColor: '#7A304A', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 12, elevation: 6,
+  // Skill Group
+  groupsContainer: { paddingHorizontal: 16, gap: 18 },
+  skillGroup: {
+    backgroundColor: 'rgba(255, 251, 240, 0.85)',
+    borderRadius: 20,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EAD7B7',
   },
-  bannerLabel: { color: '#A5755B', fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
-  bannerGrade: { color: '#542E43', fontSize: 20, fontWeight: '900', marginTop: 2 },
-  bannerClass: { color: '#8A675C', fontSize: 13, marginTop: 2 },
-  bannerIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFE9CF', alignItems: 'center', justifyContent: 'center' },
+  skillGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginBottom: 10,
+    paddingHorizontal: 4,
+  },
+  skillGroupIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: '#FFE9CF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skillGroupTitle: { color: '#3D2230', fontSize: 14, fontWeight: '900' },
+  skillGroupSub: { color: '#8C4A27', fontSize: 11, fontWeight: '700' },
+  skillGroupPill: {
+    backgroundColor: '#FFFDF8',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+  },
+  skillGroupPillText: { color: '#7A304A', fontSize: 10.5, fontWeight: '800' },
+
+  banner: {
+    marginBottom: 16,
+    backgroundColor: '#FFFDF8',
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+    borderRadius: 18,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  bannerLabel: { color: '#8C4A27', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  bannerGrade: { color: '#3D2230', fontSize: 18, fontWeight: '900', marginTop: 2 },
+  bannerClass: { color: '#6E5A4F', fontSize: 12.5, marginTop: 3, lineHeight: 17 },
 
   emptyBox: {
-    marginHorizontal: 0, backgroundColor: 'rgba(255, 252, 241, 0.94)', borderRadius: 20, padding: 36,
-    alignItems: 'center', borderWidth: 1, borderColor: '#EFCB76',
+    marginHorizontal: 16,
+    backgroundColor: '#FFFDF8',
+    borderRadius: 20,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
   },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: '#593848', marginTop: 16 },
-  emptySub: { fontSize: 13, color: '#8A675C', textAlign: 'center', marginTop: 6, lineHeight: 20 },
+  emptyTitle: { fontSize: 17, fontWeight: '800', color: '#3D2230', marginTop: 12 },
+  emptySub: { fontSize: 13, color: '#6E5A4F', textAlign: 'center', marginTop: 6, lineHeight: 19 },
 
-  moduleList: { paddingHorizontal: 0, gap: 12 },
+  moduleList: { gap: 10 },
 
-  // Active card
+  // Module Card
   card: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255, 252, 241, 0.94)',
-    borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#EFCB76',
-    shadowColor: '#A64A25', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFDF8',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+    shadowColor: '#8C4A27',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  cardComplete: { borderColor: '#86efac', backgroundColor: '#f0fdf4' },
-  progressArea: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  cardComplete: { borderColor: '#86EFAC', backgroundColor: '#F0FDF4' },
+  progressArea: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   cardBody: { flex: 1, marginLeft: 12, marginRight: 6 },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: '#542E43' },
-  cardSkill: { fontSize: 13, color: '#8A675C', marginTop: 2 },
-  itemMeta: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 8 },
-  itemCount: { fontSize: 11, fontWeight: '700', color: '#7A304A' },
-  typeBadges: { flexDirection: 'row', gap: 4 },
-  typeBadge: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  cardTopMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+  termTag: { color: '#8C4A27', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
+  cardTitle: { fontSize: 15, fontWeight: '800', color: '#3D2230', lineHeight: 20 },
+  cardDesc: { fontSize: 12, color: '#6E5A4F', marginTop: 2 },
+  cardSkill: { fontSize: 12.5, color: '#6E5A4F', marginTop: 2, fontWeight: '600' },
 
-  // Locked card
+  inlineBarWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  inlineBarTrack: { flex: 1, height: 6, backgroundColor: '#F2E5CE', borderRadius: 3, overflow: 'hidden' },
+  inlineBarFill: { height: '100%', borderRadius: 3 },
+
+  itemMeta: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 },
+  itemCount: { fontSize: 11, fontWeight: '800', color: '#7A304A' },
+  itemCountMuted: { fontSize: 11, fontWeight: '600', color: '#8A675C' },
+  typeBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  typeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  typeBadgeLabel: { fontSize: 10, fontWeight: '800' },
+  chevronCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFF2DC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Locked Card
   cardLocked: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF4DD',
-    borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#EFCB76', opacity: 0.7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F7F2E7',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#DDD4C5',
   },
   lockIcon: {
-    width: 52, height: 52, borderRadius: 14, backgroundColor: '#FFE9CF',
-    alignItems: 'center', justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#EAE2D3',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   lockBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6,
-    backgroundColor: '#FFE9CF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 7,
+    backgroundColor: '#EFE8DA',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
   },
-  lockBadgeText: { fontSize: 10, fontWeight: '700', color: '#8A675C', flexShrink: 1 },
+  lockBadgeText: { fontSize: 11, fontWeight: '700', color: '#6E5A4F', flexShrink: 1 },
+
+  // Homework Section
+  hwSectionTitle: {
+    color: '#3D2230',
+    fontSize: 15,
+    fontWeight: '900',
+    marginBottom: 10,
+  },
+  hwIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hwBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 4,
+    flexWrap: 'wrap',
+  },
+  hwStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  hwStatusText: { color: '#7A304A', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
+  hwDueText: { color: '#6E5A4F', fontSize: 11, fontWeight: '700' },
 });

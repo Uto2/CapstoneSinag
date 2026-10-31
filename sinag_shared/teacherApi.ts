@@ -1,4 +1,5 @@
 export type TeacherApi = {
+  readGet?: (url: string, options?: { force?: boolean; staleTime?: number }) => Promise<{ data: any }>;
   get: (url: string, config?: any) => Promise<{ data: any }>;
   post: (url: string, data?: any, config?: any) => Promise<{ data: any }>;
   patch: (url: string, data?: any, config?: any) => Promise<{ data: any }>;

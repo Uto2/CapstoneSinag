@@ -11,6 +11,10 @@ node_modules/
 dist/
 build/
 .expo/
+*.apk
+*.aab
+/output/android-performance/
+/.android-toolchain/
 
 # Python Cache
 __pycache__/

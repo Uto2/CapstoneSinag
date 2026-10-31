@@ -288,12 +288,16 @@ node scripts/test-phase7.cjs
 node scripts/test-phase8.cjs
 node scripts/test-auth-storage.cjs
 node scripts/test-native-layout.cjs
+node scripts/test-performance.cjs
+node scripts/test-performance-screens.cjs
+node ../sinag_shared/scripts/test-android-performance.cjs
 
 cd D:\Sinag\sinag_teacher
 node node_modules/typescript/bin/tsc --noEmit
 node scripts/test-phase7.cjs
 node scripts/test-phase8.cjs
 node scripts/test-auth-storage.cjs
+node scripts/test-performance.cjs
 
 cd D:\Sinag\sinag_admin
 node scripts/test-api-base.mjs
@@ -307,6 +311,8 @@ npm run build
 
 Latest cleanup checkpoint: **294 backend tests, OK, seven PostgreSQL-specific skips; all 14 student/teacher/admin client scripts passed**. Expected `Forbidden`/`Unauthorized` logs come from permission-denial tests; check the final `OK` and exit status. TypeScript success normally prints nothing. The native-layout script checks Shop component props, not a physical Android render.
 
+Performance checkpoint, October 30: **310 backend tests passed with seven skips**; student/teacher type checks and regression scripts passed, including new cache and controlled screen-loading checks. Both Android JavaScript/Hermes exports passed. These are local engineering checks; real-phone response-time targets and installed release-build profiling still require device measurements. See [performance implementation and retest guide](output/SINAG_Performance_Implementation_2026-10-30.md).
+
 `test_learning_flow.py` uses a disposable in-memory SQLite database, checks for missing migrations and destroys its test database afterward. Seven concurrent transaction cases need the separate `scripts/test_learning_flow_postgres.py` runner. It requires private `SINAG_TEST_PG_NAME`, `USER`, `PASSWORD`, `HOST` and optional `PORT` environment variables and creates/destroys `test_<NAME>` on a dedicated test server. Never point it at the shared application database.
 
 Optional bundle verification, run in each Expo app folder:
@@ -317,6 +323,15 @@ node node_modules/expo/bin/cli export --platform android --output-dir dist/andro
 ```
 
 These generate disposable bundles, not an installed APK or native-device acceptance. `dist` is ignored. Phase-named regression scripts remain required; do not delete them simply because implementation moved to another phase.
+
+Optional repeatable query benchmark (synthetic in-memory SQLite only):
+
+```powershell
+cd D:\Sinag\sinag_backend
+.\venv\Scripts\python.exe scripts\profile_learning_performance.py
+```
+
+The benchmark checks 1, 10 and 30 modules/classes without connecting to Supabase. Query counts exclude authentication and middleware. For optional request diagnostics, set `SINAG_PERFORMANCE_LOGS=True` in the private backend environment and restart Django; this enables sanitized timing/count logs and `Server-Timing` headers. Mobile `.env.example` files describe public timing and cache-bypass flags. Keep them off for ordinary use; restart Expo after changing them. No new database migration is required for this performance work.
 
 ## 11. Check the complete teacher/student flow on devices
 
@@ -360,6 +375,12 @@ Then run the read-only recovery checks and report/ownership checks against that 
 
 ## Progress and current limits
 
+Repository checkpoint (1 November 2026): backend regression suite completed with **351 tests, 7 skipped**; student and teacher TypeScript checks, adaptive/recommendation/performance client checks, and the admin production build passed. This source checkpoint includes migrations through **0036**; run `manage.py migrate` for your target database before starting the updated backend. Local test success does not confirm shared-database migration status, teacher content approval, or production rollout readiness.
+
+Reviewed-evidence follow-up (31 October 2026): migration **0036_reviewed_assessment_metadata** adds opt-in reviewed assessment metadata and observation audit records while preserving existing class policy defaults. Eighteen neutral pilot questions are prepared locally and remain unpublished/pending teacher review. No class was switched to the new policy and no shared migration was applied by this work. See [reviewed evidence checkpoint and teacher review steps](output/SINAG_Reviewed_Evidence_Progress_2026-10-31.md).
+
+Adaptive learning update (31 October 2026): truthful unassessed mastery, recorded format-aware BKT guessing, a dedicated module recommendation service shared by Home/Skill Tree, and teacher-reviewed placement exemptions are implemented. Apply migration **0035_placement_evidence** before running this backend against an existing database. The migration has not been applied to shared Supabase by the implementation work. Automatic placement and a new evidence-based locking policy are not enabled. See [implementation, existing-content pilot audit and verification guide](output/SINAG_Adaptive_Learning_Implementation_2026-10-31.md) for scope and remaining rollout gates.
+
 | Work | Current behavior |
 | --- | --- |
 | Phases 0–1 | Protected role/school/enrollment boundaries, honest errors, explicit assignment and attempt-specific completion |
@@ -371,6 +392,9 @@ Then run the read-only recovery checks and report/ownership checks against that 
 | Android Shop follow-up | ScrollView child alignment moved to `contentContainerStyle`; component-prop regression retained |
 | Cleanup, Oct 10 | Removed 1,386 obsolete files (~269 MiB): legacy checks, old exports, prototypes and incremental reports; retained active tests, migrations, assets, backups and current evidence |
 | Repository handoff | Expanded this guide and safe environment templates; removed hardcoded setup credentials and stopped tracking local Expo caches/database snapshots |
+| Performance, Oct 30 | Bulk curriculum availability and class counts; per-session shared read caching; independent/lazy sections; lightweight homework and module summaries; timing/query/cache regression checks. Device and PostgreSQL timing verification remains open. |
+| P5 follow-up, Oct 30 | Internal student/teacher release-mode APKs built and installed on Android 11. Student tabs/module and teacher Dashboard/class/Students/Content/Homework/Insights verified through view-only checks; startup/frame diagnostics collected. Native teacher startup crash fixed; existing login design retained. Module item-list queries reduced from 272 to 9 for 30 basic items; cached module-header loading improvement verified on the phone. 313 backend tests passed with 7 skips. Full latency, frame-outlier, controlled cache comparison and rollout acceptance remain open; see the [P5 evidence](output/SINAG_P5_Android_Verification_2026-10-30.md). |
+| P5 rendering/cache verification, Oct 30 | Teacher curriculum now windows skill rows; all trimester sections remain reachable. Thirty-cycle Content median settled JS readiness: 259 → 207 ms, with p95 still around 1.9 s. Student same-source cache-on/bypass/restored runs show warm Library/Skill Tree median readiness around 73–86 ms with caching versus 1.94–2.00 s in bypass. Normal caching restored; diagnostic flags default off in source. These are JS readiness measurements, not physical tap-to-pixel acceptance; see [comparison report](output/SINAG_P5_Rendering_Followup_2026-10-30.md). |
 
 The approved mastery policy remains **95%**, with only the first independent answer to a previously unseen assessment step updating mastery. Practice, hints, retries and reviewed answers are graded without adding independent evidence. Failed requests never award credit; offline work remains pending until accepted by the server. Reports distinguish unknown evidence from a real zero score. BKT probabilities are not official school grades, and a before/after comparison alone does not prove learning impact.
 

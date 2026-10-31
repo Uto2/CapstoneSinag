@@ -7,8 +7,8 @@ const axios = { create: () => api, post: async () => { throw new Error('Old requ
 const secure = { getItemAsync: async key => storage.get(key) ?? null, setItemAsync: async (key, value) => storage.set(key, value), deleteItemAsync: async key => storage.delete(key) };
 const source = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/lib/api.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const moduleValue = { exports: {} };
-vm.runInNewContext(source, { exports: moduleValue.exports, module: moduleValue, process: { env: {} },
-  require: id => id === 'axios' ? { __esModule: true, default: axios } : id === 'expo-constants' ? { __esModule: true, default: { expoConfig: {} } } : id === './authStorage' ? secure : { apiBaseUrl: () => 'http://example.test/api/v1' } });
+vm.runInNewContext(source, { exports: moduleValue.exports, module: moduleValue, process: { env: {} }, window: {},
+  require: id => id === 'react-native' ? { Platform: { OS: 'android' } } : id === 'axios' ? { __esModule: true, default: axios } : id === 'expo-constants' ? { __esModule: true, default: { expoConfig: {} } } : id === './authStorage' ? secure : id === './serverReads' ? { teacherReads: { clear() {}, invalidate() {} }, setTeacherReadOwner() {} } : { apiBaseUrl: () => 'http://example.test/api/v1' } });
 async function main() {
   const config = await request({ url: '/classes/one/analytics/', headers: {} });
   assert.equal((await success({ config, data: { students: [] } })).data.students.length, 0);

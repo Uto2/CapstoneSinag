@@ -1,107 +1,1150 @@
-import { learningStyles } from './mobileUI';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import { accuracyText, probabilityText, comparisonText, InsightRequests, ClassInsight } from './insightContract';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import {
+  accuracyText,
+  ClassInsight,
+  comparisonText,
+  InsightRequests,
+  probabilityText,
+} from './insightContract';
+import { useJourneyReady } from './journeyMetrics';
+import {
+  StudioBadge,
+  StudioKpiCard,
+  StudioProgressBar,
+  teacherCardShadow,
+  teacherColors,
+} from './teacherTheme';
 
 type Api = { get: (url: string, options?: any) => Promise<{ data: any }> };
-type Props = { api: Api; classId: string; viewerId: string; openPlans: (studentId?: string) => void };
-const dateText = (value: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded';
+type Props = {
+  api: Api;
+  classId: string;
+  viewerId: string;
+  openPlans: (studentId?: string) => void;
+};
+
+const dateText = (value: string | null) =>
+  value ? new Date(value).toLocaleString() : 'Not recorded';
+
+function numericPercent(value: number | null | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value * 100)));
+}
 
 export default function TeacherInsights({ api, classId, viewerId, openPlans }: Props) {
-  const [range, setRange] = useState('ALL'); const [dates, setDates] = useState({ start: '', end: '' });
+  const [range, setRange] = useState('ALL');
+  const [showCustomDates, setShowCustomDates] = useState(false);
+  const [dates, setDates] = useState({ start: '', end: '' });
   const [custom, setCustom] = useState<{ start: string; end: string } | null>(null);
   const [record, setRecord] = useState<{ scope: string; data: ClassInsight } | null>(null);
-  const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<string | null>(null); const [refresh, setRefresh] = useState(0);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [studentFilter, setStudentFilter] = useState<'all' | 'review' | 'engagement'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showDefinitions, setShowDefinitions] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const [exporting, setExporting] = useState(false);
+
   const guard = useRef(new InsightRequests());
   const scope = `${viewerId}:${classId}:${range}:${custom?.start || ''}:${custom?.end || ''}`;
   guard.current.setScope(scope);
   const data = record?.scope === scope ? record.data : null;
   const params = custom || { range };
+
+  useJourneyReady('teacher.analytics', !loading && !!data && !error);
+
   useEffect(() => {
-    setLoading(true); setError(''); setExpanded(null); setExporting(false);
-    if (!viewerId) { setLoading(false); return; }
-    void guard.current.load(async () => {
-      const result = (await api.get(`/classes/${classId}/analytics/`, { params })).data as ClassInsight;
-      if (result.class_id !== classId || !Array.isArray(result.students) || !result.definitions) throw new Error('Invalid insights response');
-      return result;
-    }, result => { setRecord({ scope, data: result }); setLoading(false); }, () => {
-      setRecord(null); setLoading(false); setError('Insights unavailable. Check your access, connection and date range, then retry.');
-    });
+    setLoading(true);
+    setError('');
+    setExpanded(null);
+    setExporting(false);
+    if (!viewerId) {
+      setLoading(false);
+      return;
+    }
+    void guard.current.load(
+      async () => {
+        const result = (await api.get(`/classes/${classId}/analytics/`, { params }))
+          .data as ClassInsight;
+        if (result.class_id !== classId || !Array.isArray(result.students) || !result.definitions) {
+          throw new Error('Invalid insights response');
+        }
+        return result;
+      },
+      (result) => {
+        setRecord({ scope, data: result });
+        setLoading(false);
+      },
+      () => {
+        setRecord(null);
+        setLoading(false);
+        setError('Insights unavailable. Check your access, connection and date range, then retry.');
+      }
+    );
     return () => guard.current.invalidate();
   }, [api, scope, refresh]);
+
   const exportData = async () => {
-    const isCurrent = guard.current.capture(); setExporting(true); setError('');
+    const isCurrent = guard.current.capture();
+    setExporting(true);
+    setError('');
     try {
-      const csv = (await api.get(`/classes/${classId}/analytics/`, { params: { ...params, export: 'csv' }, responseType: 'text' })).data;
+      const csv = (
+        await api.get(`/classes/${classId}/analytics/`, {
+          params: { ...params, export: 'csv' },
+          responseType: 'text',
+        })
+      ).data;
       if (!isCurrent()) return;
-      if (typeof csv !== 'string' || !csv.includes('BKT probability')) throw new Error('Invalid export response');
+      if (typeof csv !== 'string' || !csv.includes('BKT probability')) {
+        throw new Error('Invalid export response');
+      }
       if (Platform.OS === 'web') {
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        const link = document.createElement('a'); link.href = url; link.download = 'sinag-class-insights.csv';
-        document.body.appendChild(link); link.click(); link.remove();
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'sinag-class-insights.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } else await Share.share({ message: csv, title: 'SINAG class insights' });
-    } catch { if (isCurrent()) setError('The export could not be loaded. No report was produced.'); }
-    finally { if (isCurrent()) setExporting(false); }
+      } else {
+        await Share.share({ message: csv, title: 'SINAG class insights' });
+      }
+    } catch {
+      if (isCurrent()) {
+        setError('The export could not be loaded. No report was produced.');
+      }
+    } finally {
+      if (isCurrent()) setExporting(false);
+    }
   };
-  const button = (label: string, action: () => void, disabled = false) => <Pressable key={label} accessibilityRole="button" onPress={action} disabled={disabled} style={[styles.button, disabled && { opacity: .5 }]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
-  return <ScrollView contentContainerStyle={styles.container}>
-    <Text style={styles.title}>Class Analytics</Text>
-    <Text style={styles.copy}>Confirmed performance, current assignments and recorded activity. Missing evidence remains unknown.</Text>
-    <View style={styles.actions}>{['ALL', '7D', '30D'].map(value => button(value === 'ALL' ? 'All records' : value === '7D' ? '7 days' : '30 days', () => { setCustom(null); setRange(value); }))}
-      {button('Refresh', () => setRefresh(value => value + 1), loading)}{button('Export CSV', () => { void exportData(); }, !data || loading || exporting)}
-      {button('Approved practice & follow-up', () => openPlans())}</View>
-    <View style={styles.actions}>
-      <TextInput accessibilityLabel="Insights start date" placeholder="Start YYYY-MM-DD" value={dates.start} onChangeText={start => setDates({ ...dates, start })} style={styles.input} />
-      <TextInput accessibilityLabel="Insights end date" placeholder="End YYYY-MM-DD" value={dates.end} onChangeText={end => setDates({ ...dates, end })} style={styles.input} />
-      {button('Apply dates', () => { setRange('CUSTOM'); setCustom({ ...dates }); }, !dates.start || !dates.end)}
-    </View>
-    {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-    {loading && <ActivityIndicator color="#874723" style={{ margin: 24 }} />}
-    {data && !loading && <>
-      <Text style={styles.copy}>Performance period: {data.period.range} · {data.period.timezone}. Updated {dateText(data.generated_at)}. Assignments and activity recency below are current.</Text>
-      <View style={styles.actions}>
-        <View style={styles.stat}><Text style={styles.value}>{data.class_stats.homework_completion === null ? 'Unavailable' : `${Math.round(data.class_stats.homework_completion)}%`}</Text><Text style={styles.copy}>Current completion · {data.class_stats.completed_assignment_pairs}/{data.class_stats.assignment_denominator} student assignments</Text></View>
-        <View style={styles.stat}><Text style={styles.value}>{data.class_stats.at_risk_count}</Text><Text style={styles.copy}>Check engagement · {data.class_stats.engagement_unknown_count} unknown</Text></View>
-        <View style={styles.stat}><Text style={styles.value}>{data.class_stats.review_suggested_count}</Text><Text style={styles.copy}>Review suggested from independent errors</Text></View>
+
+  const filteredStudents = useMemo(() => {
+    if (!data?.students) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return data.students.filter((s) => {
+      if (studentFilter === 'review' && s.difficulty !== 'review_suggested') return false;
+      if (studentFilter === 'engagement' && s.engagement.status !== 'check_engagement') return false;
+      if (!q) return true;
+      const fullName = `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase();
+      return fullName.includes(q) || s.username.toLowerCase().includes(q);
+    });
+  }, [data?.students, searchQuery, studentFilter]);
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      {/* Top Analytics Header Card */}
+      <View style={styles.headerCard}>
+        <View style={styles.headerTopRow}>
+          <View style={{ flex: 1 }}>
+            <StudioBadge label="BKT & ASSESSMENT ANALYTICS" tone="primary" icon="insights" />
+            <Text style={styles.title}>Class Analytics</Text>
+            <Text style={styles.copy}>
+              Confirmed performance, current assignments and recorded activity. Missing evidence remains unknown.
+            </Text>
+          </View>
+        </View>
+
+        {/* Time Range & Quick Actions Toolbar */}
+        <View style={styles.toolbarWrap}>
+          <View style={styles.rangeGroup}>
+            {(['ALL', '7D', '30D'] as const).map((value) => {
+              const active = !custom && range === value;
+              const label = value === 'ALL' ? 'All records' : value === '7D' ? '7 days' : '30 days';
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setCustom(null);
+                    setRange(value);
+                  }}
+                  style={[styles.rangePill, active && styles.rangePillActive]}
+                >
+                  <Text style={[styles.rangePillText, active && styles.rangePillTextActive]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowCustomDates((v) => !v)}
+              style={[styles.rangePill, (showCustomDates || !!custom) && styles.rangePillActive]}
+            >
+              <MaterialIcons
+                name="date-range"
+                size={14}
+                color={showCustomDates || !!custom ? '#FFF' : teacherColors.inkSecondary}
+              />
+              <Text
+                style={[
+                  styles.rangePillText,
+                  (showCustomDates || !!custom) && styles.rangePillTextActive,
+                ]}
+              >
+                Custom
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.utilityRow}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={loading}
+              onPress={() => setRefresh((value) => value + 1)}
+              style={[styles.utilBtn, loading && { opacity: 0.5 }]}
+            >
+              <MaterialIcons name="refresh" size={16} color={teacherColors.inkSecondary} />
+              <Text style={styles.utilBtnText}>Refresh</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={!data || loading || exporting}
+              onPress={() => {
+                void exportData();
+              }}
+              style={[styles.utilBtn, (!data || loading || exporting) && { opacity: 0.5 }]}
+            >
+              <MaterialIcons name="file-download" size={16} color={teacherColors.inkSecondary} />
+              <Text style={styles.utilBtnText}>{exporting ? 'Exporting…' : 'Export CSV'}</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openPlans()}
+              style={styles.remediationJumpBtn}
+            >
+              <MaterialIcons name="healing" size={16} color={teacherColors.primary} />
+              <Text style={styles.remediationJumpText}>Approved practice & follow-up</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Custom Date Range Drawer */}
+        {showCustomDates && (
+          <View style={styles.customDateRow}>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <Text style={styles.inputLabel}>Start Date</Text>
+              <TextInput
+                accessibilityLabel="Insights start date"
+                placeholder="Start YYYY-MM-DD"
+                placeholderTextColor={teacherColors.inkMuted}
+                value={dates.start}
+                onChangeText={(start) => setDates({ ...dates, start })}
+                style={styles.input}
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <Text style={styles.inputLabel}>End Date</Text>
+              <TextInput
+                accessibilityLabel="Insights end date"
+                placeholder="End YYYY-MM-DD"
+                placeholderTextColor={teacherColors.inkMuted}
+                value={dates.end}
+                onChangeText={(end) => setDates({ ...dates, end })}
+                style={styles.input}
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!dates.start || !dates.end}
+              onPress={() => {
+                setRange('CUSTOM');
+                setCustom({ ...dates });
+              }}
+              style={[styles.applyDateBtn, (!dates.start || !dates.end) && { opacity: 0.5 }]}
+            >
+              <Text style={styles.applyDateBtnText}>Apply dates</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
-      {!data.students.length && <Text style={styles.copy}>No enrolled students in this class.</Text>}
-      {data.students.map(student => <View key={student.id} style={styles.card}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`View insights for ${student.username}`} onPress={() => setExpanded(expanded === student.id ? null : student.id)}>
-          <Text style={styles.heading}>{`${student.first_name} ${student.last_name}`.trim() || student.username} · @{student.username}</Text>
-          <Text style={styles.copy}>First assessment answers: {accuracyText(student.first_accuracy)} · Independent: {accuracyText(student.independent_accuracy)}</Text>
-          <Text style={styles.copy}>{student.observation_count} confirmed observations · {student.finalized_attempts} finalized runs in period · {student.homeworks_completed}/{student.total_assigned} current assignments</Text>
-          <Text style={styles.copy}>{student.engagement.reason} {student.engagement.status === 'check_engagement' ? 'Check engagement.' : student.engagement.status === 'unknown' ? 'Engagement unknown.' : 'Recent recorded activity.'} · Mathematics: {student.difficulty === 'review_suggested' ? 'Review suggested from an independent error' : student.difficulty === 'unknown' ? 'No independent evidence' : 'No independent error observed'}</Text>
-          <Text style={styles.link}>{expanded === student.id ? 'Hide details' : 'View skills, assignments and remediation'}</Text>
-        </Pressable>
-        {expanded === student.id && <>
-          <Text style={styles.copy}>Last class activity: {dateText(student.last_activity_at)}</Text><Text style={styles.copy}>Last server answer receipt: {dateText(student.last_received_at)}</Text>
-          <Text style={styles.copy}>Last recorded password login: {dateText(student.last_login_at)}. Unuploaded work is unknown.</Text>
-          <Text style={styles.heading}>Skill evidence</Text>
-          {student.skill_insights.map(skill => <View key={skill.skill_id} style={styles.detail}>
-            <Text style={styles.heading}>{skill.skill_name}</Text><Text style={styles.copy}>Current BKT estimate: {probabilityText(skill.p_l)} · {skill.mastery_status.replaceAll('_', ' ')}</Text>
-            <Text style={styles.copy}>{skill.observation_count} class observations in period · Independent: {accuracyText(skill.independent_accuracy)} · First responses: {accuracyText(skill.first_accuracy)}</Text>
-          </View>)}
-          <Text style={styles.heading}>Current assignments</Text>
-          {!student.assignments.length && <Text style={styles.copy}>No current assignments.</Text>}
-          {student.assignments.map(assignment => <Text key={assignment.id} style={styles.copy}>{assignment.name} · {assignment.mode}{assignment.targeted ? ' · Targeted' : ''} · {assignment.completed ? 'Completed' : 'Not completed'} · Due {dateText(assignment.due_date)}</Text>)}
-          <Text style={styles.heading}>Remediation outcomes</Text>
-          {!student.remediations.length && <Text style={styles.copy}>No recorded remediation plan.</Text>}
-          {student.remediations.map(plan => <Text key={plan.id} style={styles.copy}>{plan.skill_name} · {plan.state.replaceAll('_', ' ')} · {comparisonText(plan)}</Text>)}
-          {button('Review or assign approved practice', () => openPlans(student.id))}
-        </>}
-      </View>)}
-      <View style={styles.card}><Text style={styles.heading}>Metric definitions</Text>{Object.entries(data.definitions).map(([name, detail]) => <Text key={name} style={styles.copy}>{name.replaceAll('_', ' ')}: {detail}</Text>)}</View>
-    </>}
-  </ScrollView>;
+
+      {!!error && (
+        <View style={styles.errorBox}>
+          <MaterialIcons name="error-outline" size={20} color={teacherColors.danger} />
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {error}
+          </Text>
+        </View>
+      )}
+
+      {loading && (
+        <View style={styles.loaderWrap}>
+          <ActivityIndicator color={teacherColors.primary} size="large" />
+          <Text style={styles.loaderText}>Calculating Bayesian Knowledge Tracing insights…</Text>
+        </View>
+      )}
+
+      {data && !loading && (
+        <>
+          {/* Period Metadata Bar */}
+          <View style={styles.periodBanner}>
+            <MaterialIcons name="schedule" size={15} color={teacherColors.inkSecondary} />
+            <Text style={styles.periodText}>
+              Period: {data.period.range} · {data.period.timezone} · Updated{' '}
+              {dateText(data.generated_at)}
+            </Text>
+          </View>
+
+          {/* 3 Visual KPI Summary Cards */}
+          <View style={styles.kpiGrid}>
+            <StudioKpiCard
+              label="Homework Completion"
+              value={
+                data.class_stats.homework_completion === null
+                  ? 'Unavailable'
+                  : `${Math.round(data.class_stats.homework_completion)}%`
+              }
+              subtitle={`${data.class_stats.completed_assignment_pairs}/${data.class_stats.assignment_denominator} student assignments`}
+              icon="assignment-turned-in"
+              tone="success"
+            />
+            <StudioKpiCard
+              label="Check Engagement"
+              value={data.class_stats.at_risk_count}
+              subtitle={`${data.class_stats.engagement_unknown_count} unknown recency`}
+              icon="notifications-active"
+              tone={data.class_stats.at_risk_count > 0 ? 'warning' : 'neutral'}
+            />
+            <StudioKpiCard
+              label="Review Suggested"
+              value={data.class_stats.review_suggested_count}
+              subtitle="From independent errors"
+              icon="psychology"
+              tone={data.class_stats.review_suggested_count > 0 ? 'danger' : 'neutral'}
+            />
+          </View>
+
+          {/* Student Filter & Search Bar */}
+          {data.students.length > 0 && (
+            <View style={styles.studentFilterWrap}>
+              <View style={styles.filterPillsRow}>
+                {[
+                  { id: 'all', label: `All Learners (${data.students.length})` },
+                  {
+                    id: 'review',
+                    label: `Math Review (${data.students.filter((s) => s.difficulty === 'review_suggested').length})`,
+                  },
+                  {
+                    id: 'engagement',
+                    label: `Check Engagement (${data.students.filter((s) => s.engagement.status === 'check_engagement').length})`,
+                  },
+                ].map((f) => {
+                  const active = studentFilter === f.id;
+                  return (
+                    <Pressable
+                      key={f.id}
+                      onPress={() => setStudentFilter(f.id as any)}
+                      style={[styles.studentFilterPill, active && styles.studentFilterPillActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.studentFilterPillText,
+                          active && styles.studentFilterPillTextActive,
+                        ]}
+                      >
+                        {f.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {data.students.length > 3 && (
+                <View style={styles.searchBox}>
+                  <MaterialIcons name="search" size={18} color={teacherColors.inkMuted} />
+                  <TextInput
+                    placeholder="Filter learners by name or @username…"
+                    placeholderTextColor={teacherColors.inkMuted}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    style={styles.searchInput}
+                  />
+                  {searchQuery.length > 0 && (
+                    <Pressable onPress={() => setSearchQuery('')}>
+                      <MaterialIcons name="close" size={17} color={teacherColors.inkMuted} />
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+
+          {!data.students.length && (
+            <View style={styles.emptyCard}>
+              <MaterialIcons name="groups" size={32} color={teacherColors.inkMuted} />
+              <Text style={styles.emptyTitle}>No enrolled students in this class</Text>
+              <Text style={styles.copy}>
+                Share the class invite code so students can join and complete assessments.
+              </Text>
+            </View>
+          )}
+
+          {/* Student Analytics Cards */}
+          {filteredStudents.map((student) => {
+            const isExpanded = expanded === student.id;
+            const fullName =
+              `${student.first_name} ${student.last_name}`.trim() || student.username;
+            const initials = fullName
+              .split(' ')
+              .map((p) => p.charAt(0))
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
+
+            const engTone =
+              student.engagement.status === 'check_engagement'
+                ? 'warning'
+                : student.engagement.status === 'unknown'
+                  ? 'neutral'
+                  : 'success';
+            const engLabel =
+              student.engagement.status === 'check_engagement'
+                ? 'Check engagement'
+                : student.engagement.status === 'unknown'
+                  ? 'Engagement unknown'
+                  : 'Active recently';
+
+            const mathTone =
+              student.difficulty === 'review_suggested'
+                ? 'danger'
+                : student.difficulty === 'unknown'
+                  ? 'neutral'
+                  : 'success';
+            const mathLabel =
+              student.difficulty === 'review_suggested'
+                ? 'Review suggested'
+                : student.difficulty === 'unknown'
+                  ? 'No independent evidence'
+                  : 'On track';
+
+            return (
+              <View key={student.id} style={styles.studentCard}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`View insights for ${student.username}`}
+                  onPress={() => setExpanded(isExpanded ? null : student.id)}
+                >
+                  {/* Student Header */}
+                  <View style={styles.studentHeaderRow}>
+                    <View style={styles.studentAvatar}>
+                      <Text style={styles.studentAvatarText}>{initials}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.studentName}>{fullName}</Text>
+                      <Text style={styles.studentHandle}>@{student.username}</Text>
+                    </View>
+                    <View style={styles.badgeStack}>
+                      <StudioBadge
+                        label={mathLabel}
+                        tone={mathTone}
+                        icon={
+                          student.difficulty === 'review_suggested'
+                            ? 'priority-high'
+                            : 'check-circle-outline'
+                        }
+                      />
+                      <StudioBadge label={engLabel} tone={engTone} />
+                    </View>
+                  </View>
+
+                  {/* 3-Column Student Metric Strip */}
+                  <View style={styles.metricStrip}>
+                    <View style={styles.metricCell}>
+                      <Text style={styles.metricCellLabel}>1st-Try Accuracy</Text>
+                      <Text style={styles.metricCellValue}>
+                        {accuracyText(student.first_accuracy)}
+                      </Text>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricCell}>
+                      <Text style={styles.metricCellLabel}>Independent</Text>
+                      <Text style={styles.metricCellValue}>
+                        {accuracyText(student.independent_accuracy)}
+                      </Text>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricCell}>
+                      <Text style={styles.metricCellLabel}>Assignments</Text>
+                      <Text style={styles.metricCellValue}>
+                        {student.homeworks_completed}/{student.total_assigned}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Summary Footnote + Expand Link */}
+                  <View style={styles.studentFooterRow}>
+                    <Text style={styles.studentMetaText} numberOfLines={2}>
+                      {student.observation_count} confirmed observations ·{' '}
+                      {student.finalized_attempts} finalized runs · {student.engagement.reason}
+                    </Text>
+                    <View style={styles.expandChip}>
+                      <Text style={styles.expandChipText}>
+                        {isExpanded
+                          ? 'Hide details'
+                          : 'View skills, assignments and remediation'}
+                      </Text>
+                      <MaterialIcons
+                        name={isExpanded ? 'expand-less' : 'expand-more'}
+                        size={18}
+                        color={teacherColors.primary}
+                      />
+                    </View>
+                  </View>
+                </Pressable>
+
+                {/* Expanded Student Drawer */}
+                {isExpanded && (
+                  <View style={styles.expandedDrawer}>
+                    {/* Activity Timestamps */}
+                    <View style={styles.timestampGrid}>
+                      <View style={styles.timestampItem}>
+                        <Text style={styles.timestampLabel}>Last class activity</Text>
+                        <Text style={styles.timestampValue}>
+                          {dateText(student.last_activity_at)}
+                        </Text>
+                      </View>
+                      <View style={styles.timestampItem}>
+                        <Text style={styles.timestampLabel}>Last server receipt</Text>
+                        <Text style={styles.timestampValue}>
+                          {dateText(student.last_received_at)}
+                        </Text>
+                      </View>
+                      <View style={styles.timestampItem}>
+                        <Text style={styles.timestampLabel}>Last password login</Text>
+                        <Text style={styles.timestampValue}>{dateText(student.last_login_at)}</Text>
+                      </View>
+                    </View>
+
+                    {/* BKT Skill Mastery Section */}
+                    <Text style={styles.sectionHeading}>Skill evidence (BKT Mastery)</Text>
+                    {student.skill_insights.map((skill) => {
+                      const pct = numericPercent(skill.p_l);
+                      const isMastered = skill.mastery_status === 'mastered' || pct >= 95;
+                      const barTone = isMastered
+                        ? 'success'
+                        : pct >= 60
+                          ? 'warning'
+                          : 'primary';
+                      return (
+                        <View key={skill.skill_id} style={styles.skillCard}>
+                          <View style={styles.skillHeaderRow}>
+                            <Text style={styles.skillName}>{skill.skill_name}</Text>
+                            <StudioBadge
+                              label={`${probabilityText(skill.p_l)} · ${skill.mastery_status.replaceAll('_', ' ')}`}
+                              tone={isMastered ? 'success' : pct > 0 ? 'warning' : 'neutral'}
+                            />
+                          </View>
+                          <StudioProgressBar value={pct} tone={barTone} height={7} />
+                          <Text style={styles.skillSubText}>
+                            {skill.observation_count} observations · Independent:{' '}
+                            {accuracyText(skill.independent_accuracy)} · First responses:{' '}
+                            {accuracyText(skill.first_accuracy)}
+                          </Text>
+                        </View>
+                      );
+                    })}
+
+                    {/* Current Assignments Section */}
+                    <Text style={styles.sectionHeading}>Current assignments</Text>
+                    {!student.assignments.length && (
+                      <Text style={styles.copy}>No current assignments.</Text>
+                    )}
+                    {student.assignments.map((assignment) => (
+                      <View key={assignment.id} style={styles.assignmentRow}>
+                        <MaterialIcons
+                          name={assignment.completed ? 'check-circle' : 'schedule'}
+                          size={18}
+                          color={
+                            assignment.completed ? teacherColors.success : teacherColors.warning
+                          }
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.assignmentTitle}>
+                            {assignment.name}
+                            {assignment.targeted ? ' (Targeted)' : ''}
+                          </Text>
+                          <Text style={styles.assignmentSub}>
+                            {assignment.mode} ·{' '}
+                            {assignment.completed ? 'Completed' : 'Not completed'} · Due{' '}
+                            {dateText(assignment.due_date)}
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+
+                    {/* Remediation Outcomes Section */}
+                    <Text style={styles.sectionHeading}>Remediation outcomes</Text>
+                    {!student.remediations.length && (
+                      <Text style={styles.copy}>No recorded remediation plan.</Text>
+                    )}
+                    {student.remediations.map((plan) => (
+                      <View key={plan.id} style={styles.remediationRow}>
+                        <MaterialIcons name="healing" size={17} color={teacherColors.primary} />
+                        <Text style={styles.remediationRowText}>
+                          {plan.skill_name} · {plan.state.replaceAll('_', ' ')} ·{' '}
+                          {comparisonText(plan)}
+                        </Text>
+                      </View>
+                    ))}
+
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => openPlans(student.id)}
+                      style={styles.assignPracticeBtn}
+                    >
+                      <MaterialIcons name="auto-fix-high" size={17} color="#FFF" />
+                      <Text style={styles.assignPracticeBtnText}>
+                        Review or assign approved practice
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+
+          {/* Collapsible Metric Definitions Card */}
+          <View style={styles.definitionsCard}>
+            <Pressable
+              onPress={() => setShowDefinitions((v) => !v)}
+              style={styles.definitionsHeader}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <MaterialIcons name="info-outline" size={18} color={teacherColors.primary} />
+                <Text style={styles.definitionsTitle}>Metric definitions & methodology</Text>
+              </View>
+              <MaterialIcons
+                name={showDefinitions ? 'expand-less' : 'expand-more'}
+                size={20}
+                color={teacherColors.inkSecondary}
+              />
+            </Pressable>
+            {showDefinitions && (
+              <View style={styles.definitionsList}>
+                {Object.entries(data.definitions).map(([name, detail]) => (
+                  <View key={name} style={styles.definitionItem}>
+                    <Text style={styles.definitionKey}>
+                      {name.replaceAll('_', ' ').toUpperCase()}
+                    </Text>
+                    <Text style={styles.copy}>{detail}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
 }
 
-const styles = learningStyles({ container: { padding: 20, paddingBottom: 44, gap: 12 }, title: { color: '#17212B', fontSize: 24, fontWeight: '800' },
-  heading: { color: '#17212B', fontSize: 15, fontWeight: '700', marginVertical: 5 }, copy: { color: '#62717D', fontSize: 13, lineHeight: 20 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, button: { backgroundColor: '#E7F3FB', padding: 10, borderRadius: 12 },
-  buttonText: { color: '#874723', fontWeight: '700', fontSize: 13 }, link: { color: '#874723', marginTop: 8, fontWeight: '700' },
-  input: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#D7E5EC', borderRadius: 10, padding: 10, minWidth: 170, color: '#17212B' },
-  card: { backgroundColor: '#FFF', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#E3EDF3' }, stat: { backgroundColor: '#FFF', padding: 14, borderRadius: 16, flex: 1, minWidth: 180 },
-  value: { color: '#874723', fontSize: 24, fontWeight: '800' }, detail: { backgroundColor: '#F1F8FD', borderRadius: 12, padding: 10, marginBottom: 8 }, error: { color: '#B3261E', padding: 12 } }, 'teacher');
+const styles = StyleSheet.create({
+  container: {
+    padding: 18,
+    paddingBottom: 48,
+    gap: 14,
+  },
+  headerCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 14,
+    ...teacherCardShadow,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  title: {
+    color: teacherColors.ink,
+    fontSize: 22,
+    fontWeight: '800',
+    marginTop: 8,
+  },
+  copy: {
+    color: teacherColors.inkSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  toolbarWrap: {
+    gap: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.surfaceSubtle,
+  },
+  rangeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  rangePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  rangePillActive: {
+    backgroundColor: teacherColors.primary,
+    borderColor: teacherColors.primary,
+  },
+  rangePillText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  rangePillTextActive: {
+    color: '#FFF',
+  },
+  utilityRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  utilBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: teacherColors.canvas,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  utilBtnText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  remediationJumpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+  },
+  remediationJumpText: {
+    color: teacherColors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  customDateRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.surfaceSubtle,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: teacherColors.inkSecondary,
+    marginBottom: 4,
+  },
+  input: {
+    height: 42,
+    backgroundColor: teacherColors.canvas,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    color: teacherColors.ink,
+    fontSize: 13,
+  },
+  applyDateBtn: {
+    height: 42,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: teacherColors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyDateBtnText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: teacherColors.dangerSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.dangerBorder,
+  },
+  errorText: {
+    color: teacherColors.danger,
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  loaderWrap: {
+    padding: 36,
+    alignItems: 'center',
+    gap: 10,
+  },
+  loaderText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 13,
+  },
+  periodBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  periodText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  studentFilterWrap: {
+    gap: 10,
+  },
+  filterPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  studentFilterPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  studentFilterPillActive: {
+    backgroundColor: teacherColors.ink,
+    borderColor: teacherColors.ink,
+  },
+  studentFilterPillText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  studentFilterPillTextActive: {
+    color: '#FFF',
+  },
+  searchBox: {
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: teacherColors.ink,
+  },
+  emptyCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 18,
+    padding: 28,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: teacherColors.ink,
+  },
+  studentCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    ...teacherCardShadow,
+  },
+  studentHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  studentAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studentAvatarText: {
+    color: teacherColors.primary,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  studentName: {
+    color: teacherColors.ink,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  studentHandle: {
+    color: teacherColors.inkMuted,
+    fontSize: 12,
+    marginTop: 1,
+  },
+  badgeStack: {
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  metricStrip: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: teacherColors.canvas,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metricCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  metricCellLabel: {
+    color: teacherColors.inkMuted,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  metricCellValue: {
+    color: teacherColors.ink,
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  metricDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: teacherColors.border,
+  },
+  studentFooterRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  studentMetaText: {
+    color: teacherColors.inkMuted,
+    fontSize: 12,
+    flex: 1,
+    minWidth: 180,
+  },
+  expandChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  expandChipText: {
+    color: teacherColors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  expandedDrawer: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.border,
+    gap: 10,
+  },
+  timestampGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  timestampItem: {
+    flex: 1,
+    minWidth: 140,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  timestampLabel: {
+    color: teacherColors.inkMuted,
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  timestampValue: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 3,
+  },
+  sectionHeading: {
+    color: teacherColors.ink,
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 6,
+  },
+  skillCard: {
+    padding: 12,
+    borderRadius: 13,
+    backgroundColor: teacherColors.canvas,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 8,
+  },
+  skillHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  skillName: {
+    color: teacherColors.ink,
+    fontSize: 13,
+    fontWeight: '800',
+    flex: 1,
+  },
+  skillSubText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+  },
+  assignmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 11,
+    backgroundColor: teacherColors.canvas,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  assignmentTitle: {
+    color: teacherColors.ink,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  assignmentSub: {
+    color: teacherColors.inkMuted,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  remediationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 11,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+  },
+  remediationRowText: {
+    color: teacherColors.ink,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  assignPracticeBtn: {
+    marginTop: 6,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: teacherColors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  assignPracticeBtnText: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  definitionsCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  definitionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  definitionsTitle: {
+    color: teacherColors.ink,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  definitionsList: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.surfaceSubtle,
+    gap: 10,
+  },
+  definitionItem: {
+    gap: 2,
+  },
+  definitionKey: {
+    color: teacherColors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+});

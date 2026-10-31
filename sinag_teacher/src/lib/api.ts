@@ -1,13 +1,18 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import * as SecureStore from './authStorage';
 
 import { apiBaseUrl } from './apiBaseUrl';
+import { teacherReads, setTeacherReadOwner } from './serverReads';
+import type { ReadOptions } from '../../../sinag_shared/serverReads';
 
-const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri, typeof window !== 'undefined' ? window.location.origin : undefined);
+const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri,
+  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined);
 
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -30,6 +35,7 @@ export function setTeacherSessionExpiredHandler(handler: (() => void) | null) {
 }
 
 async function clearTeacherSession() {
+  setTeacherReadOwner(null);
   await Promise.all([
     SecureStore.deleteItemAsync('teacher_access_token'),
     SecureStore.deleteItemAsync('teacher_refresh_token'),
@@ -42,7 +48,7 @@ export function refreshTeacherAccess(): Promise<string> {
     refreshRequest = (async () => {
       const refresh = await SecureStore.getItemAsync('teacher_refresh_token');
       if (!refresh) throw new Error('No saved login');
-      const response = await axios.post(`${API_URL}/auth/refresh/`, { refresh });
+      const response = await axios.post(`${API_URL}/auth/refresh/`, { refresh }, { timeout: 10000 });
       if (await SecureStore.getItemAsync('teacher_refresh_token') !== refresh) throw new Error('Session changed');
       await SecureStore.setItemAsync('teacher_access_token', response.data.access);
       if (response.data.refresh) await SecureStore.setItemAsync('teacher_refresh_token', response.data.refresh);
@@ -68,6 +74,7 @@ api.interceptors.response.use(
   async (response) => {
     const config = response.config as typeof response.config & { _sessionRefresh?: string | null };
     if (config._sessionRefresh !== undefined && config._sessionRefresh !== await SecureStore.getItemAsync('teacher_refresh_token')) throw new Error('Session changed');
+    if (config.method && !['get', 'head', 'options'].includes(config.method.toLowerCase())) teacherReads.invalidate();
     return response;
   },
   async (error) => {
@@ -95,4 +102,8 @@ api.interceptors.response.use(
   },
 );
 
+export function readGet<T = any>(url: string, options?: ReadOptions) {
+  return teacherReads.get<T>((path, config) => api.get(path, config), url, options);
+}
+Object.assign(api, { readGet });
 export default api;

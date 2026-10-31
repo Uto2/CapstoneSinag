@@ -1,13 +1,15 @@
 import { learningStyles } from '../../../../../sinag_shared/mobileUI';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator, Linking, ScrollView, StyleSheet,
   Text, TouchableOpacity, View, Alert
 } from 'react-native';
 import StudentScreen from '../../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import api from '../../../lib/api';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import api, { readGet } from '../../../lib/api';
+import { studentReads } from '../../../lib/serverReads';
+import { useReadRefresh } from '../../../../../sinag_shared/useReadRefresh';
 import { apiErrorMessage } from '../../../lib/availability';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -35,7 +37,17 @@ type ModuleDetail = {
   completed_items: number;
   is_complete: boolean;
   items: LessonItem[];
+  is_locked?: boolean;
 };
+
+// This cache is already scoped to the signed-in student. Metadata can paint the
+// header immediately; item actions wait for the current detail requests.
+function cachedHeader(moduleId: string): ModuleDetail | null {
+  const direct = studentReads.peek<ModuleDetail>(`/modules/${moduleId}/student-summary/`)?.data;
+  const curriculum = studentReads.peek<{ modules: ModuleDetail[] }>('/classes/my-lesson-modules/')?.data;
+  const header = direct ?? curriculum?.modules.find(module => module.id === moduleId);
+  return header && !header.is_locked ? header : null;
+}
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const ITEM_CFG: Record<ItemType, { icon: string; label: string; color: string; bg: string }> = {
@@ -151,20 +163,34 @@ function PollWidget({ item, onComplete }: { item: LessonItem; onComplete: () => 
 // ── Item row card ─────────────────────────────────────────────────────────────
 function ItemRow({
   item,
+  index,
   onPress,
 }: {
   item: LessonItem;
+  index: number;
   onPress: () => void;
 }) {
   const cfg = ITEM_CFG[item.type];
   return (
-    <TouchableOpacity style={styles.itemRow} onPress={onPress} activeOpacity={0.8}>
-      <View style={[styles.itemIcon, { backgroundColor: cfg.bg }]}>
-        <MaterialIcons name={cfg.icon as any} size={20} color={cfg.color} />
+    <TouchableOpacity
+      style={[styles.itemRow, item.is_completed && { borderColor: '#86efac', backgroundColor: '#f0fdf4' }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <View style={[styles.itemIcon, { backgroundColor: item.is_completed ? '#dcfce7' : cfg.bg }]}>
+        <MaterialIcons
+          name={(item.is_completed ? 'check' : cfg.icon) as any}
+          size={20}
+          color={item.is_completed ? '#16a34a' : cfg.color}
+        />
       </View>
       <View style={styles.itemBody}>
-        <Text style={styles.itemTitle} numberOfLines={2}>{item.title}</Text>
-        <Text style={[styles.itemTypeBadge, { color: cfg.color }]}>{cfg.label}</Text>
+        <Text style={styles.itemTitle} numberOfLines={2}>
+          {index + 1}. {item.title}
+        </Text>
+        <Text style={[styles.itemTypeBadge, { color: item.is_completed ? '#15803d' : cfg.color }]}>
+          {cfg.label} · {item.is_completed ? 'Completed' : 'Tap to open'}
+        </Text>
       </View>
       {item.is_completed ? (
         <MaterialIcons name="check-circle" size={22} color="#16a34a" />
@@ -180,39 +206,48 @@ export default function ModuleDetailScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
 
-  const [module, setModule] = useState<ModuleDetail | null>(null);
+  const [module, setModule] = useState<ModuleDetail | null>(() => cachedHeader(moduleId));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
+  const sequence = useRef(0);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const request = ++sequence.current;
+    const cachedModule = studentReads.peek<ModuleDetail>(`/modules/${moduleId}/student-summary/`);
+    const cachedItems = studentReads.peek<LessonItem[]>(`/items/?module=${moduleId}`);
+    if (cachedModule && cachedItems) {
+      const itemMap = new Map(cachedItems.data.map(item => [item.id, item]));
+      setModule({ ...cachedModule.data, items: cachedModule.data.items.map(item => ({ ...item, ...itemMap.get(item.id) })) });
+    } else {
+      setModule(cachedHeader(moduleId));
+      setExpandedItem(null);
+    }
+    setLoading(!(cachedModule && cachedItems));
     setError('');
     try {
-      // Fetch module summary from the library endpoint for progress data,
-      // then full items from the item viewset
-      const [libRes, itemsRes] = await Promise.all([
-        api.get<{ modules: ModuleDetail[] }>('/classes/my-lesson-modules/'),
-        api.get<LessonItem[]>(`/items/?module=${moduleId}`),
+      const [summaryRes, itemsRes] = await Promise.all([
+        readGet<ModuleDetail>(`/modules/${moduleId}/student-summary/`),
+        readGet<LessonItem[]>(`/items/?module=${moduleId}`),
       ]);
 
-      const mod = libRes.data.modules.find(m => m.id === moduleId);
+      const mod = summaryRes.data;
       if (!mod) throw new Error('Module not found.');
 
       // Merge full item content into module items
       const itemMap = new Map(itemsRes.data.map(i => [i.id, i]));
-      mod.items = mod.items.map(i => ({ ...i, ...(itemMap.get(i.id) ?? {}) }));
-      setModule(mod);
+      if (request === sequence.current) setModule({ ...mod, items: mod.items.map(i => ({ ...i, ...(itemMap.get(i.id) ?? {}) })) });
     } catch (e: any) {
-      setError(apiErrorMessage(e, 'Could not load module.'));
+      if (request === sequence.current) setError(apiErrorMessage(e, 'Could not load module.'));
     } finally {
-      setLoading(false);
+      if (request === sequence.current) setLoading(false);
     }
   }, [moduleId]);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useReadRefresh(useCallback(() => { void load(); return () => { sequence.current += 1; }; }, [load]));
 
   const handleItemPress = async (item: LessonItem) => {
+    if (loading || error) return;
     switch (item.type) {
       case 'note':
       case 'ai_lesson':
@@ -260,7 +295,7 @@ export default function ModuleDetailScreen() {
     }
   };
 
-  if (loading) {
+  if (loading && !module) {
     return (
       <StudentScreen style={styles.screen}>
         <View style={styles.center}>
@@ -310,26 +345,47 @@ export default function ModuleDetailScreen() {
           <View style={styles.heroProgress}>
             <ProgressBar value={module.completed_items} total={module.total_items} />
           </View>
-          {module.is_complete && (
+          {module.is_complete ? (
             <View style={styles.completeBanner}>
               <MaterialIcons name="check-circle" size={18} color="#16a34a" />
               <Text style={styles.completeBannerText}>All published items completed</Text>
             </View>
-          )}
+          ) : (() => {
+            if (loading || error) return null;
+            const nextItem = module.items.find(i => !i.is_completed);
+            if (!nextItem) return null;
+            return (
+              <TouchableOpacity
+                style={[styles.submitBtn, { marginTop: 14, flexDirection: 'row', justifyContent: 'center', gap: 6 }]}
+                onPress={() => handleItemPress(nextItem)}
+                accessibilityRole="button"
+              >
+                <MaterialIcons name="play-arrow" size={18} color="#fff" />
+                <Text style={styles.submitBtnText}>
+                  {module.completed_items > 0 ? `Continue: ${nextItem.title}` : `Start: ${nextItem.title}`}
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
         </View>
 
         {/* Item list */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Content</Text>
-          {module.items.length === 0 ? (
+          <Text style={styles.sectionTitle}>Module Path ({module.items.length})</Text>
+          {loading ? (
+            <View style={styles.emptyBox} accessibilityLabel="Loading module content">
+              <ActivityIndicator size="small" color="#7A304A" />
+              <Text style={styles.emptyText}>Loading module content…</Text>
+            </View>
+          ) : module.items.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>No content has been published yet.</Text>
             </View>
           ) : (
             <View style={styles.itemList}>
-              {module.items.map(item => (
+              {module.items.map((item, idx) => (
                 <View key={item.id}>
-                  <ItemRow item={item} onPress={() => handleItemPress(item)} />
+                  <ItemRow item={item} index={idx} onPress={() => handleItemPress(item)} />
 
                   {/* Inline expanded content */}
                   {expandedItem === item.id && (

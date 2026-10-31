@@ -1,0 +1,394 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1470" height="1188" viewBox="0 0 1470.0 1188">
+<rect width="100%" height="100%" fill="white"/>
+<text x="45" y="26" font-family="Arial, sans-serif" font-size="17" font-weight="bold" text-anchor="start">Core learning flow</text>
+<text x="45" y="47" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Selected fields / 16 core tables; all declared relationships among them. See full-schema pages for complete definitions.</text>
+<polyline points="1130.0,182.5 1109.0,182.5 1109.0,105 681.0,105 681.0,152.5 660.0,152.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1130.0" y1="187.5" x2="1120.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="177.5" x2="1120.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="182.5" x2="1120.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="182.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="147.5" x2="665.0" y2="157.5" stroke="#222" stroke-width="1"/>
+<line x1="671.0" y1="147.5" x2="671.0" y2="157.5" stroke="#222" stroke-width="1"/>
+<polyline points="770.0,492.5 746.0,492.5 746.0,469.5 660.0,469.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="765.0" y1="497.5" x2="765.0" y2="487.5" stroke="#222" stroke-width="1"/>
+<circle cx="754.0" cy="492.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="464.5" x2="665.0" y2="474.5" stroke="#222" stroke-width="1"/>
+<line x1="671.0" y1="464.5" x2="671.0" y2="474.5" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,492.5 327.0,492.5 327.0,376 1103.0,376 1103.0,152.5 1130.0,152.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="487.5" x2="310.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="497.5" x2="310.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="492.5" x2="310.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="492.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1125.0" y1="157.5" x2="1125.0" y2="147.5" stroke="#222" stroke-width="1"/>
+<line x1="1119.0" y1="157.5" x2="1119.0" y2="147.5" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,515.5 330.0,515.5 330.0,154.25 410.0,154.25" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="510.5" x2="310.0" y2="515.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="520.5" x2="310.0" y2="515.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="515.5" x2="310.0" y2="515.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="515.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="405.0" y1="159.25" x2="405.0" y2="149.25" stroke="#222" stroke-width="1"/>
+<line x1="399.0" y1="159.25" x2="399.0" y2="149.25" stroke="#222" stroke-width="1"/>
+<polyline points="1130.0,710.5 1097.0,710.5 1097.0,680.5 1020.0,680.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1130.0" y1="715.5" x2="1120.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="705.5" x2="1120.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="710.5" x2="1120.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="710.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1025.0" y1="675.5" x2="1025.0" y2="685.5" stroke="#222" stroke-width="1"/>
+<line x1="1031.0" y1="675.5" x2="1031.0" y2="685.5" stroke="#222" stroke-width="1"/>
+<polyline points="1130.0,733.5 1094.0,733.5 1094.0,316 696.0,316 696.0,156.0 660.0,156.0" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1130.0" y1="738.5" x2="1120.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="728.5" x2="1120.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="733.5" x2="1120.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="733.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="151.0" x2="665.0" y2="161.0" stroke="#222" stroke-width="1"/>
+<circle cx="676.0" cy="156.0" r="3.5" fill="white" stroke="#222"/>
+<polyline points="660.0,951.5 699.0,951.5 699.0,694.5 770.0,694.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="660.0" y1="946.5" x2="670.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="956.5" x2="670.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="951.5" x2="670.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<circle cx="676.0" cy="951.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="765.0" y1="699.5" x2="765.0" y2="689.5" stroke="#222" stroke-width="1"/>
+<line x1="759.0" y1="699.5" x2="759.0" y2="689.5" stroke="#222" stroke-width="1"/>
+<polyline points="660.0,928.5 702.0,928.5 702.0,391 368.0,391 368.0,157.75 410.0,157.75" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="660.0" y1="923.5" x2="670.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="933.5" x2="670.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="928.5" x2="670.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<circle cx="676.0" cy="928.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="405.0" y1="162.75" x2="405.0" y2="152.75" stroke="#222" stroke-width="1"/>
+<line x1="399.0" y1="162.75" x2="399.0" y2="152.75" stroke="#222" stroke-width="1"/>
+<polyline points="410.0,710.5 365.0,710.5 365.0,687.5 300.0,687.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="410.0" y1="715.5" x2="400.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="410.0" y1="705.5" x2="400.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="410.0" y1="710.5" x2="400.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<circle cx="394.0" cy="710.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="305.0" y1="682.5" x2="305.0" y2="692.5" stroke="#222" stroke-width="1"/>
+<line x1="311.0" y1="682.5" x2="311.0" y2="692.5" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,710.5 321.0,710.5 321.0,370 1109.0,370 1109.0,166.5 1130.0,166.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="705.5" x2="310.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="715.5" x2="310.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="710.5" x2="310.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="710.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1125.0" y1="171.5" x2="1125.0" y2="161.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="166.5" r="3.5" fill="white" stroke="#222"/>
+<polyline points="300.0,733.5 324.0,733.5 324.0,545 1106.0,545 1106.0,462.5 1130.0,462.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="728.5" x2="310.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="738.5" x2="310.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="733.5" x2="310.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="733.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1125.0" y1="467.5" x2="1125.0" y2="457.5" stroke="#222" stroke-width="1"/>
+<line x1="1119.0" y1="467.5" x2="1119.0" y2="457.5" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,756.5 327.0,756.5 327.0,159.5 410.0,159.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="751.5" x2="310.0" y2="756.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="761.5" x2="310.0" y2="756.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="756.5" x2="310.0" y2="756.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="756.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="405.0" y1="164.5" x2="405.0" y2="154.5" stroke="#222" stroke-width="1"/>
+<circle cx="394.0" cy="159.5" r="3.5" fill="white" stroke="#222"/>
+<polyline points="770.0,710.5 740.0,710.5 740.0,687.5 660.0,687.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="770.0" y1="715.5" x2="760.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="705.5" x2="760.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="710.5" x2="760.0" y2="710.5" stroke="#222" stroke-width="1"/>
+<circle cx="754.0" cy="710.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="682.5" x2="665.0" y2="692.5" stroke="#222" stroke-width="1"/>
+<line x1="671.0" y1="682.5" x2="671.0" y2="692.5" stroke="#222" stroke-width="1"/>
+<polyline points="1020.0,733.5 1053.0,733.5 1053.0,467.1666666666667 1130.0,467.1666666666667" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1020.0" y1="728.5" x2="1030.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="1020.0" y1="738.5" x2="1030.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<line x1="1020.0" y1="733.5" x2="1030.0" y2="733.5" stroke="#222" stroke-width="1"/>
+<circle cx="1036.0" cy="733.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1125.0" y1="472.1666666666667" x2="1125.0" y2="462.1666666666667" stroke="#222" stroke-width="1"/>
+<line x1="1119.0" y1="472.1666666666667" x2="1119.0" y2="462.1666666666667" stroke="#222" stroke-width="1"/>
+<polyline points="770.0,182.5 734.0,182.5 734.0,161.25 660.0,161.25" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="770.0" y1="187.5" x2="760.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="177.5" x2="760.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="182.5" x2="760.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<circle cx="754.0" cy="182.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="156.25" x2="665.0" y2="166.25" stroke="#222" stroke-width="1"/>
+<line x1="671.0" y1="156.25" x2="671.0" y2="166.25" stroke="#222" stroke-width="1"/>
+<polyline points="770.0,205.5 731.0,205.5 731.0,87 339.0,87 339.0,152.5 300.0,152.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="770.0" y1="210.5" x2="760.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="200.5" x2="760.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<line x1="770.0" y1="205.5" x2="760.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<circle cx="754.0" cy="205.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="305.0" y1="147.5" x2="305.0" y2="157.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="152.5" r="3.5" fill="white" stroke="#222"/>
+<polyline points="1380.0,492.5 1422.0,492.5 1422.0,471.8333333333333 1380.0,471.8333333333333" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1380.0" y1="487.5" x2="1390.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<line x1="1380.0" y1="497.5" x2="1390.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<line x1="1380.0" y1="492.5" x2="1390.0" y2="492.5" stroke="#222" stroke-width="1"/>
+<circle cx="1396.0" cy="492.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1385.0" y1="466.8333333333333" x2="1385.0" y2="476.8333333333333" stroke="#222" stroke-width="1"/>
+<circle cx="1396.0" cy="471.8333333333333" r="3.5" fill="white" stroke="#222"/>
+<polyline points="660.0,182.5 705.0,182.5 705.0,163.0 660.0,163.0" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="660.0" y1="177.5" x2="670.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="187.5" x2="670.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<line x1="660.0" y1="182.5" x2="670.0" y2="182.5" stroke="#222" stroke-width="1"/>
+<circle cx="676.0" cy="182.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="158.0" x2="665.0" y2="168.0" stroke="#222" stroke-width="1"/>
+<circle cx="676.0" cy="163.0" r="3.5" fill="white" stroke="#222"/>
+<polyline points="410.0,205.5 389.0,205.5 389.0,166.5 300.0,166.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="410.0" y1="210.5" x2="400.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<line x1="410.0" y1="200.5" x2="400.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<line x1="410.0" y1="205.5" x2="400.0" y2="205.5" stroke="#222" stroke-width="1"/>
+<circle cx="394.0" cy="205.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="305.0" y1="161.5" x2="305.0" y2="171.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="166.5" r="3.5" fill="white" stroke="#222"/>
+<polyline points="1130.0,928.5 1106.0,928.5 1106.0,905.5 1020.0,905.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1130.0" y1="933.5" x2="1120.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="923.5" x2="1120.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="928.5" x2="1120.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="928.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1025.0" y1="900.5" x2="1025.0" y2="910.5" stroke="#222" stroke-width="1"/>
+<line x1="1031.0" y1="900.5" x2="1031.0" y2="910.5" stroke="#222" stroke-width="1"/>
+<polyline points="1130.0,951.5 687.0,951.5 687.0,164.75 660.0,164.75" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="1130.0" y1="956.5" x2="1120.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="946.5" x2="1120.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="1130.0" y1="951.5" x2="1120.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<circle cx="1114.0" cy="951.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="665.0" y1="159.75" x2="665.0" y2="169.75" stroke="#222" stroke-width="1"/>
+<line x1="671.0" y1="159.75" x2="671.0" y2="169.75" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,928.5 330.0,928.5 330.0,551 1100.0,551 1100.0,476.5 1130.0,476.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="923.5" x2="310.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="933.5" x2="310.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="928.5" x2="310.0" y2="928.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="928.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="1125.0" y1="481.5" x2="1125.0" y2="471.5" stroke="#222" stroke-width="1"/>
+<line x1="1119.0" y1="481.5" x2="1119.0" y2="471.5" stroke="#222" stroke-width="1"/>
+<polyline points="300.0,951.5 333.0,951.5 333.0,166.5 410.0,166.5" fill="none" stroke="#222" stroke-width="0.8" stroke-dasharray="5 3"/>
+<line x1="300.0" y1="946.5" x2="310.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="956.5" x2="310.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<line x1="300.0" y1="951.5" x2="310.0" y2="951.5" stroke="#222" stroke-width="1"/>
+<circle cx="316.0" cy="951.5" r="3.5" fill="white" stroke="#222"/>
+<line x1="405.0" y1="171.5" x2="405.0" y2="161.5" stroke="#222" stroke-width="1"/>
+<line x1="399.0" y1="171.5" x2="399.0" y2="161.5" stroke="#222" stroke-width="1"/>
+<rect x="50.0" y="120" width="250" height="120" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M50.0,148 H300.0 M94.0,148 V240" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="175.0" y="138" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">SCHOOLS</text>
+<text x="72.0" y="163.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="101.0" y="163.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">School_ID</text>
+<text x="72.0" y="186.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="186.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">School_Name</text>
+<text x="72.0" y="209.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="209.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">School_Region</text>
+<text x="72.0" y="232.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="232.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">School_CreatedAt</text>
+<rect x="410.0" y="120" width="250" height="235" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M410.0,148 H660.0 M454.0,148 V355" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="535.0" y="138" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">USERS</text>
+<text x="432.0" y="163.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="461.0" y="163.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">User_ID</text>
+<text x="432.0" y="186.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="461.0" y="186.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">User_CreatedBy</text>
+<text x="432.0" y="209.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="461.0" y="209.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">User_SchoId</text>
+<text x="432.0" y="232.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="232.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">first_name</text>
+<text x="432.0" y="255.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="255.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">last_name</text>
+<text x="432.0" y="278.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="278.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">email</text>
+<text x="432.0" y="301.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="301.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">User_Role</text>
+<text x="432.0" y="324.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="324.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">User_CurrentXp</text>
+<text x="432.0" y="347.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="347.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">User_Streak</text>
+<rect x="770.0" y="120" width="250" height="166" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M770.0,148 H1020.0 M814.0,148 V286" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="895.0" y="138" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">SESSIONS</text>
+<text x="792.0" y="163.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="821.0" y="163.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Session_ID</text>
+<text x="792.0" y="186.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="821.0" y="186.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Session_UserId</text>
+<text x="792.0" y="209.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="821.0" y="209.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">school_id</text>
+<text x="792.0" y="232.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="232.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Session_LoginTime</text>
+<text x="792.0" y="255.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="255.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Session_LogoutTime</text>
+<text x="792.0" y="278.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="278.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Session_DeviceType</text>
+<rect x="1130.0" y="120" width="250" height="189" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M1130.0,148 H1380.0 M1174.0,148 V309" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="1255.0" y="138" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">CLASSES</text>
+<text x="1152.0" y="163.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1181.0" y="163.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Class_ID</text>
+<text x="1152.0" y="186.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="186.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_UserId</text>
+<text x="1152.0" y="209.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="209.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_Name</text>
+<text x="1152.0" y="232.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">UK</text>
+<text x="1181.0" y="232.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_InviteCode</text>
+<text x="1152.0" y="255.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="255.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_Term1_Locked</text>
+<text x="1152.0" y="278.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="278.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_Term2_Locked</text>
+<text x="1152.0" y="301.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="301.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Class_Term3_Locked</text>
+<rect x="50.0" y="430" width="250" height="97" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M50.0,458 H300.0 M94.0,458 V527" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="175.0" y="448" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">ENROLLMENTS</text>
+<text x="72.0" y="473.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="101.0" y="473.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Enrollment_ID</text>
+<text x="72.0" y="496.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="496.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Enrollment_ClasId</text>
+<text x="72.0" y="519.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="519.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Enrollment_UserId</text>
+<rect x="410.0" y="430" width="250" height="97" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M410.0,458 H660.0 M454.0,458 V527" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="535.0" y="448" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">CURRICULUM_DOCUMENTS</text>
+<text x="432.0" y="473.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="461.0" y="473.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">CurrDoc_ID</text>
+<text x="432.0" y="496.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="496.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">CurrDoc_GradeLevel</text>
+<text x="432.0" y="519.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="519.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">CurrDoc_Content</text>
+<rect x="770.0" y="430" width="250" height="97" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M770.0,458 H1020.0 M814.0,458 V527" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="895.0" y="448" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">DOCUMENT_EMBEDDINGS</text>
+<text x="792.0" y="473.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="821.0" y="473.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Embed_ID</text>
+<text x="792.0" y="496.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK,UK</text>
+<text x="821.0" y="496.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Embed_DocId</text>
+<text x="792.0" y="519.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="519.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Embed_Vector</text>
+<rect x="1130.0" y="430" width="250" height="143" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M1130.0,458 H1380.0 M1174.0,458 V573" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="1255.0" y="448" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">SKILLS</text>
+<text x="1152.0" y="473.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1181.0" y="473.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Skill_ID</text>
+<text x="1152.0" y="496.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="496.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Skill_SkilId</text>
+<text x="1152.0" y="519.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="519.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Skill_Name</text>
+<text x="1152.0" y="542.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="542.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Skill_DepedCode</text>
+<text x="1152.0" y="565.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="565.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Skill_TermNumber</text>
+<rect x="50.0" y="648" width="250" height="143" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M50.0,676 H300.0 M94.0,676 V791" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="175.0" y="666" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">QUEST_LINES</text>
+<text x="72.0" y="691.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="101.0" y="691.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Quest_ID</text>
+<text x="72.0" y="714.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="714.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Quest_ClassId</text>
+<text x="72.0" y="737.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="737.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Quest_SkilId</text>
+<text x="72.0" y="760.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="760.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">created_by_id</text>
+<text x="72.0" y="783.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="783.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Quest_Name</text>
+<rect x="410.0" y="648" width="250" height="120" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M410.0,676 H660.0 M454.0,676 V768" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="535.0" y="666" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">PROBLEMS</text>
+<text x="432.0" y="691.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="461.0" y="691.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Problem_ID</text>
+<text x="432.0" y="714.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="461.0" y="714.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Problem_QuesId</text>
+<text x="432.0" y="737.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="737.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Problem_Text</text>
+<text x="432.0" y="760.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="760.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Problem_IsGenerated</text>
+<rect x="770.0" y="648" width="250" height="120" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M770.0,676 H1020.0 M814.0,676 V768" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="895.0" y="666" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">SCAFFOLDED_STEPS</text>
+<text x="792.0" y="691.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="821.0" y="691.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Step_ID</text>
+<text x="792.0" y="714.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="821.0" y="714.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Step_ProblemId</text>
+<text x="792.0" y="737.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="821.0" y="737.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Step_SkilId</text>
+<text x="792.0" y="760.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="760.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Step_Expected</text>
+<rect x="1130.0" y="648" width="250" height="120" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M1130.0,676 H1380.0 M1174.0,676 V768" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="1255.0" y="666" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">HINTS</text>
+<text x="1152.0" y="691.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1181.0" y="691.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Hint_ID</text>
+<text x="1152.0" y="714.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="714.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Hint_ScafId</text>
+<text x="1152.0" y="737.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="737.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">student_id</text>
+<text x="1152.0" y="760.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="1181.0" y="760.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Hint_Text</text>
+<rect x="50.0" y="866" width="250" height="212" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M50.0,894 H300.0 M94.0,894 V1078" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="175.0" y="884" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">USER_MASTERY</text>
+<text x="72.0" y="909.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="101.0" y="909.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Mastery_ID</text>
+<text x="72.0" y="932.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="932.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_SkilId</text>
+<text x="72.0" y="955.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="101.0" y="955.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_UserId</text>
+<text x="72.0" y="978.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="978.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_PL</text>
+<text x="72.0" y="1001.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="1001.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_PT</text>
+<text x="72.0" y="1024.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="1024.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_PS</text>
+<text x="72.0" y="1047.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="1047.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_PG</text>
+<text x="72.0" y="1070.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="101.0" y="1070.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Mastery_IsMastered</text>
+<rect x="410.0" y="866" width="250" height="189" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M410.0,894 H660.0 M454.0,894 V1055" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="535.0" y="884" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">INTERACTIONS</text>
+<text x="432.0" y="909.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="461.0" y="909.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Interaction_ID</text>
+<text x="432.0" y="932.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="461.0" y="932.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_UserId</text>
+<text x="432.0" y="955.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="461.0" y="955.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_StepId</text>
+<text x="432.0" y="978.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="978.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_IsCorrect</text>
+<text x="432.0" y="1001.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="1001.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_UsedHint</text>
+<text x="432.0" y="1024.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="1024.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_Timestamp</text>
+<text x="432.0" y="1047.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="461.0" y="1047.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Interaction_LastSynced</text>
+<rect x="770.0" y="866" width="250" height="74" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M770.0,894 H1020.0 M814.0,894 V940" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="895.0" y="884" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">ACHIEVEMENTS</text>
+<text x="792.0" y="909.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="821.0" y="909.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">Achievement_ID</text>
+<text x="792.0" y="932.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle"></text>
+<text x="821.0" y="932.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">Achievement_BadgeName</text>
+<rect x="1130.0" y="866" width="250" height="97" fill="white" stroke="#222" stroke-width="0.8"/>
+<path d="M1130.0,894 H1380.0 M1174.0,894 V963" fill="none" stroke="#222" stroke-width="0.7"/>
+<text x="1255.0" y="884" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">USER_ACHIEVEMENTS</text>
+<text x="1152.0" y="909.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1181.0" y="909.5" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="start" text-decoration="underline">UserAchievement_ID</text>
+<text x="1152.0" y="932.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="932.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">UserAchievement_AchiId</text>
+<text x="1152.0" y="955.5" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1181.0" y="955.5" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="start">UserAchievement_UserId</text>
+<rect x="863.5" y="90" width="63.0" height="13" fill="white"/>
+<text x="895.0" y="100" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">managed by</text>
+<rect x="682.5" y="454.5" width="41.0" height="13" fill="white"/>
+<text x="703.0" y="464.5" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">embeds</text>
+<rect x="697.25" y="361" width="35.5" height="13" fill="white"/>
+<text x="715.0" y="371" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">joins</text>
+<rect x="346.75" y="139.25" width="46.5" height="13" fill="white"/>
+<text x="370.0" y="149.25" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">enrolls</text>
+<rect x="1032.5" y="665.5" width="52.0" height="13" fill="white"/>
+<text x="1058.5" y="675.5" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">supports</text>
+<rect x="858.0" y="301" width="74.0" height="13" fill="white"/>
+<text x="895.0" y="311" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">requested by</text>
+<rect x="711.25" y="679.5" width="46.5" height="13" fill="white"/>
+<text x="734.5" y="689.5" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">answers</text>
+<rect x="498.0" y="376" width="74.0" height="13" fill="white"/>
+<text x="535.0" y="386" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">submitted by</text>
+<rect x="691.75" y="530" width="46.5" height="13" fill="white"/>
+<text x="715.0" y="540" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">teaches</text>
+<rect x="1073.75" y="452.1666666666667" width="35.5" height="13" fill="white"/>
+<text x="1091.5" y="462.1666666666667" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">tests</text>
+<rect x="506.25" y="72" width="57.5" height="13" fill="white"/>
+<text x="535.0" y="82" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">scoped to</text>
+<rect x="1042.5" y="890.5" width="41.0" height="13" fill="white"/>
+<text x="1063.0" y="900.5" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">awards</text>
+<rect x="879.75" y="936.5" width="57.5" height="13" fill="white"/>
+<text x="908.5" y="946.5" font-family="Arial, sans-serif" font-size="10" font-weight="normal" text-anchor="middle">earned by</text>
+<text x="735.0" y="1142" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">Entity Relationship Diagram â€” Core learning flow</text>
+<text x="735.0" y="1165" font-family="Arial, sans-serif" font-size="11" font-weight="normal" text-anchor="middle">Crowâ€™s foot = many; circle = optional; double bar = one. Dashed = non-identifying FK. Schema verified 28 October 2026.</text>
+</svg>

@@ -1,0 +1,22 @@
+"""One metadata-only contract for student curriculum lists and module headers."""
+
+
+def module_summary(module, completed, availability):
+    items = [item for item in module.items.all() if item.status == 'published']
+    completed_count = sum(item.pk in completed for item in items)
+    locked = not availability['available']
+    return {
+        'id': str(module.pk), 'title': module.title, 'description': module.description,
+        'order': module.order, 'skill_id': str(module.skill_id), 'skill_name': module.skill.name, 'term_number': module.skill.term_number,
+        'unlock_at': module.unlock_at.isoformat() if module.unlock_at else None,
+        'prerequisite_id': str(module.prerequisite_id) if module.prerequisite_id else None,
+        'is_locked': locked, 'lock_reason': availability['code'], 'availability': availability,
+        'total_items': len(items), 'completed_items': completed_count,
+        'is_complete': bool(items and completed_count == len(items)),
+        'items': [
+            {'id': str(item.pk), 'title': item.title, 'type': item.type, 'order': item.order,
+             'resource_url': item.resource_url, 'quest_id': str(item.quest_id) if item.quest_id else None,
+             'is_completed': item.pk in completed}
+            for item in sorted(items, key=lambda row: (row.order, row.created_at)) if not locked
+        ],
+    }

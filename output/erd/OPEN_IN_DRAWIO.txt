@@ -1,0 +1,29 @@
+SINAG ERD - opening instructions
+
+Recommended: use File > Open From > Device and select the .drawio file.
+Open the original saved file, rather than copying code from a truncated preview.
+
+SINAG_ERD_Reference_Style_2026-10-29.drawio
+  15 diagram tabs: core overview, complete public schema, feature views,
+  Supabase Auth, and Supabase Storage/Realtime/Vault appendices.
+
+SINAG_ERD_Complete_Public_2026-10-29.drawio
+  A single diagram containing all 44 public tables, 344 columns and 86 FKs.
+
+For Extras > Edit Diagram, replace the ENTIRE existing editor contents
+with the ENTIRE contents of one of the .xml files. Do not paste the .drawio
+mxfile wrapper into that editor. Do not add Markdown code fences.
+The XML must start with <mxGraphModel and end with </mxGraphModel>.
+
+SINAG_ERD_Core_Edit_Diagram_2026-10-29.xml
+  Only the 16-table overview (77 selected columns, 23 relationships).
+
+SINAG_ERD_Complete_Public_2026-10-29.xml
+  All 44 public tables, 344 columns and 86 relationships.
+
+Database scope rechecked read-only against Supabase on 29 October 2026:
+  Public: 44 tables (35 SINAG, 3 Django joins, 6 Django support).
+  Managed: 39 tables (27 auth, 8 storage, 3 realtime, 1 vault).
+  Total: 83 non-system physical tables, 717 columns, 115 foreign keys.
+  Platform appendices show key fields; the data dictionary has all columns.
+  Views are excluded from the physical table count. No record values are included.

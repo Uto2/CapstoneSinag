@@ -141,7 +141,7 @@ const styles = learningStyles({
   input: { color: '#17212B', flex: 1, fontSize: 16, marginLeft: 11, paddingVertical: 12 },
   forgot: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 4 },
   forgotText: { color: '#874723', fontSize: 13, fontWeight: '700' },
-  loginButton: { minHeight: 54, borderRadius: 27, backgroundColor: '#874723', alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#0099FF', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  loginButton: { minHeight: 54, borderRadius: 27, backgroundColor: '#8C4A27', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#8C4A27', shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   pressed: { opacity: 0.86 },
   buttonContent: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   loginText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.5 },

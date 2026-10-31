@@ -113,6 +113,10 @@ def authorized_step(user, step_id, item_id=None, assignment_id=None):
         step_id = UUID(str(step_id))
     except (ValueError, TypeError, AttributeError):
         raise ValidationError({'step_id': 'A valid step ID is required.'})
-    step = get_object_or_404(ScaffoldedStep, pk=step_id)
-    require_quest_access(user, step.problem.quest, item_id, assignment_id)
+    step = get_object_or_404(
+        ScaffoldedStep.objects.select_related('skill', 'problem__quest__skill'),
+        pk=step_id,
+    )
+    classroom = require_quest_access(user, step.problem.quest, item_id, assignment_id)
+    step._authorized_classroom = classroom
     return step

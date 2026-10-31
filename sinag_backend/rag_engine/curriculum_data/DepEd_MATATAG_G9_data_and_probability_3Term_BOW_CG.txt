@@ -1,0 +1,114 @@
+OFFICIAL DEPED MATATAG MATHEMATICS CURRICULUM & THREE-TERM BUDGET OF WORK (BOW)
+Grade Level: Grade 9
+Content Domain: Data and Probability
+Official Sources: DepEd FINAL MATATAG Mathematics CG (August 2023) & DepEd Three-Term Budget of Work for Mathematics Grade 9 (Updated April 17, 2026)
+================================================================================
+
+[SECTION 1: OFFICIAL DEPED THREE-TERM BUDGET OF WORK (BOW) — GRADE 9 (DATA AND PROBABILITY)]
+
+--- DepEd Grade 9 Three-Term BOW (Page 2, First Term) ---
+GENERAL MATHEMATICS Grade 9 Three-Term Budget Of Work For Learning Competencies
+
+First Term
+
+Content Standard The learners should have knowledge and understanding of…
+• simple geometric concepts and notations
+• perpendicular and parallel lines, and angles formed by parallel lines cut by a transversal
+• relations and functions
+• graphs of linear functions, and the identification of domain and range, slope, intercepts, and zeros
+• parallelism and perpendicularity of lines
+• different quadrilaterals and their properties
+
+Performance Standard By the end of the term, the learners are able to…
+• illustrate and describe points, lines, rays, line segments, angles, and planes.
+• construct perpendicular and parallel lines.
+• determine the measure of the angles formed by parallel lines cut by a transversal.
+• identify relations and functions.
+• graph a linear function and identify the domain and range, intercepts, slope, and zeros.
+• determine the conditions for lines to be parallel or perpendicular.
+• use geometric properties to find unknown sides and angles of quadrilaterals.
+
+Week Learning Competency 1 Measurement and Geometry
+• Illustrate and describe point, line, ray, line segment, angle, and plane using models and geometric Page 1 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 5, Second Term) ---
+` Budget of Work Grade 9 | Mathematics
+
+Second Term
+
+Content Standard The learners should have knowledge and understanding of…
+• different quadrilaterals and their properties (same in 1T)
+• congruence of triangles
+• congruence proofs
+• quadratic equations and graphs of quadratic functions
+• the solution of quadratic equations
+
+Performance Standard By the end of the term, the learners are able to…
+• use geometric properties to find unknown sides and angles of quadrilaterals.
+• apply the triangle congruence postulates and theorems.
+• construct and justify the construction of segments, angles, and triangles.
+• construct proofs of the congruence of triangles.
+• represent quadratic relationships.
+• interpret features of a parabola.
+• express quadratic functions in different forms.
+• sketch the graph of a quadratic function.
+• solve quadratic equations.
+
+Week Learning Competency 1 to 2 Measurement and Geometry
+• Derive the properties of trapezoids and kites by exploring the relationship between their parts and secondary parts.
+• Solve problems on trapezoids and kites by applying their properties.
+• Distinguish inductive and deductive reasoning for establishing proofs. 3 Measurement and Geometry Page 4 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 8, Third Term) ---
+` Budget of Work Grade 9 | Mathematics
+
+Third Term
+
+Content Standard The learners should have knowledge and understanding of…
+• similarity of polygons
+• special triangles
+• direct and inverse variation
+• triangle theorems and triangle inequality theorems
+• the trigonometric ratios and their application
+• interpretation and analysis of data to assess whether the data may be misleading
+• probabilities of simple and compound events
+
+Performance Standard By the end of the term, the learners are able to…
+• illustrate and apply similarity of polygons, including triangles.
+• apply direct and inverse variation.
+• apply triangle theorems and triangle inequality theorems.
+• apply trigonometric ratios to solve right triangles.
+• interpret and analyze data to assess whether the data may be misleading.
+• determine the probabilities of simple and compound events.
+
+Week Learning Competency 1 Measurement and Geometry
+• Illustrate similarity of polygon
+• Illustrate and apply triangle similarity theorems in different situations. 2 to 3 Measurement and Geometry
+• Solve problems involving triangle similarity.
+• Solve problems involving measures of sides and angles of special triangles (30-60-90, 45-45-90). Page 7 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 9, Third Term) ---
+` Budget of Work Grade 9 | Mathematics Number and Algebra
+• Illustrate real-life situations that involve direct variation and real-life situations that involve inverse variation. 4 Number and Algebra
+• Translate a relationship between two quantities into a variation statement and/or a mathematical equation, given a table of values or a graph.
+• Solve problems involving variation. 5 to 7 Measurement and Geometry
+• Solve problems involving the perpendicular bisector theorem, isosceles triangle theorem, theorems on equilateral triangles, and the midline theorem.
+• Explain theorems on triangle inequalities and apply these theorems in comparing measures in a triangle.
+• Determine the values of the sine, cosine, and tangent trigonometric ratios corresponding to the angles of the special triangles.
+• Find the values of the sine, cosine, and tangent ratios of any acute angle.
+• Use the trigonometric ratios in solving right triangles. 8 Measurement and Geometry
+• Illustrate angles of elevation and angles of depression.
+• Solve real-life problems involving right triangles through the application of the trigonometric ratios. 9 Data and Probability
+• Interpret and analyze data from the digital media that are in tabular or graphical form to assess whether the data may be misleading.
+• Illustrate simple and compound events. 10 Data and Probability
+• Determine the probabilities of simple and compound events. Page 8 of 9 Last updated April 17, 2026
+
+
+[SECTION 2: OFFICIAL DEPED MATATAG CURRICULUM GUIDE — GRADE 9 (DATA AND PROBABILITY)]
+
+--- DepEd MATATAG Mathematics CG (Page 64, Grade 9) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 64 of 73 GRADE 9 – QUARTER 4 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of ... LEARNING COMPETENCIES The learners … Measurement and Geometry (MG) 1. triangle theorems and triangle inequality theorems. 2. the trigonometric ratios and their application. 1. solve problems involving the perpendicular bisector theorem, isosceles triangle theorem, theorems on equilateral triangles, and the midline theorem. 2. explain theorems on triangle inequalities and apply these theorems in comparing measures in a triangle. 3. determine the values of the sine, cosine, and tangent trigonometric ratios corresponding to the angles of the special triangles. 4. find the values of the sine, cosine, and tangent ratios of any acute angle. 5. use the trigonometric ratios in solving right triangles. 6. illustrate angles of elevation and angles of depression. 7. solve real-life problems involving right triangles through the application of the trigonometric ratios. Data and Probability (DP) 3. interpretation and analysis of data to assess whether the data may be misleading. 4. probabilities of simple and compound events. 8. interpret and analyze data from the digital media that are in tabular or graphical form to assess whether the data may be misleading. 9. illustrate simple and compound events. 10. determine the probabilities of simple and compound events. 11. solve problems involving probabilities of simple and compound events. Performance Standards By the end of the quarter, the learners are able to …
+• apply triangle theorems and triangle inequality theorems. (MG)
+• apply trigonometric ratios to solve right triangles. (MG)
+• interpret and analyze data to assess whether the data may be misleading. (DP)
+• determine the probabilities of simple and compound events. (DP)

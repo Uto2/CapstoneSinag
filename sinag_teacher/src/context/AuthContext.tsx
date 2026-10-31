@@ -2,6 +2,7 @@ import * as SecureStore from '../lib/authStorage';
 import { jwtDecode } from 'jwt-decode';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { logoutTeacherSession, refreshTeacherAccess, setTeacherSessionExpiredHandler } from '../lib/api';
+import { setTeacherReadOwner } from '../lib/serverReads';
 
 export type Teacher = {
   user_id: string;
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (activeToken) {
           const decoded = jwtDecode<Teacher>(activeToken);
-          if (decoded.role === 'teacher') setTeacher(decoded);
+          if (decoded.role === 'teacher') { setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`); setTeacher(decoded); }
           else await logout();
         }
       } catch {
@@ -68,11 +69,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (accessToken: string, refreshToken: string) => {
     const decoded = jwtDecode<Teacher>(accessToken);
     if (decoded.role !== 'teacher') throw new Error('This account is not a teacher account.');
-
+    setTeacherReadOwner(null);
     await Promise.all([
       SecureStore.setItemAsync('teacher_access_token', accessToken),
       SecureStore.setItemAsync('teacher_refresh_token', refreshToken),
     ]);
+    setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`);
     setTeacher(decoded);
     return decoded;
   };

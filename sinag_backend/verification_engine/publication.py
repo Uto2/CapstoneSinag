@@ -6,7 +6,10 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from sinag_core.models import LessonReviewQueue, LessonTemplate, QuestLine, Problem, ScaffoldedStep, Class
+from sinag_core.models import (
+    LessonReviewQueue, LessonTemplate, QuestLine, Problem, ScaffoldedStep,
+    Hint, LessonModule, LessonItem, Class,
+)
 
 
 def validated_diagram(payload):
@@ -67,6 +70,91 @@ def draft_class(user, class_id, skill):
     return classroom
 
 
+def _normalized_problem(problem_data, *, problem_index=None):
+    prefix = f'Problem {problem_index + 1}, ' if problem_index is not None else ''
+    if not isinstance(problem_data, dict):
+        raise ValidationError(f'{prefix or "Quiz "}problem entry must be an object.')
+    text = problem_data.get('problem_text') if 'problem_text' in problem_data else problem_data.get('text', '')
+    if not isinstance(text, str):
+        raise ValidationError('Quiz title and problem must be text.')
+    text = text.strip()
+    steps = problem_data.get('steps')
+    if not text or len(text) > 10000 or not isinstance(steps, list) or not 1 <= len(steps) <= 20:
+        raise ValidationError('Provide a title (up to 100 characters), problem text and at least one answered step.')
+    validated_diagram(problem_data)
+    normalized_steps = []
+    for index, step in enumerate(steps):
+        step_label = f'{prefix}Step {index + 1}'
+        if not isinstance(step, dict):
+            raise ValidationError(f'{step_label} is invalid.')
+        for key in ['answer_plain', 'answer_latex', 'expected_display', 'instruction', 'regex']:
+            if key in step and (not isinstance(step[key], str) or len(step[key]) > 2000):
+                raise ValidationError(f'{step_label} {key} must be bounded text.')
+        if step.get('skill_id') or step.get('skill'):
+            raise ValidationError('Step skills are assigned from the reviewed draft, not AI-provided IDs.')
+        answer = (step.get('answer_plain') or '').strip()
+        if answer:
+            from api.grading import normalize_answer
+            try:
+                answer = normalize_answer(answer)
+            except ValueError as error:
+                raise ValidationError(f'{step_label}: {error}')
+        pattern = re.escape(answer).replace(r'\ ', r'\s*') if answer else str(step.get('regex') or '').strip()
+        if not pattern or len(pattern) > 255 or pattern in ['.*', '.+', '^.*$', '^.+$']:
+            raise ValidationError(f'{step_label} needs a specific answer.')
+        from api.grading import validated_pattern, InvalidAnswerPattern
+        try:
+            validated_pattern(pattern)
+        except InvalidAnswerPattern as error:
+            raise ValidationError(f'{step_label}: {error}')
+        step_type = step.get('step_type', 'text_input')
+        options = step.get('options') or []
+        if step_type not in ['text_input', 'multiple_choice', 'equation_input']:
+            raise ValidationError(f'{step_label} has an unsupported answer type.')
+        if not isinstance(options, list) or (step_type == 'multiple_choice' and (not options or not all(isinstance(o, str) for o in options))):
+            raise ValidationError(f'{step_label} needs valid choices.')
+        if step_type == 'multiple_choice' and answer and answer not in options:
+            raise ValidationError(f'{step_label} answer must match one of its choices.')
+        if step_type == 'multiple_choice':
+            from api.grading import grade_answer, normalize_answer
+            try:
+                normalized_choices = [normalize_answer(choice).casefold() for choice in options]
+                if len(options) > 20 or len(set(normalized_choices)) != len(options) or sum(
+                    grade_answer(pattern, choice, step_type='multiple_choice', options=options)[0] for choice in options) != 1:
+                    raise ValueError('Provide distinct choices with exactly one correct answer.')
+            except ValueError as error:
+                raise ValidationError(f'{step_label}: {error}')
+        normalized_hints = None
+        if 'hints' in step and step['hints'] is not None:
+            raw_hints = step['hints']
+            if not isinstance(raw_hints, list) or len(raw_hints) > 4:
+                raise ValidationError(f'{step_label} hints must be a list of up to 4 items.')
+            normalized_hints = []
+            from rag_engine.utils import bounded_text
+            for h_item in raw_hints:
+                h_raw = h_item.get('hint_text', '') if isinstance(h_item, dict) else h_item
+                if not isinstance(h_raw, str):
+                    raise ValidationError(f'{step_label} hint must be text.')
+                h_trimmed = h_raw.strip()
+                if not h_trimmed:
+                    continue
+                try:
+                    normalized_hints.append(bounded_text(h_trimmed, 500))
+                except ValueError as error:
+                    raise ValidationError(f'{step_label} hint: {error}')
+        step_out = {**step, **({'answer_plain': answer} if answer else {}), 'regex': pattern}
+        if normalized_hints is not None:
+            step_out['hints'] = normalized_hints
+        normalized_steps.append(step_out)
+    return {
+        'problem_text': text,
+        'diagram_type': problem_data.get('diagram_type', 'none'),
+        'diagram_data': problem_data.get('diagram_data'),
+        'diagram_alt_text': problem_data.get('diagram_alt_text') or '',
+        'steps': normalized_steps,
+    }
+
+
 def normalized_payload(payload, skill=None):
     if not isinstance(payload, dict):
         raise ValidationError('Quiz content must be an object.')
@@ -76,60 +164,33 @@ def normalized_payload(payload, skill=None):
                 raise ValidationError('The draft declares a different skill or grade from its review context.')
         if skill.domain and 'domain' in payload and str(payload['domain']).strip().casefold() != skill.domain.strip().casefold():
             raise ValidationError('The draft domain does not match its skill.')
-    if len(json.dumps(payload, default=str)) > 60000:
+    if len(json.dumps(payload, default=str)) > 120000:
         raise ValidationError('Quiz content is too large.')
     title = payload.get('quest_name') or ''
-    text = payload.get('problem_text') or ''
-    if not isinstance(title, str) or not isinstance(text, str):
+    if not isinstance(title, str):
         raise ValidationError('Quiz title and problem must be text.')
-    title, text = title.strip(), text.strip()
-    steps = payload.get('steps')
-    if not title or len(title) > 100 or not text or len(text) > 10000 or not isinstance(steps, list) or not 1 <= len(steps) <= 20:
+    title = title.strip()
+    if not title or len(title) > 100:
         raise ValidationError('Provide a title (up to 100 characters), problem text and at least one answered step.')
-    normalized = []
-    validated_diagram(payload)
-    for index, step in enumerate(steps):
-        if not isinstance(step, dict):
-            raise ValidationError(f'Step {index + 1} is invalid.')
-        for key in ['answer_plain', 'answer_latex', 'expected_display', 'instruction', 'regex']:
-            if key in step and (not isinstance(step[key], str) or len(step[key]) > 2000):
-                raise ValidationError(f'Step {index + 1} {key} must be bounded text.')
-        if step.get('skill_id') or step.get('skill'):
-            raise ValidationError('Step skills are assigned from the reviewed draft, not AI-provided IDs.')
-        answer = (step.get('answer_plain') or '').strip()
-        if answer:
-            from api.grading import normalize_answer
-            try:
-                answer = normalize_answer(answer)
-            except ValueError as error:
-                raise ValidationError(f'Step {index + 1}: {error}')
-        pattern = re.escape(answer).replace(r'\ ', r'\s*') if answer else str(step.get('regex') or '').strip()
-        if not pattern or len(pattern) > 255 or pattern in ['.*', '.+', '^.*$', '^.+$']:
-            raise ValidationError(f'Step {index + 1} needs a specific answer.')
-        from api.grading import validated_pattern, InvalidAnswerPattern
-        try:
-            validated_pattern(pattern)
-        except InvalidAnswerPattern as error:
-            raise ValidationError(f'Step {index + 1}: {error}')
-        step_type = step.get('step_type', 'text_input')
-        options = step.get('options') or []
-        if step_type not in ['text_input', 'multiple_choice', 'equation_input']:
-            raise ValidationError(f'Step {index + 1} has an unsupported answer type.')
-        if not isinstance(options, list) or (step_type == 'multiple_choice' and (not options or not all(isinstance(o, str) for o in options))):
-            raise ValidationError(f'Step {index + 1} needs valid choices.')
-        if step_type == 'multiple_choice' and answer and answer not in options:
-            raise ValidationError(f'Step {index + 1} answer must match one of its choices.')
-        if step_type == 'multiple_choice':
-            from api.grading import grade_answer, normalize_answer
-            try:
-                normalized_choices = [normalize_answer(choice).casefold() for choice in options]
-                if len(options) > 20 or len(set(normalized_choices)) != len(options) or sum(
-                    grade_answer(pattern, choice, step_type='multiple_choice', options=options)[0] for choice in options) != 1:
-                    raise ValueError('Provide distinct choices with exactly one correct answer.')
-            except ValueError as error:
-                raise ValidationError(f'Step {index + 1}: {error}')
-        normalized.append({**step, **({'answer_plain': answer} if answer else {}), 'regex': pattern})
-    return {**payload, 'quest_name': title, 'problem_text': text, 'steps': normalized}
+    raw_problems = payload.get('problems')
+    if raw_problems is not None:
+        if not isinstance(raw_problems, list) or not 1 <= len(raw_problems) <= 10:
+            raise ValidationError('A quiz draft must contain between 1 and 10 problems.')
+        normalized_problems = [_normalized_problem(p, problem_index=idx) for idx, p in enumerate(raw_problems)]
+        first = normalized_problems[0]
+        result = {
+            **payload,
+            'quest_name': title,
+            'problem_text': first['problem_text'],
+            'diagram_type': first['diagram_type'],
+            'diagram_data': first['diagram_data'],
+            'diagram_alt_text': first['diagram_alt_text'],
+            'steps': first['steps'],
+            'problems': normalized_problems,
+        }
+        return result
+    single = _normalized_problem(payload, problem_index=None)
+    return {**payload, 'quest_name': title, 'problem_text': single['problem_text'], 'steps': single['steps']}
 
 
 def locked_draft(user, queue_id):
@@ -143,10 +204,26 @@ def locked_draft(user, queue_id):
 
 
 def publication_result(template):
-    return {'status': 'approved', 'quest_id': str(template.published_quest_id),
-            'class_id': str(template.target_class_id) if template.target_class_id else None,
-            'message': 'Approved remediation draft is retained in your private library. Release its plan after both drafts are approved.' if template.remediation_id else
-                'Approved quiz is in your homework library. Assign it to a class to release it to students.'}
+    meta = template.generation_metadata or {}
+    module_id = meta.get('target_module_id')
+    activity_item_id = meta.get('published_activity_item_id')
+    if template.remediation_id:
+        message = 'Approved remediation draft is retained in your private library. Release its plan after both drafts are approved.'
+    elif activity_item_id:
+        message = 'Approved quiz has been published directly into the selected curriculum module.'
+    else:
+        message = 'Approved quiz is in your homework library. Assign it to a class to release it to students.'
+    result = {
+        'status': 'approved',
+        'quest_id': str(template.published_quest_id),
+        'class_id': str(template.target_class_id) if template.target_class_id else None,
+        'message': message,
+    }
+    if module_id:
+        result['module_id'] = str(module_id)
+    if activity_item_id:
+        result['activity_item_id'] = str(activity_item_id)
+    return result
 
 
 @transaction.atomic
@@ -173,21 +250,87 @@ def review_draft(user, queue_id, decision, edited_payload=None):
     if template.target_class_id and template.target_class.grade_level != template.skill.grade_level:
         raise ValidationError('Draft skill does not match the class grade.')
     if template.remediation_id:
+        if payload.get('problems') and len(payload['problems']) != 1:
+            raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
         from api.remediation import validate_followup_payload
         validate_followup_payload(template.remediation, payload, template.purpose)
-    quest = QuestLine.objects.create(skill=template.skill, name=payload['quest_name'], created_by=user, is_shared=False)
-    problem = Problem.objects.create(quest=quest, text=payload['problem_text'], is_generated=True,
-        diagram_type=payload.get('diagram_type', 'none'), diagram_data=payload.get('diagram_data', ''),
-        diagram_alt_text=payload.get('diagram_alt_text', ''))
-    for index, step in enumerate(payload['steps']):
-        ScaffoldedStep.objects.create(problem=problem, skill=template.skill, step_order=index + 1,
-            expected_regex=step['regex'], instruction=step.get('instruction', ''),
-            step_type=step.get('step_type', 'text_input'), options=step.get('options', []),
-            expected_display=step.get('answer_latex') or step.get('answer_plain') or step.get('expected_display', ''), xp_reward=10)
+    target_module = None
+    target_module_id = (template.generation_metadata or {}).get('target_module_id')
+    if target_module_id and not template.remediation_id:
+        target_module = LessonModule.objects.select_for_update().filter(
+            pk=target_module_id, class_ref__teacher=user
+        ).select_related('class_ref', 'skill').first()
+        if not target_module:
+            raise ValidationError('Target curriculum module was not found or belongs to another teacher.')
+        if template.target_class_id and target_module.class_ref_id != template.target_class_id:
+            raise ValidationError('Target module does not belong to the draft target class.')
+        if target_module.class_ref.grade_level != template.skill.grade_level:
+            raise ValidationError('Target module class grade does not match the quiz skill grade.')
+    quest = QuestLine.objects.create(
+        skill=template.skill,
+        name=payload['quest_name'],
+        created_by=user,
+        is_shared=False,
+        assigned_class=target_module.class_ref if target_module else None,
+    )
+    problems_list = payload.get('problems') or [payload]
+    for prob_data in problems_list:
+        problem = Problem.objects.create(
+            quest=quest,
+            text=prob_data['problem_text'],
+            is_generated=True,
+            diagram_type=prob_data.get('diagram_type', 'none'),
+            diagram_data=prob_data.get('diagram_data') or '',
+            diagram_alt_text=prob_data.get('diagram_alt_text') or '',
+        )
+        for index, step in enumerate(prob_data['steps']):
+            step_obj = ScaffoldedStep.objects.create(
+                problem=problem,
+                skill=template.skill,
+                step_order=index + 1,
+                expected_regex=step['regex'],
+                instruction=step.get('instruction', ''),
+                step_type=step.get('step_type', 'text_input'),
+                options=step.get('options', []),
+                expected_display=step.get('answer_latex') or step.get('answer_plain') or step.get('expected_display', ''),
+                xp_reward=10,
+            )
+            for h_idx, h_text in enumerate(step.get('hints') or []):
+                Hint.objects.create(
+                    step=step_obj,
+                    student=None,
+                    attempt=None,
+                    hint_text=h_text,
+                    hint_order=h_idx + 1,
+                    xp_cost=2 if h_idx == 0 else 3,
+                    generation_metadata=template.generation_metadata or {},
+                )
+    now = timezone.now()
     template.published_quest = quest; template.content_payload = payload
-    template.approved_by = user; template.approved_at = timezone.now(); template.save()
+    template.approved_by = user; template.approved_at = now; template.save()
     queue.status = 'approved'; queue.reviewed_by = user
     queue.save(update_fields=['status', 'reviewed_by'])
+    if target_module:
+        from django.db.models import Max
+        max_order = LessonItem.objects.filter(module=target_module).aggregate(Max('order'))['order__max']
+        item_title = payload['quest_name'] if payload['quest_name'].lower().startswith(('quiz:', 'activity:')) else f"Quiz: {payload['quest_name']}"
+        activity_item = LessonItem.objects.create(
+            module=target_module,
+            type='activity',
+            status='published',
+            ai_generated=True,
+            reviewed_by=user,
+            reviewed_at=now,
+            title=item_title[:200],
+            quest=quest,
+            order=(max_order or 0) + 1,
+            generation_metadata=template.generation_metadata or {},
+        )
+        template.generation_metadata = {
+            **(template.generation_metadata or {}),
+            'published_activity_item_id': str(activity_item.pk),
+        }
+        template.save(update_fields=['generation_metadata'])
     return publication_result(template)
 
 
@@ -196,10 +339,13 @@ def edit_draft(user, queue_id, payload):
     queue, template = locked_draft(user, queue_id)
     if queue.status != 'pending':
         raise ValidationError('Only pending drafts can be edited.')
-    template.content_payload = normalized_payload(payload, template.skill)
+    normalized = normalized_payload(payload, template.skill)
     if template.remediation_id:
+        if normalized.get('problems') and len(normalized['problems']) != 1:
+            raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
         from api.remediation import validate_followup_payload
-        validate_followup_payload(template.remediation, template.content_payload, template.purpose)
+        validate_followup_payload(template.remediation, normalized, template.purpose)
+    template.content_payload = normalized
     template.save(update_fields=['content_payload'])
 
 

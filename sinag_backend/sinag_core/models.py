@@ -126,6 +126,8 @@ class Class(models.Model):
     term1_locked = models.BooleanField(default=False, db_column='Class_Term1_Locked')
     term2_locked = models.BooleanField(default=True, db_column='Class_Term2_Locked')
     term3_locked = models.BooleanField(default=True, db_column='Class_Term3_Locked')
+    mastery_evidence_policy = models.CharField(max_length=40, default='independent-first-v2',
+        choices=[('independent-first-v2', 'Legacy independent answers'), ('reviewed-first-v3', 'Reviewed independent assessment')])
 
     class Meta:
         db_table = 'CLASSES'
@@ -346,6 +348,9 @@ class LearningAccessOverride(models.Model):
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    placement_attempt = models.ForeignKey('QuestAttempt', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='placement_grants')
+    placement_evidence = models.JSONField(default=dict, blank=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=(models.Q(module__isnull=False, assignment__isnull=True) | models.Q(module__isnull=True, assignment__isnull=False)), name='override_one_learning_target')]
@@ -416,6 +421,7 @@ class Problem(models.Model):
 
 
 class ScaffoldedStep(models.Model):
+    assessment_metadata = models.JSONField(default=dict, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Step_ID')
     problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name='steps', db_column='Step_ProblemId')
     skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='steps', db_column='Step_SkilId')
@@ -509,6 +515,7 @@ class UserMastery(models.Model):
 
 
 class Interaction(models.Model):
+    evidence_audit = models.JSONField(default=dict, blank=True)
     mastery_eligible = models.BooleanField(null=True, blank=True)
     evidence_exclusion_reason = models.CharField(max_length=40, blank=True)
     normalized_answer = models.CharField(max_length=128, blank=True)

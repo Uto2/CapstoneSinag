@@ -10,7 +10,7 @@ import { latexToReadable } from '../../lib/latexToReadable';
 import SinagDiagram from '../../components/SinagDiagram';
 import { submissionResult } from '../../lib/submissionResult';
 import { apiErrorMessage, feedbackAction } from '../../lib/availability';
-import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer } from '../../lib/offlineSync';
+import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer, syncQueue } from '../../lib/offlineSync';
 import { loadQuestRun, reserveQuestEvent } from '../../lib/offlineLearning';
 import { localQuestDeadline, remainingSeconds } from '../../lib/questTiming';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
@@ -26,6 +26,7 @@ export default function QuizScreen() {
   const [loadError, setLoadError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingValidation, setPendingValidation] = useState(false);
+  const [isReconciling, setIsReconciling] = useState(false);
   const submitting = useRef(false);
   const eventIds = useRef<string[]>([]);
   const pendingAnswer = useRef<{ key: string; payload: any } | null>(null);
@@ -38,6 +39,25 @@ export default function QuizScreen() {
   const contentVersion = useRef('');
   const [webFeedback, setWebFeedback] = useState<{ title: string; message: string; label: string } | null>(null);
   const webFeedbackAction = useRef<(() => void) | null>(null);
+  const [inlineToast, setInlineToast] = useState<{ tone: 'recorded' | 'correct' | 'retry'; text: string } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showInlineToast = useCallback((tone: 'recorded' | 'correct' | 'retry', text: string, durationMs = 2400) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setInlineToast({ tone, text });
+    if (durationMs > 0) {
+      toastTimer.current = setTimeout(() => {
+        setInlineToast(null);
+      }, durationMs);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
   const showFeedback = (title: string, message: string, onContinue?: () => void, label = 'OK') => {
     if (Platform.OS !== 'web') {
       Alert.alert(title, message, [{ text: label, onPress: onContinue }]);
@@ -94,7 +114,7 @@ export default function QuizScreen() {
         if (!matchesSession(scope.owner, scope.epoch)) return;
         const pendingSteps = new Set(savedEvents.filter(event => event.status === 'pending').map(event => event.step_id));
         if (run.data.state === 'finalized') {
-          router.replace({ pathname: '/quest/analytics', params: { questId, attemptId: run.data.attempt_id } } as any);
+          router.replace({ pathname: '/quest/victory', params: { questId, completionItemId, attemptId: run.data.attempt_id } } as any);
           return;
         }
         let firstQuestion = 0;
@@ -162,7 +182,7 @@ export default function QuizScreen() {
   const currentQuestion = questions[currentIdx];
   const steps = currentQuestion?.steps || [];
   const activeStep = steps[activeStepIdx];
-  const progress = questions.length > 0 ? (currentIdx / questions.length) * 100 : 0;
+  const progress = questions.length > 0 ? ((currentIdx + (activeStepIdx / Math.max(steps.length, 1))) / questions.length) * 100 : 0;
 
   // Review & Master: Track failed topics silently
   const [failedTopics, setFailedTopics] = useState<string[]>([]);
@@ -179,6 +199,7 @@ export default function QuizScreen() {
     if (!answer || submitting.current || pendingValidation || (!isPractice && (deadline === null || remainingSeconds(deadline) === 0))) return;
     submitting.current = true;
     setIsSubmitting(true);
+    setInlineToast(null);
 
     let isCorrect = false;
     let returnedTopic = "";
@@ -201,7 +222,7 @@ export default function QuizScreen() {
       const result = submissionResult(res.data);
       if (result === 'pending') {
         setPendingValidation(true);
-        showFeedback('Saved on this device', 'Your answer is pending server validation. No grade or reward has been confirmed. You can save the next step while disconnected. Practice retries become available after grading.');
+        showInlineToast('recorded', 'Connection slow — answer saved on your device. Tap Retry Validation or Continue below.', 0);
         return;
       }
       pendingAnswer.current = null;
@@ -219,7 +240,6 @@ export default function QuizScreen() {
     }
 
     if (!isCorrect) {
-      // Record failed topic
       let updatedFailedTopics = failedTopics;
       if (returnedTopic && !failedTopics.includes(returnedTopic)) {
         updatedFailedTopics = [...failedTopics, returnedTopic];
@@ -227,13 +247,20 @@ export default function QuizScreen() {
       }
       
       const action = feedbackAction(isPractice ? 'practice' : 'assessment', false, feedbackAnswer);
-      showFeedback(isPractice ? 'Try again' : 'Response recorded', action.message, () => {
-          if (action.advance) advanceStep(updatedFailedTopics);
-          else { setTextAnswer(''); setChipAnswer(''); }
-        }, action.advance ? 'Continue' : 'Try again');
+      if (!action.advance) {
+        // Practice mode: show immediate inline guidance so the student can retry without a modal blocking them
+        setTextAnswer('');
+        setChipAnswer('');
+        showInlineToast('retry', action.message, 6000);
+        return;
+      }
+      // Assessment mode: advance immediately without a blocking popup modal!
+      showInlineToast('recorded', 'Response recorded · Full answer breakdown available at the end of the quiz.', 2200);
+      advanceStep(updatedFailedTopics);
       return;
     }
 
+    showInlineToast('correct', isPractice ? 'Correct! Moving to next step.' : 'Response recorded · Moving to next step.', 1800);
     advanceStep(failedTopics);
   };
 
@@ -262,46 +289,56 @@ export default function QuizScreen() {
     }
   };
 
+  const reconcilePendingNow = useCallback(async () => {
+    const scope = sessionScope();
+    if (!pendingValidation || !attemptId || !pendingAnswer.current || !scope.owner) return;
+    setIsReconciling(true);
+    try {
+      const pending = pendingAnswer.current;
+      if (!pending) return;
+      // Actively flush the local offline queue first so the server receives the saved event
+      await syncQueue(api, scope.owner);
+      const queued = await queuedAnswer(attemptId, pending.payload.step_id);
+      if (queued?._queueErrorStatus) {
+        setPendingValidation(false);
+        setLoadError(`Your saved answer was rejected by the server (${queued._queueErrorStatus}). No grade or credit was confirmed. Ask your teacher to review this run.`);
+        return;
+      }
+      const res = await api.get(`/quests/${questId}/run-status/`, { params: {
+        attempt_id: attemptId, event_id: pending.payload.event_id,
+      } });
+      if (!res.data.submission_result) return;
+      const result = submissionResult(res.data.submission_result);
+      if (result === 'pending') return;
+      pendingAnswer.current = null;
+      setPendingValidation(false);
+      const topic = res.data.submission_result.struggle_topic || 'Current Topic';
+      const topics = result === 'incorrect' && !failedTopics.includes(topic) ? [...failedTopics, topic] : failedTopics;
+      setFailedTopics(topics);
+      const action = feedbackAction(isPractice ? 'practice' : 'assessment', result === 'correct', res.data.submission_result.feedback?.expected_answer);
+      if (action.advance) {
+        showInlineToast('recorded', 'Saved answer confirmed by server!', 2000);
+        advanceStep(topics);
+      } else {
+        setTextAnswer('');
+        setChipAnswer('');
+        showInlineToast('retry', action.message, 6000);
+      }
+    } catch {
+      // Keep pending on connectivity/access errors; never synthesize credit.
+    } finally {
+      setIsReconciling(false);
+    }
+  }, [pendingValidation, attemptId, questId, activeStep?.id, failedTopics, isPractice, showInlineToast]);
+
   // Offline replay can finish while this screen stays open. Reconcile only a
   // stored server response for this exact event; pending never implies a grade.
   useFocusEffect(useCallback(() => {
     if (!pendingValidation || !attemptId || !pendingAnswer.current) return;
-    let disposed = false;
-    const reconcile = async () => {
-      try {
-        const pending = pendingAnswer.current;
-        if (!pending) return;
-        const queued = await queuedAnswer(attemptId, pending.payload.step_id);
-        if (disposed) return;
-        if (queued?._queueErrorStatus) {
-          setPendingValidation(false);
-          setLoadError(`Your saved answer was rejected by the server (${queued._queueErrorStatus}). No grade or credit was confirmed. Ask your teacher to review this run.`);
-          return;
-        }
-        const res = await api.get(`/quests/${questId}/run-status/`, { params: {
-          attempt_id: attemptId, event_id: pending.payload.event_id,
-        } });
-        if (disposed || !res.data.submission_result) return;
-        const result = submissionResult(res.data.submission_result);
-        if (result === 'pending') return;
-        pendingAnswer.current = null;
-        setPendingValidation(false);
-        const topic = res.data.submission_result.struggle_topic || 'Current Topic';
-        const topics = result === 'incorrect' && !failedTopics.includes(topic) ? [...failedTopics, topic] : failedTopics;
-        setFailedTopics(topics);
-        const action = feedbackAction(isPractice ? 'practice' : 'assessment', result === 'correct', res.data.submission_result.feedback?.expected_answer);
-        showFeedback(result === 'correct' ? 'Answer confirmed' : isPractice ? 'Try again' : 'Response recorded', action.message, () => {
-            if (action.advance) advanceStep(topics);
-            else { setTextAnswer(''); setChipAnswer(''); }
-          }, action.advance ? 'Continue' : 'Try again');
-      } catch {
-        // Keep pending on connectivity/access errors; never synthesize credit.
-      }
-    };
-    void reconcile();
-    const timer = setInterval(() => { void reconcile(); }, 5000);
-    return () => { disposed = true; clearInterval(timer); };
-  }, [pendingValidation, attemptId, questId, activeStep?.id, failedTopics, isPractice]));
+    void reconcilePendingNow();
+    const timer = setInterval(() => { void reconcilePendingNow(); }, 4000);
+    return () => { clearInterval(timer); };
+  }, [pendingValidation, attemptId, reconcilePendingNow]));
 
   const handleGenerateHint = async () => {
     if (offlineLoaded || !activeStep?.id || isHintLoading || pendingValidation || pendingAnswer.current || (!isPractice && timeLeft === 0)) return;
@@ -324,6 +361,7 @@ export default function QuizScreen() {
     return (
       <StudentScreen className="flex-1 justify-center items-center">
         <ActivityIndicator size="large" color="#7A304A" />
+        <Text className="text-light-muted mt-3 font-medium">Preparing your quest...</Text>
       </StudentScreen>
     );
   }
@@ -355,14 +393,14 @@ export default function QuizScreen() {
       
       {/* Header & Progress */}
       <View className="px-5 pt-4 pb-4 bg-light-card/95 shadow-sm z-10 border border-light-border rounded-2xl mx-3.5 mt-2.5">
-        <View className="flex-row items-center justify-between mb-4">
+        <View className="flex-row items-center justify-between mb-3">
           <TouchableOpacity accessibilityLabel="Leave activity" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()} className="p-2 -ml-2">
             <MaterialIcons name="close" size={28} color="#707884" />
           </TouchableOpacity>
           <View className="flex-row items-center bg-light-soft px-3 py-1 rounded-full border border-light-border">
-            <MaterialIcons name="timer" size={16} color="#ba1a1a" />
+            <MaterialIcons name={isPractice ? 'auto-Fix-high' as any : 'timer'} size={16} color={isPractice ? '#15803d' : '#ba1a1a'} />
             <Text className="text-light-heading font-bold ml-1 tracking-widest">
-              {isPractice ? 'Untimed practice' : `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
+              {isPractice ? 'Untimed Practice' : `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
             </Text>
           </View>
           <TouchableOpacity accessibilityLabel="Open scratchpad" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowScratchpad(true)} className="p-2 -mr-2 bg-light-track rounded-full shadow-sm">
@@ -371,8 +409,8 @@ export default function QuizScreen() {
         </View>
 
         {/* Progress Bar */}
-        <View className="w-full h-2 bg-light-track rounded-full overflow-hidden mb-1">
-          <View className="h-full bg-light-primary rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+        <View className="w-full h-2.5 bg-light-track rounded-full overflow-hidden mb-1.5">
+          <View className="h-full bg-light-primary rounded-full" style={{ width: `${Math.min(100, Math.max(8, progress))}%` }} />
         </View>
         <View className="flex-row flex-wrap justify-between gap-2">
           <Text className="text-xs font-bold text-light-muted tracking-widest uppercase">
@@ -384,9 +422,46 @@ export default function QuizScreen() {
         </View>
       </View>
 
+      {/* Non-blocking Inline Feedback Banner */}
+      {inlineToast && (
+        <View
+          className={`mx-4 mt-2.5 px-4 py-3 rounded-xl border flex-row items-center ${
+            inlineToast.tone === 'retry'
+              ? 'bg-amber-50 border-amber-300'
+              : inlineToast.tone === 'correct'
+              ? 'bg-emerald-50 border-emerald-300'
+              : 'bg-light-soft border-light-primary/30'
+          }`}
+        >
+          <MaterialIcons
+            name={inlineToast.tone === 'retry' ? 'refresh' : 'check-circle'}
+            size={20}
+            color={inlineToast.tone === 'retry' ? '#b45309' : inlineToast.tone === 'correct' ? '#15803d' : '#7A304A'}
+          />
+          <Text
+            className={`ml-2.5 flex-1 text-sm font-bold ${
+              inlineToast.tone === 'retry'
+                ? 'text-amber-900'
+                : inlineToast.tone === 'correct'
+                ? 'text-emerald-900'
+                : 'text-light-heading'
+            }`}
+          >
+            {inlineToast.text}
+          </Text>
+        </View>
+      )}
+
       {/* Question Content */}
-      <ScrollView keyboardShouldPersistTaps="handled" ref={scrollViewRef} className="flex-1 px-5 pt-6" contentContainerStyle={{ paddingBottom: 24 }}>
-        <Text className="text-light-muted mb-4">{isPractice ? 'Practice: retry until correct. Practice answers do not add mastery evidence.' : 'Assessment: each answer is final. Review answers after completing this run. Hints and previously seen steps do not add mastery evidence.'}</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scrollViewRef} className="flex-1 px-5 pt-4" contentContainerStyle={{ paddingBottom: 24 }}>
+        <View className="bg-light-soft/60 px-3.5 py-2.5 rounded-xl border border-light-border mb-4 flex-row items-center">
+          <MaterialIcons name={isPractice ? 'school' : 'verified-user'} size={16} color="#7A304A" />
+          <Text className="text-xs text-light-muted ml-2 flex-1">
+            {isPractice
+              ? 'Practice Mode: Retry freely until correct. Practice steps do not affect your BKT assessment score.'
+              : 'Assessment Mode: Each answer is recorded once and updates your BKT Skill Mastery. Full answer review unlocks right after you finish.'}
+          </Text>
+        </View>
         {(!isPractice && timeLeft === 0) && <View className="bg-light-card border border-light-border rounded-2xl p-4 mb-5">
           <Text className="text-lg font-bold text-light-heading">Time expired</Text>
           <Text className="text-light-muted mt-2">Your confirmed answers remain saved. Reopening this run will not restart its timer. Ask your teacher about another attempt.</Text>
@@ -426,27 +501,28 @@ export default function QuizScreen() {
 
         {/* Active Step */}
         {activeStep && (
-          <View className="mb-8">
-            <Text className="text-lg font-bold text-light-heading mb-3 ml-2">
+          <View className="mb-6">
+            <Text className="text-lg font-bold text-light-heading mb-3 ml-1">
               {activeStep.instruction || "What is the answer?"}
             </Text>
             
             {activeStep.step_type === 'multiple_choice' && activeStep.options && activeStep.options.length > 0 ? (
-              <View className="gap-2">
+              <View className="gap-2.5">
                 {activeStep.options.map((opt: string, i: number) => (
                   <TouchableOpacity 
                     key={i}
-                    disabled={pendingValidation || isSubmitting || !!pendingAnswer.current}
+                    disabled={pendingValidation || isSubmitting}
                     onPress={() => setChipAnswer(opt)}
-                    className={`w-full px-4 py-3 rounded-xl border transition-all ${chipAnswer === opt ? 'bg-light-primary border-light-primary' : 'bg-light-card border-light-border'}`}
+                    className={`w-full px-4 py-3.5 rounded-xl border flex-row items-center justify-between ${chipAnswer === opt ? 'bg-light-primary border-light-primary' : 'bg-light-card border-light-border'}`}
                   >
-                    <Text className={`font-bold ${chipAnswer === opt ? 'text-white' : 'text-light-heading'}`}>{opt}</Text>
+                    <Text className={`font-bold text-base flex-1 ${chipAnswer === opt ? 'text-white' : 'text-light-heading'}`}>{opt}</Text>
+                    {chipAnswer === opt && <MaterialIcons name="check-circle" size={20} color="#ffffff" />}
                   </TouchableOpacity>
                 ))}
               </View>
             ) : (
               <TextInput
-                editable={!pendingValidation && !isSubmitting && !pendingAnswer.current}
+                editable={!pendingValidation && !isSubmitting}
                 value={textAnswer}
                 onChangeText={setTextAnswer}
                 placeholder="Type your answer here..."
@@ -456,21 +532,21 @@ export default function QuizScreen() {
               />
             )}
             
-            <TouchableOpacity disabled={offlineLoaded || (!isPractice && timeLeft === 0)} style={{ minHeight: 48 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-2" onPress={handleGenerateHint}>
+            <TouchableOpacity disabled={offlineLoaded || (!isPractice && timeLeft === 0)} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
               <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
               <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint? (-2 XP)'}</Text>
             </TouchableOpacity>
 
             {isHintLoading && (
-              <View className="mt-4 p-4 bg-amber-50 rounded-xl border border-amber-200 flex-row items-center">
+              <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200 flex-row items-center">
                 <ActivityIndicator size="small" color="#d97706" />
-                <Text className="text-amber-800 ml-3 font-medium">SINAG AI is thinking of a hint...</Text>
+                <Text className="text-amber-800 ml-3 font-medium">SINAG AI is preparing a hint...</Text>
               </View>
             )}
 
             {hint && (
-              <View className="mt-4 p-4 bg-amber-50 rounded-xl border border-amber-200">
-                <View className="flex-row items-center mb-2">
+              <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200">
+                <View className="flex-row items-center mb-1.5">
                   <MaterialIcons name="auto-awesome" size={16} color="#d97706" />
                   <Text className="text-amber-800 font-bold ml-2 uppercase tracking-wider text-xs">AI Hint</Text>
                 </View>
@@ -480,29 +556,55 @@ export default function QuizScreen() {
           </View>
         )}
 
-              {attemptId && <TouchableOpacity disabled={isSubmitting} className="py-3 items-center" onPress={() => router.push({ pathname: '/quest/analytics', params: { questId, attemptId, returnToQuiz: '1' } } as any)}>
-          <Text className="text-light-primary font-bold">View saved progress</Text>
-        </TouchableOpacity>}
-        <TouchableOpacity className="py-2 items-center" onPress={() => router.push('/offline' as any)}><Text className="text-light-muted">Offline learning and saved work</Text></TouchableOpacity>
-
       </ScrollView>
 
       {/* Footer Action */}
-      <View className="px-5 py-3 bg-light-card/95 border-t border-light-border shadow-[0_-10px_20px_rgba(0,0,0,0.05)]">
-        {pendingValidation && <View className="bg-light-soft p-3 rounded-xl">
-          <Text className="text-light-heading">Saved on this device. No grade or XP is confirmed for this answer.</Text>
-          <TouchableOpacity accessibilityRole="button" className="py-3" onPress={() => advanceStep(failedTopics)}><Text className="text-light-primary font-bold">Continue with saved answer</Text></TouchableOpacity>
-        </View>}
+      <View className="px-5 py-3 bg-light-card/95 border-t border-light-border">
+        {pendingValidation && (
+          <View className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 mb-3">
+            <Text className="text-amber-900 font-bold text-sm">Answer saved on device · Syncing with server</Text>
+            <Text className="text-amber-800 text-xs mt-1">
+              Your response is safely stored. You can retry server validation right now or continue to the next step.
+            </Text>
+            <View className="flex-row gap-2.5 mt-3">
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={isReconciling}
+                className="flex-1 bg-light-primary py-2.5 px-3 rounded-lg items-center flex-row justify-center"
+                onPress={() => void reconcilePendingNow()}
+              >
+                {isReconciling ? <ActivityIndicator size="small" color="#ffffff" /> : <MaterialIcons name="sync" size={16} color="#ffffff" />}
+                <Text className="text-white font-bold text-xs ml-1.5">{isReconciling ? 'Syncing...' : 'Retry Validation Now'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                className="flex-1 bg-white border border-amber-300 py-2.5 px-3 rounded-lg items-center justify-center"
+                onPress={() => advanceStep(failedTopics)}
+              >
+                <Text className="text-amber-900 font-bold text-xs">Continue to Next Step</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
         <TouchableOpacity 
-          className={`w-full py-3 rounded-xl items-center justify-center flex-row shadow-sm transition-all
-            ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation ? 'bg-light-primary shadow-light-primary/30' : 'bg-light-track/50'}`}
+          className={`w-full py-3.5 rounded-xl items-center justify-center flex-row shadow-sm
+            ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation && !isSubmitting ? 'bg-light-primary' : 'bg-light-track/60'}`}
           onPress={handleNextStep}
           disabled={!currentAnswer.trim() || isSubmitting || pendingValidation || (!isPractice && timeLeft === 0)}
         >
-          <Text className={`font-bold text-base mr-2 ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation ? 'text-white' : 'text-light-muted'}`}>
-            {(!isPractice && timeLeft === 0) ? 'Time expired' : pendingValidation ? 'Pending validation' : isSubmitting ? 'Validating...' : isPractice ? 'Check Answer' : 'Submit Answer'}
-          </Text>
-          {currentAnswer.trim() ? <MaterialIcons name="arrow-forward" size={24} color="white" /> : null}
+          {isSubmitting ? (
+            <>
+              <ActivityIndicator size="small" color="#ffffff" />
+              <Text className="font-bold text-base ml-2 text-white">Saving Answer...</Text>
+            </>
+          ) : (
+            <>
+              <Text className={`font-bold text-base mr-2 ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation ? 'text-white' : 'text-light-muted'}`}>
+                {(!isPractice && timeLeft === 0) ? 'Time expired' : pendingValidation ? 'Syncing saved answer...' : isPractice ? 'Check Answer' : (currentIdx === questions.length - 1 && activeStepIdx === steps.length - 1) ? 'Submit Final Answer' : 'Save & Next Step'}
+              </Text>
+              {currentAnswer.trim() && !pendingValidation ? <MaterialIcons name="arrow-forward" size={22} color="white" /> : null}
+            </>
+          )}
         </TouchableOpacity>
       </View>
 

@@ -3,6 +3,7 @@ import { Feather } from '@expo/vector-icons';
 import { ColorValue, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
+import { beginJourney } from '../../../../sinag_shared/journeyMetrics';
 
 type TabIconName = React.ComponentProps<typeof Feather>['name'];
 
@@ -48,6 +49,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="library"
+        listeners={{ tabPress: () => beginJourney('student.library') }}
         options={{
           title: 'Library',
           tabBarIcon: ({ color, focused }) => (
@@ -57,6 +59,7 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="skill-tree"
+        listeners={{ tabPress: () => beginJourney('student.skill-tree') }}
         options={{
           title: 'Skill Tree',
           tabBarIcon: ({ color, focused }) => (

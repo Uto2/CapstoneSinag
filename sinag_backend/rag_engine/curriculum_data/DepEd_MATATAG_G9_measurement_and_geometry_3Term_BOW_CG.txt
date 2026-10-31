@@ -1,0 +1,195 @@
+OFFICIAL DEPED MATATAG MATHEMATICS CURRICULUM & THREE-TERM BUDGET OF WORK (BOW)
+Grade Level: Grade 9
+Content Domain: Measurement and Geometry
+Official Sources: DepEd FINAL MATATAG Mathematics CG (August 2023) & DepEd Three-Term Budget of Work for Mathematics Grade 9 (Updated April 17, 2026)
+================================================================================
+
+[SECTION 1: OFFICIAL DEPED THREE-TERM BUDGET OF WORK (BOW) — GRADE 9 (MEASUREMENT AND GEOMETRY)]
+
+--- DepEd Grade 9 Three-Term BOW (Page 2, First Term) ---
+GENERAL MATHEMATICS Grade 9 Three-Term Budget Of Work For Learning Competencies
+
+First Term
+
+Content Standard The learners should have knowledge and understanding of…
+• simple geometric concepts and notations
+• perpendicular and parallel lines, and angles formed by parallel lines cut by a transversal
+• relations and functions
+• graphs of linear functions, and the identification of domain and range, slope, intercepts, and zeros
+• parallelism and perpendicularity of lines
+• different quadrilaterals and their properties
+
+Performance Standard By the end of the term, the learners are able to…
+• illustrate and describe points, lines, rays, line segments, angles, and planes.
+• construct perpendicular and parallel lines.
+• determine the measure of the angles formed by parallel lines cut by a transversal.
+• identify relations and functions.
+• graph a linear function and identify the domain and range, intercepts, slope, and zeros.
+• determine the conditions for lines to be parallel or perpendicular.
+• use geometric properties to find unknown sides and angles of quadrilaterals.
+
+Week Learning Competency 1 Measurement and Geometry
+• Illustrate and describe point, line, ray, line segment, angle, and plane using models and geometric Page 1 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 3, First Term) ---
+` Budget of Work Grade 9 | Mathematics notations.
+• Construct perpendicular and parallel lines. 2 Measurement and Geometry
+• Identify the relationships between angles formed by parallel lines cut by a transversal.
+• Determine angle measures involving angle pairs, parallel and perpendicular lines, and parallel lines cut by a transversal. 3 to 4 Number and Algebra
+• Identify relations that are functions based on the definitions of relations and functions.
+• Determine the domain and the range of a function expressed in different representations.
+• Express the relationship between two variables as a function.
+• Determine the slopes (as rate of change) and the zeros of linear functions represented in: a. graphs b. equations c. tables of values 5 Number and Algebra
+• Graph a linear function and determine its: a. domain b. range c. intercepts d. slope
+• Represent linear relationships found in real-life situations using different representations. 6 Number and Algebra
+• Solve problems involving linear functions. Measurement and Geometry
+• Determine conditions that guarantee parallelism and perpendicularity of lines. Page 2 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 4, First Term) ---
+` Budget of Work Grade 9 | Mathematics 7 to 8 Measurement and Geometry
+• Classify quadrilaterals based on formal definitions.
+• Use properties of parallelograms to find measures of angles, sides, perpendicular height, and diagonals. 9 Measurement and Geometry
+• Solve problems involving parallelograms, rectangles, squares, or rhombuses by applying their different properties. 10 Measurement and Geometry
+• Prove properties of parallelograms by applying the relevant theorems. Page 3 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 5, Second Term) ---
+` Budget of Work Grade 9 | Mathematics
+
+Second Term
+
+Content Standard The learners should have knowledge and understanding of…
+• different quadrilaterals and their properties (same in 1T)
+• congruence of triangles
+• congruence proofs
+• quadratic equations and graphs of quadratic functions
+• the solution of quadratic equations
+
+Performance Standard By the end of the term, the learners are able to…
+• use geometric properties to find unknown sides and angles of quadrilaterals.
+• apply the triangle congruence postulates and theorems.
+• construct and justify the construction of segments, angles, and triangles.
+• construct proofs of the congruence of triangles.
+• represent quadratic relationships.
+• interpret features of a parabola.
+• express quadratic functions in different forms.
+• sketch the graph of a quadratic function.
+• solve quadratic equations.
+
+Week Learning Competency 1 to 2 Measurement and Geometry
+• Derive the properties of trapezoids and kites by exploring the relationship between their parts and secondary parts.
+• Solve problems on trapezoids and kites by applying their properties.
+• Distinguish inductive and deductive reasoning for establishing proofs. 3 Measurement and Geometry Page 4 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 6, Second Term) ---
+` Budget of Work Grade 9 | Mathematics
+• State postulates and theorems about defined and undefined terms in geometry, and formulates proofs involving them.
+• Use the triangle congruence postulates and theorems to illustrate congruence of triangles, including CPCTC (definition of congruent triangles). 4 Measurement and Geometry
+• Solve problems involving right triangle congruence theorems, isosceles triangle theorem, perpendicular bisector theorem, and midline theorem. 5 Measurement and Geometry
+• Construct and justify the construction of segments, angles and triangles, including, but not limited to, the triangle’s secondary parts and centers, using the triangle congruence postulates and theorems.
+• Construct congruence proofs involving triangles or corresponding parts of triangles using a two-column proof. 6 Number and Algebra
+• Represent real-life situations that can be modelled using quadratic relationships
+• Graph equations in two variables to represent quadratic relationships, such as y=ax² , y=ax²+b, y=a(x-b)². 7 Number and Algebra
+• Interpret features of a parabola such as vertex, axis of symmetry, x–intercepts, opening direction, minimum or maximum value, zeros, and increasing and decreasing intervals.
+• Transform the quadratic functions y=ax² , y=ax²+b, y=a(x-b)² and y=ax²+bx+c into the form y=a(x-h)²+k and vice versa. 8 Number and Algebra
+• Sketch the graph of quadratic functions expressed in equation form.
+• Analyze the effect of changing the values of the parameters on the behavior of its graph and on the Page 5 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 8, Third Term) ---
+` Budget of Work Grade 9 | Mathematics
+
+Third Term
+
+Content Standard The learners should have knowledge and understanding of…
+• similarity of polygons
+• special triangles
+• direct and inverse variation
+• triangle theorems and triangle inequality theorems
+• the trigonometric ratios and their application
+• interpretation and analysis of data to assess whether the data may be misleading
+• probabilities of simple and compound events
+
+Performance Standard By the end of the term, the learners are able to…
+• illustrate and apply similarity of polygons, including triangles.
+• apply direct and inverse variation.
+• apply triangle theorems and triangle inequality theorems.
+• apply trigonometric ratios to solve right triangles.
+• interpret and analyze data to assess whether the data may be misleading.
+• determine the probabilities of simple and compound events.
+
+Week Learning Competency 1 Measurement and Geometry
+• Illustrate similarity of polygon
+• Illustrate and apply triangle similarity theorems in different situations. 2 to 3 Measurement and Geometry
+• Solve problems involving triangle similarity.
+• Solve problems involving measures of sides and angles of special triangles (30-60-90, 45-45-90). Page 7 of 9 Last updated April 17, 2026
+
+--- DepEd Grade 9 Three-Term BOW (Page 9, Third Term) ---
+` Budget of Work Grade 9 | Mathematics Number and Algebra
+• Illustrate real-life situations that involve direct variation and real-life situations that involve inverse variation. 4 Number and Algebra
+• Translate a relationship between two quantities into a variation statement and/or a mathematical equation, given a table of values or a graph.
+• Solve problems involving variation. 5 to 7 Measurement and Geometry
+• Solve problems involving the perpendicular bisector theorem, isosceles triangle theorem, theorems on equilateral triangles, and the midline theorem.
+• Explain theorems on triangle inequalities and apply these theorems in comparing measures in a triangle.
+• Determine the values of the sine, cosine, and tangent trigonometric ratios corresponding to the angles of the special triangles.
+• Find the values of the sine, cosine, and tangent ratios of any acute angle.
+• Use the trigonometric ratios in solving right triangles. 8 Measurement and Geometry
+• Illustrate angles of elevation and angles of depression.
+• Solve real-life problems involving right triangles through the application of the trigonometric ratios. 9 Data and Probability
+• Interpret and analyze data from the digital media that are in tabular or graphical form to assess whether the data may be misleading.
+• Illustrate simple and compound events. 10 Data and Probability
+• Determine the probabilities of simple and compound events. Page 8 of 9 Last updated April 17, 2026
+
+
+[SECTION 2: OFFICIAL DEPED MATATAG CURRICULUM GUIDE — GRADE 9 (MEASUREMENT AND GEOMETRY)]
+
+--- DepEd MATATAG Mathematics CG (Page 60, Grade 9) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 60 of 73 GRADE 9 – QUARTER 1 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of ... LEARNING COMPETENCIES The learners … Measurement and Geometry (MG) 1. simple geometric concepts and notations. 2. perpendicular and parallel lines, and angles formed by parallel lines cut by a transversal. 1. illustrate and describe point, line, ray, line segment, angle, and plane using models and geometric notations. 2. construct perpendicular and parallel lines. 3. identify the relationships between angles formed by parallel lines cut by a transversal. 4. determine angle measures involving angle pairs, parallel and perpendicular lines, and parallel lines cut by a transversal. Number and Algebra (NA) 3. relations and functions. 4. graphs of linear functions, and the identification of domain and range, slope, intercepts, and zeros. 5. identify relations that are functions based on the definitions of relations and functions. 6. determine the domain and the range of a function expressed in different representations. 7. express the relationship between two variables as a function. 8. determine the slopes (as rate of change) and the zeros of linear functions represented in: a. graphs, b. equations, and c. tables of values. 9. graph a linear function and determine its: a. domain, b. range, c. intercepts, and d. slope. 10. represent linear relationships found in real-life situations using different representations. 11. solve problems involving linear functions. Performance Standards By the end of the quarter, the learners are able to …
+• illustrate and describe points, lines, rays, line segments, angles, and planes. (MG)
+• construct perpendicular and parallel lines. (MG)
+• determine the measure of the angles formed by parallel lines cut by a transversal. (MG)
+• identify relations and functions. (NA)
+• graph a linear function and identify the domain and range, intercepts, slope, and zeros. (NA)
+
+--- DepEd MATATAG Mathematics CG (Page 61, Grade 9) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 61 of 73 GRADE 9 – QUARTER 2 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of ... LEARNING COMPETENCIES The learners … Measurement and Geometry (MG) 1. parallelism and perpendicularity of lines. 2. different quadrilaterals and their properties. 3. congruence of triangles. 4. congruence proofs. 1. determine conditions that guarantee parallelism and perpendicularity of lines. 2. classify quadrilaterals based on formal definitions. 3. use properties of parallelograms to find measures of angles, sides, perpendicular height, and diagonals. 4. solve problems involving parallelograms, rectangles, squares, or rhombuses by applying their different properties. 5. prove properties of parallelograms by applying the relevant theorems. 6. derive the properties of trapezoids and kites by exploring the relationship between their parts and secondary parts. 7. solve problems on trapezoids and kites by applying their properties. 8. distinguish inductive and deductive reasoning for establishing proofs. 9. state postulates and theorems about defined and undefined terms in geometry, and formulates proofs involving them. 10. use the triangle congruence postulates and theorems to illustrate congruence of triangles, including CPCTC (definition of congruent triangles). 11. solve problems involving right triangle congruence theorems, isosceles triangle theorem, perpendicular bisector theorem, and midline theorem 12. construct and justify the construction of segments, angles and triangles, including, but not limited to, the triangle’s secondary parts and centers, using the triangle congruence postulates and theorems. 13. construct congruence proofs involving triangles or corresponding parts of triangles using a two-column proof. Performance Standards By the end of the quarter, the learners are able to …
+• determine the conditions for lines to be parallel or perpendicular. (MG)
+• use geometric properties to find unknown sides and angles of quadrilaterals. (MG)
+• apply the triangle congruence postulates and theorems. (MG)
+• construct and justify the construction of segments, angles, and triangles. (MG)
+• construct proofs of the congruence of triangles. (MG)
+
+--- DepEd MATATAG Mathematics CG (Page 62, Grade 9) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 62 of 73 GRADE 9 – QUARTER 3 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of ... LEARNING COMPETENCIES The learners … Number and Algebra (N/A) 1. quadratic equations and graphs of quadratic functions. 2. the solution of quadratic equations. 1. represent real-life situations that can be modelled using quadratic relationships. 2. graph equations in two variables to represent quadratic relationships, such as 𝑦=𝑎𝑥",𝑦=𝑎𝑥"+𝑏,𝑦=𝑎(𝑥−𝑏)". 3. interpret features of a parabola such as vertex, axis of symmetry, x–intercepts, opening direction, minimum or maximum value, zeros, and increasing and decreasing intervals. 4. transform the quadratic functions 𝑦=𝑎𝑥",𝑦=𝑎𝑥"+𝑏,𝑦=𝑎(𝑥−𝑏)" and 𝑦=𝑎𝑥"+𝑏𝑥+𝑐 into the form 𝑦=𝑎(𝑥−ℎ)"+𝑘, and vice versa. 5. sketch the graph of quadratic functions expressed in equation form. 6. analyze the effect of changing the values of the parameters on the behavior of its graph and on the properties of the quadratic function 𝑦=𝑎(𝑥−ℎ)"+𝑘. 7. find the zeros of quadratic functions in factored and standard form, graphically and algebraically. 8. solve quadratic equations by: a. extracting square roots, b. factoring, and c. using the quadratic formula. 9. solve problems involving quadratic functions and equations Measurement and Geometry (MG) 3. similarity of polygons. 4. special triangles. 10. illustrate similarity of polygons. 11. illustrate and apply triangle similarity theorems in different situations. 12. solve problems involving triangle similarity. 13. solve problems involving measures of sides and angles of special triangles (30-60-90, 45-45-90). Number and Algebra (NA) 5. direct and inverse variation. 14. illustrate real-life situations that involve direct variation and real-life situations that involve inverse variation. 15. translate a relationship between two quantities into a variation statement and/or a mathematical equation, given a table of values or a graph. 16. solve problems involving variation. Performance Standards By the end of the quarter, the learners are able to …
+• represent quadratic relationships. (NA)
+• interpret features of a parabola. (NA)
+• express quadratic functions in different forms. (NA)
+
+--- DepEd MATATAG Mathematics CG (Page 64, Grade 9) ---
+MATATAG Curriculum: Mathematics (Grades 1-10) August 2023 Page 64 of 73 GRADE 9 – QUARTER 4 CONTENT DOMAIN CONTENT STANDARDS The learners demonstrate knowledge and understanding of ... LEARNING COMPETENCIES The learners … Measurement and Geometry (MG) 1. triangle theorems and triangle inequality theorems. 2. the trigonometric ratios and their application. 1. solve problems involving the perpendicular bisector theorem, isosceles triangle theorem, theorems on equilateral triangles, and the midline theorem. 2. explain theorems on triangle inequalities and apply these theorems in comparing measures in a triangle. 3. determine the values of the sine, cosine, and tangent trigonometric ratios corresponding to the angles of the special triangles. 4. find the values of the sine, cosine, and tangent ratios of any acute angle. 5. use the trigonometric ratios in solving right triangles. 6. illustrate angles of elevation and angles of depression. 7. solve real-life problems involving right triangles through the application of the trigonometric ratios. Data and Probability (DP) 3. interpretation and analysis of data to assess whether the data may be misleading. 4. probabilities of simple and compound events. 8. interpret and analyze data from the digital media that are in tabular or graphical form to assess whether the data may be misleading. 9. illustrate simple and compound events. 10. determine the probabilities of simple and compound events. 11. solve problems involving probabilities of simple and compound events. Performance Standards By the end of the quarter, the learners are able to …
+• apply triangle theorems and triangle inequality theorems. (MG)
+• apply trigonometric ratios to solve right triangles. (MG)
+• interpret and analyze data to assess whether the data may be misleading. (DP)
+• determine the probabilities of simple and compound events. (DP)
+
+
+[SECTION 3: OFFICIAL DEPED SELF-LEARNING MODULE (SLM) EXCERPTS — GRADE 9 MEASUREMENT AND GEOMETRY]
+
+--- G9_T1_Parallel_Lines_Cut_By_Transversal_SLM.pdf (Page 5, Mapped to First Term (Week 2): Properties of Parallel Lines Cut by a Transversal) ---
+1 CO_Q4_Mathematics 8_ Module 4 What I Need to Kno w This module was designed and written with you in mind. It will help you to learn the properties of parallel lines. This guides you in discovering the postulates and theorems of parallel lines. Moreover, it introduces the idea of angle pairs when two parallel lines are cut by a transversal line. The lessons are arranged to follow the standard sequence of the course. But the order in which you read them can be changed to correspond with the textbook you are now using. This module contains lesson on p roving properties of parallel lines cut by a transversal (M8GE -IVd-1). After going through this module, yo u are expected to: 1. identify the different angle pairs if parallel lines are cut by a transversal , 2. determine the properties of parallel lines when cut by a transversal , 3. find the measures of angles using the properties of parallel lines cut by a transversal , 4. prove properties of parallel lines that are cut by a transversal , and 5. relate real -life problems involving parallel lines cut by a transversal.
+
+--- G9_T1_Parallel_Lines_Cut_By_Transversal_SLM.pdf (Page 6, Mapped to First Term (Week 2): Properties of Parallel Lines Cut by a Transversal) ---
+2 CO_Q4_Mathematics 8_ Module 4 What I Know Directions: Answer each of the following items. Write the letter of the correc t answer on a separate sheet of paper. 1. What can be said about the alternate interior angles if two parallel lines are cut by a transversal? A. complementary C. parallel B. congruent D. perpendicular 2. What do you call th ose two coplanar lines that do not inter sect? A. congruent C. perpendicular B. parallel D. supplementary For items 3 – 4, refer to Figure 1 below. 𝒆∥𝒇 and d is a transversal line. 3. Which of the following are corresponding angles ? A. ∠1 𝑎𝑛𝑑 ∠8, ∠2 𝑎𝑛𝑑 ∠3 B. ∠2 𝑎𝑛𝑑 ∠7, ∠1 𝑎𝑛𝑑 ∠6 C. ∠4 𝑎𝑛𝑑 ∠8, ∠1 𝑎𝑛𝑑 ∠8 D. ∠5 𝑎𝑛𝑑 ∠3, ∠2 𝑎𝑛𝑑 ∠8 4. Which of the following statements is NOT correct? A. ∠2 and ∠3 are congruent . B. ∠3 and ∠8 form a line ar pair . C. ∠4 and ∠7 are congruent angles . D. ∠5 and ∠6 are supplementary angles . For items 5 – 9, refer to the figure at the right. Given: 𝒖∥𝒗 and w is a transversal line. 5. Which of the following could be the reason to prove that ∠1≅∠4? A. Vertical angles are congruent . B. Corresponding angles are congruent . C. Supplementary angles are congruent . D. Alternate interior angles are congruent . 6. Which of the following could be t he reason to prove that ∠2 ≅ ∠7? A. Vertical angles are congruent . B. Corresponding angles are con gruent . 7 𝒖 u 𝒗 𝒘 1 2 4 3 5 6 8 8 2 𝒅 3 𝒆 𝒇 5 7 6 4 1 Figure 1
+
+--- G9_T1_Parallel_Lines_Cut_By_Transversal_SLM.pdf (Page 7, Mapped to First Term (Week 2): Properties of Parallel Lines Cut by a Transversal) ---
+3 CO_Q4_Mathematics 8_ Module 4 C. Alternate exterior angles are congruent . D. Alternate interior angles are congruent . 7. Which of the following statement s is justified by the reason, “same side interior angles are supplementary?” A. 𝑚∠4+𝑚∠7=1800 C. 𝑚∠4+𝑚∠6=1800 B. 𝑚∠5+𝑚∠8=1800 D. 𝑚∠2+ 𝑚∠7=1800 8. What would be the reason to prove that ∠3 ≅ ∠7? A. Vertical angles are congruent . B. Corresponding angles are congruent . C. Alternate interior angles are congruent. D. Alternate exterior angles are congruent . 9. In a two -column proof, “vertic al angles are congruent ” is written under the reason column. Which of the following is appropriate to write under the statement column? A. ∠5 ≅ ∠8 C. ∠1 ≅ ∠8 B. ∠4 ≅ ∠3 D. ∠3 ≅ ∠6 For items 10 – 11, refer to the figure at the right. Given: 𝒙 ∥𝒚 and z is a transversal line. 10. If 𝑚∠𝑎=990, what is the measure of ∠𝑑? A. 450 C. 900 B. 810 D. 990 11. Rona was asked by her teacher to find the value of 𝒚 given that 𝑚∠𝑎=6𝑦 and 𝑚∠𝑐=13𝑦−100. She wrote her comp utation in this way: Did she arrive at the correct answer? A. Yes. Common variables must be combined. B. No. The equation must be (6𝑦)= (13𝑦−10). C. No. Multiplying both sides of the equation by 1 19 is not equal to 𝑦=10. D. Yes. The equation she formulat ed is corre ct since ∠𝑎 and ∠𝑐 are supplementary angles. (6𝑦)+൫13𝑦−100൯=1800 19𝑦−100+100=1800+100 19𝑦=1900 𝑦=100 𝒚 𝒛 𝒙 𝑑 𝑏 𝑎 𝑐
+
+--- G9_T3_Trigonometric_Ratios_SOHCAHTOA_SLM.pdf (Page 5, Mapped to Third Term (Weeks 6-8): Trigonometric Ratios of Right Triangles (SOH-CAH-TOA)) ---
+1 CO_Q4_Mathematics 9_ Module 1 What I Need to Know The learners will be able to:  illustrate the six trigonometric functions : sine, cosine, tangent , secant, cosecant, and cota ngent. M9GE -IVa-43.1 . What I Know DIRECTION: Encircle the letter of the correct answer. For item numbers 1 – 6, refer to the figure at the right. Given the right ∆𝑋𝑌𝑍 with side lengths 8 cm, 15 cm, and 17 cm. 1.What is the value of sin X ? a. 15 17 b. 17 15 c. 8 15 d. 17 8 2. What is the value of cos X ? a. 15 17 b. 17 15 c. 8 17 d. 17 8 3. What is the value of tan X? a. 15 17 b. 15 8 c. 8 17 d. 17 8 4. What is the value of csc X? a. 15 17 b. 15 8 c. 8 17 d. 17 15 5. What is the value of sec X? a. 15 17 b. 15 8 c. 8 17 d. 17 8 6. What is the value of cot X? a. 15 17 b. 8 15 c. 8 17 d. 17 8 7. If 𝑓(𝛳)=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑠𝑖𝑑𝑒 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒, then 𝑓(𝛳) is ________. a. sine b. cosine c. tangent d. secant
+
+--- G9_T3_Trigonometric_Ratios_SOHCAHTOA_SLM.pdf (Page 6, Mapped to Third Term (Weeks 6-8): Trigonometric Ratios of Right Triangles (SOH-CAH-TOA)) ---
+2 CO_Q4_Mathematics 9_ Module 1 A B a. cos A b. sin B c. cos B d. cos C 8. If 𝑓(𝛳)=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑜𝑝𝑝𝑜𝑠𝑖𝑡𝑒 𝑠𝑖𝑑𝑒, then 𝑓(𝛳) is ________. a. cosecant b. cotangent c. tangent d. secant 9. If 𝑓(𝛳)=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑠𝑖𝑑𝑒, then 𝑓(𝛳) is ________. a. cosecant b. cotangent c. tangent d. secant 10. If 𝑓(𝛳)=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑠𝑖𝑑𝑒 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑜𝑝𝑝𝑜𝑠𝑖𝑡𝑒 𝑠𝑖𝑑𝑒, then 𝑓(𝛳) is ________. a. cosecant b. cotangent c. tangent d. secant 11. With respect to the given angle, what trigonometric function is the ratio of the hypotenuse to the opposite side? a. sine b. cosine c. tangent d. cosecant 12. Based on the right triangle ACB below, which of the following has the same value as sin A? 13. Which of the following trigonometric functions of θ has the value 𝟐 𝟑 ? θ 14-15. In a right triangle PQR, |PQ| = 12 cm and |QR| = 5 cm. What is the value of cos R? a. 12 13 b. 5 13 c. 5 12 d. 12 5 C 3 2 a. tan b. cot c. cos d. sin
+
+--- G9_T3_Trigonometric_Ratios_SOHCAHTOA_SLM.pdf (Page 7, Mapped to Third Term (Weeks 6-8): Trigonometric Ratios of Right Triangles (SOH-CAH-TOA)) ---
+3 CO_Q4_Mathematics 9_ Module 1 Lesson 1 Trigonometric Functions (SOH -CAH-TOAH) In this module , you will learn the three basic trigonometric functions such as the sine, cosine, and tangent from among the six trigonometric functions of an angle. The trigonometric functions are referred to as trigonometric ratios because the value of each function is expressed as the ratio of the lengths of the two sides of a right triangle for a specific angle θ. The other three functions such as secant, cosecant, and cotangent will be discussed later in Module 2. What’s In Review: Consider the right triangle BCA at the right: 1. The opposite side of ∠𝐴 is _________. 2. The adjacent side of ∠𝐴 is _________. 3. The opposite side of ∠𝐵 is _________. 4. The adjacent side of ∠𝐵 is _________. What’s New
+
+--- G9_T3_Trigonometric_Ratios_SOHCAHTOA_SLM.pdf (Page 8, Mapped to Third Term (Weeks 6-8): Trigonometric Ratios of Right Triangles (SOH-CAH-TOA)) ---
+4 CO_Q4_Mathematics 9_ Module 1 1. Complete the table below. Find the length of the indicated segments. Use one grid as equivalent to 1 unit. ∆𝑆𝐼𝐺 ∆𝑆𝑁𝑂 ∆𝑆𝐸𝑇 ∆𝑆𝑅𝐴 |𝐺𝐼|= |𝑂𝑁|= |𝑇𝐸|= |𝐴𝑅|= |𝑆𝐺|= |𝑆𝑂|= |𝑆𝑇|= |𝑆𝐴|= |𝐺𝐼| |𝑆𝐺|= |𝑂𝑁| |𝑆𝑂|= |𝑇𝐸| |𝑆𝑇|= |𝐴𝑅| |𝑆𝐴|= 2. Compare the ratio of 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑠𝑖𝑑𝑒 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑡𝑜 30° 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒 for each triangle. Compare your result with your classmates. Upon investigation, we have observed that in a right triangle, the ratio of the length of the shorter leg (opposite the acute angle 30 °) to the length of the hypotenuse is ½ regardless of the size of the right triangle. This number is called the sine ratio or sine value of 30°, or simply the sine of 30°. Any acute angle has a constant value for its sine. The pattern you discovered describes a trigonometric function. A trigonometric function is the ratio of the lengths of the two sides of a right triangle. What is It Review: The trigonom etric function upon investigation is the sine function. 𝑠𝑖𝑛𝑒 𝑜𝑓 ∠𝐴=sin𝐴=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑠𝑖𝑑𝑒 𝑜𝑝𝑝𝑜𝑠𝑖𝑡𝑒 𝑡𝑜 ∠𝐴 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒 Two other important trigonometric function s associated with right triangles are cosine function and the tangent function. 𝑐𝑜𝑠𝑖𝑛𝑒 𝑜𝑓 ∠𝐴=cos𝐴=𝑙𝑒𝑛𝑔ℎ𝑡 𝑜𝑓 𝑠𝑖𝑑𝑒 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑡𝑜 ∠𝐴 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 ℎ𝑦𝑝𝑜𝑡𝑒𝑛𝑢𝑠𝑒 𝑡𝑎𝑛𝑔𝑒𝑛𝑡 𝑜𝑓 ∠𝐴=tan𝐴=𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑠𝑖𝑑𝑒 𝑜𝑝𝑝𝑜𝑠𝑖𝑡𝑒 𝑡𝑜 ∠𝐴 𝑙𝑒𝑛𝑔𝑡ℎ 𝑜𝑓 𝑠𝑖𝑑𝑒 𝑎𝑑𝑗𝑎𝑐𝑒𝑛𝑡 𝑡𝑜 ∠𝐴

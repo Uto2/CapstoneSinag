@@ -29,7 +29,7 @@ function RootNavigator() {
     );
   }
 
-  return <Stack key={teacher ? `${teacher.user_id}:${teacher.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }} />;
+  return <Stack key={teacher ? teacher.user_id : 'signed-out'} screenOptions={{ headerShown: false }} />;
 }
 
 export default function RootLayout() {

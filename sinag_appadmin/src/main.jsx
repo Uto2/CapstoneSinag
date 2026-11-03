@@ -1,3 +1,4 @@
+import Turnstile, { turnstileEnabled } from './components/Turnstile';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { jwtDecode } from 'jwt-decode';
@@ -32,7 +33,7 @@ import {
   BookOpen,
   Users,
 } from 'lucide-react';
-import sinagLogo from './assets/logo.png';
+import sinagLogo from './assets/logo-symbol.svg';
 import './style.css';
 
 const tokenKey = 'sinag_appadmin_token';
@@ -428,7 +429,7 @@ function SinagSolarBackdrop() {
             ))}
           </g>
         </svg>
-        <img src={sinagLogo} alt="" />
+        <img className="sinag-brand-image" src={sinagLogo} alt="" />
       </motion.div>
     </div>
   );
@@ -493,7 +494,7 @@ function FloatingHeroSinagEmblem() {
             />
           ))}
         </svg>
-        <img src={sinagLogo} alt="SINAG Crystal Orb Logo" className="hero-orb-img" />
+        <img src={sinagLogo} alt="SINAG sun and book logo" className="sinag-brand-image hero-orb-img" />
       </motion.div>
 
       <div>
@@ -650,7 +651,7 @@ function BktSimulatorWidget({ onOpenBktInfo }) {
     >
       <div className="simulator-top">
         <div className="simulator-title">
-          <img
+          <img className="sinag-brand-image"
             src={sinagLogo}
             alt=""
             style={{ width: 24, height: 24, borderRadius: '50%', objectFit: 'contain' }}
@@ -835,6 +836,8 @@ function App() {
   const [bktModalOpen, setBktModalOpen] = useState(false);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [challenge, setChallenge] = useState('');
+  const [challengeReset, setChallengeReset] = useState(0);
   const [selectedAppModal, setSelectedAppModal] = useState(null);
   const [selectedSchoolModal, setSelectedSchoolModal] = useState(null);
 
@@ -974,6 +977,7 @@ function App() {
 
   async function handleLogin(event) {
     event.preventDefault();
+    if (busy || (turnstileEnabled && !challenge)) return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -981,7 +985,7 @@ function App() {
     try {
       const data = await apiFetch('/api/v1/auth/app-admin/login/', {
         method: 'POST',
-        body: JSON.stringify(fields),
+        body: JSON.stringify({ ...fields, turnstile_token: challenge }),
       });
       const claims = jwtDecode(data.access);
       if (!claims.is_superuser) {
@@ -994,6 +998,8 @@ function App() {
       setError(err.message || 'Unable to connect to the server.');
     } finally {
       setBusy(false);
+      setChallenge('');
+      setChallengeReset(n => n + 1);
     }
   }
 
@@ -1146,7 +1152,7 @@ function App() {
                 whileHover={{ rotate: 14, scale: 1.08 }}
                 transition={{ type: 'spring', stiffness: 300 }}
               >
-                <img src={sinagLogo} alt="SINAG Logo" className="brand-logo-img" />
+                <img src={sinagLogo} alt="SINAG Logo" className="sinag-brand-image brand-logo-img" />
               </motion.div>
               <a className="brand" href="#top">
                 SINAG <span>FOR DEPED SCHOOLS</span>
@@ -1614,7 +1620,7 @@ function App() {
 
           <footer>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img
+              <img className="sinag-brand-image"
                 src={sinagLogo}
                 alt=""
                 style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'contain' }}
@@ -1647,7 +1653,7 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img
+                      <img className="sinag-brand-image"
                         src={sinagLogo}
                         alt=""
                         style={{ width: 46, height: 46, objectFit: 'contain' }}
@@ -1735,7 +1741,7 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img
+                      <img className="sinag-brand-image"
                         src={sinagLogo}
                         alt=""
                         style={{ width: 42, height: 42, objectFit: 'contain' }}
@@ -1810,7 +1816,7 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img
+                      <img className="sinag-brand-image"
                         src={sinagLogo}
                         alt=""
                         style={{ width: 46, height: 46, objectFit: 'contain' }}
@@ -1903,7 +1909,7 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img
+                      <img className="sinag-brand-image"
                         src={sinagLogo}
                         alt=""
                         style={{ width: 44, height: 44, objectFit: 'contain' }}
@@ -2075,7 +2081,7 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img
+                      <img className="sinag-brand-image"
                         src={sinagLogo}
                         alt=""
                         style={{ width: 42, height: 42, objectFit: 'contain' }}
@@ -2124,7 +2130,8 @@ function App() {
                         {error}
                       </p>
                     )}
-                    <button className="btn-full" type="submit" disabled={busy}>
+                    <Turnstile onToken={setChallenge} reset={challengeReset} />
+                    <button className="btn-full" type="submit" disabled={busy || (turnstileEnabled && !challenge)}>
                       <LogIn size={15} />
                       {busy ? 'Authenticating...' : 'Enter School Onboarding Console'}
                     </button>
@@ -2152,7 +2159,7 @@ function App() {
               whileHover={{ rotate: 14, scale: 1.08 }}
               transition={{ type: 'spring', stiffness: 300 }}
             >
-              <img src={sinagLogo} alt="SINAG Logo" className="brand-logo-img" />
+              <img src={sinagLogo} alt="SINAG Logo" className="sinag-brand-image brand-logo-img" />
             </motion.div>
             <a className="brand" href="/">
               SINAG <span>SCHOOL ONBOARDING CONSOLE</span>
@@ -2593,7 +2600,7 @@ function App() {
 
         <footer>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img
+            <img className="sinag-brand-image"
               src={sinagLogo}
               alt=""
               style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'contain' }}
@@ -2628,7 +2635,7 @@ function App() {
               >
                 <div className="modal-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <img
+                    <img className="sinag-brand-image"
                       src={sinagLogo}
                       alt=""
                       style={{ width: 42, height: 42, objectFit: 'contain' }}
@@ -2740,7 +2747,7 @@ function App() {
               >
                 <div className="modal-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <img
+                    <img className="sinag-brand-image"
                       src={sinagLogo}
                       alt=""
                       style={{ width: 42, height: 42, objectFit: 'contain' }}

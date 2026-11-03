@@ -69,19 +69,31 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 2. Learn (Path + Modules + To-Do) */}
+      {/* 2. Library (Modules, Lessons, Homework & Remedial) */}
       <Tabs.Screen
-        name="learn"
-        listeners={{ tabPress: () => beginJourney('student.learn') }}
+        name="library"
+        listeners={{ tabPress: () => beginJourney('student.library') }}
         options={{
-          title: 'Learn',
+          title: 'Library',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="book-open" color={color} focused={focused} />
           ),
         }}
       />
 
-      {/* 3. Leaderboard (Ranks - fixed design) */}
+      {/* 3. Skill Tree (RPG Prerequisite DAG) */}
+      <Tabs.Screen
+        name="skill-tree"
+        listeners={{ tabPress: () => beginJourney('student.skill-tree') }}
+        options={{
+          title: 'Skill Tree',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="git-branch" color={color} focused={focused} />
+          ),
+        }}
+      />
+
+      {/* 4. Leaderboard (Ranks - fixed design) */}
       <Tabs.Screen
         name="leaderboard"
         options={{
@@ -92,7 +104,7 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 4. Shop (Fixed design) */}
+      {/* 5. Shop (Fixed design) */}
       <Tabs.Screen
         name="shop"
         options={{
@@ -105,7 +117,7 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 5. Profile (Me) */}
+      {/* 6. Profile (Me) */}
       <Tabs.Screen
         name="profile"
         options={{
@@ -116,15 +128,9 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Hidden legacy tab redirects so old deep links don't 404 */}
+      {/* Hidden legacy tab */}
       <Tabs.Screen
-        name="library"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="skill-tree"
+        name="learn"
         options={{
           href: null,
         }}
@@ -152,8 +158,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   label: {
-    fontSize: 12,
-    lineHeight: 14,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '700',
     marginTop: 2,
     textAlign: 'center',
@@ -163,8 +169,8 @@ const styles = StyleSheet.create({
     color: colors.brand,
   },
   iconFrame: {
-    width: 38,
-    height: 30,
+    width: 36,
+    height: 28,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

@@ -19,7 +19,7 @@ import {
   Moon,
   ExternalLink,
 } from 'lucide-react';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 import SinagSolarBackdrop from '../components/SinagSolarBackdrop';
 import FloatingHeroSinagEmblem from '../components/FloatingHeroSinagEmblem';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -267,7 +267,7 @@ export default function LandingPage() {
             style={{ width: 38, height: 38 }}
             whileHover={{ scale: 1.1, rotate: 6 }}
           >
-            <img src={logo} alt="SINAG Logo" />
+            <img className="sinag-brand-image" src={logo} alt="SINAG Logo" />
           </motion.div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -783,7 +783,7 @@ export default function LandingPage() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div className="brand-orb-badge">
-                    <img src={logo} alt="SINAG" />
+                    <img className="sinag-brand-image" src={logo} alt="SINAG" />
                   </div>
                   <div>
                     <div
@@ -880,7 +880,7 @@ export default function LandingPage() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="brand-orb-badge" style={{ width: 28, height: 28 }}>
-            <img src={logo} alt="SINAG" style={{ width: 20, height: 20 }} />
+            <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: 20, height: 20 }} />
           </div>
           <strong style={{ color: 'var(--text-primary)' }}>SINAG</strong>
           <span>· Philippine DepEd MATATAG Grade 7–10 Adaptive Mathematics Ecosystem</span>

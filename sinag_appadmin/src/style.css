@@ -1324,3 +1324,28 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* Transparent symbol framing preserves the sun/book artwork without its wordmark. */
+img.sinag-brand-image {
+  box-sizing: border-box;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 50%;
+  background-color: transparent;
+  padding: 0;
+}
+img.sinag-brand-image.hero-orb-img {
+  padding: 0;
+}
+
+/* Center decorative rays on the emblem regardless of its configured size. */
+.hero-floating-orb-wrap .hero-orb-rays-svg {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+img.sinag-brand-image {
+  border-radius: 0;
+  filter: drop-shadow(0 0 3px rgba(99, 179, 237, 0.55));
+}

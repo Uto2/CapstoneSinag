@@ -14,7 +14,7 @@ import {
   School,
   Sparkles,
 } from 'lucide-react';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 import { logoutAdminSession } from '../api';
 
 const NAV_GROUPS = [
@@ -84,7 +84,7 @@ export default function Sidebar({ isOpen = false, onClose }) {
           whileHover={{ scale: 1.12, rotate: 6 }}
           transition={{ type: 'spring', damping: 15 }}
         >
-          <img src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
+          <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
         </motion.div>
         <div style={{ minWidth: 0 }}>
           <div className="sidebar-logo-text" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

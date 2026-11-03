@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, Info, Trash2, X } from 'lucide-react';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 
 export default function ConfirmModal({
   isOpen,
@@ -66,7 +66,7 @@ export default function ConfirmModal({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div className="brand-orb-badge">
-                  <img src={logo} alt="SINAG" />
+                  <img className="sinag-brand-image" src={logo} alt="SINAG" />
                 </div>
                 <div
                   style={{

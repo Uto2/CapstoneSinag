@@ -28,6 +28,7 @@ import {
   typography,
 } from '../../../../sinag_shared/ui';
 import { masteryPresentation } from '../../lib/masteryPresentation';
+import { RemediationPlan, canOpenAssignment, remediationRoute } from '../../lib/remediation';
 
 type Achievement = {
   id: string;
@@ -83,6 +84,7 @@ export default function HomeDashboardScreen() {
   const [equippedFrame, setEquippedFrame] = useState<string | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [homework, setHomework] = useState<Homework[]>([]);
+  const [remediations, setRemediations] = useState<any[]>([]);
   const [library, setLibrary] = useState<ModuleLibrary | null>(
     () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
   );
@@ -108,12 +110,13 @@ export default function HomeDashboardScreen() {
     }
 
     try {
-      const [profRes, invRes, achRes, libRes, hwRes] = await Promise.all([
+      const [profRes, invRes, achRes, libRes, hwRes, remRes] = await Promise.all([
         readGet<ProfileData>('/auth/profile/', { force }).catch(() => null),
         readGet<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/', { force }).catch(() => null),
         readGet<Achievement[] | { results: Achievement[] }>('/my-achievements/', { force }).catch(() => null),
         readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force }).catch(() => null),
         readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force }).catch(() => null),
+        readGet<any[]>('/remediations/', { force }).catch(() => null),
       ]);
 
       if (profRes) setProfile(profRes.data);
@@ -133,6 +136,13 @@ export default function HomeDashboardScreen() {
       }
       if (hwRes) {
         setHomework(hwRes.data?.modules || []);
+      }
+      if (remRes) {
+        const released = (Array.isArray(remRes.data) ? remRes.data : []).filter(
+          (p: RemediationPlan) =>
+            p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+        );
+        setRemediations(released);
       }
     } finally {
       setRefreshing(false);
@@ -244,6 +254,66 @@ export default function HomeDashboardScreen() {
         />
       </View>
 
+      {/* 2.5 Teacher Remedial Alert Card */}
+      {remediations.length > 0 && (() => {
+        const activePlan: RemediationPlan = remediations[0];
+        const useFollowup = activePlan.state === 'followup_ready' && canOpenAssignment(activePlan.followup);
+        const activeAssignment = useFollowup ? activePlan.followup : activePlan.practice;
+        const canLaunchDirectly = canOpenAssignment(activeAssignment);
+
+        return (
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeading}>Teacher Intervention</Text>
+              <TouchableOpacity
+                onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'remedial' } } as any)}
+              >
+                <Text style={styles.seeAllLink}>View in Library ({remediations.length})</Text>
+              </TouchableOpacity>
+            </View>
+            <Card variant="elevated" style={[styles.heroCard, { borderColor: '#C084FC', backgroundColor: '#FAF5FF' }]}>
+              <View style={styles.heroCardHeader}>
+                <View style={[styles.heroModuleBadge, { backgroundColor: '#F3E8FF' }]}>
+                  <MaterialIcons name="auto-awesome" size={24} color="#7E22CE" />
+                </View>
+                <View style={styles.heroModuleTextBox}>
+                  <Text numberOfLines={1} style={[styles.heroEyebrow, { color: '#7E22CE' }]}>
+                    {useFollowup ? 'STEP 2 · FOLLOW-UP CHECK READY' : 'STEP 1 · REMEDIAL PRACTICE READY'}
+                  </Text>
+                  <Text numberOfLines={2} style={styles.heroModuleTitle}>
+                    {activeAssignment?.name || activePlan.skill_name}
+                  </Text>
+                </View>
+              </View>
+              <Text style={{ fontSize: 13, color: '#6B21A8', marginTop: 4, lineHeight: 18 }}>
+                {activePlan.explanation || `Topic: ${activePlan.skill_name}. Complete your guided practice to unlock the mastery check.`}
+              </Text>
+              <ChunkyButton
+                title={useFollowup ? 'Start Follow-up Check' : 'Start Remedial Practice'}
+                variant="primary"
+                size="md"
+                icon="arrow-right"
+                iconPosition="right"
+                onPress={() => {
+                  if (canLaunchDirectly && activeAssignment) {
+                    router.push({
+                      pathname: remediationRoute(activePlan, useFollowup ? 'followup' : 'practice'),
+                      params: {
+                        questId: activeAssignment.quest_id,
+                        assignmentId: activeAssignment.id,
+                      },
+                    } as any);
+                  } else {
+                    router.push({ pathname: '/(tabs)/library', params: { tab: 'remedial' } } as any);
+                  }
+                }}
+                style={{ marginTop: space.sm, backgroundColor: '#7E22CE', borderColor: '#6B21A8' }}
+              />
+            </Card>
+          </View>
+        );
+      })()}
+
       {/* 3. Hero Continue Learning Card */}
       <View style={styles.sectionWrap}>
         <Text style={styles.sectionHeading}>Continue Learning</Text>
@@ -303,7 +373,7 @@ export default function HomeDashboardScreen() {
                 variant="gold"
                 size="md"
                 icon="git-branch"
-                onPress={() => router.push({ pathname: '/(tabs)/learn', params: { view: 'path' } } as any)}
+                onPress={() => router.push('/(tabs)/skill-tree' as any)}
                 style={{ marginTop: space.sm }}
               />
             </View>
@@ -317,7 +387,7 @@ export default function HomeDashboardScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionHeading}>To-Do Homework</Text>
             <TouchableOpacity
-              onPress={() => router.push({ pathname: '/(tabs)/learn', params: { view: 'todo' } } as any)}
+              onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'homework' } } as any)}
             >
               <Text style={styles.seeAllLink}>View all ({homework.length})</Text>
             </TouchableOpacity>
@@ -388,7 +458,7 @@ export default function HomeDashboardScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionHeading}>Your Topic Skills</Text>
             <TouchableOpacity
-              onPress={() => router.push({ pathname: '/(tabs)/learn', params: { view: 'path' } } as any)}
+              onPress={() => router.push('/(tabs)/skill-tree' as any)}
             >
               <Text style={styles.seeAllLink}>Open Path</Text>
             </TouchableOpacity>
@@ -439,7 +509,7 @@ export default function HomeDashboardScreen() {
               size="sm"
               icon="git-branch"
               fullWidth
-              onPress={() => router.push({ pathname: '/(tabs)/learn', params: { view: 'path' } } as any)}
+              onPress={() => router.push('/(tabs)/skill-tree' as any)}
               style={{ marginTop: space.sm }}
             />
           </Card>

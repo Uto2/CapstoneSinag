@@ -20,6 +20,7 @@ import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
+import { RemediationPlan, canOpenAssignment, remediationRoute, outcomeText } from '../../lib/remediation';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ItemType = 'note' | 'ai_lesson' | 'activity' | 'resource' | 'poll';
@@ -228,6 +229,12 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
           </View>
         )}
 
+        {module.items.some(i => i.type === 'ai_lesson') && (
+          <View style={styles.aiModuleBadge}>
+            <MaterialIcons name="auto-awesome" size={12} color="#7E22CE" />
+            <Text style={styles.aiModuleBadgeText}>AI Remedial Lesson Included</Text>
+          </View>
+        )}
         <View style={styles.itemMeta}>
           {module.total_items === 0 && (
             <Text style={styles.itemCountMuted}>No published activities yet</Text>
@@ -265,9 +272,18 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
 export default function LibraryScreen() {
   const router = useRouter();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'modules' | 'homework'>('modules');
+  const [activeTab, setActiveTab] = useState<'modules' | 'homework' | 'remedial'>('modules');
   const [searchQuery, setSearchQuery] = useState('');
-  const { term } = useLocalSearchParams<{ term?: string }>();
+  const { term, tab } = useLocalSearchParams<{ term?: string; tab?: string }>();
+
+  useEffect(() => {
+    if (tab === 'homework' || tab === 'modules' || tab === 'remedial') {
+      setActiveTab(tab);
+    }
+  }, [tab]);
+
+  const [remediations, setRemediations] = useState<RemediationPlan[]>([]);
+  const [remediationsLoading, setRemediationsLoading] = useState(false);
 
   useEffect(() => {
     setSelectedTerm(['1', '2', '3'].includes(term ?? '') ? Number(term) : null);
@@ -326,6 +342,22 @@ export default function LibraryScreen() {
               setHomework([]);
               setHomeworkLoading(false);
               setHomeworkError('Homework could not be loaded. Pull down to retry.');
+            }
+          }),
+        readGet<RemediationPlan[]>('/remediations/', { force: refresh })
+          .then(({ data }) => {
+            if (current()) {
+              const released = (Array.isArray(data) ? data : []).filter(
+                (p) => p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+              );
+              setRemediations(released);
+              setRemediationsLoading(false);
+            }
+          })
+          .catch(() => {
+            if (current()) {
+              setRemediations([]);
+              setRemediationsLoading(false);
             }
           }),
       ]);
@@ -429,7 +461,7 @@ export default function LibraryScreen() {
         </View>
       </View>
 
-      {/* Segmented Switcher: Modules & Lessons vs Homework Quests */}
+      {/* Segmented Switcher: Modules, Homework & Remedial */}
       <View style={styles.segmentContainer}>
         <TouchableOpacity
           accessibilityRole="tab"
@@ -439,7 +471,7 @@ export default function LibraryScreen() {
         >
           <MaterialIcons
             name="menu-book"
-            size={17}
+            size={16}
             color={activeTab === 'modules' ? '#FFFFFF' : '#542E43'}
           />
           <Text style={[styles.segmentText, activeTab === 'modules' && styles.segmentTextActive]}>
@@ -455,11 +487,11 @@ export default function LibraryScreen() {
         >
           <MaterialIcons
             name="assignment"
-            size={17}
+            size={16}
             color={activeTab === 'homework' ? '#FFFFFF' : '#542E43'}
           />
           <Text style={[styles.segmentText, activeTab === 'homework' && styles.segmentTextActive]}>
-            Homework Quests
+            Homework
           </Text>
           {pendingHomework.length > 0 && (
             <View
@@ -475,6 +507,48 @@ export default function LibraryScreen() {
                 ]}
               >
                 {pendingHomework.length}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'remedial' }}
+          onPress={() => setActiveTab('remedial')}
+          style={[
+            styles.segmentTab,
+            activeTab === 'remedial' && { backgroundColor: '#7E22CE' },
+          ]}
+        >
+          <MaterialIcons
+            name="auto-awesome"
+            size={16}
+            color={activeTab === 'remedial' ? '#FFFFFF' : '#7E22CE'}
+          />
+          <Text
+            style={[
+              styles.segmentText,
+              { color: activeTab === 'remedial' ? '#FFFFFF' : '#7E22CE' },
+              activeTab === 'remedial' && styles.segmentTextActive,
+            ]}
+          >
+            Remedial
+          </Text>
+          {remediations.length > 0 && (
+            <View
+              style={[
+                styles.homeworkCountPill,
+                { backgroundColor: activeTab === 'remedial' ? '#F3E8FF' : '#7E22CE' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.homeworkCountText,
+                  { color: activeTab === 'remedial' ? '#7E22CE' : '#FFFFFF' },
+                ]}
+              >
+                {remediations.length}
               </Text>
             </View>
           )}
@@ -509,6 +583,27 @@ export default function LibraryScreen() {
 
           {activeTab === 'modules' ? (
             <>
+              {remediations.length > 0 && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Open teacher remedial interventions"
+                  onPress={() => setActiveTab('remedial')}
+                  style={styles.remedialAlertBanner}
+                >
+                  <View style={styles.remedialAlertIcon}>
+                    <MaterialIcons name="auto-awesome" size={20} color="#7E22CE" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.remedialAlertTitle}>
+                      Teacher Remedial Intervention Ready ({remediations.length})
+                    </Text>
+                    <Text style={styles.remedialAlertSub} numberOfLines={1}>
+                      Practice assigned for: {remediations[0]?.skill_name || 'recorded gaps'}
+                    </Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={22} color="#7E22CE" />
+                </TouchableOpacity>
+              )}
               <TermStrip terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
 
               {/* Search Bar */}
@@ -593,7 +688,7 @@ export default function LibraryScreen() {
                 </View>
               )}
             </>
-          ) : (
+          ) : activeTab === 'homework' ? (
             <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
               {/* Homework Hero Banner */}
               <View style={styles.banner}>
@@ -774,6 +869,209 @@ export default function LibraryScreen() {
                     </View>
                   )}
                 </>
+              )}
+            </View>
+          ) : (
+            /* activeTab === 'remedial' */
+            <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
+              {/* Remedial Hero Banner */}
+              <View style={styles.remedialHeroBanner}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.bannerLabel, { color: '#7E22CE' }]}>TEACHER INTERVENTIONS</Text>
+                  <Text style={styles.bannerGrade}>Targeted Remedial Plans</Text>
+                  <Text style={styles.bannerClass}>
+                    Step-by-step practice and follow-up checks assigned by your teacher based on your quiz results.
+                  </Text>
+                </View>
+                <View style={styles.remedialSparkleBox}>
+                  <MaterialIcons name="auto-awesome" size={38} color="#7E22CE" />
+                </View>
+              </View>
+
+              {remediationsLoading ? (
+                <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                  <ActivityIndicator accessibilityLabel="Loading remedial plans" color="#7E22CE" size="large" />
+                  <Text style={styles.loadingText}>Loading assigned remedial plans…</Text>
+                </View>
+              ) : remediations.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <MaterialIcons name="verified" size={48} color="#16A34A" />
+                  <Text style={styles.emptyTitle}>All Skills on Track!</Text>
+                  <Text style={styles.emptySub}>
+                    No active remedial plans assigned by your teacher right now. Keep up the great work in your modules!
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.moduleList}>
+                  {remediations.map((plan) => {
+                    const practiceDone = Boolean(plan.practice_attempt_id && plan.state !== 'practice_ready');
+                    const followupDone = Boolean(plan.followup_attempt_id && plan.state === 'followup_complete');
+
+                    return (
+                      <View key={plan.id} style={styles.remedialCard}>
+                        {/* Header badge & release date */}
+                        <View style={styles.remedialCardTop}>
+                          <View style={styles.remedialSkillBadge}>
+                            <MaterialIcons name="auto-awesome" size={13} color="#7E22CE" />
+                            <Text style={styles.remedialSkillBadgeText}>
+                              TEACHER REMEDIAL
+                            </Text>
+                          </View>
+                          {plan.released_at && (
+                            <Text style={styles.remedialDate}>
+                              Released {new Date(plan.released_at).toLocaleDateString()}
+                            </Text>
+                          )}
+                        </View>
+
+                        {/* Skill title & micro-skill focus */}
+                        <Text style={styles.remedialTitle}>{plan.skill_name}</Text>
+                        {plan.micro_skill_name && (
+                          <Text style={styles.remedialMicroSkill}>
+                            Focus: {plan.micro_skill_name}
+                          </Text>
+                        )}
+
+                        {/* Teacher's note / explanation */}
+                        {plan.explanation ? (
+                          <View style={styles.remedialNoteBox}>
+                            <MaterialIcons name="info-outline" size={15} color="#6B21A8" />
+                            <Text style={styles.remedialNoteText}>{plan.explanation}</Text>
+                          </View>
+                        ) : null}
+
+                        {/* Step 1: Practice Quest */}
+                        <View style={styles.remedialStepBox}>
+                          <View style={styles.remedialStepHeader}>
+                            <View
+                              style={[
+                                styles.remedialStepNum,
+                                practiceDone && { backgroundColor: '#DCFCE7' },
+                              ]}
+                            >
+                              {practiceDone ? (
+                                <MaterialIcons name="check" size={16} color="#16A34A" />
+                              ) : (
+                                <Text style={styles.remedialStepNumText}>1</Text>
+                              )}
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 10 }}>
+                              <Text style={styles.remedialStepTitle}>
+                                {plan.practice?.name || 'Guided Remedial Practice'}
+                              </Text>
+                              <Text style={styles.remedialStepSub}>
+                                {practiceDone
+                                  ? 'Practice completed'
+                                  : 'Scaffolded practice with step hints and guidance'}
+                              </Text>
+                            </View>
+                            {canOpenAssignment(plan.practice) && (
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                onPress={() =>
+                                  router.push({
+                                    pathname: remediationRoute(plan, 'practice'),
+                                    params: {
+                                      questId: plan.practice!.quest_id,
+                                      assignmentId: plan.practice!.id,
+                                    },
+                                  } as any)
+                                }
+                                style={[
+                                  styles.remedialActionBtn,
+                                  practiceDone && { backgroundColor: '#E2E8F0' },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.remedialActionBtnText,
+                                    practiceDone && { color: '#475569' },
+                                  ]}
+                                >
+                                  {practiceDone ? 'Review' : 'Start Practice'}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+
+                        {/* Step 2: Follow-up Mastery Check */}
+                        <View style={styles.remedialStepBox}>
+                          <View style={styles.remedialStepHeader}>
+                            <View
+                              style={[
+                                styles.remedialStepNum,
+                                followupDone
+                                  ? { backgroundColor: '#DCFCE7' }
+                                  : !practiceDone && { backgroundColor: '#F1F5F9' },
+                              ]}
+                            >
+                              {followupDone ? (
+                                <MaterialIcons name="check" size={16} color="#16A34A" />
+                              ) : (
+                                <Text
+                                  style={[
+                                    styles.remedialStepNumText,
+                                    !practiceDone && { color: '#94A3B8' },
+                                  ]}
+                                >
+                                  2
+                                </Text>
+                              )}
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 10 }}>
+                              <Text
+                                style={[
+                                  styles.remedialStepTitle,
+                                  !practiceDone && { color: '#94A3B8' },
+                                ]}
+                              >
+                                {plan.followup?.name || 'Independent Follow-up Check'}
+                              </Text>
+                              <Text style={styles.remedialStepSub}>
+                                {followupDone
+                                  ? 'Check submitted'
+                                  : canOpenAssignment(plan.followup)
+                                    ? 'A fresh question to test your new mastery'
+                                    : plan.followup?.detail || 'Complete Step 1 to unlock'}
+                              </Text>
+                            </View>
+                            {canOpenAssignment(plan.followup) && (
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                onPress={() =>
+                                  router.push({
+                                    pathname: remediationRoute(plan, 'followup'),
+                                    params: {
+                                      questId: plan.followup!.quest_id,
+                                      assignmentId: plan.followup!.id,
+                                    },
+                                  } as any)
+                                }
+                                style={[
+                                  styles.remedialActionBtn,
+                                  { backgroundColor: '#7A304A' },
+                                ]}
+                              >
+                                <Text style={styles.remedialActionBtnText}>
+                                  {followupDone ? 'Review' : 'Take Check'}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+
+                        {/* Recorded outcome if comparison is recorded */}
+                        {plan.comparison_status === 'recorded' && (
+                          <View style={styles.remedialOutcomeBox}>
+                            <MaterialIcons name="trending-up" size={16} color="#15803D" />
+                            <Text style={styles.remedialOutcomeText}>{outcomeText(plan)}</Text>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
               )}
             </View>
           )}
@@ -1085,4 +1383,215 @@ const styles = StyleSheet.create({
   },
   hwStatusText: { color: '#7A304A', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
   hwDueText: { color: '#6E5A4F', fontSize: 11, fontWeight: '700' },
+  // AI Remedial Badge on Module Card
+  aiModuleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3E8FF',
+    borderWidth: 1,
+    borderColor: '#D8B4FE',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  aiModuleBadgeText: {
+    color: '#7E22CE',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+
+  // Alert banner on top of modules
+  remedialAlertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FAF5FF',
+    borderWidth: 1.5,
+    borderColor: '#C084FC',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  remedialAlertIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#F3E8FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  remedialAlertTitle: {
+    color: '#6B21A8',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  remedialAlertSub: {
+    color: '#7E22CE',
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+
+  // Remedial Hero Banner
+  remedialHeroBanner: {
+    marginBottom: 16,
+    backgroundColor: '#FAF5FF',
+    borderWidth: 1.5,
+    borderColor: '#D8B4FE',
+    borderRadius: 18,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  remedialSparkleBox: {
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    backgroundColor: '#F3E8FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Remedial Card
+  remedialCard: {
+    backgroundColor: '#FFFDF8',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#D8B4FE',
+    shadowColor: '#7E22CE',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 14,
+  },
+  remedialCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  remedialSkillBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3E8FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  remedialSkillBadgeText: {
+    color: '#7E22CE',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  remedialDate: {
+    color: '#8A675C',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  remedialTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#3D2230',
+    lineHeight: 22,
+  },
+  remedialMicroSkill: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#7E22CE',
+    marginTop: 2,
+  },
+  remedialNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    backgroundColor: '#F5F3FF',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  remedialNoteText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#5B21B6',
+    lineHeight: 17,
+    fontWeight: '600',
+  },
+  remedialStepBox: {
+    backgroundColor: '#FDFBF7',
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#EFE6D6',
+  },
+  remedialStepHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  remedialStepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F3E8FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  remedialStepNumText: {
+    color: '#7E22CE',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  remedialStepTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#3D2230',
+  },
+  remedialStepSub: {
+    fontSize: 11,
+    color: '#786458',
+    marginTop: 1,
+  },
+  remedialActionBtn: {
+    backgroundColor: '#7E22CE',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  remedialActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  remedialOutcomeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#DCFCE7',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+  },
+  remedialOutcomeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#15803D',
+  },
 });

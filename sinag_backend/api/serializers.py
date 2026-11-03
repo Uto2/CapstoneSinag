@@ -14,6 +14,11 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
     so the Expo/React frontend knows who logged in without extra API calls.
     """
     def validate(self, attrs):
+        from .turnstile import verify_turnstile
+        portal = isinstance(self, (AppAdminTokenSerializer, SchoolAdminTokenSerializer))
+        challenge = self.initial_data.get('turnstile_token')
+        if portal:
+            verify_turnstile(challenge)
         identifier = attrs.get(self.username_field, '').strip()
         attrs[self.username_field] = identifier
         if identifier.isdigit():
@@ -30,6 +35,9 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
                 attrs[self.username_field] = user.username
         data = TokenObtainSerializer.validate(self, attrs)
         self.validate_account_type(self.user)
+        # Generic/mobile login must not bypass the admin challenge.
+        if not portal and (self.user.is_superuser or self.user.role == 'admin'):
+            verify_turnstile(challenge)
         
         if self.user.role == SinagUser.ROLE_STUDENT:
             today = timezone.localdate()

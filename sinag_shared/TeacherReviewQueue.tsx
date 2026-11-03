@@ -446,9 +446,16 @@ export default function TeacherReviewQueue({
       });
       if (andApprove) {
         const { data } = await api.post(`/teacher/review-queue/${editingItem.id}/approve/`);
+        let msg = data.message || 'Approved quiz published.';
+        if (editingItem.template?.remediation) {
+          const released = await api.post(`/remediations/${editingItem.template.remediation}/release/`).catch(() => null);
+          if (released) {
+            msg = 'Both remediation drafts approved — remedial plan has been automatically released to the student!';
+          }
+        }
         setEditingItem(null);
-        setNotice(data.message || 'Approved quiz published.');
-        Alert.alert('Quiz approved', data.message || 'Quiz approved and ready for students.');
+        setNotice(msg);
+        Alert.alert('Quiz approved', msg);
       } else {
         setEditingItem(null);
         setNotice('Changes saved. Draft remains pending teacher approval.');
@@ -512,9 +519,17 @@ export default function TeacherReviewQueue({
     setReviewingId(id);
     setErrorText('');
     try {
+      const targetItem = queue.find((i) => i.id === id);
       const { data } = await api.post(`/teacher/review-queue/${id}/approve/`);
-      setNotice(data.message || 'Approved content is retained in your private library.');
-      Alert.alert('Quiz approved', data.message || 'Open the class Homework tab and assign it from the available library.');
+      let msg = data.message || 'Approved content is retained in your private library.';
+      if (targetItem?.template?.remediation) {
+        const released = await api.post(`/remediations/${targetItem.template.remediation}/release/`).catch(() => null);
+        if (released) {
+          msg = 'Both remediation drafts approved — remedial plan has been automatically released to the student!';
+        }
+      }
+      setNotice(msg);
+      Alert.alert('Quiz approved', msg);
       await loadQueue();
     } catch (error: any) {
       setErrorText(formatTeacherError(error, 'Failed to approve. The draft remains available.'));
@@ -896,7 +911,7 @@ export default function TeacherReviewQueue({
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard' as any))} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -1478,11 +1493,13 @@ export default function TeacherReviewQueue({
       <TeacherBottomNav
         activeTab="review"
         pendingReviewCount={pendingCounts.quizzes + pendingCounts.lessons}
-        onSelectTab={(tab) => {
-          if (tab === 'today' || tab === 'classes') {
-            router.push('/dashboard' as any);
-          } else if (tab === 'profile') {
-            router.push('/profile' as any);
+        onSelectTab={(nextTab) => {
+          if (nextTab === 'today') {
+            router.replace({ pathname: '/dashboard', params: { tab: 'today' } } as any);
+          } else if (nextTab === 'classes') {
+            router.replace({ pathname: '/dashboard', params: { tab: 'classes' } } as any);
+          } else if (nextTab === 'profile') {
+            router.replace('/profile' as any);
           }
         }}
       />

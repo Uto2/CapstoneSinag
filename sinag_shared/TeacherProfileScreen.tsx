@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -62,43 +62,57 @@ export default function TeacherProfileScreen({
   const [schoolCode, setSchoolCode] = useState(teacher?.school_code ?? '');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const isLoggingOut = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      if (isLoggingOut.current) return;
       api
         .get<Profile>('/auth/profile/')
         .then(({ data }) => {
-          if (!active) return;
+          if (!active || isLoggingOut.current) return;
           setUsername(data.username);
           setFirstName(data.first_name);
           setLastName(data.last_name);
           setSchoolCode(data.school_code ?? '');
-          updateTeacher({
-            username: data.username,
-            first_name: data.first_name,
-            last_name: data.last_name,
-            school_code: data.school_code,
-          });
+          if (
+            teacher?.username !== data.username ||
+            teacher?.first_name !== data.first_name ||
+            teacher?.last_name !== data.last_name ||
+            teacher?.school_code !== (data.school_code ?? null)
+          ) {
+            updateTeacher({
+              username: data.username,
+              first_name: data.first_name,
+              last_name: data.last_name,
+              school_code: data.school_code,
+            });
+          }
         })
         .catch(async (error: any) => {
+          if (!active || isLoggingOut.current) return;
           if (error?.response?.status === 401) {
-            await logout();
-            Alert.alert('Session expired', 'Please log in again.', [
-              { text: 'OK', onPress: () => router.replace(loginRedirectRoute as any) },
-            ]);
-          } else {
+            if (!isLoggingOut.current) {
+              await logout();
+              Alert.alert('Session expired', 'Please log in again.', [
+                { text: 'OK', onPress: () => router.replace(loginRedirectRoute as any) },
+              ]);
+            }
+          } else if (!isLoggingOut.current) {
             Alert.alert(
               'Could not load profile',
               'Make sure the backend is running, then try again.'
             );
           }
         })
-        .finally(() => active && setLoading(false));
+        .finally(() => {
+          if (active && !isLoggingOut.current) setLoading(false);
+        });
       return () => {
         active = false;
       };
-    }, [api, loginRedirectRoute, logout, router, updateTeacher])
+    }, [api, loginRedirectRoute, logout, router, teacher, updateTeacher])
   );
 
   const save = async () => {
@@ -135,6 +149,7 @@ export default function TeacherProfileScreen({
 
   const confirmLogout = () => {
     if (Platform.OS === 'web') {
+      isLoggingOut.current = true;
       void logout().then(() => router.replace(loginRedirectRoute as any));
       return;
     }
@@ -144,6 +159,7 @@ export default function TeacherProfileScreen({
         text: 'Log out',
         style: 'destructive',
         onPress: async () => {
+          isLoggingOut.current = true;
           await logout();
           router.replace(loginRedirectRoute as any);
         },
@@ -164,7 +180,7 @@ export default function TeacherProfileScreen({
         <View style={styles.header}>
           <Pressable
             accessibilityLabel="Back to dashboard"
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard' as any))}
             style={styles.iconButton}
           >
             <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
@@ -353,11 +369,13 @@ export default function TeacherProfileScreen({
 
       <TeacherBottomNav
         activeTab="profile"
-        onSelectTab={(tab) => {
-          if (tab === 'today' || tab === 'classes') {
-            router.push('/dashboard' as any);
-          } else if (tab === 'review') {
-            router.push('/review-queue' as any);
+        onSelectTab={(nextTab) => {
+          if (nextTab === 'today') {
+            router.replace({ pathname: '/dashboard', params: { tab: 'today' } } as any);
+          } else if (nextTab === 'classes') {
+            router.replace({ pathname: '/dashboard', params: { tab: 'classes' } } as any);
+          } else if (nextTab === 'review') {
+            router.replace('/review-queue' as any);
           }
         }}
       />

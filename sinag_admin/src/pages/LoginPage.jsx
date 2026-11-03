@@ -1,3 +1,4 @@
+import Turnstile, { turnstileEnabled } from '../components/Turnstile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
@@ -15,7 +16,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import api from '../api';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 import SinagSolarBackdrop from '../components/SinagSolarBackdrop';
 import FloatingHeroSinagEmblem from '../components/FloatingHeroSinagEmblem';
 
@@ -26,13 +27,17 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [challenge, setChallenge] = useState('');
+  const [challengeReset, setChallengeReset] = useState(0);
 
   async function handleLogin(e) {
     e.preventDefault();
+    if (loading || (turnstileEnabled && !challenge)) return;
     setError('');
     setLoading(true);
     try {
       const res = await api.post('/api/v1/auth/school-admin/login/', {
+        turnstile_token: challenge,
         username: adminId,
         password,
       });
@@ -45,10 +50,12 @@ export default function LoginPage() {
       localStorage.setItem('sinag_admin_refresh_token', res.data.refresh);
       localStorage.setItem('sinag_admin_username', adminId);
       navigate('/dashboard');
-    } catch {
-      setError('Invalid credentials. Please verify your email/username and password or check if your 48-hour activation link was confirmed.');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Invalid credentials. Please verify your email/username and password or check if your 48-hour activation link was confirmed.');
     } finally {
       setLoading(false);
+      setChallenge('');
+      setChallengeReset(n => n + 1);
     }
   }
 
@@ -88,7 +95,7 @@ export default function LoginPage() {
               style={{ width: 42, height: 42 }}
               whileHover={{ scale: 1.1, rotate: 6 }}
             >
-              <img src={logo} alt="SINAG Logo" style={{ width: 30, height: 30 }} />
+              <img className="sinag-brand-image" src={logo} alt="SINAG Logo" style={{ width: 30, height: 30 }} />
             </motion.div>
             <div>
               <div style={{ fontWeight: 800, fontSize: 18, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
@@ -354,11 +361,12 @@ export default function LoginPage() {
                 <span>{error}</span>
               </div>
             )}
+            <Turnstile onToken={setChallenge} reset={challengeReset} />
 
             <button
               type="submit"
               className="btn btn-primary btn-full"
-              disabled={loading}
+              disabled={loading || (turnstileEnabled && !challenge)}
               style={{
                 padding: '12px 16px',
                 fontSize: 14.5,

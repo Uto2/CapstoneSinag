@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { animate, stagger } from 'animejs';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 
 export default function FloatingHeroSinagEmblem({
   badgeText = 'PHILIPPINE DEPED MATATAG GRADES 7–10',
@@ -69,8 +69,8 @@ export default function FloatingHeroSinagEmblem({
         </svg>
         <img
           src={logo}
-          alt="SINAG Crystal Orb Logo"
-          className="hero-orb-img"
+          alt="SINAG sun and book logo"
+          className="sinag-brand-image hero-orb-img"
           style={{ width: size * 0.82, height: size * 0.82 }}
         />
       </motion.div>

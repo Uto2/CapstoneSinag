@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { animate, stagger } from 'animejs';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 
 export default function SinagSolarBackdrop({ subtle = false }) {
   const raysGroupRef = useRef(null);
@@ -93,7 +93,7 @@ export default function SinagSolarBackdrop({ subtle = false }) {
             ))}
           </g>
         </svg>
-        <img src={logo} alt="" />
+        <img className="sinag-brand-image" src={logo} alt="" />
       </motion.div>
     </div>
   );

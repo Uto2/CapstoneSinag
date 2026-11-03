@@ -1,5 +1,5 @@
 import TeacherStruggleAlerts from './TeacherStruggleAlerts';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AppAlert as Alert,
   Entrance,
@@ -83,6 +83,10 @@ export default function TeacherDashboardScreen({
   loginRedirectRoute,
 }: Props) {
   const router = useRouter();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const [dashboardTab, setDashboardTab] = useState<'today' | 'classes'>(
+    tab === 'classes' ? 'classes' : 'today',
+  );
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [pendingReviews, setPendingReviews] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -90,6 +94,12 @@ export default function TeacherDashboardScreen({
   const [gradeFilter, setGradeFilter] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tab === 'classes' || tab === 'today') {
+      setDashboardTab(tab);
+    }
+  }, [tab]);
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
@@ -240,7 +250,7 @@ export default function TeacherDashboardScreen({
         <View style={styles.topRightActions}>
           <Pressable
             accessibilityLabel="Open AI review queue"
-            onPress={() => router.push(reviewQueueRoute as any)}
+            onPress={() => router.replace(reviewQueueRoute as any)}
             style={({ pressed }) => [
               styles.reviewIconBtn,
               pendingReviews > 0 && styles.reviewIconBtnActive,
@@ -261,7 +271,7 @@ export default function TeacherDashboardScreen({
 
           <Pressable
             accessibilityLabel="Edit profile"
-            onPress={() => router.push(profileRoute as any)}
+            onPress={() => router.replace(profileRoute as any)}
             style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
           >
             <View style={styles.avatar}>
@@ -276,99 +286,120 @@ export default function TeacherDashboardScreen({
       <TeacherStruggleAlerts
         api={api}
         viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''}
-        onReview={() => router.push(reviewQueueRoute as any)}
+        onReview={() => router.replace(reviewQueueRoute as any)}
       />
 
-      {/* Welcome Hero Banner */}
-      <Entrance>
-        <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={{ flex: 1 }}>
-              <StudioBadge label="TEACHER COMMAND CENTER" tone="primary" icon="school" />
-              <Text style={styles.welcome}>Welcome back, {displayName}!</Text>
-              <Text style={styles.intro}>
-                Manage your DepEd MATATAG curriculum modules, co-design lessons with SINAG AI, and monitor learner mastery.
-              </Text>
+      {dashboardTab === 'today' && (
+        <>
+          {/* Welcome Hero Banner */}
+          <Entrance>
+            <View style={styles.heroCard}>
+              <View style={styles.heroTopRow}>
+                <View style={{ flex: 1 }}>
+                  <StudioBadge label="TEACHER COMMAND CENTER" tone="primary" icon="school" />
+                  <Text style={styles.welcome}>Welcome back, {displayName}!</Text>
+                  <Text style={styles.intro}>
+                    Manage your DepEd MATATAG curriculum modules, co-design lessons with SINAG AI, and monitor learner mastery.
+                  </Text>
+                </View>
+                <LightArt kind="teacher" size={92} />
+              </View>
+
+              <View style={styles.heroActionRow}>
+                <Pressable
+                  onPress={() => setShowCreate(true)}
+                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                >
+                  <MaterialIcons name="add-circle-outline" size={20} color="#FFF" />
+                  <Text style={styles.primaryButtonText}>Create class</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => router.replace(reviewQueueRoute as any)}
+                  style={({ pressed }) => [
+                    styles.aiQueueHeroBtn,
+                    pendingReviews > 0 && styles.aiQueueHeroBtnPending,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <MaterialIcons
+                    name="auto-awesome"
+                    size={17}
+                    color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.aiQueueHeroBtnText,
+                      pendingReviews > 0 && { color: teacherColors.ai },
+                    ]}
+                  >
+                    {pendingReviews > 0
+                      ? `${pendingReviews} AI draft${pendingReviews === 1 ? '' : 's'} pending approval`
+                      : 'AI Review Studio'}
+                  </Text>
+                  <MaterialIcons
+                    name="chevron-right"
+                    size={18}
+                    color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkMuted}
+                  />
+                </Pressable>
+              </View>
             </View>
-            <LightArt kind="teacher" size={92} />
+          </Entrance>
+
+          {/* 3-Column KPI Strip */}
+          <View style={styles.kpiRow}>
+            <StudioKpiCard
+              label="Active Classes"
+              value={classes.length}
+              subtitle="Grades 7–10"
+              icon="class"
+              tone="primary"
+              onPress={() => setDashboardTab('classes')}
+            />
+            <StudioKpiCard
+              label="Total Learners"
+              value={totalLearners}
+              subtitle="Enrolled roster"
+              icon="groups"
+              tone="success"
+              onPress={() => setDashboardTab('classes')}
+            />
+            <StudioKpiCard
+              label="AI Review Queue"
+              value={pendingReviews}
+              subtitle={pendingReviews > 0 ? 'Needs approval' : 'All reviewed'}
+              icon="auto-awesome"
+              tone={pendingReviews > 0 ? 'ai' : 'neutral'}
+              onPress={() => router.replace(reviewQueueRoute as any)}
+            />
           </View>
-
-          <View style={styles.heroActionRow}>
-            <Pressable
-              onPress={() => setShowCreate(true)}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-            >
-              <MaterialIcons name="add-circle-outline" size={20} color="#FFF" />
-              <Text style={styles.primaryButtonText}>Create class</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push(reviewQueueRoute as any)}
-              style={({ pressed }) => [
-                styles.aiQueueHeroBtn,
-                pendingReviews > 0 && styles.aiQueueHeroBtnPending,
-                pressed && styles.pressed,
-              ]}
-            >
-              <MaterialIcons
-                name="auto-awesome"
-                size={17}
-                color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkSecondary}
-              />
-              <Text
-                style={[
-                  styles.aiQueueHeroBtnText,
-                  pendingReviews > 0 && { color: teacherColors.ai },
-                ]}
-              >
-                {pendingReviews > 0
-                  ? `${pendingReviews} AI draft${pendingReviews === 1 ? '' : 's'} pending approval`
-                  : 'AI Review Studio'}
-              </Text>
-              <MaterialIcons
-                name="chevron-right"
-                size={18}
-                color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkMuted}
-              />
-            </Pressable>
-          </View>
-        </View>
-      </Entrance>
-
-      {/* 3-Column KPI Strip */}
-      <View style={styles.kpiRow}>
-        <StudioKpiCard
-          label="Active Classes"
-          value={classes.length}
-          subtitle="Grades 7–10"
-          icon="class"
-          tone="primary"
-        />
-        <StudioKpiCard
-          label="Total Learners"
-          value={totalLearners}
-          subtitle="Enrolled roster"
-          icon="groups"
-          tone="success"
-        />
-        <StudioKpiCard
-          label="AI Review Queue"
-          value={pendingReviews}
-          subtitle={pendingReviews > 0 ? 'Needs approval' : 'All reviewed'}
-          icon="auto-awesome"
-          tone={pendingReviews > 0 ? 'ai' : 'neutral'}
-          onPress={() => router.push(reviewQueueRoute as any)}
-        />
-      </View>
+        </>
+      )}
 
       {/* Section Header + Grade Filter Bar */}
       <View style={styles.sectionHeader}>
-        <View>
-          <Text style={styles.sectionTitle}>Your Active Classes</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sectionTitle}>
+            {dashboardTab === 'classes' ? `All Classes (${classes.length})` : 'Your Active Classes'}
+          </Text>
           <Text style={styles.sectionSub}>
             Tap any class card to manage curriculum, homework, roster & BKT analytics
           </Text>
         </View>
+        {dashboardTab === 'classes' && (
+          <Pressable
+            onPress={() => setShowCreate(true)}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              { paddingHorizontal: 14, paddingVertical: 10 },
+              pressed && styles.pressed,
+            ]}
+          >
+            <MaterialIcons name="add-circle-outline" size={18} color="#FFF" />
+            <Text style={[styles.primaryButtonText, { fontSize: 13 }]}>New Class</Text>
+          </Pressable>
+        )}
       </View>
 
       {classes.length > 0 && (
@@ -398,7 +429,7 @@ export default function TeacherDashboardScreen({
             })}
           </ScrollView>
 
-          {classes.length > 2 && (
+          {(classes.length > 2 || dashboardTab === 'classes') && (
             <View style={styles.searchBar}>
               <MaterialIcons name="search" size={19} color={teacherColors.inkMuted} />
               <TextInput
@@ -718,17 +749,15 @@ export default function TeacherDashboardScreen({
       </Modal>
 
       <TeacherBottomNav
-        activeTab="today"
+        activeTab={dashboardTab}
         pendingReviewCount={pendingReviews}
-        onSelectTab={(tab) => {
-          if (tab === 'today') {
-            // Active on today
-          } else if (tab === 'classes') {
-            // Already on classes list or scroll down
-          } else if (tab === 'review') {
-            router.push(reviewQueueRoute as any);
-          } else if (tab === 'profile') {
-            router.push(profileRoute as any);
+        onSelectTab={(nextTab) => {
+          if (nextTab === 'today' || nextTab === 'classes') {
+            setDashboardTab(nextTab);
+          } else if (nextTab === 'review') {
+            router.replace(reviewQueueRoute as any);
+          } else if (nextTab === 'profile') {
+            router.replace(profileRoute as any);
           }
         }}
       />

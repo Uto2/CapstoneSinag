@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Key, Hash, AlertTriangle, CheckCircle, ArrowLeft } from 'lucide-react';
 import api from '../api';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 
 export default function AdminForgotPasswordPage() {
   const navigate = useNavigate();
@@ -76,7 +76,7 @@ export default function AdminForgotPasswordPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img
+            <img className="sinag-brand-image"
               src={logo}
               alt="SINAG"
               style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'contain' }}

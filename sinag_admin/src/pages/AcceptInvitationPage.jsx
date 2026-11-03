@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { School, Mail, ShieldCheck, AlertCircle } from 'lucide-react';
 import api from '../api';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-symbol.svg';
 
 export default function AcceptInvitationPage() {
   const [token] = useState(
@@ -56,7 +56,7 @@ export default function AcceptInvitationPage() {
     >
       <main className="section-card" style={{ maxWidth: 480, width: '100%', margin: 0, padding: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
-          <img
+          <img className="sinag-brand-image"
             src={logo}
             alt="SINAG"
             style={{ width: 36, height: 36, borderRadius: 9, objectFit: 'contain' }}

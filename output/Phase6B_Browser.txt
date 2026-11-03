@@ -1,0 +1,1 @@
+Wave 6B browser passed: five specialized board modes, all solid projections/nets, visible dimensions, controls, view-only rotations, snapshots and read-only; existing pointer/nonce regression retained.

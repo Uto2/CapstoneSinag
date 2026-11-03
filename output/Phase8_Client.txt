@@ -1,0 +1,124 @@
+
+sinag_student node node_modules/typescript/bin/tsc --noEmit
+
+sinag_student node node_modules/eslint/bin/eslint.js src
+
+sinag_student node scripts\test-adaptive-bkt.cjs
+Adaptive parity: 72/72 vectors; PBKDF2 and normalization passed.
+
+sinag_student node scripts\test-adaptive-mastery.cjs
+Adaptive mastery presentation passed: unassessed, zero, legacy cache and invalid values.
+
+sinag_student node scripts\test-auth-storage.cjs
+Auth storage checks passed: web tab sessions, logout, remembered identifier, native secure storage, SSR and API routing.
+
+sinag_student node scripts\test-bridge-protocol.cjs
+Bridge protocol passed on native/page validators: nonce, replay, direction, UTF-8 cap, strict schemas, LaTeX safety, navigation and serialized injection.
+
+sinag_student node scripts\test-core-pool-size.cjs
+Core Pool compressed content: 5137 bytes / 1048576-byte cap (DEFLATE content gate; APK overhead measured separately).
+
+sinag_student node scripts\test-core-pool.cjs
+Core Pool checks passed: SHA-256, bounded LRU, release identity, source priority, access/owner rejection and pack redaction.
+
+sinag_student node scripts\test-math-engine-browser.cjs
+Real browser smoke passed: six local keypads, fraction rendering/serialization, read-only state and fonts.
+
+sinag_student node scripts\test-math-engine-host.cjs
+Native math host checks passed: prewarm, navigation/file restrictions, recovery snapshot, stale nonce, account/step isolation and read-only feedback. Component mocks; not an Android device test.
+Wave 6A native host mocks passed: all structured modes, chart/native dispatch, one renderer and read-only state.
+Structured snapshot recovery passed after native renderer termination.
+Invalid-draft recovery passed: no stale answer restored.
+
+sinag_student node scripts\test-math-engine-size.cjs
+{"rawAssets":2465002,"compressedAssets":857414,"nativeAndBundleReserve":1048576,"totalBudgeted":1905990,"cap":2621440,"note":"Asset CI gate with reserve; actual release APK delta still requires apkanalyzer."}
+Both web variants verified against their manifests; embedded woff2 fonts preserve opaque iframe isolation.
+
+sinag_student node scripts\test-native-layout.cjs
+Native layout checks passed: 12 Shop ScrollViews across portrait, landscape and enlarged-text inputs. This is a component/prop check, not a physical-device test.
+Visual layout/assets passed: single persistent engine, no renderer in list callbacks, vendor exclusion, verified idempotent asset copies and Expo mod registration.
+
+sinag_student node scripts\test-performance-screens.cjs
+Performance screen checks passed: independent sections, honest pending/errors, lazy teacher data, immediate module headers and late-response guards.
+
+sinag_student node scripts\test-performance.cjs
+[OfflineSync] Serving /modules/module-one/student-summary/ from cache
+Performance checks passed: deduplication, freshness, forced refresh, mutation races, denied access, account ABA, bypass and production API invalidation.
+
+sinag_student node scripts\test-phase0.cjs
+[OfflineSync] Serving /items/one/ from cache
+Phase 0, 2 and 3 client checks passed: grading, pending/errors, account isolation, stable events, replay confirmation, rejection retention, resume, lock reasons and assessment/practice feedback.
+
+sinag_student node scripts\test-phase4.cjs
+Phase 4 client checks passed: attempt identity, null/zero scores, pending/rejected separation, account isolation, refresh/reconciliation, revoked access and reopen.
+
+sinag_student node scripts\test-phase5.cjs
+Patch/status checks passed: hash/size rejection, bounded system storage, quota separation and foreground query freshness.
+First-start-offline passed: grant/owner gates, UUID, durable checkpoint/envelope crash recovery, event reservation, revocation skip and minimum version.
+Core envelope checks passed: ordering, rejection retention and no dependent-answer bypass.
+Adaptive storage checks passed: restart checkpoint, account isolation, storage failure, malformed owner and revocation.
+Phase 5 client checks passed: durable downloads/media limits, restart, event reservation, write-ahead outbox, ordered replay, token expiry, 4xx/5xx handling, account isolation, revoked/changed content, deadlines, storage failure, retry/discard and scheduler.
+
+sinag_student node scripts\test-phase6.cjs
+Phase 6 client checks passed: owner/run/skill isolation, null versus zero evidence, locked assignments and honest follow-up comparisons.
+Micro-skill remediation routing passed: new, in-progress, completed and fixed-mode runs.
+
+sinag_student node scripts\test-phase7.cjs
+Phase 7 client checks passed: shared contract, missing/zero evidence, comparison limits, account/date races, export isolation and unmount/failure states.
+
+sinag_student node scripts\test-phase8.cjs
+Phase 8 client checks passed: completed, locked, empty, loading and failed Home continuation states.
+
+sinag_student node scripts\test-recommendations.cjs
+Recommendation UI passed: pending, destination, empty, failure and late-response isolation.
+
+sinag_student node scripts\test-scratchpad.cjs
+Scratchpad passed: simplification, styled merging at 300, undo/redo 50, eraser hit tests, bounded persistence and owner/run/step isolation.
+
+sinag_student node scripts\test-visual-graders.cjs
+Visual grader parity passed: 259 shared vectors across 24 kinds.
+
+sinag_student node scripts\test-visual-layout.cjs
+Visual layout/assets passed: single persistent engine, no renderer in list callbacks, vendor exclusion, verified idempotent asset copies and Expo mod registration.
+
+sinag_student node scripts\test-visual-supply-chain.cjs
+Supply-chain regressions passed: advisory identity/severity, visual dependencies, fail-closed audits, SPDX policy, scoped exceptions, MIT notices and vendor byte tampering.
+
+sinag_student node scripts\test-wave6-browser.cjs
+Wave 6A browser passed: 13 board kinds, visible SVG dimensions, controls, pointer drag, snapshots, read-only and stale-step rejection.
+
+sinag_student node scripts\test-wave6-contract.cjs
+Wave 6A schemas passed: shared valid/invalid configs, node/browser parity, every structured bridge kind and whitelisted expressions.
+
+sinag_student node scripts\test-wave6-native.cjs
+Wave 6A native component mocks passed: six chart types, stem-leaf, completion data, read-only, accessible numeric input, rational/root parsing and invalid-input credit prevention. Not a device rendering measurement.
+Wave 6B native component checks passed: bounded event/frequency grids, all specialized numeric alternatives, no automatic credit and read-only behavior. Component mocks, not device measurements.
+
+sinag_student node scripts\test-wave6b-browser.cjs
+Wave 6B browser passed: five specialized board modes, all solid projections/nets, visible dimensions, controls, view-only rotations, snapshots and read-only; existing pointer/nonce regression retained.
+
+sinag_teacher node node_modules/typescript/bin/tsc --noEmit
+
+sinag_teacher node node_modules/eslint/bin/eslint.js src
+
+sinag_teacher node scripts\test-ai-copilot.cjs
+AI Co-Pilot client checks passed: tier/family/micro-skill/private-spec edit round trips, plain downgrade, queued versus ready states, retry identity, polling and account-race isolation.
+
+sinag_teacher node scripts\test-auth-storage.cjs
+Teacher auth storage checks passed: web tab sessions, logout, remembered identifier, native secure storage, SSR and API routing.
+
+sinag_teacher node scripts\test-performance.cjs
+Performance checks passed: deduplication, freshness, forced refresh, mutation races, denied access, account ABA, bypass and production API invalidation.
+
+sinag_teacher node scripts\test-phase7.cjs
+Phase 7 teacher API checks passed: late responses and retries cannot cross accounts.
+
+sinag_teacher node scripts\test-phase8.cjs
+Phase 8 teacher checks passed: lesson/homework/analytics entry tabs and invalid route parameters.
+
+sinag_teacher node scripts\test-struggle.cjs
+Struggle UI checks passed: all four editable problems, independent follow-up shape, reviewed note editing, immutable edits, owner/class query keys, 60-second polling and honest errors.
+
+sinag_teacher node scripts\test-visual-review.cjs
+Teacher visual review round-trip passed: widget configuration, expression policy and edited answer preserved for ordinary and remediation drafts.
+Wave 6A teacher review passed: all shared structured examples, including specialized modes retain private specifications and preview configuration in ordinary/remediation edits.

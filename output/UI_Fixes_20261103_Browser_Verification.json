@@ -1,0 +1,131 @@
+{
+  "manifest": "b1b1a3efc87151c3987b6743432356d67e9b9e4c62bd311318ea30cc9376126c",
+  "checkedAt": "2026-11-03T04:07:01.705Z",
+  "measurements": [
+    {
+      "kind": "point",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "line",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "parabola",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "circle",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "region",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "transform",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "intersection",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "angle",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "polygon",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "construction",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "congruence",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "point1d",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "interval",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "angle",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "point",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    }
+  ],
+  "pointerDrag": [
+    1.5107913669064745,
+    1.5107913669064748
+  ],
+  "errors": []
+}

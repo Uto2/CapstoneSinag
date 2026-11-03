@@ -7,7 +7,7 @@ import api from '../../lib/api';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
 import { useAuth } from '../../context/AuthContext';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
-import { RemediationPlan, canOpenAssignment, ownedPlan, recordedAccuracy, outcomeText } from '../../lib/remediation';
+import { RemediationPlan, canOpenAssignment, ownedPlan, recordedAccuracy, outcomeText, remediationRoute } from '../../lib/remediation';
 
 export default function RemedialSandboxScreen() {
   const router = useRouter();
@@ -30,18 +30,20 @@ export default function RemedialSandboxScreen() {
       if (!matchesSession(scope.owner, scope.epoch)) return;
       const list = Array.isArray(data) ? (data as RemediationPlan[]) : [];
       const matched =
+        list.find(row => row.origin === 'struggle_event' && ownedPlan(row, scope.owner!, attemptId, targetSkill)) ||
         list.find(row => ownedPlan(row, scope.owner!, attemptId, targetSkill)) ||
         list.find(row => ownedPlan(row, scope.owner!, attemptId)) ||
         null;
       setPlan(matched);
-      if (matched?.skill_name && !topic) setTopic(matched.skill_name);
+      if (matched?.skill_name) setTopic(current => current || matched.micro_skill_name || matched.skill_name);
+      if (matched?.origin === 'struggle_event') setLesson(matched.explanation || 'Your teacher is reviewing targeted practice for this micro-skill. Refresh after it is released.');
       setPlanError('');
     } catch {
       if (matchesSession(scope.owner, scope.epoch)) {
         setPlanError('Plan status could not be refreshed. Connect and try again.');
       }
     }
-  }, [attemptId, skillId, user?.user_id, topic]);
+  }, [attemptId, skillId, user?.user_id]);
 
   const generate = useCallback(async () => {
     const scope = sessionScope();
@@ -51,6 +53,16 @@ export default function RemedialSandboxScreen() {
     setLesson('');
     try {
       if (!attemptId || !scope.owner) throw new Error('Open targeted review from a submitted quest.');
+      const existing = await api.get('/remediations/', { params: { attempt_id: attemptId } });
+      if (!matchesSession(scope.owner, scope.epoch)) return;
+      const targeted = (Array.isArray(existing.data) ? existing.data : []).find(
+        (row: RemediationPlan) => row.origin === 'struggle_event' && ownedPlan(row, scope.owner!, attemptId, skillId));
+      if (targeted) {
+        setPlan(targeted);
+        setTopic(targeted.micro_skill_name || targeted.skill_name);
+        setLesson(targeted.explanation || 'Your teacher is reviewing targeted practice for this micro-skill. Refresh after it is released.');
+        return;
+      }
       if (skillId) {
         try {
           await api.post('/remediations/', { attempt_id: attemptId, skill_id: skillId });
@@ -123,7 +135,7 @@ export default function RemedialSandboxScreen() {
           <View className="flex-1">
             <Text className="text-lg font-black text-light-heading">AI Tutor & BKT Remediation</Text>
             <Text className="text-xs font-bold text-light-primary" numberOfLines={1}>
-              {topic || plan?.skill_name || 'Personalized Skill Support'}
+              {plan?.micro_skill_name || topic || plan?.skill_name || 'Personalized Skill Support'}
             </Text>
           </View>
         </View>
@@ -193,7 +205,7 @@ export default function RemedialSandboxScreen() {
                     SINAG AI Tutor Walkthrough
                   </Text>
                   <Text className="text-base font-black text-light-heading" numberOfLines={2}>
-                    {topic || plan?.skill_name || 'Step-by-Step Concept Review'}
+                    {plan?.micro_skill_name || topic || plan?.skill_name || 'Step-by-Step Concept Review'}
                   </Text>
                 </View>
               </View>
@@ -230,7 +242,7 @@ export default function RemedialSandboxScreen() {
 
             {([
               ['Step 1: Untimed Practice', 'Practice', plan.practice, plan.practice_attempt_id, 'Build confidence with hints and retries before the follow-up check.'],
-              ['Step 2: Follow-up Mastery Check', 'Follow-up', plan.followup, plan.followup_attempt_id, 'Complete a fresh problem independently to boost your BKT Skill Mastery!'],
+              ['Step 2: Follow-up Mastery Check', 'Follow-up', plan.followup, plan.followup_attempt_id, 'Check this micro-skill with one fresh, independent question.'],
             ] as const).map(([stepTitle, label, assignment, run, subtitle]) => (
               <View
                 key={label}
@@ -248,7 +260,7 @@ export default function RemedialSandboxScreen() {
                   <TouchableOpacity
                     onPress={() =>
                       router.push({
-                        pathname: run ? '/quest/victory' : '/quest/splash',
+                        pathname: remediationRoute(plan, label === 'Practice' ? 'practice' : 'followup'),
                         params: {
                           questId: assignment.quest_id,
                           assignmentId: assignment.id,
@@ -260,7 +272,7 @@ export default function RemedialSandboxScreen() {
                   >
                     <MaterialIcons name={run ? 'fact-check' : 'play-arrow'} size={18} color="#ffffff" />
                     <Text className="text-white font-bold text-sm ml-1.5">
-                      {run ? `View ${label} Results` : `Start ${label}`}
+                      {remediationRoute(plan, label === 'Practice' ? 'practice' : 'followup') === '/quest/adaptive' ? `Resume ${label}` : run ? `View ${label} Results` : `Start ${label}`}
                     </Text>
                   </TouchableOpacity>
                 ) : assignment ? (

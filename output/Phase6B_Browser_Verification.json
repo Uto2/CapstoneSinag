@@ -1,0 +1,171 @@
+{
+  "manifest": "b1b1a3efc87151c3987b6743432356d67e9b9e4c62bd311318ea30cc9376126c",
+  "checkedAt": "2026-11-03T04:09:28.164Z",
+  "measurements": [
+    {
+      "kind": "arc",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "sector",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "circle_angle",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "trig_ratio",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "trig_angle",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "tree_outcomes",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "venn_regions",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "net_match",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "sector",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "venn_regions",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "sector",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "arc",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "trig_ratio",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "dimension",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    },
+    {
+      "kind": "point",
+      "width": 366,
+      "height": 280,
+      "left": 12,
+      "right": 378,
+      "viewport": 390
+    }
+  ],
+  "pointerDrag": [
+    1.5107913669064745,
+    1.5107913669064748
+  ],
+  "errors": []
+}

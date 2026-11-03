@@ -105,8 +105,16 @@ def literal_target(tree):
     return ''.join(chars)
 
 
-def grade_answer(pattern, answer, *, step_type='text_input', options=None):
+def grade_answer(pattern, answer, *, step_type='text_input', options=None, answer_spec=None):
+    if step_type == 'widget' and isinstance(answer_spec,dict) and answer_spec.get('kind')!='expression':
+        import json
+        from .visual_grading import grade_visual,parse_visual_answer
+        value=parse_visual_answer(answer,answer_spec.get('kind'))
+        return grade_visual(value,answer_spec),json.dumps(value,separators=(',',':'),allow_nan=False)
     normalized = normalize_answer(answer)
+    if step_type == 'widget':
+        from .visual_grading import grade_expression
+        return grade_expression(normalized,answer_spec), normalized
     if step_type == 'multiple_choice' and normalized.casefold() not in {normalize_answer(choice).casefold() for choice in (options or [])}:
         raise ValueError('Select one of the available choices.')
     compiled, tree = validated_pattern(pattern)

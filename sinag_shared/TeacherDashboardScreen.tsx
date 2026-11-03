@@ -1,3 +1,4 @@
+import TeacherStruggleAlerts from './TeacherStruggleAlerts';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -269,6 +270,13 @@ export default function TeacherDashboardScreen({
           </Pressable>
         </View>
       </View>
+
+      {/* Top Glowing Learner Struggle & Priority Notification Bell Bar */}
+      <TeacherStruggleAlerts
+        api={api}
+        viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''}
+        onReview={() => router.push(reviewQueueRoute as any)}
+      />
 
       {/* Welcome Hero Banner */}
       <Entrance>

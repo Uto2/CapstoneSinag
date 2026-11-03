@@ -3,7 +3,9 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
+      "@tanstack/react-query": [
+        "./node_modules/@tanstack/react-query"
+      ],
       "@/*": [
         "./src/*"
       ],
@@ -21,6 +23,15 @@
       ],
       "react-native-safe-area-context": [
         "./node_modules/react-native-safe-area-context"
+      ],
+      "react-native-webview": [
+        "./node_modules/react-native-webview"
+      ],
+      "expo-crypto": [
+        "./node_modules/expo-crypto"
+      ],
+      "react-native-gifted-charts": [
+        "./node_modules/react-native-gifted-charts"
       ]
     },
     "typeRoots": [

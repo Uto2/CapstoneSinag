@@ -1,0 +1,1 @@
+Wave 6A browser passed: 13 board kinds, visible SVG dimensions, controls, pointer drag, snapshots, read-only and stale-step rejection.

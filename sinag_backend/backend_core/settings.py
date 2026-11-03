@@ -200,6 +200,7 @@ CORS_ALLOW_CREDENTIALS = True
 
 # Django REST Framework Configuration
 REST_FRAMEWORK = {
+    'EXCEPTION_HANDLER': 'api.exceptions.exception_handler',
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'backend_core.authentication.FirstLoginJWTAuthentication',
     ),

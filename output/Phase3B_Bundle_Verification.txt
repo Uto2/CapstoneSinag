@@ -1,0 +1,74 @@
+Using src/app as the root directory for Expo Router.
+Starting Metro Bundler
+
+Static rendering is enabled. Learn more: https://docs.expo.dev/router/web/static-rendering/
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:25856) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+ WARN  Attempted to import the module "D:\Sinag\sinag_student\node_modules\@noble\hashes\crypto.js" which is not listed in the "exports" of "D:\Sinag\sinag_student\node_modules\@noble\hashes" under the requested subpath "./crypto.js". Falling back to file-based resolution. Consider updating the call site or asking the package maintainer(s) to expose this API.
+λ Bundled 47748ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1421 modules)
+Web Bundled 48478ms node_modules\expo-router\entry.js (1299 modules)
+
+› web bundles (4):
+_expo/static/css/global-9ee4f23e47ecb5eda45fc8da3cc26ffc.css (13KB)
+_expo/static/js/web/corePoolAssets-4fb8ecfc9ec2567a266bab0f505e0ec1.js (24KB)
+_expo/static/js/web/Crypto-1939cb3f354778cd6e90953749c90b4a.js (10KB)
+_expo/static/js/web/entry-c89860bd81810a40ec7c100e8eed324e.js (2.8MB)
+
+› Static routes (37):
+/shop (32KB)
+/ (index) (32KB)
+/offline (32KB)
+/sign-in (32KB)
+/library (32KB)
+/profile (32KB)
+/register (32KB)
+/_sitemap (31KB)
+/join-class (32KB)
+/+not-found (31KB)
+/skill-tree (32KB)
+/quest/quiz (32KB)
+/leaderboard (32KB)
+/(tabs)/shop (32KB)
+/(tabs) (32KB)
+/quest/lesson (32KB)
+/quest/review (32KB)
+/quest/splash (32KB)
+/quest/victory (32KB)
+/avatar-creator (32KB)
+/(tabs)/library (32KB)
+/(tabs)/profile (32KB)
+/quest/adaptive (32KB)
+/forgot-password (32KB)
+/quest/analytics (32KB)
+/teacher/profile (32KB)
+/(tabs)/skill-tree (32KB)
+/teacher/dashboard (32KB)
+/(tabs)/leaderboard (32KB)
+/teacher/remediation (32KB)
+/teacher/access-rules (32KB)
+/teacher/review-queue (32KB)
+/force-password-change (32KB)
+/quest/remedial-sandbox (32KB)
+/teacher/change-password (32KB)
+/teacher/class/[classId] (32KB)
+/curriculum/module/[moduleId] (32KB)
+
+Exported: dist/phase3b-check

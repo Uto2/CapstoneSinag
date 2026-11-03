@@ -1,3 +1,4 @@
+from .mastery import mastery_state
 from .mastery import MASTERY_THRESHOLD
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
@@ -199,7 +200,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             {
                 'skill_name': m.skill.name,
                 'p_l': m.p_l,
-                'is_mastered': m.p_l >= MASTERY_THRESHOLD
+                'is_mastered': mastery_state(m)['is_mastered']
             }
             for m in masteries
         ]

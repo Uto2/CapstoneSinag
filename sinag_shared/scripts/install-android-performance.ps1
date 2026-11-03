@@ -4,6 +4,7 @@ $metadata = Get-Content -LiteralPath $BuildMetadata -Raw | ConvertFrom-Json
 if (!$metadata.internal_test_only -or !$metadata.apk_built -or $metadata.package_id -notmatch '^ph\.sinag\.performance\.(student|teacher)$') {
     throw 'Only a successfully built, isolated SINAG performance APK can be used.'
 }
+if (!$metadata.verified_bundle_sha256) { throw 'Rebuild with application source verification before installing this test APK.' }
 $apk = (Resolve-Path -LiteralPath $metadata.apk_path).Path
 if ((Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash -ne $metadata.sha256) { throw 'APK hash differs from its build metadata.' }
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android/Sdk' }

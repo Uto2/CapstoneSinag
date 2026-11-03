@@ -13,6 +13,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MobileScreen, SheetBackdrop } from './mobileUI';
+import MicroSkillDraftEditor, {blankMicroSkillDraft} from './MicroSkillDraftEditor';
 import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
 
 export type RecordedAccuracy = { correct: number; denominator: number; value: number | null };
@@ -31,6 +32,8 @@ export type RemediationDraft = {
   published_quest_id: string | null;
 };
 export type RemediationPlan = {
+  origin?: string;
+  micro_skill_name?: string | null;
   id: string;
   source_attempt_id: string;
   student_id: string;
@@ -115,6 +118,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
   const [message, setMessage] = useState('');
   const [editor, setEditor] = useState<{
     planId: string;
+    microSkill?: boolean;
     purpose: 'practice' | 'followup';
     queueId?: string;
     payload: Record<string, any>;
@@ -329,7 +333,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.title}>
-                    {plan.student_name} · {plan.skill_name}
+                    {plan.student_name} · {plan.micro_skill_name || plan.skill_name}{plan.origin==='struggle_event'?' · Micro-skill struggle':''}
                   </Text>
                   <Text style={styles.planMetaSub}>
                     Status: {plan.state.replace(/_/g, ' ')}
@@ -433,7 +437,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                       onPress={() =>
                         void perform(
                           () => api.post(`/remediations/${plan.id}/generate-drafts/`),
-                          'Drafts are ready for review. Nothing has been assigned yet.'
+                          plan.origin === 'struggle_event' ? 'Draft request accepted. Refresh after the worker processes it.' : 'Drafts are ready for review. Nothing has been assigned yet.'
                         )
                       }
                       style={[styles.aiBtn, busy && { opacity: 0.5 }]}
@@ -444,6 +448,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                       </Text>
                     </Pressable>
 
+                    {plan.origin !== 'struggle_event' && (
                     <Pressable
                       accessibilityRole="button"
                       disabled={busy}
@@ -471,6 +476,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                       />
                       <Text style={styles.secondaryBtnText}>Choose existing approved practice</Text>
                     </Pressable>
+                    )}
                   </View>
 
                   {(['practice', 'followup'] as const).map((purpose) => {
@@ -479,7 +485,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                     const statusTone =
                       status === 'approved'
                         ? 'success'
-                        : status === 'pending'
+                        : (status === 'pending' || status === 'in_review')
                           ? 'warning'
                           : status === 'rejected'
                             ? 'danger'
@@ -503,26 +509,29 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                         {draft && (
                           <>
                             <Text style={styles.draftQuestName}>{draft.payload.quest_name}</Text>
+                            {!!draft.payload.concept_refresher && <Text style={styles.copy}>{draft.payload.concept_refresher}</Text>}
+                            {(draft.payload.problems || [draft.payload]).map((problem: any, problemIndex: number) => <View key={problemIndex} style={{gap:8}}>
+                              <Text style={styles.fieldLabel}>Problem {problemIndex + 1}</Text>
                             <View style={styles.problemBox}>
-                              <Text style={styles.problemText}>{draft.payload.problem_text}</Text>
+                              <Text style={styles.problemText}>{problem.problem_text}</Text>
                             </View>
 
-                            {draft.payload.diagram_type === 'svg' && (
+                            {problem.diagram_type === 'svg' && (
                               <View
-                                accessibilityLabel={draft.payload.diagram_alt_text}
+                                accessibilityLabel={problem.diagram_alt_text}
                                 style={styles.svgWrap}
                               >
                                 <SvgXml
-                                  xml={draft.payload.diagram_data}
+                                  xml={problem.diagram_data}
                                   width="100%"
                                   height="100%"
                                 />
-                                <Text style={styles.copy}>{draft.payload.diagram_alt_text}</Text>
+                                <Text style={styles.copy}>{problem.diagram_alt_text}</Text>
                               </View>
                             )}
 
                             <View style={styles.stepsList}>
-                              {(draft.payload.steps || []).map((step: any, i: number) => (
+                              {(problem.steps || []).map((step: any, i: number) => (
                                 <View key={i} style={styles.stepRow}>
                                   <View style={styles.stepNumBadge}>
                                     <Text style={styles.stepNumText}>{i + 1}</Text>
@@ -543,12 +552,14 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                               ))}
                             </View>
 
+                            </View>)}
+
                             <Text style={styles.ragMetaText}>
                               {draft.generation_metadata?.sources?.length || 0} recorded source
                               chunks · Grade {draft.generation_metadata?.grade ?? 'unavailable'}
                             </Text>
 
-                            {status === 'pending' && (
+                            {(status === 'pending' || status === 'in_review') && (
                               <View style={styles.draftActionRow}>
                                 <Pressable
                                   accessibilityRole="button"
@@ -574,6 +585,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                                   onPress={() =>
                                     setEditor({
                                       planId: plan.id,
+                                      microSkill: plan.origin === 'struggle_event',
                                       purpose,
                                       queueId: draft.queue_id,
                                       payload: JSON.parse(JSON.stringify(draft.payload)),
@@ -622,8 +634,9 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                             onPress={() =>
                               setEditor({
                                 planId: plan.id,
+                                microSkill: plan.origin === 'struggle_event',
                                 purpose,
-                                payload: JSON.parse(JSON.stringify(newQuestion)),
+                                payload: JSON.parse(JSON.stringify(plan.origin === 'struggle_event' ? (draft?.payload || blankMicroSkillDraft(purpose)) : newQuestion)),
                               })
                             }
                             style={[styles.secondaryBtn, busy && { opacity: 0.5 }]}
@@ -770,6 +783,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                   />
                 </View>
 
+                {editor.microSkill ? <MicroSkillDraftEditor payload={editor.payload} onChange={payload=>setEditor({...editor,payload})}/> : <>
                 <View>
                   <Text style={styles.fieldLabel}>Problem</Text>
                   <TextInput
@@ -938,6 +952,8 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                     </Pressable>
                   )}
                 </View>
+
+                </>}
 
                 <Pressable
                   accessibilityRole="button"

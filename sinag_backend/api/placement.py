@@ -1,3 +1,4 @@
+from .mastery import mastered_filter
 """Teacher-attested, time-limited instruction exemptions; never completion credit."""
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -46,7 +47,7 @@ def grant_placement(teacher, classroom, data):
     # Teacher-attested pilot guardrail, not a fitted psychometric threshold.
     if len(problems) < 3 or interactions[-1].mastery_after is None or interactions[-1].mastery_after < MASTERY_THRESHOLD:
         raise ValidationError('Placement requires at least three distinct problems and a recorded estimate of 95% or more.')
-    if not UserMastery.objects.filter(user=run.student, skill_id=prior.skill_id, p_l__gte=MASTERY_THRESHOLD).exists():
+    if not UserMastery.objects.filter(mastered_filter(), user=run.student, skill_id=prior.skill_id).exists():
         raise ValidationError('Current skill mastery is below the placement threshold.')
     evidence = {'policy_version': PLACEMENT_POLICY, 'prerequisite_id': str(prior.pk),
         'prerequisite_skill_id': str(prior.skill_id), 'target_skill_id': str(module.skill_id),

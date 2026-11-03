@@ -1,0 +1,1202 @@
+{
+  "schema_version": 1,
+  "phase": 2,
+  "status": "Executable server specification; Phase 3 client parity pending",
+  "model_version": "bkt-tiered-v1",
+  "default_policy": "adaptive-independent-v3",
+  "notes": [
+    "Strict D4 overrides the Medium fallback in section 2.5.",
+    "Unrounded MCQ floor applies to adaptive v3 only.",
+    "Selection: UTF-8 attempt_id + decimal served_count, SHA256 first four bytes big endian, xorshift32 shifts 13/17/5 with unsigned 32-bit masking, zero seed 0x6D2B79F5, lexicographically sorted IDs, modulo candidate count.",
+    "Pool exhaustion below minimum ends without mastery; no invented questions."
+  ],
+  "cases": [
+    {
+      "id": "easy_0.3_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.3,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.618181818182,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "easy_0.3_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.3,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.126732673267,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "easy_0.8_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.8,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.934146341463,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "easy_0.8_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.8,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.3,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "easy_0.95_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.95,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.985286103542,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "easy_0.95_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "prior": 0.95,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.05,
+        "p_g": 0.3
+      },
+      "expected": {
+        "p_l": 0.618181818182,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.3_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.3,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.692682926829,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.3_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.3,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.145762711864,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.8_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.8,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.952631578947,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.8_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.8,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.4,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.95_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.95,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.989595375723,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "medium_0.95_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "prior": 0.95,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.1,
+        "p_g": 0.2
+      },
+      "expected": {
+        "p_l": 0.733333333333,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.3_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.3,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.806153846154,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.3_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.3,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.16,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.8_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.8,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.974285714286,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.8_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.8,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.46,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.95_True",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.95,
+        "correct": true,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.994461538462,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "hard_0.95_False",
+      "category": "bkt_update",
+      "plan_section": "2.1-2.2",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "prior": 0.95,
+        "correct": false,
+        "p_t": 0.1,
+        "p_s": 0.15,
+        "p_g": 0.1
+      },
+      "expected": {
+        "p_l": 0.784,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_easy_2",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "distinct_nonblank_options": 2,
+        "p_g_tier": 0.3
+      },
+      "expected": {
+        "p_g_effective": 0.5,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_easy_3",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "distinct_nonblank_options": 3,
+        "p_g_tier": 0.3
+      },
+      "expected": {
+        "p_g_effective": 0.3333333333333333,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_easy_4",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "distinct_nonblank_options": 4,
+        "p_g_tier": 0.3
+      },
+      "expected": {
+        "p_g_effective": 0.3,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_easy_5",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "distinct_nonblank_options": 5,
+        "p_g_tier": 0.3
+      },
+      "expected": {
+        "p_g_effective": 0.3,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_easy_10",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "distinct_nonblank_options": 10,
+        "p_g_tier": 0.3
+      },
+      "expected": {
+        "p_g_effective": 0.3,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_medium_2",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "distinct_nonblank_options": 2,
+        "p_g_tier": 0.2
+      },
+      "expected": {
+        "p_g_effective": 0.5,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_medium_3",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "distinct_nonblank_options": 3,
+        "p_g_tier": 0.2
+      },
+      "expected": {
+        "p_g_effective": 0.3333333333333333,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_medium_4",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "distinct_nonblank_options": 4,
+        "p_g_tier": 0.2
+      },
+      "expected": {
+        "p_g_effective": 0.25,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_medium_5",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "distinct_nonblank_options": 5,
+        "p_g_tier": 0.2
+      },
+      "expected": {
+        "p_g_effective": 0.2,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_medium_10",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "distinct_nonblank_options": 10,
+        "p_g_tier": 0.2
+      },
+      "expected": {
+        "p_g_effective": 0.2,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_hard_2",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "distinct_nonblank_options": 2,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "p_g_effective": 0.5,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_hard_3",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "distinct_nonblank_options": 3,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "p_g_effective": 0.3333333333333333,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_hard_4",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "distinct_nonblank_options": 4,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "p_g_effective": 0.25,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_hard_5",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "distinct_nonblank_options": 5,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "p_g_effective": 0.2,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "mcq_hard_10",
+      "category": "mcq_floor",
+      "plan_section": "2.1",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "distinct_nonblank_options": 10,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "p_g_effective": 0.1,
+        "absolute_tolerance": 1e-10
+      }
+    },
+    {
+      "id": "placement_None",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": null,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "easy"
+      }
+    },
+    {
+      "id": "placement_0",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "easy"
+      }
+    },
+    {
+      "id": "placement_0.499999",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.499999,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "easy"
+      }
+    },
+    {
+      "id": "placement_0.5",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.5,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "medium"
+      }
+    },
+    {
+      "id": "placement_0.799999",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.799999,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "medium"
+      }
+    },
+    {
+      "id": "placement_0.8",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.8,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "hard"
+      }
+    },
+    {
+      "id": "placement_0.95",
+      "category": "placement",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "teacher_start_tier": null,
+        "previous_tier": null
+      },
+      "expected": {
+        "tier": "hard"
+      }
+    },
+    {
+      "id": "promote_easy_2",
+      "category": "promotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "independent_correct_streak": 2
+      },
+      "expected": {
+        "tier": "easy",
+        "reset_streak": false
+      }
+    },
+    {
+      "id": "promote_easy_3",
+      "category": "promotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "independent_correct_streak": 3
+      },
+      "expected": {
+        "tier": "medium",
+        "reset_streak": true
+      }
+    },
+    {
+      "id": "promote_medium_1",
+      "category": "promotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "independent_correct_streak": 1
+      },
+      "expected": {
+        "tier": "medium",
+        "reset_streak": false
+      }
+    },
+    {
+      "id": "promote_medium_2",
+      "category": "promotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "independent_correct_streak": 2
+      },
+      "expected": {
+        "tier": "hard",
+        "reset_streak": true
+      }
+    },
+    {
+      "id": "demote_easy",
+      "category": "demotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "easy",
+        "recent_direct_correct_at_tier": [
+          false,
+          true,
+          false
+        ]
+      },
+      "expected": {
+        "tier": "easy",
+        "scaffold_mode": true
+      }
+    },
+    {
+      "id": "demote_medium",
+      "category": "demotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "recent_direct_correct_at_tier": [
+          false,
+          true,
+          false
+        ]
+      },
+      "expected": {
+        "tier": "easy",
+        "scaffold_mode": true
+      }
+    },
+    {
+      "id": "demote_hard",
+      "category": "demotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "hard",
+        "recent_direct_correct_at_tier": [
+          false,
+          true,
+          false
+        ]
+      },
+      "expected": {
+        "tier": "medium",
+        "scaffold_mode": true
+      }
+    },
+    {
+      "id": "single_error_no_demote",
+      "category": "demotion",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "recent_direct_correct_at_tier": [
+          true,
+          false,
+          true
+        ]
+      },
+      "expected": {
+        "tier": "medium",
+        "scaffold_mode": false
+      }
+    },
+    {
+      "id": "independent_hint_True",
+      "category": "hint_policy",
+      "plan_section": "2.3-2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-independent-v3",
+        "tier": "hard",
+        "correct": true,
+        "hints": 1
+      },
+      "expected": {
+        "topic_eligible": false,
+        "micro_parameters": {
+          "p_t": 0.1,
+          "p_s": 0.05,
+          "p_g": 0.3
+        }
+      }
+    },
+    {
+      "id": "optin_hint_True_1",
+      "category": "hint_policy",
+      "plan_section": "2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-hint-weighted-v3",
+        "tier": "hard",
+        "correct": true,
+        "hints": 1,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "topic_p_g_effective": 0.25,
+        "policy_enabled_by_default": false
+      }
+    },
+    {
+      "id": "optin_hint_True_4",
+      "category": "hint_policy",
+      "plan_section": "2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-hint-weighted-v3",
+        "tier": "hard",
+        "correct": true,
+        "hints": 4,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "topic_p_g_effective": 0.6,
+        "policy_enabled_by_default": false
+      }
+    },
+    {
+      "id": "independent_hint_False",
+      "category": "hint_policy",
+      "plan_section": "2.3-2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-independent-v3",
+        "tier": "hard",
+        "correct": false,
+        "hints": 1
+      },
+      "expected": {
+        "topic_eligible": false,
+        "micro_parameters": {
+          "p_t": 0.1,
+          "p_s": 0.05,
+          "p_g": 0.3
+        }
+      }
+    },
+    {
+      "id": "optin_hint_False_1",
+      "category": "hint_policy",
+      "plan_section": "2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-hint-weighted-v3",
+        "tier": "hard",
+        "correct": false,
+        "hints": 1,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "topic_p_g_effective": 0.1,
+        "policy_enabled_by_default": false
+      }
+    },
+    {
+      "id": "optin_hint_False_4",
+      "category": "hint_policy",
+      "plan_section": "2.4",
+      "status": "specified",
+      "input": {
+        "policy": "adaptive-hint-weighted-v3",
+        "tier": "hard",
+        "correct": false,
+        "hints": 4,
+        "p_g_tier": 0.1
+      },
+      "expected": {
+        "topic_p_g_effective": 0.1,
+        "policy_enabled_by_default": false
+      }
+    },
+    {
+      "id": "gate_pass",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 1,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": true
+      }
+    },
+    {
+      "id": "gate_fail_p_l",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.949999,
+        "eligible_observations": 4,
+        "hard_independent_correct": 1,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "gate_fail_eligible_observations",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 3,
+        "hard_independent_correct": 1,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "gate_fail_hard_independent_correct",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 0,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "gate_fail_distinct_families",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 1,
+        "distinct_families": 1,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "gate_fail_last_correct",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 1,
+        "distinct_families": 2,
+        "last_correct": false,
+        "served_direct": 4,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "gate_fail_served_direct",
+      "category": "fast_track",
+      "plan_section": "D4/2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 1,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 3,
+        "pool_has_hard": true
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "no_hard_conflict",
+      "category": "fast_track",
+      "plan_section": "D4 vs 2.5",
+      "status": "specified",
+      "input": {
+        "p_l": 0.95,
+        "eligible_observations": 4,
+        "hard_independent_correct": 0,
+        "distinct_families": 2,
+        "last_correct": true,
+        "served_direct": 4,
+        "pool_has_hard": false,
+        "medium_independent_correct": 2
+      },
+      "expected": {
+        "fast_track": false
+      }
+    },
+    {
+      "id": "seed_0",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 0,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "691d141bf95f63e35b2f9ca77239cd227375e23771e8d63386f23c5a5addd72f"
+      }
+    },
+    {
+      "id": "seed_1",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 1,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "ca7022d99f5afd7ceb54f91a491b3b599efde04dd292e834a21f7a91947bd2c7"
+      }
+    },
+    {
+      "id": "seed_2",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 2,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "93d66b4746f976255da9bda2fbd625137c622e29258291e677ca8da819e519b1"
+      }
+    },
+    {
+      "id": "seed_9",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 9,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "5694a5f2a0d6fda02aab4cffef243e7e2d36fd8021deb3cbc136a21c822c7ab2"
+      }
+    },
+    {
+      "id": "seed_10",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 10,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "27a55d5e70d593a4363134dc8ffb84d8b37ada49f681e4159ea968fdbf116db6"
+      }
+    },
+    {
+      "id": "seed_12",
+      "category": "selection_seed",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 12,
+        "encoding": "UTF-8",
+        "concatenation": "attempt_id + decimal served_count, no separator"
+      },
+      "expected": {
+        "sha256_hex": "e71db0fad9ce7c743fe2f4bf7c92012a0b5706e55431f6411a5595a3fea0cc1b"
+      }
+    },
+    {
+      "id": "weakest_micro_skill",
+      "category": "selection",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tier": "medium",
+        "candidates": [
+          {
+            "id": "a",
+            "micro_p_l": 0.8
+          },
+          {
+            "id": "b",
+            "micro_p_l": 0.2
+          }
+        ],
+        "served_ids": [],
+        "exposed_families": []
+      },
+      "expected": {
+        "problem_id": "b"
+      }
+    },
+    {
+      "id": "unresolved_prng",
+      "category": "selection",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "tied_candidates": [
+          "a",
+          "b"
+        ],
+        "attempt_id": "00000000-0000-4000-8000-000000000001",
+        "served_count": 0
+      },
+      "expected": {
+        "problem_id": "a"
+      }
+    },
+    {
+      "id": "wrong_direct_only_micro_scaffolds",
+      "category": "scaffold",
+      "plan_section": "2.3/2.5",
+      "status": "specified",
+      "input": {
+        "assessment": true,
+        "direct_correct": false
+      },
+      "expected": {
+        "show_scaffolds": true,
+        "scaffold_topic_eligible": false
+      }
+    },
+    {
+      "id": "pool_empty_below_minimum",
+      "category": "terminal",
+      "plan_section": "2.5",
+      "status": "specified",
+      "input": {
+        "served_direct": 2,
+        "min_items": 4,
+        "candidates": []
+      },
+      "expected": {
+        "terminal_reason": "pool_exhausted"
+      }
+    }
+  ]
+}

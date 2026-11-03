@@ -1,0 +1,9 @@
+html,body{margin:0;background:#fffaf1;color:#342c33;font:15px system-ui,sans-serif}*{box-sizing:border-box}main{padding:12px}label{display:block;font-size:13px;line-height:1.4;margin-bottom:6px}math-field,input{display:block;width:100%;border:1px solid #d8c6bb;border-radius:10px;background:#fff;padding:9px;font-size:20px}math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}button{border:1px solid #d8c6bb;border-radius:8px;background:#fff1d6;padding:8px 12px;margin:5px;color:#613649}#preview{min-height:32px;padding-top:8px;overflow:auto}#status{font-size:12px;margin:0 12px}#keyboard{position:relative;min-height:0}body{--keyboard-background:#fff1dc;--keycap-background:#fff;--keycap-text:#493440;--keycap-height:38px;--keyboard-padding-top:6px;--keyboard-padding-bottom:6px}
+
+/* A custom MathLive container must have height: its keyboard is absolutely
+   positioned. Keep it in normal document flow so small WebViews can scroll. */
+#keyboard:has(.ML__keyboard.is-visible){height:290px}
+#keyboard .ML__keyboard.is-visible{height:290px;overflow:visible}
+body{overflow-x:hidden;--keycap-gap:5px;--keycap-height:40px}
+
+.visual-board{height:280px;width:100%;min-width:180px;border:1px solid #d8c6bb;border-radius:12px;background:#fffdf7;touch-action:none}.board-caption{font-size:13px;margin:0 0 8px}.board-controls{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px}.board-controls label{max-width:145px;flex:1 1 110px}.board-controls input{font-size:16px;padding:6px}.board-controls button{font-size:12px;margin:2px;min-height:36px}button:disabled{opacity:.5}

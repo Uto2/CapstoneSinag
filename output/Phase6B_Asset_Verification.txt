@@ -1,0 +1,2 @@
+{"rawAssets":2465002,"compressedAssets":857414,"nativeAndBundleReserve":1048576,"totalBudgeted":1905990,"cap":2621440,"note":"Asset CI gate with reserve; actual release APK delta still requires apkanalyzer."}
+Both web variants verified against their manifests; embedded woff2 fonts preserve opaque iframe isolation.

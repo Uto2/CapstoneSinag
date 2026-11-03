@@ -1,0 +1,34 @@
+[
+  {
+    "name": "typescript",
+    "exit": 0
+  },
+  {
+    "name": "test-ai-copilot.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-auth-storage.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-performance.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase7.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase8.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-struggle.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-visual-review.cjs",
+    "exit": 0
+  }
+]

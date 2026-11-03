@@ -14,7 +14,7 @@ from .mastery import MASTERY_THRESHOLD
 
 def confirmed_observation(row, attempt):
     payload = row.response_payload or {}
-    return (row.user_id == attempt.student_id and str(row.step_id) in attempt.step_ids
+    return (row.evidence_exclusion_reason != 'revoked_content' and row.user_id == attempt.student_id and str(row.step_id) in attempt.step_ids
         and row.event_id is not None and row.xp_awarded is not None
         and (row.mastery_eligible is not None or row.mastery_after is not None)
         and payload.get('event_id') == str(row.event_id)
@@ -29,6 +29,7 @@ def accuracy(rows):
 def observation_metrics(attempt, rows):
     first = {}
     for row in rows:
+        if row.evidence_exclusion_reason == 'revoked_content': continue
         if row.user_id == attempt.student_id and str(row.step_id) in attempt.step_ids:
             step_id = str(row.step_id)
             if step_id not in first or row.submission_index < first[step_id].submission_index:
@@ -66,7 +67,8 @@ def reward_metrics(attempt, rows, confirmed):
     entries = list(RewardLedger.objects.filter(user_id=attempt.student_id).filter(
         source_key__in=[f'step:{row.step_id}' for row in rows] +
             [f'hint:{hint.event_id}' for hint in attempt.requested_hints.filter(student_id=attempt.student_id)] +
-            ([f'module:{attempt.item.module_id}'] if attempt.item_id else [])).order_by('created_at', 'pk'))
+            ([f'module:{attempt.item.module_id}'] if attempt.item_id else []) +
+            ([f'mastery:{attempt.quest.skill_id}'] if attempt.adaptive_state else [])).order_by('created_at', 'pk'))
     by_source = {entry.source_key: entry for entry in entries}
     attributed = {}
     step_valid = len(rows) == len(confirmed)
@@ -119,6 +121,12 @@ def reward_metrics(attempt, rows, confirmed):
             hint_cost += hint.xp_cost
             attributed[receipt.pk] = receipt
     hint_cost = hint_cost if hints_valid else None
+    bonus_xp = 0
+    if attempt.adaptive_state:
+        receipt = by_source.get(f'mastery:{attempt.quest.skill_id}')
+        if receipt and receipt.metadata.get('attempt_id') == str(attempt.pk) and receipt.kind == 'mastery_bonus':
+            bonus_xp = receipt.earned_delta
+            attributed[receipt.pk] = receipt
     confirmed_total = step_xp is not None and module_xp is not None and hint_cost is not None
     awards = []
     # Only new UserAchievement events explicitly attached to this run's reward.
@@ -130,9 +138,9 @@ def reward_metrics(attempt, rows, confirmed):
             awards.append({'award_id': str(award.pk), 'name': award.achievement.badge_name,
                 'awarded_at': award.awarded_at.isoformat(), 'reward_entry_id': str(receipt.pk)})
     return {'status': 'confirmed' if confirmed_total else 'unavailable', 'step_xp': step_xp,
-        'module_xp': module_xp, 'hint_cost': hint_cost,
-        'earned_xp': step_xp + module_xp if step_xp is not None and module_xp is not None else None,
-        'net_balance_change': step_xp + module_xp - hint_cost if confirmed_total else None,
+        **({'bonus_xp': bonus_xp} if attempt.adaptive_state else {}), 'module_xp': module_xp, 'hint_cost': hint_cost,
+        'earned_xp': step_xp + module_xp + bonus_xp if step_xp is not None and module_xp is not None else None,
+        'net_balance_change': step_xp + module_xp + bonus_xp - hint_cost if confirmed_total else None,
         'module_complete': module_complete, 'new_badges': awards,
         'badge_attribution_status': 'recorded' if not module_receipt or module_receipt.metadata.get('completion_item_id') else 'legacy_unavailable',
         'entries': [{'id': str(entry.pk), 'kind': entry.kind, 'earned_delta': entry.earned_delta,
@@ -162,7 +170,7 @@ def attempt_report(attempt):
             'mastery_before': before, 'mastery_after': after,
             'mastery_change': delta if skill_rows else None,
             'interleaved_evidence': any(a.mastery_after != b.mastery_before for a, b in zip(snapshots, snapshots[1:])),
-            'mastery_status': 'not_assessed' if after is None else 'mastered' if after >= MASTERY_THRESHOLD else 'learning',
+            'mastery_status': 'not_assessed' if after is None else 'mastered' if (snapshots[-1].mastery_parameters.get('topic_mastered', False) if attempt.adaptive_state else after >= MASTERY_THRESHOLD) else 'learning',
             'needs_practice': needs_practice, 'next_action': practice_action(attempt, skill_id) if needs_practice else None,
             'observations': [{'event_id': str(row.event_id), 'step_id': str(row.step_id), 'is_correct': row.is_correct,
                 'used_hint': row.used_hint, 'mastery_eligible': row.mastery_eligible,
@@ -173,8 +181,12 @@ def attempt_report(attempt):
     dates += [date for date in [attempt.submitted_at, attempt.completed_at] if date]
     dates += [datetime.fromisoformat(entry['created_at']) for entry in rewards['entries']]
     dates += list(attempt.requested_hints.filter(student_id=attempt.student_id, created_at__isnull=False).values_list('created_at', flat=True))
-    required = len(set(attempt.step_ids))
-    return {'report_version': 'attempt-report-v1', 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
+    required = len(set(attempt.served_step_ids if attempt.adaptive_state else attempt.step_ids) - set(attempt.adaptive_state.get('revoked_step_ids',[])))
+    adaptive_report = {}
+    if attempt.adaptive_state:
+        from bkt_engine.runtime import public_state
+        adaptive_report = {'adaptive': {**public_state(attempt), 'pool_steps':len(attempt.step_ids), 'eligible_observations':attempt.adaptive_state['eligible_observations'], 'hard_independent_correct':attempt.adaptive_state['hard_independent_correct']}}
+    return {**adaptive_report, 'report_version': 'attempt-report-v1', 'origin': attempt.origin, 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
         'quest_name': attempt.quest.name, 'class_id': str(attempt.class_ref_id), 'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
         'completion_item_id': str(attempt.item_id) if attempt.item_id else None,
         'module_id': str(attempt.item.module_id) if attempt.item_id else None,

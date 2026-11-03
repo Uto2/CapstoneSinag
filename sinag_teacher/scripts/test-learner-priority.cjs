@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),path=require('node:path');
+const m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../../sinag_shared/learnerPriority.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
+const classify=m.exports.classifyLearnerTier;
+const row=(value,count,scores)=>({independent_accuracy:{value,denominator:count},skill_insights:scores.map(p_l=>({p_l}))});
+assert.equal(classify({}).tier,'unknown');assert.equal(classify(row(1,1,[.99])).tier,'unknown');
+assert.equal(classify(row(0,5,[0])).tier,'needs_help');assert.equal(classify(row(.9,5,[0])).tier,'mid');
+assert.equal(classify(row(.9,5,[null,.9])).tier,'on_track');assert.equal(classify(row(.9,5,[null,NaN])).tier,'unknown');
+assert.equal(classify(row(NaN,5,[.9])).tier,'unknown');assert.equal(classify(row(2,5,[.9])).tier,'unknown');
+assert.equal(classify({...row(.9,10,[.9]),difficulty:'review_suggested'}).tier,'on_track','A single historical error must not force high priority');
+console.log('Learner triage passed: null/zero, bounded evidence, small samples, missing mastery and non-mastery labels.');

@@ -1,0 +1,148 @@
+Creating test database for alias 'default' ('test_phase8_full')...
+
+Found 42 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: admin_engine, corsheaders, messages, rest_framework, rest_framework_simplejwt, staticfiles, verification_engine
+  Apply all migrations: admin, auth, contenttypes, sessions, sinag_core
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying sinag_core.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying sessions.0001_initial... OK
+  Applying sinag_core.0002_fix_hint_textfield_add_interaction_index... OK
+  Applying sinag_core.0003_alter_curriculumdocument_options_and_more... OK
+  Applying sinag_core.0004_alter_curriculumdocument_grade_level... OK
+  Applying sinag_core.0005_telemetrylog... OK
+  Applying sinag_core.0006_passwordresetotp... OK
+  Applying sinag_core.0007_secure_password_reset_otp... OK
+  Applying sinag_core.0008_user_account_status_and_teacher_id... OK
+  Applying sinag_core.0009_admininvitation... OK
+  Applying sinag_core.0010_admininvitation_school_details... OK
+  Applying sinag_core.0011_sinaguser_avatar_id... OK
+  Applying sinag_core.0012_avatar_borders... OK
+  Applying sinag_core.0013_unlimited_xp... OK
+  Applying sinag_core.0014_sinaguser_level... OK
+  Applying sinag_core.0015_profile_customization... OK
+  Applying sinag_core.0016_profile_banners... OK
+  Applying sinag_core.0011_remembereddevice... OK
+  Applying sinag_core.0012_usermastery_consecutive_failures... OK
+  Applying sinag_core.0017_merge_20260928_0232... OK
+  Applying sinag_core.0018_lessonmodule_lessonitem... OK
+  Applying sinag_core.0019_questprogress... OK
+  Applying sinag_core.0020_remove_lessonitem_is_published_and_more... OK
+  Applying sinag_core.0021_lessonmodule_prerequisite_lessonmodule_unlock_at... OK
+  Applying sinag_core.0022_add_lesson_item_progress... OK
+  Applying sinag_core.0023_problem_diagram_alt_text_problem_diagram_data_and_more... OK
+  Applying sinag_core.0024_lessontemplate_created_by... OK
+  Applying sinag_core.0025_assignment_completion_runs... OK
+  Applying sinag_core.0026_ai_review_publication... OK
+  Applying sinag_core.0027_quest_deadlines_and_confirmed_rewards... OK
+  Applying sinag_core.0028_assessment_event_ledger... OK
+  Applying sinag_core.0029_phase2_opening_records... OK
+  Applying sinag_core.0030_preserve_reusable_quest... OK
+  Applying sinag_core.0031_progression_and_evidence_policy... OK
+  Applying sinag_core.0032_align_mastery_flags... OK
+  Applying sinag_core.0033_grounded_ai_and_remediation... OK
+  Applying sinag_core.0034_insight_telemetry_provenance... OK
+  Applying sinag_core.0035_placement_evidence... OK
+  Applying sinag_core.0036_reviewed_assessment_metadata... OK
+  Applying sinag_core.0037_microskills_and_difficulty_tiers... OK
+  Applying sinag_core.0038_adaptive_delivery_and_mastery_state... OK
+  Applying sinag_core.0039_interaction_adaptive_evidence... OK
+  Applying sinag_core.0040_struggle_events_and_ai_jobs... OK
+  Applying sinag_core.0041_visual_widget_config... OK
+  Applying sinag_core.0042_backfill_microskills... OK
+  Applying sinag_core.0043_core_pool_releases... OK
+  Applying sinag_core.0044_core_pool_review_and_patches... OK
+  Applying sinag_core.0045_struggle_pipeline_guards... OK
+  Applying sinag_core.0046_math_input_step_type... OK
+  Applying sinag_core.0047_structured_visual_answers... OK
+test_access_revoked_during_provider_call_cannot_create_draft (api.tests_ai_schema.TieredPoolTests.test_access_revoked_during_provider_call_cannot_create_draft) ... ok
+test_all_exposed_draft_is_retained_but_cannot_publish (api.tests_ai_schema.TieredPoolTests.test_all_exposed_draft_is_retained_but_cannot_publish) ... tiered_pool_validation code=exposed_problem_removed problem=1
+tiered_pool_validation code=exposed_problem_removed problem=2
+tiered_pool_validation code=exposed_problem_removed problem=3
+ok
+test_balanced_fifteen_problem_pool_and_scaffold_cap (api.tests_ai_schema.TieredPoolTests.test_balanced_fifteen_problem_pool_and_scaffold_cap) ... ok
+test_cancel_is_owned_and_queued_only (api.tests_ai_schema.TieredPoolTests.test_cancel_is_owned_and_queued_only) ... ok
+test_database_bounds_and_malformed_scaffolds_are_validated (api.tests_ai_schema.TieredPoolTests.test_database_bounds_and_malformed_scaffolds_are_validated) ... tiered_pool_validation code=answer_display_removed problem=1
+ok
+test_expired_lease_does_not_store_duplicate_draft (api.tests_ai_schema.TieredPoolTests.test_expired_lease_does_not_store_duplicate_draft) ... ok
+test_exposed_problem_removed_without_fabricating_replacement (api.tests_ai_schema.TieredPoolTests.test_exposed_problem_removed_without_fabricating_replacement) ... tiered_pool_validation code=exposed_problem_removed problem=1
+ok
+test_inactive_and_foreign_micro_skills_are_not_whitelisted (api.tests_ai_schema.TieredPoolTests.test_inactive_and_foreign_micro_skills_are_not_whitelisted) ... tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=3
+tiered_pool_validation code=micro_skill_requires_review problem=3
+ok
+test_invalid_micro_tags_become_null_and_block_approval (api.tests_ai_schema.TieredPoolTests.test_invalid_micro_tags_become_null_and_block_approval) ... tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+ok
+test_invalid_widgets_downgrade_with_safe_fallbacks (api.tests_ai_schema.TieredPoolTests.test_invalid_widgets_downgrade_with_safe_fallbacks) ... tiered_pool_validation code=widget_downgraded problem=1
+ok
+test_job_status_explains_missing_curriculum_without_provider_details (api.tests_ai_schema.TieredPoolTests.test_job_status_explains_missing_curriculum_without_provider_details) ... ok
+test_large_private_widget_answer_does_not_overflow_display_column (api.tests_ai_schema.TieredPoolTests.test_large_private_widget_answer_does_not_overflow_display_column) ... ok
+test_missing_or_unsafe_fallback_needs_teacher_answer (api.tests_ai_schema.TieredPoolTests.test_missing_or_unsafe_fallback_needs_teacher_answer) ... tiered_pool_validation code=widget_downgraded problem=1
+ok
+test_missing_tags_can_be_edited_then_approved (api.tests_ai_schema.TieredPoolTests.test_missing_tags_can_be_edited_then_approved) ... tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+ok
+test_provider_receives_schema_whitelist_grounding_and_private_contract (api.tests_ai_schema.TieredPoolTests.test_provider_receives_schema_whitelist_grounding_and_private_contract) ... ok
+test_requests_are_async_idempotent_and_owner_scoped (api.tests_ai_schema.TieredPoolTests.test_requests_are_async_idempotent_and_owner_scoped) ... ok
+test_snapshot_exposure_and_late_exposure_blocks_publication (api.tests_ai_schema.TieredPoolTests.test_snapshot_exposure_and_late_exposure_blocks_publication) ... ok
+test_unreviewed_payload_tampering_and_fixed_conversion_rejected (api.tests_ai_schema.TieredPoolTests.test_unreviewed_payload_tampering_and_fixed_conversion_rejected) ... ok
+test_worker_failure_retries_three_times_and_sanitizes (api.tests_ai_schema.TieredPoolTests.test_worker_failure_retries_three_times_and_sanitizes) ... ok
+test_worker_review_publication_fingerprint_and_idempotency (api.tests_ai_schema.TieredPoolTests.test_worker_review_publication_fingerprint_and_idempotency) ... ok
+test_wrong_topic_visual_mode_downgrades (api.tests_ai_schema.TieredPoolTests.test_wrong_topic_visual_mode_downgrades) ... tiered_pool_validation code=widget_downgraded problem=1
+ok
+test_other_user_and_teacher_cannot_read_student_pack (api.tests_adaptive_pack.AdaptivePackTests.test_other_user_and_teacher_cannot_read_student_pack) ... ok
+test_owned_pack_is_redacted_hashed_and_stable (api.tests_adaptive_pack.AdaptivePackTests.test_owned_pack_is_redacted_hashed_and_stable) ... ok
+test_practice_pack_can_include_widget_spec (api.tests_adaptive_pack.AdaptivePackTests.test_practice_pack_can_include_widget_spec) ... ok
+test_unpublished_disabled_and_changed_content_rejected (api.tests_adaptive_pack.AdaptivePackTests.test_unpublished_disabled_and_changed_content_rejected) ... ok
+test_adaptive_submission_query_budget (api.tests_performance.AdaptiveInteractionPerformanceTests.test_adaptive_submission_query_budget) ... ok
+test_assignment_fields_share_one_scoped_lookup (api.tests_performance.LearningPerformanceTests.test_assignment_fields_share_one_scoped_lookup) ... ok
+test_bulk_item_list_retains_release_review_and_school_boundaries (api.tests_performance.LearningPerformanceTests.test_bulk_item_list_retains_release_review_and_school_boundaries) ... ok
+test_bulk_policy_matches_deep_chain_and_rejects_cycles_and_cross_class (api.tests_performance.LearningPerformanceTests.test_bulk_policy_matches_deep_chain_and_rejects_cycles_and_cross_class) ... ok
+test_bulk_policy_matches_open_scheduled_and_locked_states (api.tests_performance.LearningPerformanceTests.test_bulk_policy_matches_open_scheduled_and_locked_states) ... ok
+test_bulk_policy_matches_prerequisite_progress_and_unpublished_ancestor (api.tests_performance.LearningPerformanceTests.test_bulk_policy_matches_prerequisite_progress_and_unpublished_ancestor) ... ok
+test_context_cannot_be_reused_by_another_student_or_class (api.tests_performance.LearningPerformanceTests.test_context_cannot_be_reused_by_another_student_or_class) ... ok
+test_curriculum_query_count_stays_bounded_as_modules_grow (api.tests_performance.LearningPerformanceTests.test_curriculum_query_count_stays_bounded_as_modules_grow) ... ok
+test_homework_summary_omits_problem_content_and_preserves_access (api.tests_performance.LearningPerformanceTests.test_homework_summary_omits_problem_content_and_preserves_access) ... ok
+test_item_list_queries_stay_bounded_and_completion_is_owned (api.tests_performance.LearningPerformanceTests.test_item_list_queries_stay_bounded_and_completion_is_owned) ... ok
+test_module_summary_checks_current_policy_once (api.tests_performance.LearningPerformanceTests.test_module_summary_checks_current_policy_once) ... ok
+test_single_module_summary_matches_library_and_rejects_denied_access (api.tests_performance.LearningPerformanceTests.test_single_module_summary_matches_library_and_rejects_denied_access) ... ok
+test_skill_mastery_graph_and_overrides_match_individual_policy (api.tests_performance.LearningPerformanceTests.test_skill_mastery_graph_and_overrides_match_individual_policy) ... ok
+test_teacher_class_queries_counts_and_scope (api.tests_performance.LearningPerformanceTests.test_teacher_class_queries_counts_and_scope) ... ok
+test_detection_and_finalize_enqueue_add_at_most_two_queries (api.tests_performance.StruggleQueryBudgetTests.test_detection_and_finalize_enqueue_add_at_most_two_queries) ... ok
+test_concurrent_workers_only_one_lease (api.tests_ai_schema.TieredConcurrencyTests.test_concurrent_workers_only_one_lease) ... ok
+test_provider_runs_outside_transaction_and_approval_race_publishes_once (api.tests_ai_schema.TieredConcurrencyTests.test_provider_runs_outside_transaction_and_approval_race_publishes_once) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 7.603s
+
+OK
+Destroying test database for alias 'default' ('test_phase8_full')...
+
+  Applying sinag_core.0048_class_calculator_policy... OK
+System check identified no issues (0 silenced).

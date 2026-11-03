@@ -1,0 +1,47 @@
+Creating test database for alias 'default'...
+
+.................................................tiered_pool_validation code=exposed_problem_removed problem=1
+tiered_pool_validation code=exposed_problem_removed problem=2
+tiered_pool_validation code=exposed_problem_removed problem=3
+..tiered_pool_validation code=answer_display_removed problem=1
+..tiered_pool_validation code=exposed_problem_removed problem=1
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=3
+tiered_pool_validation code=micro_skill_requires_review problem=3
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+.tiered_pool_validation code=widget_downgraded problem=1
+...tiered_pool_validation code=widget_downgraded problem=1
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+.......tiered_pool_validation code=widget_downgraded problem=1
+.............................................Forbidden: /api/v1/admin/health/
+.Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Unauthorized: /api/v1/admin/health/
+................................................................................................................................................................................................................................................................................................................................s........ssss...ssss.........sss.ss................
+----------------------------------------------------------------------
+Ran 484 tests in 822.521s
+No changes detected
+Found 484 test(s).
+System check identified no issues (0 silenced).
+Validated (dry run): 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+
+OK (skipped=14)
+Destroying test database for alias 'default'...
+

@@ -1,0 +1,6270 @@
+{
+  "schema": 1,
+  "examples": {
+    "point": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "point",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "line": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "line",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "parabola": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "parabola",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "circle": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "circle",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "region": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "region",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "transform": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "transform",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "intersection": {
+      "schema_version": 1,
+      "mode": "cartesian",
+      "response_kind": "intersection",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "givens": [
+        {
+          "type": "point",
+          "id": "a",
+          "coords": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "id": "b",
+          "coords": [
+            2,
+            2
+          ]
+        },
+        {
+          "type": "point",
+          "id": "c",
+          "coords": [
+            0,
+            2
+          ]
+        },
+        {
+          "type": "point",
+          "id": "d",
+          "coords": [
+            2,
+            0
+          ]
+        },
+        {
+          "type": "line",
+          "id": "first",
+          "refs": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "type": "line",
+          "id": "second",
+          "refs": [
+            "c",
+            "d"
+          ]
+        }
+      ]
+    },
+    "angle": {
+      "schema_version": 1,
+      "mode": "geometry",
+      "response_kind": "angle",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "student_tools": [
+        "drag_vertex",
+        "protractor"
+      ]
+    },
+    "polygon": {
+      "schema_version": 1,
+      "mode": "geometry",
+      "response_kind": "polygon",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "student_tools": [
+        "drag_vertex",
+        "protractor"
+      ]
+    },
+    "construction": {
+      "schema_version": 1,
+      "mode": "geometry",
+      "response_kind": "construction",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "student_tools": [
+        "drag_vertex",
+        "protractor"
+      ],
+      "givens": [
+        {
+          "type": "point",
+          "id": "a",
+          "coords": [
+            -2,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "id": "b",
+          "coords": [
+            2,
+            0
+          ]
+        },
+        {
+          "type": "point",
+          "id": "p",
+          "coords": [
+            0,
+            2
+          ]
+        }
+      ]
+    },
+    "congruence": {
+      "schema_version": 1,
+      "mode": "geometry",
+      "response_kind": "congruence",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "student_tools": [
+        "drag_vertex",
+        "protractor"
+      ]
+    },
+    "value_read": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "bar",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "chart_complete": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "chart_complete",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "bar",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "table_cells": {
+      "schema_version": 1,
+      "mode": "stem_leaf",
+      "response_kind": "table_cells",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "table": {
+        "stems": [
+          1,
+          2
+        ],
+        "leaves": [
+          [
+            1,
+            2
+          ],
+          [
+            3
+          ]
+        ],
+        "key": "1 | 2 means 12"
+      }
+    },
+    "point1d": {
+      "schema_version": 1,
+      "mode": "number_line",
+      "response_kind": "point1d",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "interval": {
+      "schema_version": 1,
+      "mode": "number_line",
+      "response_kind": "interval",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      }
+    },
+    "chart_line": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "line",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "chart_pie": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "pie",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "chart_box": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "box",
+        "labels": [
+          "min",
+          "q1",
+          "median",
+          "q3",
+          "max"
+        ],
+        "values": [
+          0,
+          2,
+          3,
+          4,
+          6
+        ],
+        "box": [
+          0,
+          2,
+          3,
+          4,
+          6
+        ]
+      }
+    },
+    "chart_histogram": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "histogram",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "chart_ogive": {
+      "schema_version": 1,
+      "mode": "chart",
+      "response_kind": "value_read",
+      "accessibility": {
+        "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+        "numeric_fallback": true
+      },
+      "chart": {
+        "type": "ogive",
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "values": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    "arc": {
+      "schema_version": 1,
+      "mode": "circle",
+      "response_kind": "arc",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "circle_scene": {
+        "radius": 3,
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "angle_type": "central"
+      },
+      "student_tools": [
+        "drag_vertex",
+        "chord",
+        "secant",
+        "tangent"
+      ]
+    },
+    "sector": {
+      "schema_version": 1,
+      "mode": "circle",
+      "response_kind": "sector",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "circle_scene": {
+        "radius": 3,
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "angle_type": "central"
+      }
+    },
+    "circle_angle": {
+      "schema_version": 1,
+      "mode": "circle",
+      "response_kind": "angle",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "circle_scene": {
+        "radius": 3,
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "angle_type": "inscribed"
+      }
+    },
+    "trig_ratio": {
+      "schema_version": 1,
+      "mode": "trig",
+      "response_kind": "trig_ratio",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "trig_scene": {
+        "opposite": 3,
+        "adjacent": 4,
+        "scene": "triangle"
+      },
+      "student_tools": [
+        "drag_vertex",
+        "special_triangle"
+      ]
+    },
+    "trig_angle": {
+      "schema_version": 1,
+      "mode": "trig",
+      "response_kind": "angle",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "trig_scene": {
+        "opposite": 3,
+        "adjacent": 4,
+        "scene": "depression"
+      }
+    },
+    "tree_outcomes": {
+      "schema_version": 1,
+      "mode": "tree",
+      "response_kind": "tree_outcomes",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "tree": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ]
+      },
+      "student_tools": [
+        "add_branch",
+        "label"
+      ]
+    },
+    "venn_regions": {
+      "schema_version": 1,
+      "mode": "venn",
+      "response_kind": "venn_regions",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "venn": {
+        "sets": [
+          "A",
+          "B",
+          "C"
+        ],
+        "operation": "intersection"
+      },
+      "student_tools": [
+        "shade_region"
+      ]
+    },
+    "dimension": {
+      "schema_version": 1,
+      "mode": "solid3d",
+      "response_kind": "dimension",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "solid": {
+        "solid": "cylinder",
+        "dimensions": {
+          "radius": 2,
+          "height": 4
+        }
+      },
+      "student_tools": [
+        "rotate",
+        "unfold"
+      ]
+    },
+    "net_match": {
+      "schema_version": 1,
+      "mode": "solid3d",
+      "response_kind": "net_match",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "solid": {
+        "solid": "sphere",
+        "dimensions": {
+          "radius": 2
+        }
+      },
+      "student_tools": [
+        "rotate",
+        "unfold"
+      ]
+    },
+    "outcome_grid": {
+      "schema_version": 1,
+      "mode": "outcome_grid",
+      "response_kind": "table_cells",
+      "accessibility": {
+        "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+        "numeric_fallback": true
+      },
+      "outcome_grid": {
+        "experiment": "coins",
+        "row_labels": [
+          "H",
+          "T"
+        ],
+        "column_labels": [
+          "H",
+          "T"
+        ],
+        "selection": "event"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "point",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "line",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "line",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "parabola",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "parabola",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "circle",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "circle",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "region",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "region",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "transform",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "transform",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "intersection",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "intersection",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "point",
+            "id": "a",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "b",
+            "coords": [
+              2,
+              2
+            ]
+          },
+          {
+            "type": "point",
+            "id": "c",
+            "coords": [
+              0,
+              2
+            ]
+          },
+          {
+            "type": "point",
+            "id": "d",
+            "coords": [
+              2,
+              0
+            ]
+          },
+          {
+            "type": "line",
+            "id": "first",
+            "refs": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "type": "line",
+            "id": "second",
+            "refs": [
+              "c",
+              "d"
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "angle",
+      "config": {
+        "schema_version": 1,
+        "mode": "geometry",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "student_tools": [
+          "drag_vertex",
+          "protractor"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "polygon",
+      "config": {
+        "schema_version": 1,
+        "mode": "geometry",
+        "response_kind": "polygon",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "student_tools": [
+          "drag_vertex",
+          "protractor"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "construction",
+      "config": {
+        "schema_version": 1,
+        "mode": "geometry",
+        "response_kind": "construction",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "student_tools": [
+          "drag_vertex",
+          "protractor"
+        ],
+        "givens": [
+          {
+            "type": "point",
+            "id": "a",
+            "coords": [
+              -2,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "b",
+            "coords": [
+              2,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p",
+            "coords": [
+              0,
+              2
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "congruence",
+      "config": {
+        "schema_version": 1,
+        "mode": "geometry",
+        "response_kind": "congruence",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "student_tools": [
+          "drag_vertex",
+          "protractor"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "value_read",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_complete",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "chart_complete",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "bar",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "table_cells",
+      "config": {
+        "schema_version": 1,
+        "mode": "stem_leaf",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "table": {
+          "stems": [
+            1,
+            2
+          ],
+          "leaves": [
+            [
+              1,
+              2
+            ],
+            [
+              3
+            ]
+          ],
+          "key": "1 | 2 means 12"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "point1d",
+      "config": {
+        "schema_version": 1,
+        "mode": "number_line",
+        "response_kind": "point1d",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "interval",
+      "config": {
+        "schema_version": 1,
+        "mode": "number_line",
+        "response_kind": "interval",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_line",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "line",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_pie",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "pie",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_box",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "box",
+          "labels": [
+            "min",
+            "q1",
+            "median",
+            "q3",
+            "max"
+          ],
+          "values": [
+            0,
+            2,
+            3,
+            4,
+            6
+          ],
+          "box": [
+            0,
+            2,
+            3,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_histogram",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "histogram",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "chart_ogive",
+      "config": {
+        "schema_version": 1,
+        "mode": "chart",
+        "response_kind": "value_read",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "chart": {
+          "type": "ogive",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "values": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "too_many_givens",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "point",
+            "id": "p0",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p1",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p2",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p3",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p4",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p5",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p6",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p7",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p8",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p9",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p10",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p11",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p12",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p13",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p14",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p15",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p16",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p17",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p18",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p19",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p20",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p21",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p22",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p23",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p24",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p25",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p26",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p27",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p28",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p29",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p30",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p31",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p32",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p33",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p34",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p35",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p36",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p37",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p38",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p39",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "p40",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "missing_alt",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "numeric_fallback": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "no_numeric",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": false
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "wrong_kind",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "future_mode",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "extra",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "expected": {
+          "point": [
+            0,
+            0
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "board_null",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "board": null
+      },
+      "valid": false
+    },
+    {
+      "id": "bbox_reverse",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "board": {
+          "bbox": [
+            2,
+            2,
+            -2,
+            -2
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "snap_zero",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "board": {
+          "snap_size": 0
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "duplicate_ids",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "point",
+            "id": "a",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "type": "point",
+            "id": "a",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "missing_reference",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "line",
+            "id": "a",
+            "refs": [
+              "missing",
+              "other"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "script_label",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "point",
+            "id": "a",
+            "coords": [
+              0,
+              0
+            ],
+            "onclick": "bad"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "tool",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "student_tools": [
+          "eval"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "bad_point",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "initial": {
+          "point": [
+            true,
+            0
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "function_x^2-2*x+1",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x^2-2*x+1"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "function_1/(x+1)",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "1/(x+1)"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "function_-x^2+4",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "-x^2+4"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "unsafe_function_x.constructor",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x.constructor"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_alert(1)",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "alert(1)"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_sin(x)",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "sin(x)"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_2x",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "2x"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_x^99",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x^99"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_1/0",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "1/0"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_x**2",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x**2"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_x;1",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x;1"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_x^2 garbage",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x^2 garbage"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "unsafe_function_x=1",
+      "config": {
+        "schema_version": 1,
+        "mode": "cartesian",
+        "response_kind": "point",
+        "accessibility": {
+          "alt_text": "Interactive mathematics activity. Use numeric controls if dragging is difficult.",
+          "numeric_fallback": true
+        },
+        "givens": [
+          {
+            "type": "function_graph",
+            "id": "f",
+            "expr": "x=1"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-arc",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "arc",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "chord",
+          "secant",
+          "tangent"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-arc-invalid-49",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "arc",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "chord",
+          "secant",
+          "tangent"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-arc-invalid-50",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "arc",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "chord",
+          "secant",
+          "tangent"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-arc-invalid-51",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "arc",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "chord",
+          "secant",
+          "tangent"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-sector",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "sector",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-sector-invalid-53",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "sector",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-sector-invalid-54",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "sector",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        },
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-sector-invalid-55",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "sector",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "central"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-circle_angle",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "inscribed"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-circle_angle-invalid-57",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "inscribed"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-circle_angle-invalid-58",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "inscribed"
+        },
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-circle_angle-invalid-59",
+      "config": {
+        "schema_version": 1,
+        "mode": "circle",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "circle_scene": {
+          "radius": 3,
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "angle_type": "inscribed"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_ratio",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "trig_ratio",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "triangle"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "special_triangle"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-trig_ratio-invalid-61",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "trig_ratio",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "triangle"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "special_triangle"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_ratio-invalid-62",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "trig_ratio",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "triangle"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "special_triangle"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_ratio-invalid-63",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "trig_ratio",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "triangle"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "special_triangle"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_angle",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "depression"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-trig_angle-invalid-65",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "depression"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_angle-invalid-66",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "depression"
+        },
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-trig_angle-invalid-67",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "angle",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "trig_scene": {
+          "opposite": 3,
+          "adjacent": 4,
+          "scene": "depression"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-tree_outcomes",
+      "config": {
+        "schema_version": 1,
+        "mode": "tree",
+        "response_kind": "tree_outcomes",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "tree": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ]
+        },
+        "student_tools": [
+          "add_branch",
+          "label"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-tree_outcomes-invalid-69",
+      "config": {
+        "schema_version": 1,
+        "mode": "tree",
+        "response_kind": "tree_outcomes",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "tree": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ]
+        },
+        "student_tools": [
+          "add_branch",
+          "label"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-tree_outcomes-invalid-70",
+      "config": {
+        "schema_version": 1,
+        "mode": "tree",
+        "response_kind": "tree_outcomes",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "tree": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ]
+        },
+        "student_tools": [
+          "add_branch",
+          "label"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-tree_outcomes-invalid-71",
+      "config": {
+        "schema_version": 1,
+        "mode": "tree",
+        "response_kind": "tree_outcomes",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "tree": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ]
+        },
+        "student_tools": [
+          "add_branch",
+          "label"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-venn_regions",
+      "config": {
+        "schema_version": 1,
+        "mode": "venn",
+        "response_kind": "venn_regions",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "venn": {
+          "sets": [
+            "A",
+            "B",
+            "C"
+          ],
+          "operation": "intersection"
+        },
+        "student_tools": [
+          "shade_region"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-venn_regions-invalid-73",
+      "config": {
+        "schema_version": 1,
+        "mode": "venn",
+        "response_kind": "venn_regions",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "venn": {
+          "sets": [
+            "A",
+            "B",
+            "C"
+          ],
+          "operation": "intersection"
+        },
+        "student_tools": [
+          "shade_region"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-venn_regions-invalid-74",
+      "config": {
+        "schema_version": 1,
+        "mode": "venn",
+        "response_kind": "venn_regions",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "venn": {
+          "sets": [
+            "A",
+            "B",
+            "C"
+          ],
+          "operation": "intersection"
+        },
+        "student_tools": [
+          "shade_region"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-venn_regions-invalid-75",
+      "config": {
+        "schema_version": 1,
+        "mode": "venn",
+        "response_kind": "venn_regions",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "venn": {
+          "sets": [
+            "A",
+            "B",
+            "C"
+          ],
+          "operation": "intersection"
+        },
+        "student_tools": [
+          "shade_region"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-dimension",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "dimension",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-dimension-invalid-77",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "dimension",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-dimension-invalid-78",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "dimension",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-dimension-invalid-79",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "dimension",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "solid": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-net_match",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "net_match",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "sphere",
+          "dimensions": {
+            "radius": 2
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-net_match-invalid-81",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "net_match",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "sphere",
+          "dimensions": {
+            "radius": 2
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-net_match-invalid-82",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "net_match",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "sphere",
+          "dimensions": {
+            "radius": 2
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ],
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-net_match-invalid-83",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "net_match",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "solid": {
+          "solid": "sphere",
+          "dimensions": {
+            "radius": 2
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-outcome_grid",
+      "config": {
+        "schema_version": 1,
+        "mode": "outcome_grid",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "outcome_grid": {
+          "experiment": "coins",
+          "row_labels": [
+            "H",
+            "T"
+          ],
+          "column_labels": [
+            "H",
+            "T"
+          ],
+          "selection": "event"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "6b-outcome_grid-invalid-85",
+      "config": {
+        "schema_version": 1,
+        "mode": "outcome_grid",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "",
+          "numeric_fallback": true
+        },
+        "outcome_grid": {
+          "experiment": "coins",
+          "row_labels": [
+            "H",
+            "T"
+          ],
+          "column_labels": [
+            "H",
+            "T"
+          ],
+          "selection": "event"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-outcome_grid-invalid-86",
+      "config": {
+        "schema_version": 1,
+        "mode": "outcome_grid",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "outcome_grid": {
+          "experiment": "coins",
+          "row_labels": [
+            "H",
+            "T"
+          ],
+          "column_labels": [
+            "H",
+            "T"
+          ],
+          "selection": "event"
+        },
+        "givens": [
+          {
+            "id": "p0",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p1",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p2",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p3",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p4",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p5",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p6",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p7",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p8",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p9",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p10",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p11",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p12",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p13",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p14",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p15",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p16",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p17",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p18",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p19",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p20",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p21",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p22",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p23",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p24",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p25",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p26",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p27",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p28",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p29",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p30",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p31",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p32",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p33",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p34",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p35",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p36",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p37",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p38",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p39",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          },
+          {
+            "id": "p40",
+            "type": "point",
+            "coords": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-outcome_grid-invalid-87",
+      "config": {
+        "schema_version": 1,
+        "mode": "outcome_grid",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "Diagram",
+          "numeric_fallback": false
+        },
+        "outcome_grid": {
+          "experiment": "coins",
+          "row_labels": [
+            "H",
+            "T"
+          ],
+          "column_labels": [
+            "H",
+            "T"
+          ],
+          "selection": "event"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-invalid-tree_outcomes",
+      "config": {
+        "schema_version": 1,
+        "mode": "tree",
+        "response_kind": "tree_outcomes",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "tree": {
+          "branches": [
+            {
+              "id": "a",
+              "parent": "a",
+              "label": "Cycle",
+              "probability": 0.5
+            }
+          ]
+        },
+        "student_tools": [
+          "add_branch",
+          "label"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-invalid-venn_regions",
+      "config": {
+        "schema_version": 1,
+        "mode": "venn",
+        "response_kind": "venn_regions",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "venn": {
+          "sets": [
+            "A",
+            "A"
+          ],
+          "operation": "union"
+        },
+        "student_tools": [
+          "shade_region"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-invalid-dimension",
+      "config": {
+        "schema_version": 1,
+        "mode": "solid3d",
+        "response_kind": "dimension",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "solid": {
+          "solid": "cube",
+          "dimensions": {
+            "width": 3
+          }
+        },
+        "student_tools": [
+          "rotate",
+          "unfold"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-invalid-outcome_grid",
+      "config": {
+        "schema_version": 1,
+        "mode": "outcome_grid",
+        "response_kind": "table_cells",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "outcome_grid": {
+          "experiment": "coins",
+          "row_labels": [
+            "a",
+            "a",
+            "a",
+            "a",
+            "a",
+            "a",
+            "a"
+          ],
+          "column_labels": [
+            "b"
+          ],
+          "selection": "event"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "6b-invalid-trig_ratio",
+      "config": {
+        "schema_version": 1,
+        "mode": "trig",
+        "response_kind": "trig_ratio",
+        "accessibility": {
+          "alt_text": "Explore the diagram and enter your answer using the labeled controls.",
+          "numeric_fallback": true
+        },
+        "trig_scene": {
+          "opposite": 0,
+          "adjacent": 3,
+          "scene": "triangle"
+        },
+        "student_tools": [
+          "drag_vertex",
+          "special_triangle"
+        ]
+      },
+      "valid": false
+    }
+  ]
+}

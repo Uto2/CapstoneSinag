@@ -81,14 +81,30 @@ try {
         & .\gradlew.bat :app:assembleRelease --console=plain --no-daemon --max-workers=1 "-PreactNativeArchitectures=$Architecture"
         if ($LASTEXITCODE -ne 0) { throw 'Android compilation failed; generated files/logs are retained.' }
     } finally { Pop-Location }
+    & $nodeExe (Join-Path $PSScriptRoot 'verify-android-bundle.cjs') $snapshot.metadata_path
+    if ($LASTEXITCODE -ne 0) { throw 'Bundled application source verification failed; APK will not be accepted.' }
     $apk = Join-Path $snapshot.project 'android/app/build/outputs/apk/release/app-release.apk'
     if (!(Test-Path -LiteralPath $apk)) { throw 'Gradle returned success but the release APK was not found.' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $bundlePath = Join-Path $snapshot.project 'android/app/build/generated/assets/react/release/index.android.bundle'
+    $bundleHash = (Get-FileHash -LiteralPath $bundlePath -Algorithm SHA256).Hash
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($apk)
+    try {
+        $entry = $zip.GetEntry('assets/index.android.bundle')
+        if (!$entry) { throw 'APK has no embedded application bundle.' }
+        $stream = $entry.Open()
+        $hasher = [System.Security.Cryptography.SHA256]::Create()
+        try { $embeddedHash = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') }
+        finally { $stream.Dispose(); $hasher.Dispose() }
+        if ($embeddedHash -ne $bundleHash) { throw 'Packaged APK bundle differs from the verified generated bundle.' }
+    } finally { $zip.Dispose() }
     $artifactDirectory = Join-Path $repository ('output/android-performance/' + (Split-Path (Split-Path $snapshot.project -Parent) -Leaf))
     New-Item -ItemType Directory -Force -Path $artifactDirectory | Out-Null
     $artifact = Join-Path $artifactDirectory "sinag-$App-performance.apk"
     Copy-Item -LiteralPath $apk -Destination $artifact
     $metadata = Get-Content -LiteralPath $snapshot.metadata_path -Raw | ConvertFrom-Json
     $metadata.apk_built = $true
+    $metadata | Add-Member -NotePropertyName verified_bundle_sha256 -NotePropertyValue $bundleHash -Force
     $metadata | Add-Member -NotePropertyName apk_path -NotePropertyValue $artifact -Force
     $metadata | Add-Member -NotePropertyName sha256 -NotePropertyValue (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash -Force
     $metadata | Add-Member -NotePropertyName architecture -NotePropertyValue $Architecture -Force

@@ -145,6 +145,25 @@ class InvitationTests(APITestCase):
         self.assertFalse(AdminInvitation.objects.exists())
         self.assertFalse(School.objects.exists())
 
+    def test_app_admin_can_list_and_revoke_invitations_and_list_schools(self):
+        token = self.invite()
+        self.client.force_authenticate(self.staff)
+        listed = self.client.get(reverse('admin-invite'))
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(len(listed.data), 1)
+        self.assertEqual(listed.data[0]['status'], 'pending')
+        inv_id = listed.data[0]['id']
+        revoked = self.client.delete(reverse('admin-invite') + f'?id={inv_id}')
+        self.assertEqual(revoked.status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin-invite')).data[0]['status'], 'expired')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.post(reverse('admin-invite-accept'), {'token': token}).status_code, 400)
+        School.objects.create(name='Alpha High', school_code='ALP', region='VII')
+        self.client.force_authenticate(self.staff)
+        schools = self.client.get('/api/v1/admin/schools/')
+        self.assertEqual(schools.status_code, 200)
+        self.assertEqual(schools.data[0]['school_code'], 'ALP')
+
 
 class SeparateAdminLoginTests(APITestCase):
     def setUp(self):

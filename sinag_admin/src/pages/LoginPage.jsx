@@ -1,15 +1,28 @@
-import { jwtDecode } from 'jwt-decode';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
+import { motion } from 'motion/react';
+import {
+  User,
+  Key,
+  Eye,
+  EyeOff,
+  AlertTriangle,
+  Lock,
+  ArrowLeft,
+  Building2,
+  Sparkles,
+  ExternalLink,
+} from 'lucide-react';
 import api from '../api';
-import { User, Key, Eye, EyeOff, AlertTriangle, Lock } from 'lucide-react';
 import logo from '../assets/logo.png';
+import SinagSolarBackdrop from '../components/SinagSolarBackdrop';
+import FloatingHeroSinagEmblem from '../components/FloatingHeroSinagEmblem';
 
 export default function LoginPage() {
   const [adminId, setAdminId] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
-  const [twoFa, setTwoFa] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -19,216 +32,362 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await api.post('/api/v1/auth/school-admin/login/', { username: adminId, password });
+      const res = await api.post('/api/v1/auth/school-admin/login/', {
+        username: adminId,
+        password,
+      });
       const claims = jwtDecode(res.data.access);
-      if (claims.role !== 'admin' || claims.is_superuser) { setError('Use a School Admin account here.'); return; }
+      if (claims.role !== 'admin' || claims.is_superuser) {
+        setError('Please use a designated School Administrator account here. For platform-wide App Admin, visit the App Admin portal.');
+        return;
+      }
       localStorage.setItem('sinag_admin_token', res.data.access);
       localStorage.setItem('sinag_admin_refresh_token', res.data.refresh);
       localStorage.setItem('sinag_admin_username', adminId);
       navigate('/dashboard');
     } catch {
-      setError('Invalid credentials. Please try again.');
+      setError('Invalid credentials. Please verify your email/username and password or check if your 48-hour activation link was confirmed.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'flex',
-      background: 'transparent', fontFamily: 'Inter, sans-serif',
-    }}>
-      {/* ── Left Brand Panel ── */}
-      <div style={{
-        flex: '0 0 42%', display: 'flex', flexDirection: 'column',
-        justifyContent: 'space-between', padding: '48px 52px',
-        background: 'linear-gradient(160deg, rgba(59,130,246,0.12) 0%, rgba(99,102,241,0.08) 50%, transparent 100%)',
-        borderRight: '1px solid var(--border)',
-        position: 'relative', overflow: 'hidden',
-      }}>
-        {/* Background glow orbs */}
-        <div style={{ position: 'absolute', top: -80, left: -80, width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: 40, right: -60, width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        background: 'var(--bg-base)',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Volumetric Solar Backdrop */}
+      <SinagSolarBackdrop subtle={false} />
 
-        {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
-          <img src={logo} alt="SINAG" style={{ width: 40, height: 40, borderRadius: 11, objectFit: 'contain', boxShadow: '0 4px 20px rgba(99,102,241,0.5), 0 0 30px rgba(99,102,241,0.25)' }} />
-          <span style={{ fontWeight: 800, fontSize: 20, letterSpacing: '-0.02em' }}>SINAG</span>
-        </div>
-
-        {/* Center content */}
-        <div style={{ position: 'relative' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            padding: '5px 14px', borderRadius: 99,
-            border: '1px solid rgba(34,211,238,0.3)',
-            background: 'rgba(34,211,238,0.07)',
-            fontSize: 11, color: 'var(--cyan)', fontWeight: 700,
-            letterSpacing: '0.07em', marginBottom: 24,
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--cyan)', display: 'inline-block', boxShadow: '0 0 6px var(--cyan)' }} />
-            SYSTEM ONLINE · v1.0
+      {/* Left Brand Panel */}
+      <div
+        style={{
+          flex: '0 0 46%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: '44px 52px',
+          background: 'var(--glass-surface)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderRight: '1px solid var(--border)',
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <motion.div
+              className="brand-orb-badge"
+              style={{ width: 42, height: 42 }}
+              whileHover={{ scale: 1.1, rotate: 6 }}
+            >
+              <img src={logo} alt="SINAG Logo" style={{ width: 30, height: 30 }} />
+            </motion.div>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 18, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                SINAG
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--accent-cyan)', fontWeight: 700, letterSpacing: '0.04em' }}>
+                SCHOOL ADMIN STUDIO
+              </div>
+            </div>
           </div>
 
-          <h1 style={{ fontSize: 38, fontWeight: 900, lineHeight: 1.1, margin: '0 0 16px', letterSpacing: '-0.03em' }}>
-            The Future of<br />
-            <span style={{
-              background: 'linear-gradient(135deg, #3b82f6, #a855f7)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-            }}>Math Education.</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => navigate('/')}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+          >
+            <ArrowLeft size={14} /> Overview
+          </button>
+        </div>
+
+        <div style={{ maxWidth: 440, margin: '32px 0' }}>
+          {/* Floating Hero Emblem */}
+          <FloatingHeroSinagEmblem
+            badgeText="DEPED MATATAG GRADES 7–10"
+            subText="Institutional Mathematics Workspace"
+            size={88}
+          />
+
+          <h1
+            style={{
+              fontSize: 34,
+              fontWeight: 800,
+              lineHeight: 1.18,
+              margin: '0 0 16px',
+              letterSpacing: '-0.025em',
+              color: 'var(--text-primary)',
+            }}
+          >
+            School Administration &amp; Curriculum Control
           </h1>
-          <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.7, margin: 0, maxWidth: 320 }}>
-            Powered by Bayesian Knowledge Tracing and Google Gemini. Built for educators who believe in data-driven, personalized learning.
+          <p style={{ fontSize: 14.5, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+            Manage 12-digit student LRN rosters, provision math teacher accounts, inspect school-wide Bayesian Knowledge
+            Tracing mastery matrices, and maintain verified MATATAG RAG documents.
           </p>
 
-          {/* Feature pills */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 28 }}>
-            {['🧠 BKT Mastery', 'AI Hints', '🎮 Gamification', 'Analytics'].map(tag => (
-              <span key={tag} style={{
-                padding: '7px 14px', borderRadius: 99, fontSize: 13, fontWeight: 600,
-                background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)',
-                color: 'var(--text-secondary)',
-              }}>{tag}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 24 }}>
+            {[
+              '12-Digit LRN Provisioning',
+              'BKT Mastery Matrix',
+              'MATATAG Topics',
+              'RAG Knowledge Base',
+              'Human Review Queue',
+            ].map((tag) => (
+              <span
+                key={tag}
+                style={{
+                  fontSize: 11.5,
+                  padding: '4px 11px',
+                  borderRadius: 99,
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  border: '1px solid rgba(56, 189, 248, 0.22)',
+                  color: 'var(--accent-cyan)',
+                  fontWeight: 600,
+                }}
+              >
+                {tag}
+              </span>
             ))}
           </div>
         </div>
 
-        {/* Footer */}
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', position: 'relative' }}>
-          © 2025 SINAG Math Education · School Admin Portal
+        {/* Onboarding Help Box */}
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: 'var(--radius)',
+            background: 'var(--bg-darker)',
+            border: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Building2 size={16} style={{ color: 'var(--accent-amber)', flexShrink: 0 }} />
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              New school? Apply via <strong style={{ color: 'var(--text-primary)' }}>SINAG App Admin</strong>.
+            </div>
+          </div>
+          <a
+            href="http://localhost:5174"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              fontSize: 12,
+              color: 'var(--accent-amber)',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <span>Apply</span>
+            <ExternalLink size={11} />
+          </a>
         </div>
       </div>
 
-      {/* ── Right Login Panel ── */}
-      <div style={{
-        flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: '48px 32px',
-      }}>
-        <div style={{ width: '100%', maxWidth: 420 }}>
-          {/* Header */}
-          <div style={{ marginBottom: 36 }}>
-            <h2 style={{ fontSize: 28, fontWeight: 900, margin: '0 0 8px', letterSpacing: '-0.02em' }}>
-              Welcome back
+      {/* Right Sign-In Form Panel */}
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '48px 32px',
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
+        <motion.div
+          className="solar-card"
+          style={{
+            width: '100%',
+            maxWidth: 440,
+            padding: 36,
+            boxShadow: '0 24px 60px -15px rgba(0,0,0,0.5)',
+          }}
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          <div style={{ marginBottom: 28 }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 99,
+                background: 'rgba(56, 189, 248, 0.12)',
+                color: 'var(--accent-cyan)',
+                fontSize: 11,
+                fontWeight: 700,
+                marginBottom: 10,
+              }}
+            >
+              <Sparkles size={12} /> SECURE SCHOOL PORTAL
+            </div>
+            <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 6, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              Sign in to School Admin
             </h2>
-            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0 }}>
-              Sign in to your School Admin account to continue.
+            <p style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
+              Enter your verified school administrator credentials.
             </p>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleLogin}>
-            {/* Email or username */}
-            <div style={{ marginBottom: 18 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                Email or username
+            <div className="form-group" style={{ marginBottom: 18 }}>
+              <label className="form-label" htmlFor="admin-username" style={{ fontWeight: 600 }}>
+                School Admin Email or Username
               </label>
               <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><User size={18} /></span>
+                <User
+                  size={16}
+                  style={{
+                    position: 'absolute',
+                    left: 14,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--accent-cyan)',
+                  }}
+                />
                 <input
-                  placeholder="Official email or username"
+                  id="admin-username"
+                  className="form-input"
+                  placeholder="admin@school.edu.ph"
                   value={adminId}
-                  onChange={e => setAdminId(e.target.value)}
+                  onChange={(e) => setAdminId(e.target.value)}
                   autoComplete="username"
                   required
                   style={{
-                    width: '100%', padding: '13px 14px 13px 44px',
-                    background: 'var(--bg-card)', border: '1px solid var(--border)',
-                    borderRadius: 12, color: 'var(--text-primary)', fontSize: 14,
-                    fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
-                    transition: 'border-color 0.2s',
+                    paddingLeft: 42,
+                    paddingTop: 11,
+                    paddingBottom: 11,
+                    background: 'var(--bg-darker)',
+                    border: '1px solid var(--border)',
                   }}
-                  onFocus={e => e.target.style.borderColor = 'var(--blue)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border)'}
                 />
               </div>
             </div>
 
-            {/* Password */}
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ marginBottom: 8 }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+            <div className="form-group" style={{ marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <label className="form-label" htmlFor="admin-password" style={{ marginBottom: 0, fontWeight: 600 }}>
                   Password
                 </label>
+                <button
+                  type="button"
+                  onClick={() => navigate('/forgot-password')}
+                  style={{
+                    color: 'var(--accent-cyan)',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}
+                >
+                  Forgot password?
+                </button>
               </div>
               <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}><Key size={18} /></span>
+                <Key
+                  size={16}
+                  style={{
+                    position: 'absolute',
+                    left: 14,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--accent-cyan)',
+                  }}
+                />
                 <input
+                  id="admin-password"
+                  className="form-input"
                   type={showPw ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   required
                   style={{
-                    width: '100%', padding: '13px 44px 13px 44px',
-                    background: 'var(--bg-card)', border: '1px solid var(--border)',
-                    borderRadius: 12, color: 'var(--text-primary)', fontSize: 14,
-                    fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
-                    letterSpacing: showPw ? 'normal' : '0.12em',
-                    transition: 'border-color 0.2s',
+                    paddingLeft: 42,
+                    paddingRight: 42,
+                    paddingTop: 11,
+                    paddingBottom: 11,
+                    background: 'var(--bg-darker)',
+                    border: '1px solid var(--border)',
                   }}
-                  onFocus={e => e.target.style.borderColor = 'var(--blue)'}
-                  onBlur={e => e.target.style.borderColor = 'var(--border)'}
                 />
-                {/* Show/hide toggle */}
-                <button type="button" onClick={() => setShowPw(p => !p)} style={{
-                  position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--text-muted)', fontSize: 16, padding: 4,
-                  transition: 'color 0.15s',
-                }}
-                  onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
-                  onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}
-                >{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 9 }}>
-                <button type="button" onClick={() => navigate('/forgot-password')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                  Forgot password?
+                <button
+                  type="button"
+                  onClick={() => setShowPw((p) => !p)}
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: 12,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
-            {/* Error */}
             {error && (
-              <div style={{
-                marginTop: 14, padding: '12px 16px',
-                background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)',
-                borderRadius: 10, fontSize: 14, color: 'var(--red)',
-                display: 'flex', alignItems: 'center', gap: 8,
-              }}>
-                <AlertTriangle size={18} /> {error}
+              <div className="alert-banner error" role="alert" style={{ marginBottom: 18 }}>
+                <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{error}</span>
               </div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
+              className="btn btn-primary btn-full"
               disabled={loading}
               style={{
-                width: '100%', marginTop: 22, padding: '14px',
-                fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
-                background: loading ? 'rgba(99,102,241,0.4)' : 'linear-gradient(135deg, #3b82f6, #6366f1)',
-                border: 'none', borderRadius: 12, color: '#fff', cursor: loading ? 'not-allowed' : 'pointer',
-                boxShadow: loading ? 'none' : '0 4px 20px rgba(99,102,241,0.4)',
-                transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                padding: '12px 16px',
+                fontSize: 14.5,
+                fontWeight: 700,
+                boxShadow: '0 4px 16px rgba(56, 189, 248, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
               }}
-              onMouseEnter={e => { if (!loading) { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 6px 26px rgba(99,102,241,0.55)'; } }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = loading ? 'none' : '0 4px 20px rgba(99,102,241,0.4)'; }}
             >
               {loading ? (
                 <>
-                  <span style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-                  Authenticating...
+                  <span className="spinner" style={{ width: 16, height: 16, borderTopColor: '#fff' }} />
+                  <span>Verifying Credentials...</span>
                 </>
-              ) : <><Lock size={18} /> Access System</>}
+              ) : (
+                <>
+                  <Lock size={15} />
+                  <span>Sign In to School Studio</span>
+                </>
+              )}
             </button>
           </form>
 
-          <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', marginTop: 24 }}>
-            Need access? Ask your App Admin for a school invitation.
+          <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', marginTop: 22 }}>
+            Single-Use 48-Hour Setup Link? Ensure you have clicked the link emailed to your institutional inbox to confirm your school code.
           </p>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

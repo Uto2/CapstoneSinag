@@ -1,0 +1,43 @@
+// Copy into the isolated app only, after the baseline build.
+import React, { useRef, useState } from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { BarChart } from 'react-native-gifted-charts';
+
+export default function Phase0Screen() {
+  const mounted = useRef(performance.now());
+  const [result,setResult]=useState<any>(null);
+  const [visible,setVisible]=useState(false);
+  const [reveal,setReveal]=useState<number|null>(null);
+  const expose=()=>{
+    const start=performance.now(); setVisible(true);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const ms=performance.now()-start;setReveal(ms);
+      console.log('SINAG_PHASE0 '+JSON.stringify({type:'REVEAL',rnTwoFrameMs:ms,readyBeforeReveal:!!result}));
+    }));
+  };
+  return <View style={styles.screen}>
+    <Text style={styles.title}>SINAG Phase 0 · isolated experiment</Text>
+    <Text testID="phase0-result">{JSON.stringify(result || {status:'initializing'})}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Reveal warmed engine" onPress={expose} style={styles.button}><Text>Reveal warmed engine</Text></Pressable>
+    <Text>Reveal RN two-frame estimate: {reveal ?? 'not measured'} ms</Text>
+    <View style={[styles.engine,{opacity:visible?1:0}]} pointerEvents={visible?'auto':'none'}>
+      <WebView source={{uri:'file:///android_asset/math_engine/index.html'}}
+        originWhitelist={['file://*']} allowFileAccess
+        allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
+        javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows={false}
+        mixedContentMode="never" domStorageEnabled={false} cacheEnabled={false}
+        onShouldStartLoadWithRequest={r=>r.url.startsWith('file:///android_asset/math_engine/')}
+        onError={e=>console.log('SINAG_PHASE0 '+JSON.stringify({type:'ERROR',code:e.nativeEvent.code}))}
+        onMessage={e=>{
+          try {const data=JSON.parse(e.nativeEvent.data);if(data.type!=='READY')return;
+            const sample={...data,rnMountToReadyMs:performance.now()-mounted.current};setResult(sample);
+            console.log('SINAG_PHASE0 '+JSON.stringify(sample));
+          }catch{console.log('SINAG_PHASE0 invalid_message');}
+        }} />
+    </View>
+    <BarChart data={[{value:1},{value:2}]} height={40} width={160} disablePress />
+    <Text>Not a learning activity. No account, grades or network requests.</Text>
+  </View>;
+}
+const styles=StyleSheet.create({screen:{flex:1,padding:20,paddingTop:45,backgroundColor:'#fff9ee'},title:{fontSize:18,marginBottom:12},button:{padding:12,backgroundColor:'#f4cf76',marginVertical:10},engine:{width:320,height:340}});

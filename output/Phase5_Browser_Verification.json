@@ -1,0 +1,151 @@
+{
+  "manifest": "9ccfa80abec73dbbc8788025da151090118732e6bf66e550bace1bd49305237a",
+  "checkedAt": "2026-11-02T14:28:27.000Z",
+  "layouts": 6,
+  "layoutMeasurements": [
+    {
+      "layout": "basic",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    },
+    {
+      "layout": "fractions",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    },
+    {
+      "layout": "exponents_radicals",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    },
+    {
+      "layout": "inequalities",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    },
+    {
+      "layout": "trigonometry",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    },
+    {
+      "layout": "scientific_notation",
+      "visible": true,
+      "height": 267,
+      "width": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390
+    }
+  ],
+  "fraction": "(1)/(2)",
+  "readonly": true,
+  "keyboardRect": {
+    "visible": true,
+    "height": 267,
+    "width": 390
+  },
+  "fonts": [
+    {
+      "family": "KaTeX_AMS",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Caligraphic",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Caligraphic",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Fraktur",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Fraktur",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Main",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Main",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Main",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Main",
+      "status": "loaded"
+    },
+    {
+      "family": "KaTeX_Math",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Math",
+      "status": "loaded"
+    },
+    {
+      "family": "KaTeX_SansSerif",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_SansSerif",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_SansSerif",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Script",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Size1",
+      "status": "loaded"
+    },
+    {
+      "family": "KaTeX_Size2",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Size3",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Size4",
+      "status": "unloaded"
+    },
+    {
+      "family": "KaTeX_Typewriter",
+      "status": "unloaded"
+    }
+  ],
+  "errors": []
+}

@@ -46,6 +46,21 @@ from .views_classroom import generate_invite_code
 
 class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
     """Released quests plus student-owned submission runs."""
+    @action(detail=True, methods=['get'], url_path='workspace-policy')
+    def workspace_policy(self, request, pk=None):
+        from .completion import readable_attempt
+        from .workspace_policy import calculator_policy
+        if request.user.role != 'student':
+            raise PermissionDenied('Student account required.')
+        quest = self.get_object()
+        run = readable_attempt(request.user, quest, request.query_params.get('attempt_id'))
+        return Response(calculator_policy(request.user, quest, run.class_ref))
+
+    @action(detail=True, methods=['get'], url_path='adaptive-pack')
+    def adaptive_pack(self, request, pk=None):
+        from .adaptive_pack import build_pack
+        return Response(build_pack(request.user, self.get_object(), request.query_params.get('attempt_id')))
+
     @action(detail=True, methods=['get'], url_path='results')
     @transaction.atomic
     def results(self, request, pk=None):
@@ -264,10 +279,10 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related('template', 'skill').order_by('-created_at')
         if self.action == 'list':
             review_status = self.request.query_params.get('status', 'pending')
-            if review_status not in ['pending', 'approved', 'rejected', 'all']:
+            if review_status not in ['pending', 'in_review', 'approved', 'rejected', 'all']:
                 raise APIValidationError('Select a valid review status.')
             if review_status != 'all':
-                queryset = queryset.filter(status=review_status)
+                queryset = queryset.filter(status__in=['pending','in_review']) if review_status=='pending' else queryset.filter(status=review_status)
         return queryset
 
     def create(self, request, *args, **kwargs):
@@ -303,7 +318,7 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         if request.user.role != 'teacher':
             raise PermissionDenied('Only teachers can view the review summary.')
         pending_quizzes = LessonReviewQueue.objects.filter(
-            template__created_by=request.user, status='pending',
+            template__created_by=request.user, status__in=['pending','in_review'],
         ).count()
         lesson_base = (
             LessonItem.objects
@@ -427,6 +442,22 @@ class LessonModuleViewSet(viewsets.ModelViewSet):
         if instance.dependent_modules.exists():
             raise APIValidationError('Remove this module as a prerequisite from dependent modules before deleting it.')
         instance.delete()
+
+    @action(detail=True, methods=['post'], url_path='add-core-practice')
+    @transaction.atomic
+    def add_core_practice(self, request, pk=None):
+        from sinag_core.models import ContentPackRelease
+        module = self.get_object()
+        if request.user.role != 'teacher' or module.class_ref.teacher_id != request.user.pk:
+            raise PermissionDenied('Only the class teacher can add practice.')
+        Class.objects.select_for_update().get(pk=module.class_ref_id)
+        eligible = {str(x) for ids in ContentPackRelease.objects.filter(status='active').values_list('problem_ids',flat=True) for x in ids}
+        quest = next((q for q in QuestLine.objects.filter(content_origin='core_pool', skill=module.skill, delivery_mode='adaptive').order_by('pk')
+            if q.problems.exists() and all(str(p.pk) in eligible and not p.revoked_at for p in q.problems.all())), None)
+        if not quest:
+            raise APIValidationError('No active Core Pool is available for this topic yet.')
+        item, _ = LessonItem.objects.get_or_create(module=module, quest=quest, type='activity', defaults={'title':'SINAG adaptive practice','status':'draft'})
+        return Response({'id':str(item.pk),'status':item.status,'detail':'Added as a draft. Review and publish when ready.'})
 
     @action(detail=True, methods=['post'], url_path='link-activity')
     @transaction.atomic

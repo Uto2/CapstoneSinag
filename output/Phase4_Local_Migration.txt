@@ -1,0 +1,4 @@
+Operations to perform:
+  Apply all migrations: admin, auth, contenttypes, sessions, sinag_core
+Running migrations:
+  Applying sinag_core.0045_struggle_pipeline_guards... OK

@@ -1,3 +1,4 @@
+import AdaptiveCelebration from '../../components/quest/AdaptiveCelebration';
 import { LightArt } from '../../../../sinag_shared/mobileUI';
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
@@ -75,7 +76,7 @@ export default function VictoryScreen() {
       ? afterPct - beforePct
       : null;
   const goalPct = Math.round((report?.mastery_threshold ?? 0.95) * 100);
-  const isMastered = afterPct != null && afterPct >= goalPct;
+  const isMastered = report?.adaptive ? skill?.mastery_status === 'mastered' : afterPct != null && afterPct >= goalPct;
 
   const totalXpEarned =
     report?.rewards.earned_xp ??
@@ -97,6 +98,7 @@ export default function VictoryScreen() {
   return (
     <StudentScreen className="flex-1 bg-light-bg relative">
       <ScrollView className="flex-1 px-5 pt-6 z-10" contentContainerStyle={{ paddingBottom: 40 }}>
+        {questConfirmed && report?.adaptive && <AdaptiveCelebration result={report.adaptive} />}
         {/* Header Banner */}
         <View className="items-center mb-6">
           {questConfirmed && <LightArt kind="seal" size={84} />}

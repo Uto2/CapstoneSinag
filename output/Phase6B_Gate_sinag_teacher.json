@@ -1,0 +1,46 @@
+{
+  "app": "sinag_teacher",
+  "checkedAt": "2026-11-02T09:05:02.328Z",
+  "lockSha256": "429485d217e4bbb5c47173a5a61eb7861d2bb9c83bb2341cd3d45668c2f1caac",
+  "baselineCommit": "c9ceb0217ee7b6252b02016a8b47792b06cf6b30",
+  "audit": {
+    "violations": [],
+    "concreteAdvisories": 24,
+    "visualDependencyNodes": 13,
+    "counts": {
+      "info": 0,
+      "low": 2,
+      "moderate": 16,
+      "high": 9,
+      "critical": 0,
+      "total": 27
+    }
+  },
+  "licenses": {
+    "checked": 646,
+    "exceptionsUsed": [
+      {
+        "package": "big-integer",
+        "version": "1.6.52",
+        "license": "Unlicense"
+      },
+      {
+        "package": "caniuse-lite",
+        "version": "1.0.30001810",
+        "license": "CC-BY-4.0"
+      },
+      {
+        "package": "stream-buffers",
+        "version": "2.2.0",
+        "license": "Unlicense"
+      }
+    ],
+    "bundledVendors": [
+      "jsxgraph",
+      "katex",
+      "mathlive"
+    ],
+    "violations": []
+  },
+  "pass": true
+}

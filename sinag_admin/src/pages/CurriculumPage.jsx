@@ -2,7 +2,20 @@ import { useState, useEffect, useRef } from 'react';
 import Layout from '../components/Layout';
 import api from '../api';
 import toast from 'react-hot-toast';
-import { Pencil, Trash2, FileText, UploadCloud, RefreshCw, X, Save } from 'lucide-react';
+import {
+  Pencil,
+  Trash2,
+  FileText,
+  UploadCloud,
+  RefreshCw,
+  X,
+  Save,
+  Search,
+  Database,
+  Layers,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 
 export default function CurriculumPage() {
@@ -14,7 +27,7 @@ export default function CurriculumPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [dragOver, setDragOver] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
-  
+
   // Test RAG State
   const [testTopic, setTestTopic] = useState('');
   const [testResult, setTestResult] = useState(null);
@@ -34,12 +47,16 @@ export default function CurriculumPage() {
 
   function loadDocs() {
     setLoading(true);
-    api.get('/api/v1/admin/curriculum/')
-      .then(r => setDocs(r.data))
+    api
+      .get('/api/v1/admin/curriculum/')
+      .then((r) => setDocs(r.data))
       .catch(() => setDocs([]))
       .finally(() => setLoading(false));
   }
-  useEffect(() => { loadDocs(); }, []);
+
+  useEffect(() => {
+    loadDocs();
+  }, []);
 
   async function uploadFile(file) {
     if (!file) return;
@@ -54,12 +71,14 @@ export default function CurriculumPage() {
       const res = await api.post('/api/v1/admin/curriculum/upload/', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: (progressEvent) => {
-          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-          setUploadProgress(percentCompleted);
-        }
+          if (progressEvent.total) {
+            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            setUploadProgress(percentCompleted);
+          }
+        },
       });
       setUploadResult({ ok: true, message: res.data.message, chunks: res.data.chunks });
-      toast.success(res.data.message || 'File uploaded successfully!');
+      toast.success(res.data.message || 'Document indexed successfully');
       loadDocs();
     } catch (e) {
       const errorMsg = e.response?.data?.error || 'Upload failed.';
@@ -71,15 +90,27 @@ export default function CurriculumPage() {
   }
 
   async function testRAG() {
-    if (!testTopic.trim()) return toast.error('Enter a topic to check');
+    if (!testTopic.trim()) return toast.error('Enter a math topic to test retrieval');
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await api.post('/api/v1/rag/retrieval-preview/', { query: testTopic, grade_level: Number(gradeLevel), domain: domain.trim() });
-      const sources = (res.data.sources || []).map(source => `${source.filename} · chunk ${source.chunk_index} · relevance ${source.score}`).join('\n');
-      setTestResult({ ok: true, data: `Grade ${gradeLevel}${domain ? ` · ${domain}` : ' · domain unspecified'}\n${sources}\n\n${res.data.context}\n\nRead-only retrieval check; no lesson, assessment or mastery update was created.` });
+      const res = await api.post('/api/v1/rag/retrieval-preview/', {
+        query: testTopic,
+        grade_level: Number(gradeLevel),
+        domain: domain.trim(),
+      });
+      setTestResult({
+        ok: true,
+        sources: res.data.sources || [],
+        context: res.data.context || '',
+        grade: gradeLevel,
+        domain: domain.trim(),
+      });
     } catch (e) {
-      setTestResult({ ok: false, data: e.response?.data?.error || 'RAG Engine test failed.' });
+      setTestResult({
+        ok: false,
+        error: e.response?.data?.error || 'Retrieval preview failed.',
+      });
     } finally {
       setTesting(false);
     }
@@ -101,7 +132,7 @@ export default function CurriculumPage() {
     if (!documentToDelete) return;
     try {
       await api.delete(`/api/v1/admin/curriculum/${documentToDelete}/`);
-      toast.success('Document deleted successfully');
+      toast.success('Document removed from knowledge base');
       setDeleteConfirmOpen(false);
       loadDocs();
     } catch (e) {
@@ -118,7 +149,7 @@ export default function CurriculumPage() {
       const res = await api.get(`/api/v1/admin/curriculum/${doc.filename}/`);
       setEditContent(res.data.content);
       setEditDoc({ ...doc, domain: res.data.domain || '' });
-    } catch (e) {
+    } catch {
       toast.error('Failed to load document content');
       setEditModalOpen(false);
     }
@@ -131,9 +162,9 @@ export default function CurriculumPage() {
       const res = await api.put(`/api/v1/admin/curriculum/${editDoc.filename}/`, {
         content: editContent,
         grade_level: editDoc.grade_level,
-        domain: editDoc.domain || ''
+        domain: editDoc.domain || '',
       });
-      toast.success(res.data.message || 'Document updated successfully');
+      toast.success(res.data.message || 'Document updated and re-indexed');
       setEditModalOpen(false);
       loadDocs();
     } catch (e) {
@@ -145,181 +176,460 @@ export default function CurriculumPage() {
 
   return (
     <>
-    <Layout>
-      <div className="page-header">
-        <h1 className="page-title">Curriculum Knowledge Base</h1>
-        <p className="page-subtitle">Upload and manage curriculum documents for RAG-driven hint generation.</p>
-      </div>
-
-      {/* Stats Row */}
-      <div className="cards-row" style={{ marginBottom: 24 }}>
-        <div className="kpi-card">
-          <div className="kpi-label">Total Documents</div>
-          <div className="kpi-value">{loading ? '—' : docs.length}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Total Chunks</div>
-          <div className="kpi-value">{loading ? '—' : docs.reduce((a,d) => a + d.chunks, 0).toLocaleString()}</div>
-          <div className="kpi-trend info">RAG-indexed entries</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Grade Coverage</div>
-          <div className="kpi-value">{loading ? '—' : [...new Set(docs.map(d => d.grade_level))].length}</div>
-          <div className="kpi-trend info">Grade levels covered</div>
-        </div>
-      </div>
-
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1.6fr', gap:20 }}>
-        {/* Upload Panel */}
-        <div className="section-card" style={{ marginBottom:0 }}>
-          <div className="section-title" style={{ marginBottom:18 }}>Upload Curriculum Document</div>
-
-          <div className="form-group">
-            <label className="form-label">Curriculum Grade</label>
-            <select className="form-select" value={gradeLevel} onChange={e => setGradeLevel(e.target.value)}>{[7, 8, 9, 10].map(grade => <option key={grade} value={String(grade)}>Grade {grade}</option>)}</select>
+      <Layout>
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">RAG Knowledge Base</h1>
+            <p className="page-subtitle">
+              Index DepEd MATATAG curriculum guides for grounded AI hints and lesson generation
+            </p>
           </div>
-          <div className="form-group">
-            <label className="form-label">Domain (optional, matches the skill domain)</label>
-            <input className="form-input" maxLength={80} placeholder="For example: Algebra" value={domain} onChange={e => setDomain(e.target.value)} />
-          </div>
-
-          <div
-            className={`dropzone ${dragOver ? 'drag-over' : ''}`}
-            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            onClick={() => !uploading && fileRef.current?.click()}
-            style={{ position: 'relative', overflow: 'hidden' }}
-          >
-            {uploading && (
-              <div style={{ position: 'absolute', bottom: 0, left: 0, height: '4px', background: 'var(--primary)', width: `${uploadProgress}%`, transition: 'width 0.2s' }} />
-            )}
-            <input ref={fileRef} type="file" accept=".txt,.pdf,.md" style={{ display:'none' }}
-              onChange={e => uploadFile(e.target.files[0])} disabled={uploading} />
-            <div className="dropzone-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12, color: 'var(--blue)' }}><UploadCloud size={48} /></div>
-            <div className="dropzone-text">
-              {uploading ? (
-                `Uploading... ${uploadProgress}%`
-              ) : 'Drop file here or click to browse'}
-            </div>
-            <div className="dropzone-sub">Supports .txt, .pdf, .md</div>
-          </div>
-
-          {uploadResult && (
-            <div style={{
-              marginTop: 14, padding:'12px 14px',
-              background: uploadResult.ok ? 'var(--green-glow)' : 'var(--red-glow)',
-              border: `1px solid ${uploadResult.ok ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
-              borderRadius: 8, fontSize: 13,
-              color: uploadResult.ok ? 'var(--green)' : 'var(--red)'
-            }}>
-              {uploadResult.message}
-              {uploadResult.chunks && <span style={{ marginLeft:8, opacity:0.7 }}>({uploadResult.chunks} chunks indexed)</span>}
-            </div>
-          )}
-        </div>
-
-        {/* Test RAG Panel */}
-        <div className="section-card" style={{ marginTop: 20 }}>
-          <div className="section-title" style={{ marginBottom: 18 }}>Check Curriculum Retrieval</div>
-          <div className="form-group">
-            <label className="form-label">Math Topic</label>
-            <input className="form-input" placeholder="e.g. Linear Equations" value={testTopic} onChange={e => setTestTopic(e.target.value)} />
-          </div>
-          <p className="page-subtitle">Uses the selected grade and domain. Review the returned sources for relevance; this check does not create a lesson.</p>
-          <button className="btn btn-primary" onClick={testRAG} disabled={testing} style={{ width: '100%' }}>
-            {testing ? 'Checking relevant sources...' : 'Check relevant sources'}
+          <button type="button" className="btn btn-outline btn-sm" onClick={loadDocs}>
+            <RefreshCw size={14} /> Refresh Corpus
           </button>
-          
-          {testResult && (
-            <div style={{
-              marginTop: 14, padding: '12px 14px',
-              background: testResult.ok ? 'var(--bg-darker)' : 'var(--red-glow)',
-              border: `1px solid ${testResult.ok ? 'var(--border)' : 'rgba(239,68,68,0.3)'}`,
-              borderRadius: 8, fontSize: 13,
-              color: testResult.ok ? 'var(--text-primary)' : 'var(--red)',
-              maxHeight: '300px', overflowY: 'auto', whiteSpace: 'pre-wrap'
-            }}>
-              {testResult.data}
-            </div>
-          )}
         </div>
-      </div>
 
-      {/* Documents Table */}
-      <div className="section-card" style={{ marginTop: 20 }}>
-          <div className="section-header">
-            <div className="section-title">Indexed Documents</div>
-            <button className="btn btn-outline btn-sm" onClick={loadDocs}><RefreshCw size={14} /> Refresh</button>
-          </div>
-          <table className="data-table">
-            <thead>
-              <tr><th>Filename</th><th>Grade</th><th>Chunks</th><th>Uploaded</th><th style={{textAlign:'right'}}>Actions</th></tr>
-            </thead>
-            <tbody>
-              {loading && <tr><td colSpan={5} style={{ textAlign:'center', color:'var(--text-muted)', padding:32 }}>Loading...</td></tr>}
-              {!loading && docs.length === 0 && (
-                <tr><td colSpan={5}>
-                  <div className="empty-state" style={{ padding:'40px 0' }}>
-                    <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', color: 'var(--text-muted)' }}><FileText size={48} /></div>
-                    <div style={{ marginTop: 16 }}>No documents uploaded yet.</div>
-                  </div>
-                </td></tr>
-              )}
-              {docs.map((d, i) => (
-                <tr key={i}>
-                  <td style={{ fontFamily:'monospace', fontSize:12, color:'var(--cyan)' }}>{d.filename}</td>
-                  <td><span className="chip">Grade {d.grade_level}</span><div style={{ marginTop: 6, fontSize: 12 }}>{d.domain || 'Domain unspecified'}</div></td>
-                  <td>{d.chunks}</td>
-                  <td style={{ color:'var(--text-secondary)', fontSize:12 }}>
-                    {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : '—'}
-                  </td>
-                  <td style={{textAlign:'right', whiteSpace:'nowrap'}}>
-                    <button className="btn btn-outline btn-sm" onClick={() => openEditModal(d)} style={{marginRight:8}}><Pencil size={14} /> Edit</button>
-                    <button className="btn btn-outline btn-sm" onClick={() => confirmDelete(d.filename)} style={{color:'var(--red)', borderColor:'var(--red)'}}><Trash2 size={14} /> Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-    </Layout>
-      
-      {editModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 999
-        }}>
-          <div className="section-card" style={{ width: '80%', maxWidth: 800, maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div className="section-header">
-              <div className="section-title">Edit Document: <span style={{color:'var(--cyan)', fontFamily:'monospace', fontSize:14}}>{editDoc?.filename}</span></div>
-              <button className="btn btn-outline btn-sm" onClick={() => setEditModalOpen(false)} disabled={savingEdit}><X size={14} /> Close</button>
+        {/* KPI Row */}
+        <div className="cards-row">
+          <div className="kpi-card">
+            <div className="kpi-label">
+              <span>Indexed Documents</span>
+              <span className="kpi-icon">
+                <FileText size={15} />
+              </span>
             </div>
-            <div className="form-group"><label className="form-label">Domain (matches the skill domain)</label><input className="form-input" maxLength={80} value={editDoc?.domain || ''} onChange={e => setEditDoc({ ...editDoc, domain: e.target.value })} disabled={savingEdit} /></div>
-            
-            <textarea 
-              className="form-input" 
-              style={{ flex: 1, minHeight: 400, fontFamily: 'monospace', fontSize: 13, resize: 'vertical', marginTop: 10, padding: 15 }}
-              value={editContent}
-              onChange={(e) => setEditContent(e.target.value)}
-              disabled={savingEdit || editContent === 'Loading content...'}
-            />
-            
-            <div style={{ marginTop: 20, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-              <button className="btn btn-outline" onClick={() => setEditModalOpen(false)} disabled={savingEdit}>Cancel</button>
-              <button className="btn btn-primary" onClick={saveEdit} disabled={savingEdit || editContent === 'Loading content...'}>
-                {savingEdit ? 'Re-indexing curriculum... Please wait' : <><Save size={16} /> Save & Re-index</>}
+            <div className="kpi-value">{loading ? '—' : docs.length}</div>
+            <div className="kpi-trend info">Active source files in vector store</div>
+          </div>
+
+          <div className="kpi-card">
+            <div className="kpi-label">
+              <span>Knowledge Chunks</span>
+              <span
+                className="kpi-icon"
+                style={{ background: 'var(--purple-glow)', color: 'var(--purple)' }}
+              >
+                <Database size={15} />
+              </span>
+            </div>
+            <div className="kpi-value">
+              {loading ? '—' : docs.reduce((a, d) => a + d.chunks, 0).toLocaleString()}
+            </div>
+            <div className="kpi-trend info">Embedded vector passages</div>
+          </div>
+
+          <div className="kpi-card">
+            <div className="kpi-label">
+              <span>Grade Coverage</span>
+              <span
+                className="kpi-icon"
+                style={{ background: 'var(--green-glow)', color: 'var(--green)' }}
+              >
+                <Layers size={15} />
+              </span>
+            </div>
+            <div className="kpi-value">
+              {loading ? '—' : [...new Set(docs.map((d) => d.grade_level))].length} / 4
+            </div>
+            <div className="kpi-trend info">Grades 7–10 represented</div>
+          </div>
+        </div>
+
+        {/* Aligned 2-Column Workspace */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1.35fr',
+            gap: 20,
+            marginBottom: 20,
+            alignItems: 'stretch',
+          }}
+        >
+          {/* Left: Upload Panel */}
+          <div className="section-card" style={{ marginBottom: 0 }}>
+            <div className="section-header" style={{ marginBottom: 16 }}>
+              <div>
+                <div className="section-title">Upload Curriculum Document</div>
+                <div className="section-subtitle">Chunk and embed a PDF, Markdown, or text guide</div>
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Target Grade Level</label>
+                <select
+                  className="form-select"
+                  value={gradeLevel}
+                  onChange={(e) => setGradeLevel(e.target.value)}
+                >
+                  {[7, 8, 9, 10].map((grade) => (
+                    <option key={grade} value={String(grade)}>
+                      Grade {grade}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Domain Filter (Optional)</label>
+                <input
+                  className="form-input"
+                  maxLength={80}
+                  placeholder="e.g. Algebra, Geometry"
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div
+              className={`dropzone ${dragOver ? 'drag-over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onClick={() => !uploading && fileRef.current?.click()}
+              style={{ position: 'relative', overflow: 'hidden', padding: '32px 20px' }}
+            >
+              {uploading && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    height: 4,
+                    background: 'var(--blue)',
+                    width: `${uploadProgress}%`,
+                    transition: 'width 0.2s',
+                  }}
+                />
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,.pdf,.md"
+                style={{ display: 'none' }}
+                onChange={(e) => uploadFile(e.target.files[0])}
+                disabled={uploading}
+              />
+              <div className="dropzone-icon">
+                <UploadCloud size={36} />
+              </div>
+              <div className="dropzone-text">
+                {uploading ? `Indexing document... ${uploadProgress}%` : 'Drop file here or click to browse'}
+              </div>
+              <div className="dropzone-sub">Supported formats: .pdf, .md, .txt</div>
+            </div>
+
+            {uploadResult && (
+              <div
+                className={`alert-banner ${uploadResult.ok ? 'success' : 'error'}`}
+                style={{ marginTop: 14, marginBottom: 0 }}
+              >
+                {uploadResult.ok ? (
+                  <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                ) : (
+                  <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                )}
+                <div>
+                  <span>{uploadResult.message}</span>
+                  {uploadResult.chunks && (
+                    <span style={{ marginLeft: 6, opacity: 0.85 }}>
+                      ({uploadResult.chunks} chunks indexed)
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Retrieval Tester */}
+          <div className="section-card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
+            <div className="section-header" style={{ marginBottom: 16 }}>
+              <div>
+                <div className="section-title">Test RAG Retrieval</div>
+                <div className="section-subtitle">
+                  Preview which curriculum chunks match a topic for Grade {gradeLevel}
+                  {domain ? ` · ${domain}` : ''}
+                </div>
+              </div>
+              <span className="badge badge-blue">Read-Only Check</span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search
+                  size={15}
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                  }}
+                />
+                <input
+                  className="form-input"
+                  placeholder="Enter a math topic (e.g. Factoring Polynomials)..."
+                  value={testTopic}
+                  onChange={(e) => setTestTopic(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && testRAG()}
+                  style={{ paddingLeft: 35 }}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={testRAG}
+                disabled={testing}
+              >
+                {testing ? 'Searching...' : 'Test Retrieval'}
+              </button>
+            </div>
+
+            {!testResult && (
+              <div
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '28px 20px',
+                  background: 'var(--bg-darker)',
+                  border: '1px dashed var(--border)',
+                  borderRadius: 'var(--radius)',
+                  color: 'var(--text-muted)',
+                  fontSize: 13,
+                  textAlign: 'center',
+                }}
+              >
+                Enter a topic above to inspect matched curriculum passages and relevance scores.
+              </div>
+            )}
+
+            {testResult && !testResult.ok && (
+              <div className="alert-banner error" style={{ marginBottom: 0 }}>
+                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{testResult.error}</span>
+              </div>
+            )}
+
+            {testResult && testResult.ok && (
+              <div
+                style={{
+                  flex: 1,
+                  background: 'var(--bg-darker)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius)',
+                  padding: '14px',
+                  maxHeight: 290,
+                  overflowY: 'auto',
+                }}
+              >
+                {testResult.sources.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {testResult.sources.map((src, idx) => (
+                      <span key={idx} className="chip">
+                        {src.filename} #{src.chunk_index} ({src.score})
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'pre-wrap',
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {testResult.context || 'No matching chunks found for this query.'}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Indexed Documents Table */}
+        <div className="section-card">
+          <div className="section-header">
+            <div>
+              <div className="section-title">Indexed Curriculum Files</div>
+              <div className="section-subtitle">
+                Source documents currently active in the vector store
+              </div>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Filename</th>
+                  <th>Grade Level</th>
+                  <th>Domain</th>
+                  <th>Indexed Chunks</th>
+                  <th>Uploaded</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 40 }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                        <span className="spinner" />
+                        <span>Loading indexed documents...</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                {!loading && docs.length === 0 && (
+                  <tr>
+                    <td colSpan={6}>
+                      <div className="empty-state">
+                        <div className="empty-state-icon">
+                          <FileText size={38} />
+                        </div>
+                        <div className="empty-state-title">No curriculum documents uploaded yet</div>
+                        <p style={{ fontSize: 13 }}>
+                          Upload a PDF, Markdown, or text file above to populate the RAG knowledge base.
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                {docs.map((d, i) => (
+                  <tr key={i}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <FileText size={15} style={{ color: 'var(--cyan)', flexShrink: 0 }} />
+                        <code style={{ fontSize: 12.5, color: 'var(--cyan)', fontWeight: 600 }}>
+                          {d.filename}
+                        </code>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="chip">Grade {d.grade_level}</span>
+                    </td>
+                    <td>
+                      {d.domain ? (
+                        <span className="chip chip-purple">{d.domain}</span>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>All Domains</span>
+                      )}
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{d.chunks} chunks</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+                      {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : '—'}
+                    </td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => openEditModal(d)}
+                        >
+                          <Pencil size={13} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => confirmDelete(d.filename)}
+                        >
+                          <Trash2 size={13} /> Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Layout>
+
+      {/* Edit Document Modal */}
+      {editModalOpen && (
+        <div className="modal-overlay">
+          <div className="modal" style={{ width: 780, maxWidth: '94vw' }}>
+            <div className="modal-header">
+              <div>
+                <h2>Edit Curriculum Document</h2>
+                <div className="mono" style={{ fontSize: 12, color: 'var(--cyan)', marginTop: 2 }}>
+                  {editDoc?.filename} · Grade {editDoc?.grade_level}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setEditModalOpen(false)}
+                disabled={savingEdit}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Domain (Matches Curriculum Skill Domain)</label>
+              <input
+                className="form-input"
+                maxLength={80}
+                placeholder="e.g. Algebra, Geometry"
+                value={editDoc?.domain || ''}
+                onChange={(e) => setEditDoc({ ...editDoc, domain: e.target.value })}
+                disabled={savingEdit}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Document Content</label>
+              <textarea
+                className="form-textarea mono"
+                style={{ minHeight: 340, fontSize: 12.5 }}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                disabled={savingEdit || editContent === 'Loading content...'}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: 10,
+                paddingTop: 14,
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setEditModalOpen(false)}
+                disabled={savingEdit}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={saveEdit}
+                disabled={savingEdit || editContent === 'Loading content...'}
+              >
+                <Save size={15} />{' '}
+                {savingEdit ? 'Re-indexing Document...' : 'Save & Re-index'}
               </button>
             </div>
           </div>
         </div>
       )}
-      
-      <ConfirmModal 
+
+      <ConfirmModal
         isOpen={deleteConfirmOpen}
-        title="Delete Document"
-        message={`Are you sure you want to delete ${documentToDelete}? This cannot be undone.`}
+        title="Delete Curriculum Document"
+        message={`Are you sure you want to remove "${documentToDelete}" and all its indexed vector chunks? This cannot be undone.`}
         confirmText="Delete Document"
         cancelText="Cancel"
         type="danger"

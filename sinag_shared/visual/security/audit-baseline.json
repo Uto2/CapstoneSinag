@@ -1,0 +1,460 @@
+{
+  "schema": 1,
+  "approvedScope": "Existing SDK 57 / Markdown / tooling advisories only; no net-new concrete advisories or newly vulnerable visual dependencies. No baseline auto-refresh.",
+  "reviewDate": "2026-11-02",
+  "apps": {
+    "sinag_student": {
+      "sourceCommit": "c9ceb0217ee7b6252b02016a8b47792b06cf6b30",
+      "lockSha256": "f9608ff1f50836d0bc3bcc2d8b72b5e8e4954ac19fabba138c590ac87275abb4",
+      "advisories": {
+        "brace-expansion|https://github.com/advisories/GHSA-q2hr-2g5m-vwhr|moderate": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+          "severity": "moderate",
+          "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service"
+        },
+        "brace-expansion|https://github.com/advisories/GHSA-qhr7-859c-m2p7|high": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+          "severity": "high",
+          "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion"
+        },
+        "brace-expansion|https://github.com/advisories/GHSA-6j4f-fj2g-mc7p|high": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+          "severity": "high",
+          "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion"
+        },
+        "compression|https://github.com/advisories/GHSA-vc2v-76pw-4v95|high": {
+          "package": "compression",
+          "url": "https://github.com/advisories/GHSA-vc2v-76pw-4v95",
+          "severity": "high",
+          "title": "compression vulnerable to Denial of Service via memory leak on premature response close"
+        },
+        "decode-uri-component|https://github.com/advisories/GHSA-vcc3-ghjq-m6fr|moderate": {
+          "package": "decode-uri-component",
+          "url": "https://github.com/advisories/GHSA-vcc3-ghjq-m6fr",
+          "severity": "moderate",
+          "title": "decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input"
+        },
+        "decode-uri-component|https://github.com/advisories/GHSA-qr28-fpjm-wq7f|high": {
+          "package": "decode-uri-component",
+          "url": "https://github.com/advisories/GHSA-qr28-fpjm-wq7f",
+          "severity": "high",
+          "title": "decode-uri-component vulnerable to denial of service via quadratic replacement of percent-encoded runs"
+        },
+        "deepmerge|https://github.com/advisories/GHSA-gcqx-w48m-w2h4|low": {
+          "package": "deepmerge",
+          "url": "https://github.com/advisories/GHSA-gcqx-w48m-w2h4",
+          "severity": "low",
+          "title": "deepmerge mergeObject() allows prototype poisoning of returned objects"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-q3jh-wrc6-jgq8|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-q3jh-wrc6-jgq8",
+          "severity": "high",
+          "title": "follow-redirects array-form headers bypass cross-origin credential stripping"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-8r9p-f939-6h3c|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-8r9p-f939-6h3c",
+          "severity": "high",
+          "title": "follow-redirects sensitiveHeaders regex escaping can expose credential headers"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-mrwp-f3q8-3g9p|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-mrwp-f3q8-3g9p",
+          "severity": "high",
+          "title": "follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects"
+        },
+        "glob|https://github.com/advisories/GHSA-3g3m-2fjr-6pw4|moderate": {
+          "package": "glob",
+          "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+          "severity": "moderate",
+          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal"
+        },
+        "linkify-it|https://github.com/advisories/GHSA-22p9-wv53-3rq4|high": {
+          "package": "linkify-it",
+          "url": "https://github.com/advisories/GHSA-22p9-wv53-3rq4",
+          "severity": "high",
+          "title": "LinkifyIt#match scan loop has quadratic algorithmic complexity"
+        },
+        "linkify-it|https://github.com/advisories/GHSA-v245-v573-v5vm|high": {
+          "package": "linkify-it",
+          "url": "https://github.com/advisories/GHSA-v245-v573-v5vm",
+          "severity": "high",
+          "title": "linkify-it: Quadratic-complexity DoS via the `mailto:` validator scan-loop on attacker text"
+        },
+        "markdown-it|https://github.com/advisories/GHSA-6vfc-qv3f-vr6c|moderate": {
+          "package": "markdown-it",
+          "url": "https://github.com/advisories/GHSA-6vfc-qv3f-vr6c",
+          "severity": "moderate",
+          "title": "Uncontrolled Resource Consumption in markdown-it"
+        },
+        "markdown-it|https://github.com/advisories/GHSA-6v5v-wf23-fmfq|moderate": {
+          "package": "markdown-it",
+          "url": "https://github.com/advisories/GHSA-6v5v-wf23-fmfq",
+          "severity": "moderate",
+          "title": "markdown-it: Quadratic complexity DoS in smartquotes rule via replaceAt string operations"
+        },
+        "markdown-it|https://github.com/advisories/GHSA-r7fv-28h4-cvq7|high": {
+          "package": "markdown-it",
+          "url": "https://github.com/advisories/GHSA-r7fv-28h4-cvq7",
+          "severity": "high",
+          "title": "markdown-it: Quadratic complexity in smartquotes with unmatched closing quotes"
+        },
+        "markdown-it|https://github.com/advisories/GHSA-vfgh-jcmw-g37q|low": {
+          "package": "markdown-it",
+          "url": "https://github.com/advisories/GHSA-vfgh-jcmw-g37q",
+          "severity": "low",
+          "title": "markdown-it: Quadratic-time denial of service in inline HTML parsing with html enabled"
+        },
+        "markdown-it|https://github.com/advisories/GHSA-253c-mchw-3w2r|moderate": {
+          "package": "markdown-it",
+          "url": "https://github.com/advisories/GHSA-253c-mchw-3w2r",
+          "severity": "moderate",
+          "title": "markdown-it linkify: true has two quadratic paths, so a few hundred KB of markdown blocks the event loop for tens of seconds"
+        },
+        "minimatch|https://github.com/advisories/GHSA-g3hv-75wg-m249|moderate": {
+          "package": "minimatch",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification"
+        },
+        "node-forge|https://github.com/advisories/GHSA-86w9-cpqp-85rv|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+          "severity": "high",
+          "title": "node-forge RSA PKCS#1 v1.5 signature verification accepts extra nested DigestAlgorithm elements"
+        },
+        "node-forge|https://github.com/advisories/GHSA-4642-5mcj-2rqw|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-4642-5mcj-2rqw",
+          "severity": "low",
+          "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer"
+        },
+        "node-forge|https://github.com/advisories/GHSA-6wvx-3r32-xmcg|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-6wvx-3r32-xmcg",
+          "severity": "moderate",
+          "title": "Forge: Prototype Pollution in forge.http cookie handling via a malicious Set-Cookie"
+        },
+        "node-forge|https://github.com/advisories/GHSA-525v-9gp9-w22h|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-525v-9gp9-w22h",
+          "severity": "moderate",
+          "title": "Forge: TLS client crash when the server sends no certificate"
+        },
+        "node-forge|https://github.com/advisories/GHSA-7wch-p9px-956x|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-7wch-p9px-956x",
+          "severity": "high",
+          "title": "Forge: Regular expression denial of service in PEM decoding (pem.decode)"
+        },
+        "node-forge|https://github.com/advisories/GHSA-h6cr-wjv9-3cpp|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-h6cr-wjv9-3cpp",
+          "severity": "low",
+          "title": "Forge: Denial of Service via infinite loop in BigInteger.modInverse() with negative input (incomplete fix of CVE-2026-33891)"
+        },
+        "node-forge|https://github.com/advisories/GHSA-4487-j8r4-4g2f|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-4487-j8r4-4g2f",
+          "severity": "low",
+          "title": "Forge: verifyCertificateChain() removes trusted CA certificates with the same subject from the CA store"
+        },
+        "node-forge|https://github.com/advisories/GHSA-5cwg-6vw7-rj6p|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-5cwg-6vw7-rj6p",
+          "severity": "moderate",
+          "title": "Forge: AES-GCM authentication bypass via unvalidated tagLength option"
+        },
+        "node-forge|https://github.com/advisories/GHSA-jc66-7q78-782g|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-jc66-7q78-782g",
+          "severity": "high",
+          "title": "Forge: PKCS#12 MAC forgery and constant-key PBE via zero iteration count"
+        },
+        "node-forge|https://github.com/advisories/GHSA-8hrf-8g6f-7xwp|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-8hrf-8g6f-7xwp",
+          "severity": "high",
+          "title": "Forge: Denial of service in TLS record processing via a record interleaved with a fragmented handshake message"
+        },
+        "node-forge|https://github.com/advisories/GHSA-hqq3-7jhf-c5jx|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-hqq3-7jhf-c5jx",
+          "severity": "high",
+          "title": "Forge: Denial of service in TLS record processing via call stack exhaustion"
+        },
+        "node-forge|https://github.com/advisories/GHSA-5x38-2vff-x55p|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-5x38-2vff-x55p",
+          "severity": "high",
+          "title": "Forge: X.509 basicConstraints bypass in verifyCertificateChain() via deprecated extension OIDs 2.5.29.10 and 2.5.29.13"
+        },
+        "postcss-selector-parser|https://github.com/advisories/GHSA-rj75-hqrm-r3gf|moderate": {
+          "package": "postcss-selector-parser",
+          "url": "https://github.com/advisories/GHSA-rj75-hqrm-r3gf",
+          "severity": "moderate",
+          "title": "PostCSS: Quadratic complexity in flat selector parsing allows CPU exhaustion"
+        },
+        "shell-quote|https://github.com/advisories/GHSA-pqg4-j6r4-53mv|critical": {
+          "package": "shell-quote",
+          "url": "https://github.com/advisories/GHSA-pqg4-j6r4-53mv",
+          "severity": "critical",
+          "title": "shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token"
+        },
+        "source-map-js|https://github.com/advisories/GHSA-68fv-2mgg-jv7q|high": {
+          "package": "source-map-js",
+          "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+          "severity": "high",
+          "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets"
+        },
+        "uuid|https://github.com/advisories/GHSA-w5hq-g745-h8pq|moderate": {
+          "package": "uuid",
+          "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+          "severity": "moderate",
+          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided"
+        },
+        "zod|https://github.com/advisories/GHSA-mrhx-c7xc-m3w5|high": {
+          "package": "zod",
+          "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+          "severity": "high",
+          "title": "Zod can exhaust memory while validating oversized constrained collections"
+        }
+      },
+      "affectedNodeVersions": {
+        "node_modules/expo/node_modules/@expo/cli": "57.0.21",
+        "node_modules/@expo/config": "57.0.9",
+        "node_modules/@expo/config-plugins": "57.0.9",
+        "node_modules/@expo/fingerprint": "0.20.12",
+        "node_modules/@expo/inline-modules": "0.1.7",
+        "node_modules/@expo/local-build-cache-provider": "57.0.8",
+        "node_modules/@expo/metro-config": "57.0.12",
+        "node_modules/@expo/prebuild-config": "57.0.15",
+        "node_modules/brace-expansion": "5.0.9",
+        "node_modules/compression": "1.8.1",
+        "node_modules/decode-uri-component": "0.2.2",
+        "node_modules/deepmerge": "4.3.1",
+        "node_modules/expo": "57.0.19",
+        "node_modules/expo-router": "57.0.18",
+        "node_modules/expo-splash-screen": "57.0.8",
+        "node_modules/follow-redirects": "1.16.0",
+        "node_modules/glob": "13.0.6",
+        "node_modules/linkify-it": "2.2.0",
+        "node_modules/markdown-it": "10.0.0",
+        "node_modules/minimatch": "10.2.6",
+        "node_modules/node-forge": "1.4.0",
+        "node_modules/postcss-selector-parser": "6.1.4",
+        "node_modules/query-string": "7.1.3",
+        "node_modules/react-native-markdown-display": "7.0.2",
+        "node_modules/shell-quote": "1.10.0",
+        "node_modules/source-map-js": "1.2.1",
+        "node_modules/uuid": "7.0.3",
+        "node_modules/xcode": "3.0.1",
+        "node_modules/zod": "3.25.76"
+      }
+    },
+    "sinag_teacher": {
+      "sourceCommit": "c9ceb0217ee7b6252b02016a8b47792b06cf6b30",
+      "lockSha256": "bc3f0c5564511c798cd0427dccbdd170ba608ca06e92301ba11465ee3aca8c65",
+      "advisories": {
+        "brace-expansion|https://github.com/advisories/GHSA-q2hr-2g5m-vwhr|moderate": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-q2hr-2g5m-vwhr",
+          "severity": "moderate",
+          "title": "brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service"
+        },
+        "brace-expansion|https://github.com/advisories/GHSA-qhr7-859c-m2p7|high": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-qhr7-859c-m2p7",
+          "severity": "high",
+          "title": "brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion"
+        },
+        "brace-expansion|https://github.com/advisories/GHSA-6j4f-fj2g-mc7p|high": {
+          "package": "brace-expansion",
+          "url": "https://github.com/advisories/GHSA-6j4f-fj2g-mc7p",
+          "severity": "high",
+          "title": "brace-expansion: DoS via uncontrolled recursion in parseCommaParts causing stack exhaustion"
+        },
+        "compression|https://github.com/advisories/GHSA-vc2v-76pw-4v95|high": {
+          "package": "compression",
+          "url": "https://github.com/advisories/GHSA-vc2v-76pw-4v95",
+          "severity": "high",
+          "title": "compression vulnerable to Denial of Service via memory leak on premature response close"
+        },
+        "decode-uri-component|https://github.com/advisories/GHSA-vcc3-ghjq-m6fr|moderate": {
+          "package": "decode-uri-component",
+          "url": "https://github.com/advisories/GHSA-vcc3-ghjq-m6fr",
+          "severity": "moderate",
+          "title": "decode-uri-component: Denial of service via exponential decoding of malformed percent-encoded input"
+        },
+        "decode-uri-component|https://github.com/advisories/GHSA-qr28-fpjm-wq7f|high": {
+          "package": "decode-uri-component",
+          "url": "https://github.com/advisories/GHSA-qr28-fpjm-wq7f",
+          "severity": "high",
+          "title": "decode-uri-component vulnerable to denial of service via quadratic replacement of percent-encoded runs"
+        },
+        "deepmerge|https://github.com/advisories/GHSA-gcqx-w48m-w2h4|low": {
+          "package": "deepmerge",
+          "url": "https://github.com/advisories/GHSA-gcqx-w48m-w2h4",
+          "severity": "low",
+          "title": "deepmerge mergeObject() allows prototype poisoning of returned objects"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-q3jh-wrc6-jgq8|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-q3jh-wrc6-jgq8",
+          "severity": "high",
+          "title": "follow-redirects array-form headers bypass cross-origin credential stripping"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-8r9p-f939-6h3c|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-8r9p-f939-6h3c",
+          "severity": "high",
+          "title": "follow-redirects sensitiveHeaders regex escaping can expose credential headers"
+        },
+        "follow-redirects|https://github.com/advisories/GHSA-mrwp-f3q8-3g9p|high": {
+          "package": "follow-redirects",
+          "url": "https://github.com/advisories/GHSA-mrwp-f3q8-3g9p",
+          "severity": "high",
+          "title": "follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects"
+        },
+        "glob|https://github.com/advisories/GHSA-3g3m-2fjr-6pw4|moderate": {
+          "package": "glob",
+          "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+          "severity": "moderate",
+          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal"
+        },
+        "minimatch|https://github.com/advisories/GHSA-g3hv-75wg-m249|moderate": {
+          "package": "minimatch",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "title": "minimatch has potential denial of service via globparts amplification"
+        },
+        "node-forge|https://github.com/advisories/GHSA-86w9-cpqp-85rv|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-86w9-cpqp-85rv",
+          "severity": "high",
+          "title": "node-forge RSA PKCS#1 v1.5 signature verification accepts extra nested DigestAlgorithm elements"
+        },
+        "node-forge|https://github.com/advisories/GHSA-4642-5mcj-2rqw|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-4642-5mcj-2rqw",
+          "severity": "low",
+          "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer"
+        },
+        "node-forge|https://github.com/advisories/GHSA-6wvx-3r32-xmcg|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-6wvx-3r32-xmcg",
+          "severity": "moderate",
+          "title": "Forge: Prototype Pollution in forge.http cookie handling via a malicious Set-Cookie"
+        },
+        "node-forge|https://github.com/advisories/GHSA-525v-9gp9-w22h|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-525v-9gp9-w22h",
+          "severity": "moderate",
+          "title": "Forge: TLS client crash when the server sends no certificate"
+        },
+        "node-forge|https://github.com/advisories/GHSA-7wch-p9px-956x|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-7wch-p9px-956x",
+          "severity": "high",
+          "title": "Forge: Regular expression denial of service in PEM decoding (pem.decode)"
+        },
+        "node-forge|https://github.com/advisories/GHSA-h6cr-wjv9-3cpp|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-h6cr-wjv9-3cpp",
+          "severity": "low",
+          "title": "Forge: Denial of Service via infinite loop in BigInteger.modInverse() with negative input (incomplete fix of CVE-2026-33891)"
+        },
+        "node-forge|https://github.com/advisories/GHSA-4487-j8r4-4g2f|low": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-4487-j8r4-4g2f",
+          "severity": "low",
+          "title": "Forge: verifyCertificateChain() removes trusted CA certificates with the same subject from the CA store"
+        },
+        "node-forge|https://github.com/advisories/GHSA-5cwg-6vw7-rj6p|moderate": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-5cwg-6vw7-rj6p",
+          "severity": "moderate",
+          "title": "Forge: AES-GCM authentication bypass via unvalidated tagLength option"
+        },
+        "node-forge|https://github.com/advisories/GHSA-jc66-7q78-782g|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-jc66-7q78-782g",
+          "severity": "high",
+          "title": "Forge: PKCS#12 MAC forgery and constant-key PBE via zero iteration count"
+        },
+        "node-forge|https://github.com/advisories/GHSA-8hrf-8g6f-7xwp|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-8hrf-8g6f-7xwp",
+          "severity": "high",
+          "title": "Forge: Denial of service in TLS record processing via a record interleaved with a fragmented handshake message"
+        },
+        "node-forge|https://github.com/advisories/GHSA-hqq3-7jhf-c5jx|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-hqq3-7jhf-c5jx",
+          "severity": "high",
+          "title": "Forge: Denial of service in TLS record processing via call stack exhaustion"
+        },
+        "node-forge|https://github.com/advisories/GHSA-5x38-2vff-x55p|high": {
+          "package": "node-forge",
+          "url": "https://github.com/advisories/GHSA-5x38-2vff-x55p",
+          "severity": "high",
+          "title": "Forge: X.509 basicConstraints bypass in verifyCertificateChain() via deprecated extension OIDs 2.5.29.10 and 2.5.29.13"
+        },
+        "shell-quote|https://github.com/advisories/GHSA-pqg4-j6r4-53mv|critical": {
+          "package": "shell-quote",
+          "url": "https://github.com/advisories/GHSA-pqg4-j6r4-53mv",
+          "severity": "critical",
+          "title": "shell-quote: `quote()` command injection via a line terminator in a token after a `{ comment }` token"
+        },
+        "source-map-js|https://github.com/advisories/GHSA-68fv-2mgg-jv7q|high": {
+          "package": "source-map-js",
+          "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+          "severity": "high",
+          "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets"
+        },
+        "uuid|https://github.com/advisories/GHSA-w5hq-g745-h8pq|moderate": {
+          "package": "uuid",
+          "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+          "severity": "moderate",
+          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided"
+        },
+        "zod|https://github.com/advisories/GHSA-mrhx-c7xc-m3w5|high": {
+          "package": "zod",
+          "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+          "severity": "high",
+          "title": "Zod can exhaust memory while validating oversized constrained collections"
+        }
+      },
+      "affectedNodeVersions": {
+        "node_modules/expo/node_modules/@expo/cli": "57.0.21",
+        "node_modules/@expo/config": "57.0.9",
+        "node_modules/@expo/config-plugins": "57.0.9",
+        "node_modules/@expo/fingerprint": "0.20.12",
+        "node_modules/@expo/inline-modules": "0.1.7",
+        "node_modules/@expo/local-build-cache-provider": "57.0.8",
+        "node_modules/@expo/metro-config": "57.0.12",
+        "node_modules/@expo/prebuild-config": "57.0.15",
+        "node_modules/brace-expansion": "5.0.9",
+        "node_modules/compression": "1.8.1",
+        "node_modules/decode-uri-component": "0.2.2",
+        "node_modules/deepmerge": "4.3.1",
+        "node_modules/expo": "57.0.19",
+        "node_modules/expo-router": "57.0.18",
+        "node_modules/follow-redirects": "1.16.0",
+        "node_modules/glob": "13.0.6",
+        "node_modules/minimatch": "10.2.6",
+        "node_modules/node-forge": "1.4.0",
+        "node_modules/query-string": "7.1.3",
+        "node_modules/shell-quote": "1.10.0",
+        "node_modules/source-map-js": "1.2.1",
+        "node_modules/uuid": "7.0.3",
+        "node_modules/xcode": "3.0.1",
+        "node_modules/zod": "3.25.76"
+      }
+    }
+  }
+}

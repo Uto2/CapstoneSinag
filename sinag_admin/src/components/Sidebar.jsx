@@ -1,36 +1,66 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LineChart, Users, Database, FolderPen, Activity, LogOut, BookOpen } from 'lucide-react';
+import { jwtDecode } from 'jwt-decode';
+import { motion } from 'motion/react';
+import {
+  LayoutDashboard,
+  LineChart,
+  Users,
+  Database,
+  FolderPen,
+  Activity,
+  LogOut,
+  BookOpen,
+  Settings,
+  School,
+  Sparkles,
+} from 'lucide-react';
 import logo from '../assets/logo.png';
 import { logoutAdminSession } from '../api';
 
 const NAV_GROUPS = [
   {
-    label: 'Overview',
+    label: 'Insights',
     items: [
-      { to: '/dashboard', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
-      { to: '/analytics', icon: <LineChart size={18} />, label: 'BKT Analytics' },
-    ]
+      { to: '/dashboard', icon: <LayoutDashboard size={17} />, label: 'Overview' },
+      { to: '/analytics', icon: <LineChart size={17} />, label: 'Mastery Analytics' },
+    ],
   },
   {
-    label: 'Management',
+    label: 'School & Content',
     items: [
-      { to: '/users', icon: <Users size={18} />, label: 'Manage Users' },
-      { to: '/skills', icon: <BookOpen size={18} />, label: 'Skills & Topics' },
-      { to: '/curriculum', icon: <Database size={18} />, label: 'Curriculum Docs' },
-      { to: '/questions', icon: <FolderPen size={18} />, label: 'Question Bank' },
-    ]
+      { to: '/users', icon: <Users size={17} />, label: 'User Directory' },
+      { to: '/skills', icon: <BookOpen size={17} />, label: 'Curriculum Topics' },
+      { to: '/questions', icon: <FolderPen size={17} />, label: 'Question Bank' },
+      { to: '/curriculum', icon: <Database size={17} />, label: 'RAG Knowledge Base' },
+    ],
   },
   {
-    label: 'System',
+    label: 'Administration',
     items: [
-      { to: '/health', icon: <Activity size={18} />, label: 'System Health' },
-    ]
+      { to: '/health', icon: <Activity size={17} />, label: 'System Status' },
+      { to: '/settings', icon: <Settings size={17} />, label: 'Settings' },
+    ],
   },
 ];
 
-export default function Sidebar() {
+function getAdminMeta() {
+  const fallbackUsername = localStorage.getItem('sinag_admin_username') || 'School Admin';
+  try {
+    const token = localStorage.getItem('sinag_admin_token');
+    if (!token) return { username: fallbackUsername, school: 'Assigned School' };
+    const claims = jwtDecode(token);
+    return {
+      username: claims.username || fallbackUsername,
+      school: claims.school_name || claims.school_code || 'Assigned School',
+    };
+  } catch {
+    return { username: fallbackUsername, school: 'Assigned School' };
+  }
+}
+
+export default function Sidebar({ isOpen = false, onClose }) {
   const navigate = useNavigate();
-  const username = localStorage.getItem('sinag_admin_username') || 'admin_root';
+  const { username, school } = getAdminMeta();
 
   async function handleLogout() {
     await logoutAdminSession();
@@ -38,36 +68,128 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="sidebar">
-      {/* Logo */}
+    <aside
+      className={`sidebar${isOpen ? ' open' : ''}`}
+      style={{
+        background: 'var(--glass-surface)',
+        backdropFilter: 'blur(20px)',
+        borderRight: '1px solid var(--border)',
+      }}
+    >
+      {/* Brand Header with Animated Floating SINAG Orb */}
       <div className="sidebar-logo">
-        <img src={logo} alt="SINAG" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'contain', boxShadow: '0 4px 14px rgba(99,102,241,0.5), 0 0 20px rgba(99,102,241,0.2)' }} />
-        <div>
-          <div className="sidebar-logo-text">SINAG</div>
-          <div className="sidebar-logo-sub">School Admin</div>
+        <motion.div
+          className="brand-orb-badge"
+          style={{ width: 38, height: 38 }}
+          whileHover={{ scale: 1.12, rotate: 6 }}
+          transition={{ type: 'spring', damping: 15 }}
+        >
+          <img src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
+        </motion.div>
+        <div style={{ minWidth: 0 }}>
+          <div className="sidebar-logo-text" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span>SINAG</span>
+            <span
+              style={{
+                fontSize: 10,
+                padding: '2px 6px',
+                borderRadius: 4,
+                background: 'rgba(56, 189, 248, 0.15)',
+                color: 'var(--accent-cyan)',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+              }}
+            >
+              STUDIO
+            </span>
+          </div>
+          <div className="sidebar-logo-sub">School Admin Studio</div>
+        </div>
+      </div>
+
+      {/* School Scope Badge */}
+      <div style={{ padding: '12px 14px 4px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '10px 12px',
+            borderRadius: 'var(--radius)',
+            background: 'var(--bg-darker)',
+            border: '1px solid var(--border)',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
+          }}
+        >
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              background: 'rgba(56, 189, 248, 0.14)',
+              color: 'var(--accent-cyan)',
+              border: '1px solid rgba(56, 189, 248, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <School size={15} />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <span className="pulse-indicator" />
+              <span>Verified School Tenant</span>
+            </div>
+            <div
+              style={{
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+              title={school}
+            >
+              {school}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="sidebar-nav" style={{ flex: 1, overflowY: 'auto' }}>
-        {NAV_GROUPS.map((group, gi) => (
-          <div key={gi} style={{ marginBottom: gi < NAV_GROUPS.length - 1 ? 6 : 0 }}>
-            <div style={{
-              fontSize: 10, fontWeight: 700, letterSpacing: '0.1em',
-              color: 'var(--text-muted)', textTransform: 'uppercase',
-              padding: '10px 16px 4px',
-            }}>{group.label}</div>
-            {group.items.map(item => (
+      <nav className="sidebar-nav">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} style={{ marginBottom: 12 }}>
+            <div className="sidebar-group-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {group.label === 'Insights' && <Sparkles size={11} style={{ color: 'var(--accent-amber)' }} />}
+              <span>{group.label}</span>
+            </div>
+            {group.items.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
+                onClick={() => onClose && onClose()}
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                style={{ transition: 'all 0.18s ease' }}
               >
-                <span style={{
-                  width: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                  opacity: 0.85,
-                }}>{item.icon}</span>
-                {item.label}
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
               </NavLink>
             ))}
           </div>
@@ -76,30 +198,43 @@ export default function Sidebar() {
 
       {/* Footer */}
       <div className="sidebar-footer">
-        <div className="sidebar-user" style={{ justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="sidebar-avatar"
-              style={{ background: 'linear-gradient(135deg, #3b82f6, #6366f1)', fontWeight: 800 }}>
-              {username[0]?.toUpperCase()}
+        <div className="sidebar-user">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div
+              className="sidebar-avatar"
+              style={{
+                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(245, 158, 11, 0.2))',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                color: 'var(--accent-cyan)',
+              }}
+            >
+              {username[0]?.toUpperCase() || 'A'}
             </div>
-            <div>
-              <div className="sidebar-user-name">{username}</div>
+            <div style={{ minWidth: 0 }}>
+              <div className="sidebar-user-name" title={username}>
+                {username}
+              </div>
               <div className="sidebar-user-role">
-                <span className="status-dot" />School Admin
+                <span className="status-dot" />
+                <span>School Admin</span>
               </div>
             </div>
           </div>
           <button
-            onClick={handleLogout} title="Sign out"
+            onClick={handleLogout}
+            title="Sign out"
+            className="btn-danger"
             style={{
-              background: 'rgba(239,68,68,0.1)', color: 'var(--red)',
-              border: '1px solid rgba(239,68,68,0.2)', padding: '6px', borderRadius: 8,
-              cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
             }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(239,68,68,0.2)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'rgba(239,68,68,0.1)'}
           >
-            <LogOut size={16} />
+            <LogOut size={15} />
           </button>
         </div>
       </div>

@@ -1,0 +1,2 @@
+const parser=require('@typescript-eslint/parser');
+module.exports=[{files:['src/**/*.{ts,tsx,js,jsx}'],languageOptions:{parser,parserOptions:{ecmaFeatures:{jsx:true}}},rules:{'no-restricted-imports':['error',{patterns:[{group:['jsxgraph','jsxgraph/*','katex','katex/*','mathlive','mathlive/*','**/math_engine/vendor/**','**/math_engine/bridge.js','**/math_engine/modes/**'],message:'Web engines are copied assets, never Hermes imports.'}]}]}}];

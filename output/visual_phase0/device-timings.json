@@ -1,0 +1,353 @@
+{
+  "device": {
+    "model": "Infinix X695D",
+    "android": "11",
+    "mem_total_kib": 7805268,
+    "webview": [
+      "Current WebView package (name, version): (com.google.android.webview, 156.0.8078.47)"
+    ]
+  },
+  "protocol": "App force-stop before each sample; OS/file caches not reset. Warm reveal is RN two-animation-frame estimate, not tap-to-pixel.",
+  "samples": [
+    {
+      "index": 1,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1194\r\nWaitTime: 1197\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 95.20000000298023,
+        "pageReadyMs": 513.5,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 683.0649230033159
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 31.07753899693489,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 2,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1183\r\nWaitTime: 1187\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 89.40000000596046,
+        "pageReadyMs": 505.90000000596046,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 665.1963849961758
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 21.472615003585815,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 3,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1148\r\nWaitTime: 1152\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 90,
+        "pageReadyMs": 480.59999999403954,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 647.5535379946232
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 21.474462002515793,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 4,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1158\r\nWaitTime: 1162\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 89.5,
+        "pageReadyMs": 487,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 660.291077002883
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 26.543769001960754,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 5,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1169\r\nWaitTime: 1172\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 90.30000001192093,
+        "pageReadyMs": 491.90000000596046,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 661.39038400352
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 61.02253898978233,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 6,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1165\r\nWaitTime: 1176\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.70000000298023,
+        "pageReadyMs": 492.70000000298023,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 664.4517689943314
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 21.813230991363525,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 7,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1137\r\nWaitTime: 1141\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 89.5,
+        "pageReadyMs": 479.1000000089407,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 644.3923079967499
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 52.527384996414185,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 8,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1172\r\nWaitTime: 1176\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 89.79999999701977,
+        "pageReadyMs": 500.20000000298023,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 673.4615390002728
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 50.97846099734306,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 9,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1148\r\nWaitTime: 1154\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.59999999403954,
+        "pageReadyMs": 481.09999999403954,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 648.9208460003138
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 48.386077001690865,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 10,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1151\r\nWaitTime: 1155\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.3999999910593,
+        "pageReadyMs": 482.90000000596046,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 650.1713849902153
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 51.5320769995451,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 11,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1149\r\nWaitTime: 1157\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 89.40000000596046,
+        "pageReadyMs": 488.1000000089407,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 659.0535380095243
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 53.81115399301052,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 12,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1154\r\nWaitTime: 1157\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 92.29999999701977,
+        "pageReadyMs": 481.70000000298023,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 648.1557689905167
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 27.010846003890038,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 13,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1159\r\nWaitTime: 1166\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 90.59999999403954,
+        "pageReadyMs": 495.3999999910593,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 672.1994619965553
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 55.738153994083405,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 14,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1161\r\nWaitTime: 1166\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.5,
+        "pageReadyMs": 490.69999998807907,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 656.1274619996548
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 25.380999997258186,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 15,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1170\r\nWaitTime: 1172\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.5,
+        "pageReadyMs": 486.70000000298023,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 659.8911529928446
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 22.064308002591133,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 16,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1177\r\nWaitTime: 1179\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.40000000596046,
+        "pageReadyMs": 511.20000000298023,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 678.5753840059042
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 24.495461001992226,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 17,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1170\r\nWaitTime: 1174\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.90000000596046,
+        "pageReadyMs": 481.90000000596046,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 652.5636919885874
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 55.71569299697876,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 18,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1154\r\nWaitTime: 1157\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 90.19999998807907,
+        "pageReadyMs": 497.79999999701977,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 664.3021540045738
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 22.311076000332832,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 19,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1156\r\nWaitTime: 1160\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 91.59999999403954,
+        "pageReadyMs": 478.40000000596046,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 646.7313079982996
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 50.17530798912048,
+        "readyBeforeReveal": true
+      }
+    },
+    {
+      "index": 20,
+      "am_start": "Starting: Intent { cmp=ph.sinag.spike.visual0/.MainActivity }\r\nStatus: ok\r\nLaunchState: COLD\r\nActivity: ph.sinag.spike.visual0/.MainActivity\r\nTotalTime: 1144\r\nWaitTime: 1152\r\nComplete\r\n",
+      "cold": {
+        "type": "READY",
+        "jsxGraphInitMs": 92.29999999701977,
+        "pageReadyMs": 476.09999999403954,
+        "fontsReady": true,
+        "jsxGraphVersion": "1.14.2",
+        "rnMountToReadyMs": 640.538461998105
+      },
+      "warm_reveal": {
+        "type": "REVEAL",
+        "rnTwoFrameMs": 21.404230996966362,
+        "readyBeforeReveal": true
+      }
+    }
+  ]
+}

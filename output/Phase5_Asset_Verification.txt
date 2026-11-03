@@ -1,0 +1,5 @@
+{"rawAssets":2414846,"compressedAssets":837489,"nativeAndBundleReserve":1048576,"totalBudgeted":1886065,"cap":2621440,"note":"Asset CI gate with reserve; actual release APK delta still requires apkanalyzer."}
+Both web variants verified against their manifests; embedded woff2 fonts preserve opaque iframe isolation.
+Bridge protocol passed on native/page validators: nonce, replay, direction, UTF-8 cap, strict schemas, LaTeX safety, navigation and serialized injection.
+Native math host checks passed: prewarm, navigation/file restrictions, recovery snapshot, stale nonce, account/step isolation and read-only feedback. Component mocks; not an Android device test.
+Visual layout/assets passed: single persistent engine, no renderer in list callbacks, vendor exclusion, verified idempotent asset copies and Expo mod registration.

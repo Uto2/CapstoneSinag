@@ -9,6 +9,7 @@ export type ReportSkill = {
   next_action: { kind: 'practice' | 'ask_teacher'; label: string; quest_id?: string; assignment_id?: string; completion_item_id?: string } | null;
 };
 export type AttemptReport = {
+  adaptive?: {tier_path:string[];terminal_reason:string|null;skipped_direct_items:number;unlocked_skill_ids:string[]};
   report_version: 'attempt-report-v1'; attempt_id: string; quest_id: string; quest_name: string;
   class_id: string; assignment_id: string | null; completion_item_id: string | null; module_id: string | null;
   state: string; mode: string; started_at: string; completed_at: string | null;

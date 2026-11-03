@@ -24,6 +24,7 @@ fs.writeFileSync(metadataPath, JSON.stringify({ project: fixture, internal_test_
 fs.mkdirSync(path.join(fixture, 'src/lib'), { recursive: true });
 const adapterPath = path.join(fixture, 'src/lib/serverReads.ts');
 fs.writeFileSync(adapterPath, "const cache = process.env.EXPO_PUBLIC_DISABLE_READ_CACHE !== 'true';");
+fs.writeFileSync(path.join(fixture, 'metro.config.js'), 'module.exports = {};\n');
 assert.equal(finalize(metadataPath, 'C:\\Android\\Sdk').native_prepared, true);
 const manifest = fs.readFileSync(manifestPath, 'utf8');
 assert.equal((manifest.match(/usesCleartextTraffic/g) || []).length, 1);
@@ -40,4 +41,10 @@ const bypassMetadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8')); bypass
 fs.writeFileSync(metadataPath, JSON.stringify(bypassMetadata));
 assert.equal(finalize(metadataPath, 'C:\\Android\\Sdk').compiled_cache_enabled, false);
 assert.match(fs.readFileSync(adapterPath, 'utf8'), /compiled cache flag \*\/ false/);
+assert.equal((fs.readFileSync(path.join(fixture, 'metro.config.js'), 'utf8').match(/SINAG isolated Metro cache/g) || []).length, 1);
+const { verifySources } = require('./verify-android-bundle.cjs');
+const sourceText = fs.readFileSync(adapterPath, 'utf8');
+assert.equal(verifySources(fixture, {sources:['/src/lib/serverReads.ts'], sourcesContent:[sourceText]}), 1);
+assert.throws(() => verifySources(fixture, {sources:['/src/lib/serverReads.ts'], sourcesContent:['old code']}), /differs/);
+assert.throws(() => verifySources(fixture, {sources:['/../older/src/app/index.tsx'], sourcesContent:['old code']}), /outside/);
 console.log('Android performance tooling checks passed: public endpoint validation, isolated-path guard and native release/profile configuration.');

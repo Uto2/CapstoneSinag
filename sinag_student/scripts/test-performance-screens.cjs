@@ -35,6 +35,7 @@ function harness(filename, extras) {
     '../../lib/availability': { availabilityMessage: () => 'Locked' },
     '../../lib/serverReads': { studentReads: { peek: () => undefined } },
     './TeacherInsights': { __esModule: true, default: 'TeacherInsights' },
+    './TeacherTieredPool': { __esModule: true, default: 'TeacherTieredPool' },
     './TeacherMarkdownPreview': { __esModule: true, default: 'TeacherMarkdownPreview' },
     './teacherTheme': { gradePalette: () => ({}), teacherColors: {}, teacherCardShadow: {},
       StudioBadge: 'StudioBadge', StudioProgressBar: 'StudioProgressBar' },

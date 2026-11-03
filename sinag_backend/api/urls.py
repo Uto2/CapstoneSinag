@@ -18,7 +18,20 @@ router.register(r'modules', views.LessonModuleViewSet, basename='modules')
 router.register(r'items', views.LessonItemViewSet, basename='items')
 router.register(r'teacher/review-queue', views.TeacherReviewQueueViewSet, basename='review-queue')
 
+from .offline_attempts import OfflineAttemptView
+from .core_pool_views import CorePoolStatusView, CorePoolPatchView, CorePoolGrantsView
+
+from .struggle_views import StruggleEventsView, StruggleActionView
+
 urlpatterns = [
+    path('teacher/tiered-pools/',views.TieredPoolJobsView.as_view()),
+    path('teacher/tiered-pools/<uuid:pk>/',views.TieredPoolJobDetailView.as_view()),
+    path('struggle-events/',StruggleEventsView.as_view()),
+    path('struggle-events/<uuid:pk>/',StruggleActionView.as_view()),
+    path('adaptive/offline-attempts/', OfflineAttemptView.as_view()),
+    path('content/core-pool/grants/', CorePoolGrantsView.as_view()),
+    path('content/core-pool/patch/<int:version>/', CorePoolPatchView.as_view()),
+    path('content/core-pool/status/', CorePoolStatusView.as_view()),
     path('auth/app-admin/login/', views.AppAdminLoginView.as_view(), name='app-admin-login'),
     path('auth/school-admin/login/', views.SchoolAdminLoginView.as_view(), name='school-admin-login'),
     # Health Check

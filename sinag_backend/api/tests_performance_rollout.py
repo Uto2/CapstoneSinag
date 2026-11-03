@@ -1,5 +1,6 @@
 """Real HTTP regression: production mobile adapters against a disposable test DB."""
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -21,8 +22,14 @@ class MobileAdapterRolloutTests(LiveServerTestCase):
 
     def test_publish_assign_complete_results_and_account_isolation_over_http(self):
         # This test must never execute against a configured shared database.
-        self.assertEqual(connection.vendor, 'sqlite')
-        self.assertIn('memory', connection.settings_dict['NAME'])
+        if connection.vendor == 'sqlite':
+            self.assertIn('memory', connection.settings_dict['NAME'])
+        else:
+            self.assertEqual(connection.vendor, 'postgresql')
+            self.assertEqual(connection.settings_dict['HOST'], '127.0.0.1')
+            self.assertEqual(str(connection.settings_dict['PORT']), '55440')
+            self.assertTrue(os.environ.get('SINAG_TEST_PG_NAME'))
+            self.assertEqual(connection.settings_dict['NAME'], 'test_'+os.environ['SINAG_TEST_PG_NAME'])
         root = Path(__file__).resolve().parents[2]
         if (not shutil.which('node') or not (root / 'sinag_student/node_modules/typescript').is_dir()
                 or not (root / 'sinag_teacher/node_modules/typescript').is_dir()):

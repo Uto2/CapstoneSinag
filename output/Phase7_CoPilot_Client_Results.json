@@ -1,0 +1,348 @@
+[
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "node_modules/eslint/bin/eslint.js",
+      "src"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-adaptive-bkt.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-adaptive-mastery.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-auth-storage.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-bridge-protocol.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-core-pool-size.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-core-pool.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-math-engine-browser.cjs"
+    ],
+    "exit": 0,
+    "skipped": true
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-math-engine-host.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-math-engine-size.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-native-layout.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-performance-screens.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-performance.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase0.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase4.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase5.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase6.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase7.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-phase8.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-recommendations.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-scratchpad.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-visual-graders.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-visual-layout.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-visual-supply-chain.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-wave6-browser.cjs"
+    ],
+    "exit": 0,
+    "skipped": true
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-wave6-contract.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-wave6-native.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_student",
+    "command": [
+      "node",
+      "scripts\\test-wave6b-browser.cjs"
+    ],
+    "exit": 0,
+    "skipped": true
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "node_modules/eslint/bin/eslint.js",
+      "src"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-ai-copilot.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-auth-storage.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-performance.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-phase7.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-phase8.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-struggle.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  },
+  {
+    "app": "sinag_teacher",
+    "command": [
+      "node",
+      "scripts\\test-visual-review.cjs"
+    ],
+    "exit": 0,
+    "skipped": false
+  }
+]

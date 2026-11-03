@@ -1,7 +1,7 @@
 """One server-side policy for summaries, reads, grading and completion."""
 from django.utils import timezone
 from sinag_core.models import Enrollment, LessonItemProgress, UserMastery, LearningAccessOverride
-from .mastery import MASTERY_THRESHOLD
+from .mastery import MASTERY_THRESHOLD, mastered_filter
 
 OVERRIDABLE_GATES = {'term_locked', 'scheduled_release', 'prerequisite_incomplete', 'prerequisite_not_mastered'}
 
@@ -19,13 +19,10 @@ class ModuleAvailabilityContext:
         self.completed = completed_item_ids
         self.edges = list(classroom.skill_prerequisites.values_list('skill_id', 'required_skill_id'))
         self.cyclic = graph_has_cycle(self.edges)
-        self.mastery_scores = {
-            str(skill_id): float(p_l)
-            for skill_id, p_l in UserMastery.objects.filter(user=user).values_list('skill_id', 'p_l')
-        }
-        self.mastered = {
-            skill_id for skill_id, p_l in self.mastery_scores.items() if p_l >= MASTERY_THRESHOLD
-        }
+        from .mastery import mastery_state
+        records = list(UserMastery.objects.filter(user=user))
+        self.mastery_scores = {str(m.skill_id): float(m.p_l) for m in records}
+        self.mastered = {str(m.skill_id) for m in records if mastery_state(m)['is_mastered']}
         self.overrides = {}
         self.quest_reviews = {}
         for grant in LearningAccessOverride.objects.filter(
@@ -102,7 +99,7 @@ def prerequisite_status(user, classroom, skill, context=None):
         for child in graph.get(pending.pop(), []):
             if child not in required:
                 required.add(child); pending.append(child)
-    mastered = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(user=user, skill_id__in=required, p_l__gte=MASTERY_THRESHOLD).values_list('skill_id', flat=True)}
+    mastered = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(mastered_filter(), user=user, skill_id__in=required).values_list('skill_id', flat=True)}
     if required - mastered:
         return result('prerequisite_not_mastered', 'A prerequisite skill has not yet been mastered.', 'Complete an independent assessment for the prerequisite skill or ask your teacher for access.')
     return result()

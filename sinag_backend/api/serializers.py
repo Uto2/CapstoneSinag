@@ -243,7 +243,7 @@ class ClassSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Class
-        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'student_count', 'term1_locked', 'term2_locked', 'term3_locked']
+        fields = ['id', 'name', 'invite_code', 'grade_level', 'teacher', 'student_count', 'term1_locked', 'term2_locked', 'term3_locked', 'adaptive_engine_enabled', 'struggle_alerts_enabled', 'calculator_enabled']
         read_only_fields = ['id', 'invite_code', 'teacher', 'term1_locked', 'term2_locked', 'term3_locked']
 
     def validate_grade_level(self, value):
@@ -337,6 +337,11 @@ class ScaffoldedStepSerializer(serializers.ModelSerializer):
         fields = ['id', 'step_order', 'xp_reward', 'hints', 'instruction', 'step_type', 'options', 'expected_display']
 
 class ProblemSerializer(serializers.ModelSerializer):
+    visual_widget_config = serializers.SerializerMethodField()
+    def get_visual_widget_config(self,obj):
+        if not obj.visual_widget_config:return {}
+        from .widget_schema import validate_widget
+        return validate_widget(obj.visual_widget_config)
     steps = serializers.SerializerMethodField()
 
     def get_steps(self, obj):
@@ -344,7 +349,7 @@ class ProblemSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Problem
-        fields = ['id', 'text', 'is_generated', 'steps', 'diagram_type', 'diagram_data', 'diagram_alt_text']
+        fields = ['id', 'text', 'is_generated', 'steps', 'diagram_type', 'diagram_data', 'diagram_alt_text','visual_widget_config']
 
 class QuestProgressSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
@@ -436,7 +441,7 @@ class QuestLineSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
+        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
 
 
 class HomeworkSummarySerializer(QuestLineSerializer):

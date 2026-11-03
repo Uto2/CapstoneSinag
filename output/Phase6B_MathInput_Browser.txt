@@ -1,0 +1,1 @@
+Real browser smoke passed: six local keypads, fraction rendering/serialization, read-only state and fonts.

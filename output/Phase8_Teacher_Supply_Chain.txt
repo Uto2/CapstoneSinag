@@ -1,0 +1,3 @@
+sinag_teacher: supply-chain gate passed; zero new concrete advisories, no newly vulnerable visual dependencies, approved license exceptions and strict MIT vendor verification. Existing baseline advisories remain tracked.
+(node:19636) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)

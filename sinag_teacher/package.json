@@ -8,7 +8,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:math-engine": "node ../sinag_student/scripts/build-math-engine.mjs",
+    "test:visual": "node scripts/test-visual-review.cjs && node scripts/test-ai-copilot.cjs",
+    "check:visual-supply-chain": "node ../sinag_shared/visualSupplyChain.cjs sinag_teacher"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -16,6 +19,8 @@
     "axios": "^1.20.0",
     "expo": "~57.0.19",
     "expo-constants": "~57.0.17",
+    "expo-crypto": "~57.0.2",
+    "expo-linear-gradient": "~57.0.1",
     "expo-router": "~57.0.18",
     "expo-secure-store": "~57.0.3",
     "expo-status-bar": "~57.0.1",
@@ -24,13 +29,24 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-gifted-charts": "1.4.81",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
-    "react-native-web": "~0.21.0"
+    "react-native-web": "~0.21.0",
+    "react-native-webview": "13.16.1"
   },
   "devDependencies": {
     "@types/react": "~19.2.4",
+    "@typescript-eslint/parser": "8.72.1",
+    "eslint": "10.14.0",
+    "jsxgraph": "1.14.2",
+    "katex": "0.19.1",
+    "mathlive": "0.111.1",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "shell-quote": "1.12.0",
+    "follow-redirects": "1.16.2"
   }
 }

@@ -1,0 +1,31 @@
+Creating test database for alias 'default'...
+
+.tiered_pool_validation code=exposed_problem_removed problem=1
+tiered_pool_validation code=exposed_problem_removed problem=2
+tiered_pool_validation code=exposed_problem_removed problem=3
+...tiered_pool_validation code=exposed_problem_removed problem=1
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=2
+tiered_pool_validation code=micro_skill_requires_review problem=3
+tiered_pool_validation code=micro_skill_requires_review problem=3
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+.tiered_pool_validation code=widget_downgraded problem=1
+.tiered_pool_validation code=widget_downgraded problem=1
+.tiered_pool_validation code=micro_skill_requires_review problem=1
+tiered_pool_validation code=micro_skill_requires_review problem=1
+.......tiered_pool_validation code=widget_downgraded problem=1
+.ss
+----------------------------------------------------------------------
+Ran 19 tests in 1.388s
+
+OK (skipped=2)
+Destroying test database for alias 'default'...
+
+No changes detected
+Found 19 test(s).
+System check identified no issues (0 silenced).

@@ -1,4 +1,7 @@
+import re
 import uuid
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator, MaxValueValidator
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
@@ -117,6 +120,9 @@ class PasswordResetOTP(models.Model):
 # ==============================================================================
 
 class Class(models.Model):
+    adaptive_engine_enabled = models.BooleanField(default=False)
+    struggle_alerts_enabled = models.BooleanField(default=True)
+    calculator_enabled = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Class_ID')
     teacher = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='classes_taught', limit_choices_to={'role': 'teacher'}, db_column='Class_UserId')
     name = models.CharField(max_length=100, db_column='Class_Name')
@@ -256,6 +262,20 @@ class LessonItemProgress(models.Model):
 
 
 class QuestLine(models.Model):
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+        from api.core_releases import lock_quests
+        with transaction.atomic():
+            lock_quests([self.pk])
+            old=type(self).objects.filter(pk=self.pk).first()
+            if old and old.content_origin=='core_pool' and Problem.objects.filter(quest=old,pk__in=released_problem_ids()).exists():
+                if any(getattr(old,f.attname)!=getattr(self,f.attname) for f in self._meta.concrete_fields):
+                    raise ModelValidationError('Shipped Core Pool quests are immutable. Create a new quest.')
+            return super().save(*args, **kwargs)
+
+    content_origin = models.CharField(max_length=16, default="teacher", choices=[("teacher","Teacher"),("core_pool","Core pool"),("remediation","Remediation")])
+    delivery_mode = models.CharField(max_length=10, default='fixed', choices=[('fixed', 'Fixed'), ('adaptive', 'Adaptive')])
+    adaptive_config = models.JSONField(default=dict, blank=True)
     is_shared = models.BooleanField(default=True)
     created_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_quests')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Quest_ID')
@@ -357,6 +377,12 @@ class LearningAccessOverride(models.Model):
 
 
 class QuestAttempt(models.Model):
+    origin = models.CharField(max_length=16, default="online_started", choices=[("online_started","Online"),("offline_started","Offline")])
+    client_started_at = models.DateTimeField(null=True, blank=True)
+    core_pool_release = models.ForeignKey("ContentPackRelease", null=True, blank=True, on_delete=models.PROTECT)
+    served_step_ids = models.JSONField(default=list, blank=True)
+    adaptive_state = models.JSONField(default=dict, blank=True)
+    terminal_reason = models.CharField(max_length=24, blank=True, default='')
     """Authorized assessment/practice run with a frozen grading context."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='quest_attempts')
@@ -387,7 +413,57 @@ class ModuleCompletion(models.Model):
         constraints = [models.UniqueConstraint(fields=['student', 'module'], name='unique_student_module_reward')]
 
 
+class ReleasedContentQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        from django.db import transaction
+        from api.core_releases import lock_content_queryset
+        with transaction.atomic():
+            lock_content_queryset(self)
+            return self._guarded_update(**kwargs)
+
+    def _guarded_update(self, **kwargs):
+        if self.model.__name__ == 'Problem' and set(kwargs) <= {'revoked_at','revoked_reason'}:
+            return super().update(**kwargs)
+        ids = released_problem_ids()
+        target=kwargs.get('problem_id',kwargs.get('problem'))
+        if target is not None and str(getattr(target,'pk',target)) in ids:
+            raise ModelValidationError('Cannot move steps into a released problem.')
+        lookup = 'problem_id__in' if self.model.__name__ == 'ScaffoldedStep' else 'pk__in'
+        if ids and self.filter(**{lookup: ids}).exists():
+            raise ModelValidationError('Released Core Pool content is immutable.')
+        return super().update(**kwargs)
+
+    def bulk_create(self, objs, **kwargs):
+        from django.db import transaction
+        from api.core_releases import lock_instance
+        objs = list(objs)
+        with transaction.atomic():
+            for obj in sorted(objs,key=lambda x:str(x.pk)): lock_instance(obj)
+            return self._guarded_bulk_create(objs, **kwargs)
+
+    def _guarded_bulk_create(self, objs, **kwargs):
+        objs = list(objs)
+        if kwargs.get('update_conflicts'):
+            raise ModelValidationError('Bulk upserts are not permitted for graded content.')
+        if self.model.__name__ == 'ScaffoldedStep':
+            ids = released_problem_ids()
+            if any(str(obj.problem_id) in ids for obj in objs):
+                raise ModelValidationError('Cannot add steps to released Core Pool problems.')
+        return super().bulk_create(objs, **kwargs)
+
+
 class Problem(models.Model):
+    def save(self, *args, **kwargs):
+        from api.core_releases import save_content
+        return save_content(self, lambda: super(Problem, self).save(*args, **kwargs))
+
+    objects = ReleasedContentQuerySet.as_manager()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(max_length=200, blank=True, default="")
+    visual_widget_config = models.JSONField(default=dict, blank=True)
+    widget_schema_version = models.PositiveSmallIntegerField(default=0)
+    difficulty_tier = models.CharField(max_length=8, default='medium', choices=[('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard')])
+    family_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Problem_ID')
     quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='problems', db_column='Problem_QuesId')
     text = models.TextField(db_column='Problem_Text')
@@ -415,12 +491,22 @@ class Problem(models.Model):
 
     class Meta:
         db_table = 'PROBLEMS'
+        indexes = [models.Index(fields=['quest', 'difficulty_tier'], name='problem_quest_tier_idx')]
+        constraints = [models.CheckConstraint(condition=models.Q(difficulty_tier__in=['easy', 'medium', 'hard']), name='problem_valid_tier')]
 
     def __str__(self):
         return f"Problem: {self.text[:30]}..."
 
 
 class ScaffoldedStep(models.Model):
+    def save(self, *args, **kwargs):
+        from api.core_releases import save_content
+        return save_content(self, lambda: super(ScaffoldedStep, self).save(*args, **kwargs))
+
+    objects = ReleasedContentQuerySet.as_manager()
+    micro_skill = models.ForeignKey('MicroSkill', on_delete=models.PROTECT, null=True, blank=True)
+    presentation = models.CharField(max_length=10, default='direct', choices=[('direct', 'Direct'), ('scaffold', 'Scaffold')])
+    answer_spec = models.JSONField(default=dict, blank=True)
     assessment_metadata = models.JSONField(default=dict, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Step_ID')
     problem = models.ForeignKey(Problem, on_delete=models.CASCADE, related_name='steps', db_column='Step_ProblemId')
@@ -441,7 +527,8 @@ class ScaffoldedStep(models.Model):
         choices=[
             ('text_input', 'Text / Numeric Input'),
             ('multiple_choice', 'Multiple Choice Chips'),
-            ('equation_input', 'Math Equation')
+            ('equation_input', 'Math Equation'),
+            ('widget', 'Visual math input')
         ],
         default='text_input',
         db_column='Step_Type'
@@ -492,6 +579,10 @@ class Hint(models.Model):
 # ==============================================================================
 
 class UserMastery(models.Model):
+    current_tier = models.CharField(max_length=8, default='easy', choices=[('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard')])
+    model_version = models.CharField(max_length=40, blank=True, default='')
+    mastered_at = models.DateTimeField(null=True, blank=True)
+    fast_tracked_at = models.DateTimeField(null=True, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Mastery_ID')
     user = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='masteries', db_column='Mastery_UserId')
     skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='student_masteries', db_column='Mastery_SkilId')
@@ -515,10 +606,15 @@ class UserMastery(models.Model):
 
 
 class Interaction(models.Model):
+    difficulty_tier = models.CharField(max_length=8, blank=True, default='')
+    micro_skill = models.ForeignKey('MicroSkill', on_delete=models.SET_NULL, null=True, blank=True)
+    answer_payload = models.JSONField(default=dict, blank=True)
+    scaffold_depth = models.PositiveSmallIntegerField(default=0)
+    client_provisional = models.JSONField(default=dict, blank=True)
     evidence_audit = models.JSONField(default=dict, blank=True)
     mastery_eligible = models.BooleanField(null=True, blank=True)
     evidence_exclusion_reason = models.CharField(max_length=40, blank=True)
-    normalized_answer = models.CharField(max_length=128, blank=True)
+    normalized_answer = models.CharField(max_length=8192, blank=True)
     event_id = models.UUIDField(null=True, blank=True, unique=True)
     occurred_at = models.DateTimeField(null=True, blank=True)
     payload_hash = models.CharField(max_length=64, blank=True)
@@ -584,6 +680,8 @@ class LessonTemplate(models.Model):
 
 
 class RemediationPlan(models.Model):
+    micro_skill = models.ForeignKey('MicroSkill', on_delete=models.PROTECT, null=True, blank=True)
+    origin = models.CharField(max_length=24, default='assessment_review', choices=[('assessment_review', 'Assessment review'), ('struggle_event', 'Struggle event')])
     """A recorded gap, teacher-approved practice and the first follow-up run."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     source_attempt = models.ForeignKey(QuestAttempt, on_delete=models.CASCADE, related_name='remediations')
@@ -599,7 +697,8 @@ class RemediationPlan(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['source_attempt', 'skill'], name='unique_attempt_skill_remediation')]
+        constraints = [models.UniqueConstraint(fields=['source_attempt', 'skill'], condition=models.Q(micro_skill__isnull=True), name='unique_attempt_skill_remediation'),
+            models.UniqueConstraint(fields=['source_attempt','micro_skill'],condition=models.Q(micro_skill__isnull=False),name='unique_attempt_micro_remediation')]
 
 
 class LessonReviewQueue(models.Model):
@@ -610,6 +709,7 @@ class LessonReviewQueue(models.Model):
     
     STATUS_CHOICES = [
         ('pending', 'Pending'),
+        ('in_review', 'In review'),
         ('approved', 'Approved'),
         ('rejected', 'Rejected'),
         ('needs_edit', 'Needs Edit'),
@@ -765,3 +865,154 @@ class AdminInvitation(models.Model):
     used_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(SinagUser, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+MICRO_SKILL_CODE_PATTERN = r'^g(7|8|9|10)_t[1-3]_[a-z0-9]+(_[a-z0-9]+)+$'
+
+
+class MicroSkill(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.SlugField(max_length=96, unique=True, validators=[RegexValidator(MICRO_SKILL_CODE_PATTERN)])
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='micro_skills')
+    name = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    deped_code = models.CharField(max_length=50, null=True, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    def clean(self):
+        super().clean()
+        match = re.fullmatch(MICRO_SKILL_CODE_PATTERN, self.code or '')
+        if not match:
+            raise ValidationError({'code': 'Use a grade/term-qualified micro-skill code.'})
+        if self.skill_id:
+            prefix = f'g{self.skill.grade_level}_t{self.skill.term_number}_'
+            if not self.code.startswith(prefix):
+                raise ValidationError({'code': 'Code grade and term must match the parent skill.'})
+
+    class Meta:
+        indexes = [models.Index(fields=['skill', 'sort_order'], name='micro_skill_sort_idx')]
+        constraints = [models.CheckConstraint(condition=models.Q(code__regex=MICRO_SKILL_CODE_PATTERN), name='micro_skill_code_format')]
+
+
+class UserMicroSkillMastery(models.Model):
+    """Diagnostic evidence only; never a replacement for topic UserMastery."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(SinagUser, on_delete=models.CASCADE)
+    micro_skill = models.ForeignKey(MicroSkill, on_delete=models.PROTECT)
+    p_l = models.FloatField(default=0.3)
+    observations = models.PositiveIntegerField(default=0)
+    consecutive_errors = models.PositiveSmallIntegerField(default=0)
+    recent = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'micro_skill'], name='unique_user_micro_mastery'),
+            models.CheckConstraint(condition=models.Q(p_l__gte=0, p_l__lte=1), name='micro_mastery_probability'),
+        ]
+
+
+class StruggleEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event_id = models.UUIDField(unique=True, null=True, blank=True)
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='struggle_events')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE)
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT)
+    micro_skill = models.ForeignKey(MicroSkill, on_delete=models.PROTECT)
+    attempt = models.ForeignKey(QuestAttempt, on_delete=models.SET_NULL, null=True, blank=True)
+    trigger = models.CharField(max_length=24, choices=[(x, x) for x in ['repeated_error', 'stagnation', 'scaffold_exhausted', 'struggle_handoff']])
+    evidence = models.JSONField(default=dict)
+    source = models.CharField(max_length=16, choices=[('server_detected', 'Server detected'), ('client_reported', 'Client reported')])
+    status = models.CharField(max_length=16, default='open', choices=[(x,x) for x in ['open','seen','drafting','in_review','released','resolved','dismissed']])
+    remediation_plan = models.OneToOneField(RemediationPlan, on_delete=models.SET_NULL, null=True, blank=True, related_name='origin_struggle')
+    occurred_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='resolved_struggles')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['student', 'micro_skill'], condition=models.Q(status__in=['open','seen','drafting','in_review','released']), name='unique_active_student_struggle')]
+        indexes = [models.Index(fields=['class_ref','status','-created_at'], name='struggle_class_status_idx')]
+
+
+class AIDraftJob(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=32, choices=[('struggle_remediation','Struggle remediation'),('tiered_pool','Tiered pool')])
+    struggle_event = models.ForeignKey(StruggleEvent, on_delete=models.SET_NULL, null=True, blank=True)
+    requested_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, default='queued', choices=[(x,x) for x in ['queued','running','succeeded','failed','cancelled']])
+    attempts = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(3)])
+    run_after = models.DateTimeField(default=timezone.now)
+    last_error = models.CharField(max_length=200, blank=True, default='')
+    locked_until = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(attempts__lte=3), name='ai_job_attempts_limit'),
+            models.UniqueConstraint(fields=['struggle_event','kind'], name='unique_struggle_draft_job')]
+
+
+class ReleaseQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ModelValidationError('Release changes must use the reviewed lifecycle service.')
+    def bulk_create(self, objs, **kwargs):
+        raise ModelValidationError('Releases must use the export and review lifecycle.')
+    def delete(self):
+        raise ModelValidationError('Release audit records cannot be deleted.')
+
+
+class ContentPackRelease(models.Model):
+    objects = ReleaseQuerySet.as_manager()
+    def delete(self, *args, **kwargs):
+        raise ModelValidationError('Release audit records cannot be deleted.')
+
+    content_fingerprints = models.JSONField(default=dict)
+    reviewed_by = models.ForeignKey(SinagUser, null=True, blank=True, on_delete=models.PROTECT, related_name='reviewed_core_releases')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    patch = models.JSONField(default=dict, blank=True)
+
+    def save(self, *args, **kwargs):
+        from api.core_releases import save_release
+        return save_release(self, lambda: super(ContentPackRelease, self).save(*args, **kwargs))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    version = models.PositiveIntegerField(unique=True)
+    channel = models.CharField(max_length=16, default='core_pool')
+    manifest_sha256 = models.CharField(max_length=64)
+    file_hashes = models.JSONField(default=dict)
+    problem_ids = models.JSONField(default=list)
+    status = models.CharField(max_length=12, default='building', choices=[(x,x) for x in ('building','active','deprecated','revoked')])
+    min_app_version = models.CharField(max_length=20, default='1.0.0')
+    kdf_params = models.JSONField(default=dict)
+    built_by = models.ForeignKey(SinagUser, null=True, blank=True, on_delete=models.PROTECT)
+    built_at = models.DateTimeField(auto_now_add=True)
+
+
+from django.db.models.signals import pre_save, pre_delete
+from django.dispatch import receiver
+from django.core.exceptions import ValidationError as ModelValidationError
+
+
+def released_problem_ids():
+    return {str(pk) for ids in ContentPackRelease.objects.filter(status__in=['active','deprecated','revoked']).values_list('problem_ids', flat=True) for pk in ids}
+
+
+@receiver(pre_save, sender=ScaffoldedStep)
+@receiver(pre_save, sender=Problem)
+@receiver(pre_delete, sender=ScaffoldedStep)
+@receiver(pre_delete, sender=Problem)
+def guard_released_content(sender, instance, signal, **kwargs):
+    if kwargs.get('raw'): return
+    if signal is pre_delete:
+        from api.core_releases import lock_instance
+        lock_instance(instance)
+    problem_id = instance.problem_id if sender is ScaffoldedStep else instance.pk
+    if str(problem_id) not in released_problem_ids(): return
+    old = sender.objects.filter(pk=instance.pk).first()
+    if signal is pre_delete or old is None:
+        raise ModelValidationError('Released Core Pool content is immutable; create replacement rows.')
+    allowed = {'revoked_at','revoked_reason'} if sender is Problem else set()
+    for field in sender._meta.concrete_fields:
+        if field.name not in allowed and getattr(old, field.attname) != getattr(instance, field.attname):
+            raise ModelValidationError('Released Core Pool content is immutable; create replacement rows.')

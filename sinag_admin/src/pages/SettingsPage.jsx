@@ -1,195 +1,378 @@
-import Layout from '../components/Layout';
-import { useState } from 'react';
-import { User, Shield, BrainCircuit, Database, Save, Key, Server, Cpu } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
+import {
+  User,
+  Shield,
+  BrainCircuit,
+  Save,
+  School,
+  Sun,
+  Moon,
+  CheckCircle2,
+  KeyRound,
+  LogOut,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+import Layout from '../components/Layout';
+import api, { logoutAdminSession } from '../api';
 
 export default function SettingsPage() {
-  const username = localStorage.getItem('sinag_admin_username') || 'admin_root';
+  const navigate = useNavigate();
+  const username = localStorage.getItem('sinag_admin_username') || 'School Admin';
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('general');
-  
-  // Local states for settings
-  const [email, setEmail] = useState(localStorage.getItem('sinag_admin_email') || `${username}@sinag.edu.ph`);
-  const [darkMode, setDarkMode] = useState(localStorage.getItem('sinag_admin_dark_mode') !== 'false');
-  const [alerts, setAlerts] = useState(localStorage.getItem('sinag_admin_alerts') !== 'false');
-  const [aiModel, setAiModel] = useState('gpt-4o');
-  const [temperature, setTemperature] = useState('0.7');
+  const [schoolInfo, setSchoolInfo] = useState(null);
+
+  const [email, setEmail] = useState(
+    localStorage.getItem('sinag_admin_email') || `${username}@sinag.edu.ph`
+  );
+  const [darkMode, setDarkMode] = useState(
+    localStorage.getItem('sinag_admin_dark_mode') !== 'false'
+  );
+  const [alerts, setAlerts] = useState(
+    localStorage.getItem('sinag_admin_alerts') !== 'false'
+  );
+
+  useEffect(() => {
+    api
+      .get('/api/v1/admin/schools/')
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          setSchoolInfo(res.data[0]);
+        }
+      })
+      .catch(() => {
+        try {
+          const claims = jwtDecode(localStorage.getItem('sinag_admin_token'));
+          setSchoolInfo({
+            name: claims.school_name || 'Assigned School',
+            school_code: claims.school_code || '—',
+            region: '—',
+          });
+        } catch {
+          setSchoolInfo(null);
+        }
+      });
+  }, []);
+
+  function applyTheme(nextDark) {
+    setDarkMode(nextDark);
+    localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
+    document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
+  }
 
   function handleSave(e) {
     e.preventDefault();
     setSaving(true);
     setTimeout(() => {
       localStorage.setItem('sinag_admin_email', email);
-      localStorage.setItem('sinag_admin_dark_mode', darkMode.toString());
-      localStorage.setItem('sinag_admin_alerts', alerts.toString());
+      localStorage.setItem('sinag_admin_dark_mode', String(darkMode));
+      localStorage.setItem('sinag_admin_alerts', String(alerts));
+      document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
       setSaving(false);
-      toast.success('Settings saved successfully!');
-    }, 800);
+      toast.success('Portal preferences saved');
+    }, 300);
+  }
+
+  async function handleSignOut() {
+    await logoutAdminSession();
+    navigate('/login');
   }
 
   const tabs = [
-    { id: 'general', label: 'General', icon: <User size={16} /> },
-    { id: 'ai', label: 'AI Engine', icon: <BrainCircuit size={16} /> },
-    { id: 'database', label: 'Database & Storage', icon: <Database size={16} /> },
-    { id: 'security', label: 'Security', icon: <Shield size={16} /> },
+    { id: 'general', label: 'School & Appearance', icon: <User size={16} /> },
+    { id: 'pedagogy', label: 'BKT & AI Governance', icon: <BrainCircuit size={16} /> },
+    { id: 'security', label: 'Session & Security', icon: <Shield size={16} /> },
   ];
 
   return (
     <Layout>
-      <div className="page-header" style={{ marginBottom: 30 }}>
-        <h1 className="page-title">Platform Settings</h1>
-        <p className="page-subtitle">Configure system parameters, AI models, and access controls.</p>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Portal Settings</h1>
+          <p className="page-subtitle">
+            Manage school profile details, interface preferences, and security controls
+          </p>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-        
-        {/* Sidebar Tabs */}
-        <div style={{ width: 220, display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} style={{
-              display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
-              borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600,
-              background: activeTab === t.id ? 'var(--blue-glow)' : 'transparent',
-              color: activeTab === t.id ? 'var(--blue)' : 'var(--text-secondary)',
-              transition: 'all 0.15s'
-            }}>
-              {t.icon} {t.label}
+      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 24, alignItems: 'start' }}>
+        {/* Left Navigation */}
+        <div
+          className="section-card"
+          style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 0 }}
+        >
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`nav-item${activeTab === t.id ? ' active' : ''}`}
+              style={{ width: '100%', textAlign: 'left', margin: 0 }}
+            >
+              {t.icon}
+              <span>{t.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Content Area */}
-        <div style={{ flex: 1, minWidth: 320, maxWidth: 800 }}>
-          <div className="section-card">
-            <form onSubmit={handleSave}>
-              
-              {activeTab === 'general' && (
-                <div className="page-fade-in">
-                  <div className="section-title" style={{ marginBottom: 20 }}>Profile Information</div>
-                  <div className="form-group">
-                    <label className="form-label">Admin Username</label>
-                    <input className="form-input" value={username} disabled style={{ opacity: 0.7, cursor: 'not-allowed' }} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Contact Email</label>
-                    <input className="form-input" value={email} onChange={e => setEmail(e.target.value)} />
-                    <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>System alerts will be sent to this address.</p>
-                  </div>
-                  
-                  <div className="section-title" style={{ marginTop: 32, marginBottom: 20 }}>Preferences</div>
-                  <div className="form-group">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={darkMode} onChange={e => setDarkMode(e.target.checked)} />
-                      <span>Enable Dark Mode (Default)</span>
-                    </label>
-                  </div>
-                  <div className="form-group">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                      <input type="checkbox" checked={alerts} onChange={e => setAlerts(e.target.checked)} />
-                      <span>Receive email alerts for Urgent AI Reviews</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'ai' && (
-                <div className="page-fade-in">
-                  <div className="section-title" style={{ marginBottom: 20 }}>AI Model Configuration</div>
-                  <div className="form-group">
-                    <label className="form-label">Primary LLM Provider</label>
-                    <select className="form-input" value={aiModel} onChange={e => setAiModel(e.target.value)}>
-                      <option value="gpt-4o">OpenAI (GPT-4o)</option>
-                      <option value="claude-3.5-sonnet">Anthropic (Claude 3.5 Sonnet)</option>
-                      <option value="gemini-1.5-pro">Google (Gemini 1.5 Pro)</option>
-                      <option value="llama-3">Meta (Llama 3 70B - Self Hosted)</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Model Temperature ({temperature})</label>
-                    <input type="range" min="0" max="1" step="0.1" value={temperature} onChange={e => setTemperature(e.target.value)} style={{ width: '100%', marginTop: 8 }} />
-                    <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>Higher values make output more creative. Recommended: 0.7</p>
-                  </div>
-                  <div className="form-group" style={{ marginTop: 24 }}>
-                    <label className="form-label">Max Token Limit</label>
-                    <input className="form-input" type="number" defaultValue={2048} />
-                  </div>
-                  <div className="form-group">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                      <input type="checkbox" defaultChecked />
-                      <span>Enable strict JSON enforcement for AI tool calls</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'database' && (
-                <div className="page-fade-in">
-                  <div className="section-title" style={{ marginBottom: 20 }}>Database & Infrastructure</div>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
-                    <div style={{ padding: 16, background: 'var(--bg-darker)', border: '1px solid var(--border)', borderRadius: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--cyan)', fontWeight: 600, marginBottom: 4 }}><Server size={14} /> PostgreSQL</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Main RDB · Connected</div>
-                    </div>
-                    <div style={{ padding: 16, background: 'var(--bg-darker)', border: '1px solid var(--border)', borderRadius: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--purple)', fontWeight: 600, marginBottom: 4 }}><Database size={14} /> pgvector</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vector Store · 1.2M Embeddings</div>
+        {/* Right Content Area */}
+        <div className="section-card" style={{ marginBottom: 0, maxWidth: 760 }}>
+          <form onSubmit={handleSave}>
+            {activeTab === 'general' && (
+              <div>
+                <div className="section-header" style={{ marginBottom: 16 }}>
+                  <div>
+                    <div className="section-title">School Workspace Profile</div>
+                    <div className="section-subtitle">
+                      Your account is scoped to the following registered institution
                     </div>
                   </div>
+                  <span className="badge badge-blue">
+                    <School size={12} /> Verified School Scope
+                  </span>
+                </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Automated Backup Schedule</label>
-                    <select className="form-input" defaultValue="daily">
-                      <option value="daily">Daily at 02:00 UTC</option>
-                      <option value="weekly">Weekly on Sunday</option>
-                      <option value="monthly">Monthly</option>
-                    </select>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: 12,
+                    marginBottom: 24,
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      background: 'var(--bg-darker)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius)',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                      School Name
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14, marginTop: 3 }}>
+                      {schoolInfo?.name || 'Assigned School'}
+                    </div>
                   </div>
-                  
-                  <button type="button" className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Cpu size={14} /> Run Manual Garbage Collection
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      background: 'var(--bg-darker)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius)',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                      School Code
+                    </div>
+                    <div className="mono" style={{ fontWeight: 700, fontSize: 14, marginTop: 3, color: 'var(--cyan)' }}>
+                      {schoolInfo?.school_code || '—'}
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      padding: '12px 14px',
+                      background: 'var(--bg-darker)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 'var(--radius)',
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>
+                      DepEd Region
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14, marginTop: 3 }}>
+                      {schoolInfo?.region || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Administrator Username</label>
+                    <input
+                      className="form-input mono"
+                      value={username}
+                      disabled
+                      style={{ opacity: 0.7, cursor: 'not-allowed' }}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Notification Email</label>
+                    <input
+                      className="form-input"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 20,
+                    paddingTop: 20,
+                    borderTop: '1px solid var(--border)',
+                  }}
+                >
+                  <div className="section-title" style={{ marginBottom: 12 }}>
+                    Interface Theme
+                  </div>
+                  <div className="role-toggle" style={{ marginBottom: 16 }}>
+                    <button
+                      type="button"
+                      className={`role-btn ${darkMode ? 'active' : ''}`}
+                      onClick={() => applyTheme(true)}
+                    >
+                      <Moon size={16} /> Dark Slate
+                    </button>
+                    <button
+                      type="button"
+                      className={`role-btn ${!darkMode ? 'active' : ''}`}
+                      onClick={() => applyTheme(false)}
+                    >
+                      <Sun size={16} /> Light Studio
+                    </button>
+                  </div>
+
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      cursor: 'pointer',
+                      fontSize: 13.5,
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={alerts}
+                      onChange={(e) => setAlerts(e.target.checked)}
+                      style={{ width: 16, height: 16, accentColor: 'var(--blue)' }}
+                    />
+                    <span>Show toast notifications for account provisioning and curriculum indexing</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'pedagogy' && (
+              <div>
+                <div className="section-header" style={{ marginBottom: 16 }}>
+                  <div>
+                    <div className="section-title">Pedagogical &amp; AI Governance Policy</div>
+                    <div className="section-subtitle">
+                      Active learning rules enforced across the Student App and Educator Studio
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {[
+                    {
+                      title: 'Bayesian Knowledge Tracing (95% Mastery Threshold)',
+                      desc: 'Mastery probabilities update only from confirmed, independent assessment steps. Practice mode, hinted steps, and replayed submissions do not inflate mastery estimates.',
+                    },
+                    {
+                      title: 'DepEd MATATAG Grounded RAG Pipeline',
+                      desc: 'AI hints and remedial drafts retrieve passages strictly from indexed Grade 7–10 curriculum documents matching the active skill domain.',
+                    },
+                    {
+                      title: 'Human-in-the-Loop Teacher Verification',
+                      desc: 'AI-generated questions and remediation drafts enter the Educator Studio Review Queue and require explicit teacher approval before student release.',
+                    },
+                  ].map((rule) => (
+                    <div
+                      key={rule.title}
+                      style={{
+                        padding: '14px 16px',
+                        background: 'var(--bg-darker)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 'var(--radius)',
+                        display: 'flex',
+                        gap: 12,
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <CheckCircle2
+                        size={18}
+                        style={{ color: 'var(--green)', flexShrink: 0, marginTop: 2 }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 3 }}>
+                          {rule.title}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                          {rule.desc}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'security' && (
+              <div>
+                <div className="section-header" style={{ marginBottom: 16 }}>
+                  <div>
+                    <div className="section-title">Session &amp; Access Controls</div>
+                    <div className="section-subtitle">
+                      Authentication and school-scoped isolation safeguards
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: '16px',
+                    background: 'var(--bg-darker)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius)',
+                    marginBottom: 16,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>
+                    School-Scoped Data Isolation
+                  </div>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                    Every API request is bound to your current JWT refresh session and restricted to{' '}
+                    <strong>{schoolInfo?.name || 'your assigned school'}</strong>. Cross-account or stale responses are automatically rejected.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => navigate('/forgot-password')}
+                  >
+                    <KeyRound size={15} /> Reset Admin Password
+                  </button>
+                  <button type="button" className="btn btn-danger" onClick={handleSignOut}>
+                    <LogOut size={15} /> Sign Out of This Device
                   </button>
                 </div>
-              )}
-
-              {activeTab === 'security' && (
-                <div className="page-fade-in">
-                  <div className="section-title" style={{ marginBottom: 20 }}>Security Settings</div>
-                  <div className="form-group">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                      <input type="checkbox" defaultChecked />
-                      <span>Require Two-Factor Authentication (2FA) for all Admin accounts</span>
-                    </label>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Session Timeout</label>
-                    <select className="form-input" defaultValue="24h">
-                      <option value="1h">1 Hour</option>
-                      <option value="8h">8 Hours</option>
-                      <option value="24h">24 Hours</option>
-                      <option value="7d">7 Days</option>
-                    </select>
-                  </div>
-                  <div className="section-title" style={{ marginTop: 32, marginBottom: 16 }}>API Keys</div>
-                  <div style={{ padding: 16, background: 'var(--bg-darker)', border: '1px solid var(--border)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 14 }}>Production API Key</div>
-                      <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>sk_prod_*********************8a9b</div>
-                    </div>
-                    <button type="button" className="btn btn-outline btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Key size={14} /> Rotate</button>
-                  </div>
-                </div>
-              )}
-
-              {/* Form Actions */}
-              <div style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
-                <button type="submit" className="btn btn-primary" disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px' }}>
-                  <Save size={16} /> {saving ? 'Saving...' : 'Save Settings'}
-                </button>
               </div>
-              
-            </form>
-          </div>
+            )}
+
+            <div
+              style={{
+                marginTop: 24,
+                paddingTop: 18,
+                borderTop: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'flex-end',
+              }}
+            >
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <Save size={15} /> {saving ? 'Saving...' : 'Save Preferences'}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </Layout>

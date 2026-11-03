@@ -1,0 +1,243 @@
+Creating test database for alias 'default'...
+
+................................EEEEEEEEEE.......................................................Forbidden: /api/v1/admin/health/
+.Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Unauthorized: /api/v1/admin/health/
+...........................................................................................................................................................................................................................................................................................................s........ss..Fssss.........sssss.....
+======================================================================
+ERROR: test_catalogue_coverage_provenance_and_local_source_integrity (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_catalogue_coverage_provenance_and_local_source_integrity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_adaptive_schema.py", line 135, in setUp
+    self.path.write_text(json.dumps(self.mapping), encoding='utf-8')
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpxl7r_qn7\\mapping.json'
+
+======================================================================
+ERROR: test_catalogue_coverage_provenance_and_local_source_integrity (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_catalogue_coverage_provenance_and_local_source_integrity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpxl7r_qn7'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 954, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 934, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 906, in onexc
+    _resetperms(path)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 286, in _resetperms
+    _dont_follow_symlinks(_os.chmod, path, 0o700)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 277, in _dont_follow_symlinks
+    func(path, *args)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpxl7r_qn7'
+
+======================================================================
+ERROR: test_dry_run_then_idempotent_active_import (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_dry_run_then_idempotent_active_import)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_adaptive_schema.py", line 135, in setUp
+    self.path.write_text(json.dumps(self.mapping), encoding='utf-8')
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp72hchru9\\mapping.json'
+
+======================================================================
+ERROR: test_dry_run_then_idempotent_active_import (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_dry_run_then_idempotent_active_import)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp72hchru9'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 954, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 934, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 906, in onexc
+    _resetperms(path)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 286, in _resetperms
+    _dont_follow_symlinks(_os.chmod, path, 0o700)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 277, in _dont_follow_symlinks
+    func(path, *args)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp72hchru9'
+
+======================================================================
+ERROR: test_existing_code_cannot_be_reparented (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_existing_code_cannot_be_reparented)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_adaptive_schema.py", line 135, in setUp
+    self.path.write_text(json.dumps(self.mapping), encoding='utf-8')
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpq0o6hkcs\\mapping.json'
+
+======================================================================
+ERROR: test_existing_code_cannot_be_reparented (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_existing_code_cannot_be_reparented)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpq0o6hkcs'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 954, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 934, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 906, in onexc
+    _resetperms(path)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 286, in _resetperms
+    _dont_follow_symlinks(_os.chmod, path, 0o700)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 277, in _dont_follow_symlinks
+    func(path, *args)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpq0o6hkcs'
+
+======================================================================
+ERROR: test_incomplete_mapping_is_rejected (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_incomplete_mapping_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_adaptive_schema.py", line 135, in setUp
+    self.path.write_text(json.dumps(self.mapping), encoding='utf-8')
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpryulv8np\\mapping.json'
+
+======================================================================
+ERROR: test_incomplete_mapping_is_rejected (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_incomplete_mapping_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpryulv8np'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 954, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 934, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 906, in onexc
+    _resetperms(path)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 286, in _resetperms
+    _dont_follow_symlinks(_os.chmod, path, 0o700)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 277, in _dont_follow_symlinks
+    func(path, *args)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmpryulv8np'
+
+======================================================================
+ERROR: test_parent_mismatch_fails_without_partial_writes (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_parent_mismatch_fails_without_partial_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_adaptive_schema.py", line 135, in setUp
+    self.path.write_text(json.dumps(self.mapping), encoding='utf-8')
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp9krgx96k\\mapping.json'
+
+======================================================================
+ERROR: test_parent_mismatch_fails_without_partial_writes (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_parent_mismatch_fails_without_partial_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp9krgx96k'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 954, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 934, in _rmtree
+    _shutil.rmtree(name, onexc=onexc)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 906, in onexc
+    _resetperms(path)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 286, in _resetperms
+    _dont_follow_symlinks(_os.chmod, path, 0o700)
+  File "C:\Users\cydel\AppData\Local\Programs\Python\Python312\Lib\tempfile.py", line 277, in _dont_follow_symlinks
+    func(path, *args)
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\cydel\\AppData\\Local\\Packages\\sandbox.{2074825a-59a3-49b8-a335-7e2ac55956ca}\\AC\\Temp\\tmp9krgx96k'
+
+======================================================================
+FAIL: test_publish_assign_complete_results_and_account_isolation_over_http (api.tests_performance_rollout.MobileAdapterRolloutTests.test_publish_assign_complete_results_and_account_isolation_over_http)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_performance_rollout.py", line 74, in test_publish_assign_complete_results_and_account_isolation_over_http
+    self.assertEqual(result.returncode, 0, result.stdout[-2000:])
+AssertionError: 1 != 0 : {"status":"failed","stage":"teacher-sign-in","error_type":"Error","http_status":null,"code":"EACCES"}
+
+
+----------------------------------------------------------------------
+Ran 429 tests in 169.427s
+
+FAILED (failures=1, errors=10, skipped=12)
+Destroying test database for alias 'default'...
+
+No changes detected
+Found 429 test(s).
+System check identified no issues (0 silenced).
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.

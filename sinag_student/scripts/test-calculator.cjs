@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const moduleValue={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../src/lib/visual/calculator.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(moduleValue,moduleValue.exports);
+const {calculate,calculatorAllowed}=moduleValue.exports;
+for(const [expression,expected] of [['(3+5)/2',4],['sqrt(81)',9],['-2^2',-4],['2^-2',.25],['2^3^2',512],['50%*20',10],['.5+1.25',1.75],['1- -2',3]])assert.equal(calculate(expression),expected,expression);
+for(const expression of ['1/0','sqrt(-1)','2^100','1 2','1..2','window.alert(1)','2x','1;2','1e9','9'.repeat(129),'('.repeat(20)+'2'+')'.repeat(20)])assert.throws(()=>calculate(expression),expression);
+const now=Date.now(),policy={owner_id:'A',quest_id:'Q',calculator_enabled:true,issued_at:new Date(now).toISOString(),valid_until:new Date(now+300000).toISOString()};
+assert.ok(calculatorAllowed(policy,'A','Q',now));
+for(const p of [null,{}, {...policy,calculator_enabled:false},{...policy,valid_until:new Date(now).toISOString()},{...policy,valid_until:new Date(now+600000).toISOString()}])assert.equal(calculatorAllowed(p,'A','Q',now),false);
+assert.equal(calculatorAllowed(policy,'B','Q',now),false);assert.equal(calculatorAllowed(policy,'A','other',now),false);
+console.log('Calculator passed: bounded parser, precedence, invalid/non-finite expressions and default-deny owner/quest/expiry policy.');

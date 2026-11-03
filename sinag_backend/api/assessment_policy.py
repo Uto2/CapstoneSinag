@@ -13,7 +13,8 @@ REVIEW_KEYS = ('id', 'problem_id', 'problem__text', 'problem__diagram_type', 'pr
 def review_fingerprint(row):
     meta = row.get('assessment_metadata') or {}
     tags = {key: meta.get(key) for key in ('purpose', 'support_level', 'family_id', 'subskill_id')} if isinstance(meta, dict) else {}
-    return hashlib.sha256(json.dumps({**{key: row.get(key) for key in REVIEW_KEYS}, 'reviewed_tags': tags},
+    visual={key:row.get(key) for key in ['answer_spec','widget_config']} if row.get('step_type')=='widget' else {}
+    return hashlib.sha256(json.dumps({**{key: row.get(key) for key in REVIEW_KEYS}, **visual, 'reviewed_tags': tags},
         sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -59,3 +60,11 @@ def evidence_audit(user, attempt, row, teacher_id, existing_exclusion):
         'subskill_id': meta.get('subskill_id') if isinstance(meta, dict) else None,
         'candidate_eligible': not exclusion, 'candidate_exclusion': exclusion,
         'enforced': attempt.evidence_policy_version == REVIEWED_POLICY}
+
+
+def core_review_exclusion(attempt, row):
+    from .core_releases import system_verified
+    release=attempt.core_pool_release
+    if not system_verified(release) or str(row['problem_id']) not in release.problem_ids:
+        return 'unreviewed_core_pool'
+    return ''

@@ -16,8 +16,21 @@ from .rewards import post_reward
 def quest_snapshot(quest):
     rows = list(ScaffoldedStep.objects.filter(problem__quest=quest).order_by('pk').values(
         'id', 'problem_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
-        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward', 'assessment_metadata'))
+        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward', 'assessment_metadata','answer_spec','problem__visual_widget_config'))
+    if quest.delivery_mode == 'adaptive':
+        extra = {str(r['id']): r for r in ScaffoldedStep.objects.filter(problem__quest=quest).values('id','presentation','micro_skill_id','micro_skill__is_active','micro_skill__skill_id','problem__difficulty_tier','problem__family_id')}
+        for row in rows:
+            r = extra[str(row['id'])]
+            row.update(presentation=r['presentation'], micro_skill_id=str(r['micro_skill_id']) if r['micro_skill_id'] else None, micro_active=r['micro_skill__is_active'], micro_parent_id=str(r['micro_skill__skill_id']), difficulty_tier=r['problem__difficulty_tier'], family_id=r['problem__family_id'])
     for row in rows:
+        config=row.pop('problem__visual_widget_config')
+        if row['step_type']=='widget' and not config:
+            raise ValidationError('Widget steps require a validated visual configuration.')
+        if config:
+            from .widget_schema import validate_widget,validate_answer_spec
+            row['widget_config']=validate_widget(config)
+            if row['step_type']=='widget':validate_answer_spec(row['answer_spec'],config)
+        if not row['answer_spec']:row.pop('answer_spec')
         # Empty metadata is omitted so existing content hashes and runs stay valid.
         if not row['assessment_metadata']:
             row.pop('assessment_metadata')
@@ -73,7 +86,7 @@ def quest_steps(quest):
 
 
 def attempt_deadline(attempt):
-    if attempt.mode == 'practice':
+    if attempt.mode == 'practice' or attempt.origin == 'offline_started':
         return None
     return attempt.expires_at or attempt.started_at + timedelta(minutes=15)
 
@@ -81,7 +94,11 @@ def attempt_deadline(attempt):
 def attempt_timing(attempt):
     now = timezone.now()
     deadline = attempt_deadline(attempt)
-    return {'mode': attempt.mode, 'state': attempt.state, 'expires_at': deadline.isoformat() if deadline else None, 'server_now': now.isoformat(),
+    extra = {}
+    if attempt.adaptive_state:
+        from bkt_engine.runtime import public_state
+        extra['adaptive'] = public_state(attempt)
+    return {**extra, 'mode': attempt.mode, 'state': attempt.state, 'expires_at': deadline.isoformat() if deadline else None, 'server_now': now.isoformat(),
             'expired': attempt.completed_at is None and deadline is not None and now >= deadline}
 
 
@@ -95,6 +112,9 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
         SinagUser.objects.select_for_update().get(pk=user.pk)
         attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt.pk, student=user, quest=quest)
     classroom = require_quest_access(user, quest, attempt.item_id, attempt.assignment_id)
+    if quest.content_origin == 'core_pool':
+        from .core_releases import system_verified
+        if not system_verified(attempt.core_pool_release): raise PermissionDenied('Core Pool release is unavailable.')
     enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
     if classroom.pk != attempt.class_ref_id or enrollment.enrolled_at > attempt.started_at:
         raise PermissionDenied('This run belongs to an earlier enrollment or assignment.')
@@ -103,6 +123,8 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
 
 def start_attempt(user, quest, item_id=None, assignment_id=None):
     classroom = require_quest_access(user, quest, item_id, assignment_id)
+    if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
+        raise PermissionDenied('Adaptive learning is disabled for this class.')
     if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).count() > 1:
         raise ValidationError('Select the class assignment to start this quest.')
     # A quest shared between activities must have an explicit item context.
@@ -155,6 +177,19 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
             )
             attempt.expires_at = attempt.started_at + timedelta(seconds=assignment.time_limit_seconds if assignment else 900) if attempt.mode == 'assessment' else None
             attempt.save(update_fields=['expires_at'])
+            if quest.delivery_mode == 'adaptive':
+                from bkt_engine.runtime import initialize
+                initialize(user, attempt, classroom)
+        if quest.content_origin == 'core_pool':
+            from .core_releases import system_verified
+            from sinag_core.models import ContentPackRelease
+            if not attempt.core_pool_release_id:
+                members={str(r['problem_id']) for r in snapshot}
+                release=next((r for r in ContentPackRelease.objects.filter(status__in=['active','deprecated']).select_related('reviewed_by').order_by('-version') if members <= set(r.problem_ids) and system_verified(r)),None)
+                if not release: raise ValidationError('No system-reviewed Core Pool release is available.')
+                attempt.core_pool_release=release;attempt.save(update_fields=['core_pool_release'])
+            from bkt_engine.runtime import refresh_revocations
+            refresh_revocations(attempt)
         bind_run(assignment, attempt)
         return attempt
 
@@ -167,7 +202,9 @@ def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False, auth
     except (ValueError, TypeError, AttributeError):
         raise ValidationError({'attempt_id': 'A valid quest run is required.'})
     attempt = get_object_or_404(
-        QuestAttempt.objects.select_for_update().select_related('quest__skill', 'class_ref', 'item__module'),
+        # Class/student locks are held by the submission caller. Lock the run,
+        # not optional lesson joins: PostgreSQL cannot lock a nullable join side.
+        QuestAttempt.objects.select_for_update(of=('self',)).select_related('quest__skill', 'class_ref', 'item__module'),
         pk=attempt_id,
         student=user,
     )
@@ -243,9 +280,14 @@ def finalize_attempt(user, attempt):
         return {'quest_complete': True, 'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()), 'xp_awarded': 0, 'attempt_id': str(attempt.pk)}
     if attempt.state == 'cancelled':
         raise PermissionDenied('This quest run has been cancelled.')
+    if attempt.adaptive_state and not attempt.terminal_reason and attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
+        attempt.terminal_reason = 'time_expired'
+        attempt.adaptive_state.update(terminal_reason='time_expired', next_step_id=None)
+        attempt.save(update_fields=['terminal_reason','adaptive_state'])
     rows = attempt.interactions.filter(is_correct=True) if attempt.mode == 'practice' else attempt.interactions.all()
     submitted = set(str(pk) for pk in rows.values_list('step_id', flat=True))
-    if submitted != set(attempt.step_ids) or not submitted:
+    adaptive_run = bool(attempt.adaptive_state)
+    if (not attempt.terminal_reason if adaptive_run else submitted != set(attempt.step_ids) or not submitted):
         return {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
     if not getattr(attempt, '_verified_access', False):
         if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
@@ -262,6 +304,9 @@ def finalize_attempt(user, attempt):
     attempt.completed_at = timezone.now()
     attempt.state = 'finalized'
     attempt.save(update_fields=['completed_at', 'state'])
+    if attempt.class_ref.struggle_alerts_enabled and attempt.adaptive_state.get('struggle_event_ids'):
+        from .ai_jobs import enqueue_events
+        enqueue_events(attempt.adaptive_state['struggle_event_ids'])
     if attempt.assignment_id:
         QuestProgress.objects.update_or_create(
             student=user, quest=attempt.quest, class_ref=attempt.class_ref,

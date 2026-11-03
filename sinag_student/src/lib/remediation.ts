@@ -2,6 +2,10 @@ export type RecordedAccuracy = { correct: number; denominator: number; value: nu
 export type RemediationAssignment = { id: string; quest_id: string; name: string; mode: string; available: boolean; detail: string | null };
 export type RemediationDraft = { queue_id: string; payload: Record<string, any>; generation_metadata: Record<string, any>; published_quest_id: string | null };
 export type RemediationPlan = {
+  origin?: string;
+  practice_attempt_state?: string | null;
+  followup_attempt_state?: string | null;
+  micro_skill_name?: string | null;
   id: string; source_attempt_id: string; student_id: string; student_name: string; class_id: string;
   skill_id: string; skill_name: string; explanation: string; state: string; released_at: string | null;
   generation_metadata: Record<string, any>; practice: RemediationAssignment | null; followup: RemediationAssignment | null;
@@ -26,4 +30,12 @@ export function canOpenAssignment(assignment: RemediationAssignment | null): boo
 }
 export function ownedPlan(plan: RemediationPlan, userId: string, attemptId: string, skillId?: string) {
   return plan.student_id === userId && plan.source_attempt_id === attemptId && (!skillId || plan.skill_id === skillId);
+}
+
+export function remediationRoute(plan: RemediationPlan, purpose: 'practice' | 'followup') {
+  const run = purpose === 'practice' ? plan.practice_attempt_id : plan.followup_attempt_id;
+  const state = purpose === 'practice' ? plan.practice_attempt_state : plan.followup_attempt_state;
+  if (!run) return '/quest/splash';
+  if (plan.origin === 'struggle_event' && state && state !== 'finalized') return '/quest/adaptive';
+  return '/quest/victory';
 }

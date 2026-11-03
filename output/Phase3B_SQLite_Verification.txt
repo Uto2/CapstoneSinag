@@ -1,0 +1,27 @@
+Creating test database for alias 'default'...
+
+............................................................................................Forbidden: /api/v1/admin/health/
+.Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Unauthorized: /api/v1/admin/health/
+No changes detected
+...............................................................................................................................................................................................................................................................................................s........ss...ssss.........sss
+Found 410 test(s).
+System check identified no issues (0 silenced).
+Validated (dry run): 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+----------------------------------------------------------------------
+Ran 410 tests in 117.751s
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+
+OK (skipped=10)
+Destroying test database for alias 'default'...
+

@@ -620,6 +620,8 @@ class RefineQuizDraftView(APIView):
             template__created_by=request.user,
         )
         template = queue.template
+        if (template.generation_metadata or {}).get('tiered_pool'):
+            return Response({'error':'Use the adaptive pool editor or queue a new tiered request; fixed-quiz refinement cannot change adaptive metadata.'},status=400)
         if queue.status != 'pending' or template.published_quest_id:
             raise ValidationError('Only pending, unapproved quiz drafts can be refined.')
 

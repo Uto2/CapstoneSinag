@@ -122,12 +122,23 @@ function preparedRun(data: any) {
 export async function prepareQuestDownload(api: any, context: QuestContext) {
   const scope = requireOwner();
   const { data } = await api.get(`/quests/${context.questId}/`, { params: { assignment_id: context.assignmentId, completion_item_id: context.completionItemId }, timeout: 15000 });
+  check(scope);
+  if (data.delivery_mode === 'adaptive') {
+    const adaptive = await loadAdaptiveRun(api, context);
+    check(scope);
+    // Teacher packs persist in downloads; Core Pool persists its separate run/checkpoint.
+    return (await learningDownloads()).find(row => sameContext(row, context)) ?? { key: questKey(context), owner: scope.owner, kind: 'quest' as const, title: data.name, savedAt: Date.now(), validUntil: Date.now() + LEASE_MS, context, quest: { content_version: adaptive.run.content_version, adaptive_pack: adaptive.pack }, run: adaptive.run };
+  }
   if (!data.content_version || !data.problems?.length || data.problems.some((problem: any) => !problem.steps?.length)) throw new Error('This activity has no complete downloadable content.');
   const quest = await downloadMedia(data); check(scope);
   // This explicit action starts/resumes the authorized server run. The UI explains
   // that preparing a timed assessment starts its timer now; practice is untimed.
   const response = await api.post(`/quests/${context.questId}/start/`, { completion_item_id: context.completionItemId, assignment_id: context.assignmentId }, { timeout: 15000 });
   const run = preparedRun(response.data);
+  if (run.adaptive) {
+    const adaptive = await loadAdaptiveRun(api, context);
+    return (await learningDownloads()).find(row => sameContext(row, context)) ?? { key: questKey(context), owner: scope.owner, kind: 'quest', title: data.name, savedAt: Date.now(), validUntil: Date.now() + LEASE_MS, context, quest: { content_version: adaptive.run.content_version, adaptive_pack: adaptive.pack }, run: adaptive.run };
+  }
   if (run.content_version !== data.content_version) throw new Error('The activity changed during download. Refresh it online.');
   if (run.expired || run.state !== 'in_progress') throw new Error('This run cannot accept offline answers. Ask your teacher to review it.');
   const row: LearningDownload = { key: questKey(context), owner: scope.owner, kind: 'quest', title: data.name,
@@ -210,6 +221,8 @@ export async function loadLesson(api: any, itemId: string) {
 // Persist ID consumption before use; a restarted client cannot reuse an ID for
 // a different answer. Losing an unused ID is safe, duplicating one is not.
 export async function reserveQuestEvent(context: QuestContext, fallbackIds: string[], contentVersion: string) {
+  const { reserveCoreEvent } = await import('./content/coreOffline');
+  const coreEvent = await reserveCoreEvent(context); if (coreEvent) return coreEvent;
   const scope = requireOwner(); let result: any;
   await update(scope.owner, rows => {
     check(scope); const row = rows.find(row => sameContext(row, context));
@@ -233,4 +246,50 @@ export async function recordOfflineConfirmation(owner: string, payload: any, res
 }
 export async function invalidateOfflineRun(owner: string, attemptId: string, reason: string) {
   await update(owner, rows => rows.map(row => row.run?.attempt_id === attemptId ? { ...row, invalidReason: reason } : row));
+}
+
+
+// Adaptive packs share the existing per-owner quota, lease and serialized writes.
+export async function loadAdaptiveRun(api: any, context: QuestContext) {
+  const core = await import('./content/coreOffline');
+  const scopeForSource = requireOwner();
+  const grant = await core.cachedCoreGrant(context);
+  const saved = (await learningDownloads()).find(row => sameContext(row,context) && !row.invalidReason && row.validUntil>Date.now() && row.quest?.adaptive_pack);
+  const origin = saved?.quest?.adaptive_pack?.content_origin;
+  const { resolveSource } = await import('./content/sourceResolver');
+  // Compare only sources for this already-selected authorized activity context.
+  const source = resolveSource({owner:scopeForSource.owner,currentOwner:sessionScope().owner||'',released:!!(grant||saved),available:!!(grant||saved),
+    remediation:saved&&origin==='remediation'?{kind:'remediation',questId:context.questId}:undefined,
+    teacher:saved&&origin!=='core_pool'&&origin!=='remediation'?{kind:'teacher',questId:context.questId}:undefined,
+    core:grant?{kind:'core_pool',questId:context.questId}:undefined});
+  if (source?.kind==='core_pool') return core.loadCoreRun(api, context);
+  const scope = requireOwner();
+  let response:any, pack:any;
+  try {
+    response = await api.post(`/quests/${context.questId}/start/`, {completion_item_id:context.completionItemId,assignment_id:context.assignmentId}, {timeout:12000});
+    check(scope);
+    pack = (await api.get(`/quests/${context.questId}/adaptive-pack/`, {params:{attempt_id:response.data.attempt_id},timeout:15000,_requireOnline:true})).data;
+  } catch(error) {
+    check(scope);
+    if(!recoverableConnectionError(error)){await invalidateContext(context);throw error;}
+    const row=await savedQuest(context);check(scope);
+    if(!row.quest?.adaptive_pack)throw new Error('Download this adaptive run while online first.');
+    const {validatePack}=await import('./adaptive/adaptivePack');
+    validatePack(row.quest.adaptive_pack,scope.owner,row.run.attempt_id,row.run.content_version);
+    return {pack:row.quest.adaptive_pack,run:{...row.run},offline:true};
+  }
+  check(scope);
+  const run=preparedRun(response.data);
+  const {validatePack}=await import('./adaptive/adaptivePack');
+  validatePack(pack,scope.owner,run.attempt_id,run.content_version);
+  const row:LearningDownload={key:questKey(context),owner:scope.owner,kind:'quest',title:'Adaptive activity',savedAt:Date.now(),validUntil:Date.now()+LEASE_MS,context,quest:{content_version:run.content_version,adaptive_pack:pack},run};
+  await put(row,scope);return {pack,run,offline:false};
+}
+export async function saveAdaptiveCheckpoint(context:QuestContext,pack:any) {
+  const { saveCoreCheckpoint } = await import('./content/coreOffline');
+  if (await saveCoreCheckpoint(context,pack)) return;
+  const scope=requireOwner();
+  await update(scope.owner,rows=>{check(scope);const row=rows.find(r=>sameContext(r,context));
+    if(!row||row.run.attempt_id!==pack.attempt_id||row.run.content_version!==pack.content_version)throw new Error('Adaptive checkpoint is stale.');
+    row.quest.adaptive_pack=pack;return rows;});check(scope);
 }

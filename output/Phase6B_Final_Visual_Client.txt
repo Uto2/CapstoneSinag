@@ -1,0 +1,15 @@
+npm notice run sinag_student@57.0.20 test:visual
+npm notice run node scripts/test-bridge-protocol.cjs && node scripts/test-math-engine-size.cjs && node scripts/test-math-engine-host.cjs && node scripts/test-visual-graders.cjs && node scripts/test-scratchpad.cjs && node scripts/test-visual-layout.cjs && node scripts/test-wave6-contract.cjs && node scripts/test-wave6-native.cjs
+Bridge protocol passed on native/page validators: nonce, replay, direction, UTF-8 cap, strict schemas, LaTeX safety, navigation and serialized injection.
+{"rawAssets":2465002,"compressedAssets":857414,"nativeAndBundleReserve":1048576,"totalBudgeted":1905990,"cap":2621440,"note":"Asset CI gate with reserve; actual release APK delta still requires apkanalyzer."}
+Both web variants verified against their manifests; embedded woff2 fonts preserve opaque iframe isolation.
+Native math host checks passed: prewarm, navigation/file restrictions, recovery snapshot, stale nonce, account/step isolation and read-only feedback. Component mocks; not an Android device test.
+Wave 6A native host mocks passed: all structured modes, chart/native dispatch, one renderer and read-only state.
+Structured snapshot recovery passed after native renderer termination.
+Invalid-draft recovery passed: no stale answer restored.
+Visual grader parity passed: 259 shared vectors across 24 kinds.
+Scratchpad passed: simplification, styled merging at 300, undo/redo 50, eraser hit tests, bounded persistence and owner/run/step isolation.
+Visual layout/assets passed: single persistent engine, no renderer in list callbacks, vendor exclusion, verified idempotent asset copies and Expo mod registration.
+Wave 6A schemas passed: shared valid/invalid configs, node/browser parity, every structured bridge kind and whitelisted expressions.
+Wave 6A native component mocks passed: six chart types, stem-leaf, completion data, read-only, accessible numeric input, rational/root parsing and invalid-input credit prevention. Not a device rendering measurement.
+Wave 6B native component checks passed: bounded event/frequency grids, all specialized numeric alternatives, no automatic credit and read-only behavior. Component mocks, not device measurements.

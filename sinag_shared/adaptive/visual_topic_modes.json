@@ -1,0 +1,482 @@
+{
+  "source": "SINAG master plan Stage 4.2; topic mapping only; verified seed governs terms",
+  "topics": [
+    {
+      "grade": 7,
+      "topic": "Polygons (5, 6, 8, 10 sides)",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Polygon angles",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Angle pairs",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Unit conversions",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Percentages",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Financial planning",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Rates & speed",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Rational numbers",
+      "modes": [
+        "number_line"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Roots & irrational numbers",
+      "modes": [
+        "math_input",
+        "number_line"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Volumes of solids (cylinder, square/rectangular pyramid)",
+      "modes": [
+        "solid3d"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Data collection & graphs (pie, bar, line, stem-and-leaf)",
+      "modes": [
+        "chart",
+        "stem_leaf"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Sets & Venn diagrams",
+      "modes": [
+        "venn"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Integers",
+      "modes": [
+        "math_input",
+        "number_line"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "GEMDAS & absolute value",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Algebraic expressions",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Linear equations in 1 variable",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Formulas & scientific notation",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 7,
+      "topic": "Experimental probability (coins, dice, spinners)",
+      "modes": [
+        "chart",
+        "outcome_grid"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Measures of central tendency",
+      "modes": [
+        "math_input",
+        "chart"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Polynomial operations",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Special products & factoring",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Rational algebraic expressions",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Sequences",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Cartesian coordinate system (distance, midpoint)",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Volumes of pyramids, cones, spheres",
+      "modes": [
+        "solid3d"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Pythagorean theorem",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Triangle inequalities",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Consumer mathematics",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Linear equations & inequalities in 1 variable",
+      "modes": [
+        "math_input",
+        "number_line"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Slope & equation of a line",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Graphing linear equations in 2 variables",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Systems of linear equations",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Linear inequalities in 2 variables",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Measures of variability",
+      "modes": [
+        "math_input",
+        "chart"
+      ]
+    },
+    {
+      "grade": 8,
+      "topic": "Counting principle & probability",
+      "modes": [
+        "tree"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Geometric constructions",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Parallel lines & transversals",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Properties of quadrilaterals",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Relations & functions",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Piecewise/linear functions",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Quadrilateral theorems",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Triangle congruence (SSS/SAS/ASA/AAS/HL, CPCTC)",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Similarity (AA/SAS/SSS)",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Variation",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Quadratic equations",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Quadratic functions",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Triangle theorems",
+      "modes": [
+        "geometry"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Special right triangles",
+      "modes": [
+        "trig"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Right-triangle trigonometry",
+      "modes": [
+        "trig"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Statistical data analysis",
+      "modes": [
+        "chart"
+      ]
+    },
+    {
+      "grade": 9,
+      "topic": "Compound probability",
+      "modes": [
+        "tree",
+        "outcome_grid"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Oblique triangles (Law of Sines/Cosines)",
+      "modes": [
+        "geometry",
+        "trig"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Geometric transformations",
+      "modes": [
+        "cartesian"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Quadratic inequalities (1 and 2 variables)",
+      "modes": [
+        "cartesian",
+        "number_line"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Absolute value equations & inequalities",
+      "modes": [
+        "math_input",
+        "number_line"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Measures of position (quartiles, deciles, percentiles, IQR)",
+      "modes": [
+        "math_input",
+        "chart"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Statistical plots (box-and-whisker, cumulative histogram, ogive)",
+      "modes": [
+        "chart"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Rational exponents & radicals",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Nature of quadratic roots (discriminant)",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Equations reducible to quadratics",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Coordinate geometry of circles",
+      "modes": [
+        "cartesian",
+        "circle"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Financial mathematics (simple/compound interest, depreciation)",
+      "modes": [
+        "math_input"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Circle theorems (central, inscribed, intercepted arcs)",
+      "modes": [
+        "circle"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Chords, secants, tangents",
+      "modes": [
+        "circle"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Sectors & segments (area, arc length)",
+      "modes": [
+        "circle"
+      ]
+    },
+    {
+      "grade": 10,
+      "topic": "Probability of events (mutually/non-mutually exclusive, independent/dependent, conditional)",
+      "modes": [
+        "tree",
+        "venn",
+        "outcome_grid"
+      ]
+    }
+  ]
+}

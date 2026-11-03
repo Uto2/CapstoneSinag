@@ -14,7 +14,7 @@ class RemediationViewSet(viewsets.GenericViewSet):
     def get_queryset(self):
         user = self.request.user
         plans = RemediationPlan.objects.select_related('source_attempt__student', 'source_attempt__class_ref__teacher',
-            'source_attempt__quest', 'skill', 'practice_assignment__quest', 'followup_assignment__quest',
+            'source_attempt__quest', 'skill', 'micro_skill', 'practice_assignment__quest', 'followup_assignment__quest',
             'practice_attempt', 'followup_attempt').order_by('-created_at')
         if user.role == 'student':
             return plans.filter(source_attempt__student=user)

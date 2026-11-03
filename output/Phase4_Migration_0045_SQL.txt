@@ -1,0 +1,34 @@
+BEGIN;
+--
+-- Remove constraint unique_attempt_skill_remediation from model remediationplan
+--
+CREATE TABLE "new__sinag_core_remediationplan" ("id" char(32) NOT NULL PRIMARY KEY, "explanation" text NOT NULL, "generation_metadata" text NOT NULL CHECK ((JSON_VALID("generation_metadata") OR "generation_metadata" IS NULL)), "released_at" datetime NULL, "created_at" datetime NOT NULL, "followup_assignment_id" char(32) NULL UNIQUE REFERENCES "sinag_core_questassignment" ("id") DEFERRABLE INITIALLY DEFERRED, "followup_attempt_id" char(32) NULL UNIQUE REFERENCES "sinag_core_questattempt" ("id") DEFERRABLE INITIALLY DEFERRED, "practice_assignment_id" char(32) NULL UNIQUE REFERENCES "sinag_core_questassignment" ("id") DEFERRABLE INITIALLY DEFERRED, "practice_attempt_id" char(32) NULL UNIQUE REFERENCES "sinag_core_questattempt" ("id") DEFERRABLE INITIALLY DEFERRED, "released_by_id" char(32) NULL REFERENCES "USERS" ("User_ID") DEFERRABLE INITIALLY DEFERRED, "skill_id" char(32) NOT NULL REFERENCES "SKILLS" ("Skill_ID") DEFERRABLE INITIALLY DEFERRED, "source_attempt_id" char(32) NOT NULL REFERENCES "sinag_core_questattempt" ("id") DEFERRABLE INITIALLY DEFERRED, "micro_skill_id" char(32) NULL REFERENCES "sinag_core_microskill" ("id") DEFERRABLE INITIALLY DEFERRED, "origin" varchar(24) NOT NULL);
+INSERT INTO "new__sinag_core_remediationplan" ("id", "explanation", "generation_metadata", "released_at", "created_at", "followup_assignment_id", "followup_attempt_id", "practice_assignment_id", "practice_attempt_id", "released_by_id", "skill_id", "source_attempt_id", "micro_skill_id", "origin") SELECT "id", "explanation", "generation_metadata", "released_at", "created_at", "followup_assignment_id", "followup_attempt_id", "practice_assignment_id", "practice_attempt_id", "released_by_id", "skill_id", "source_attempt_id", "micro_skill_id", "origin" FROM "sinag_core_remediationplan";
+DROP TABLE "sinag_core_remediationplan";
+ALTER TABLE "new__sinag_core_remediationplan" RENAME TO "sinag_core_remediationplan";
+CREATE INDEX "sinag_core_remediationplan_released_by_id_28067f5c" ON "sinag_core_remediationplan" ("released_by_id");
+CREATE INDEX "sinag_core_remediationplan_skill_id_905a840e" ON "sinag_core_remediationplan" ("skill_id");
+CREATE INDEX "sinag_core_remediationplan_source_attempt_id_129ae90f" ON "sinag_core_remediationplan" ("source_attempt_id");
+CREATE INDEX "sinag_core_remediationplan_micro_skill_id_b1a9f0d0" ON "sinag_core_remediationplan" ("micro_skill_id");
+--
+-- Alter field status on lessonreviewqueue
+--
+-- (no-op)
+--
+-- Create constraint unique_struggle_draft_job on model aidraftjob
+--
+CREATE TABLE "new__sinag_core_aidraftjob" ("id" char(32) NOT NULL PRIMARY KEY, "kind" varchar(32) NOT NULL, "payload" text NOT NULL CHECK ((JSON_VALID("payload") OR "payload" IS NULL)), "status" varchar(16) NOT NULL, "attempts" smallint unsigned NOT NULL CHECK ("attempts" >= 0), "run_after" datetime NOT NULL, "last_error" varchar(200) NOT NULL, "locked_until" datetime NULL, "requested_by_id" char(32) NULL REFERENCES "USERS" ("User_ID") DEFERRABLE INITIALLY DEFERRED, "struggle_event_id" char(32) NULL REFERENCES "sinag_core_struggleevent" ("id") DEFERRABLE INITIALLY DEFERRED, CONSTRAINT "ai_job_attempts_limit" CHECK ("attempts" <= 3), CONSTRAINT "unique_struggle_draft_job" UNIQUE ("struggle_event_id", "kind"));
+INSERT INTO "new__sinag_core_aidraftjob" ("id", "kind", "payload", "status", "attempts", "run_after", "last_error", "locked_until", "requested_by_id", "struggle_event_id") SELECT "id", "kind", "payload", "status", "attempts", "run_after", "last_error", "locked_until", "requested_by_id", "struggle_event_id" FROM "sinag_core_aidraftjob";
+DROP TABLE "sinag_core_aidraftjob";
+ALTER TABLE "new__sinag_core_aidraftjob" RENAME TO "sinag_core_aidraftjob";
+CREATE INDEX "sinag_core_aidraftjob_requested_by_id_52fe6412" ON "sinag_core_aidraftjob" ("requested_by_id");
+CREATE INDEX "sinag_core_aidraftjob_struggle_event_id_5b80309e" ON "sinag_core_aidraftjob" ("struggle_event_id");
+--
+-- Create constraint unique_attempt_skill_remediation on model remediationplan
+--
+CREATE UNIQUE INDEX "unique_attempt_skill_remediation" ON "sinag_core_remediationplan" ("source_attempt_id", "skill_id") WHERE "micro_skill_id" IS NULL;
+--
+-- Create constraint unique_attempt_micro_remediation on model remediationplan
+--
+CREATE UNIQUE INDEX "unique_attempt_micro_remediation" ON "sinag_core_remediationplan" ("source_attempt_id", "micro_skill_id") WHERE "micro_skill_id" IS NOT NULL;
+COMMIT;

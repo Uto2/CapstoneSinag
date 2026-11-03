@@ -1,0 +1,175 @@
+{
+  "target": "disposable loopback PostgreSQL 127.0.0.1:55440",
+  "synthetic_steps": 2000,
+  "migrations": [
+    {
+      "name": "0037_microskills_and_difficulty_tiers",
+      "elapsed_ms": 257.26,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0038_adaptive_delivery_and_mastery_state",
+      "elapsed_ms": 369.29,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "RowShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0039_interaction_adaptive_evidence",
+      "elapsed_ms": 264.67,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0040_struggle_events_and_ai_jobs",
+      "elapsed_ms": 408.18,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "RowShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0041_visual_widget_config",
+      "elapsed_ms": 105.45,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock"
+      ]
+    },
+    {
+      "name": "0042_backfill_microskills",
+      "elapsed_ms": 1929.9,
+      "observed_relation_lock_modes": []
+    },
+    {
+      "name": "0043_core_pool_releases",
+      "elapsed_ms": 391.59,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "RowShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0044_core_pool_review_and_patches",
+      "elapsed_ms": 227.03,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "ShareLock",
+        "ShareRowExclusiveLock"
+      ]
+    },
+    {
+      "name": "0045_struggle_pipeline_guards",
+      "elapsed_ms": 253.83,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "ShareLock"
+      ]
+    },
+    {
+      "name": "0046_math_input_step_type",
+      "elapsed_ms": 73.52,
+      "observed_relation_lock_modes": []
+    },
+    {
+      "name": "0047_structured_visual_answers",
+      "elapsed_ms": 186.39,
+      "observed_relation_lock_modes": [
+        "AccessExclusiveLock",
+        "AccessShareLock",
+        "RowExclusiveLock"
+      ]
+    }
+  ],
+  "shared_database_accessed": false,
+  "reader_blocks_ddl": {
+    "observed": true,
+    "elapsed_ms": 259.27
+  },
+  "backfill": {
+    "mapped_steps": 2000,
+    "inactive_unreviewed_micro_skills": 4,
+    "families": 2000,
+    "verified": true
+  },
+  "indexes": [
+    {
+      "name": "micro_skill_sort_idx",
+      "definition": "CREATE INDEX micro_skill_sort_idx ON public.sinag_core_microskill USING btree (skill_id, sort_order)"
+    },
+    {
+      "name": "struggle_class_status_idx",
+      "definition": "CREATE INDEX struggle_class_status_idx ON public.sinag_core_struggleevent USING btree (class_ref_id, status, created_at DESC)"
+    },
+    {
+      "name": "unique_active_student_struggle",
+      "definition": "CREATE UNIQUE INDEX unique_active_student_struggle ON public.sinag_core_struggleevent USING btree (student_id, micro_skill_id) WHERE ((status)::text = ANY ((ARRAY['open'::character varying, 'seen'::character varying, 'drafting'::character varying, 'in_review'::character varying, 'released'::character varying])::text[]))"
+    },
+    {
+      "name": "unique_attempt_micro_remediation",
+      "definition": "CREATE UNIQUE INDEX unique_attempt_micro_remediation ON public.sinag_core_remediationplan USING btree (source_attempt_id, micro_skill_id) WHERE (micro_skill_id IS NOT NULL)"
+    },
+    {
+      "name": "unique_attempt_skill_remediation",
+      "definition": "CREATE UNIQUE INDEX unique_attempt_skill_remediation ON public.sinag_core_remediationplan USING btree (source_attempt_id, skill_id) WHERE (micro_skill_id IS NULL)"
+    },
+    {
+      "name": "unique_class_quest_assignment",
+      "definition": "CREATE UNIQUE INDEX unique_class_quest_assignment ON public.sinag_core_questassignment USING btree (quest_id, class_ref_id)"
+    },
+    {
+      "name": "unique_class_skill_prerequisite",
+      "definition": "CREATE UNIQUE INDEX unique_class_skill_prerequisite ON public.sinag_core_classskillprerequisite USING btree (class_ref_id, skill_id, required_skill_id)"
+    },
+    {
+      "name": "unique_struggle_draft_job",
+      "definition": "CREATE UNIQUE INDEX unique_struggle_draft_job ON public.sinag_core_aidraftjob USING btree (struggle_event_id, kind)"
+    },
+    {
+      "name": "unique_student_module_reward",
+      "definition": "CREATE UNIQUE INDEX unique_student_module_reward ON public.sinag_core_modulecompletion USING btree (student_id, module_id)"
+    },
+    {
+      "name": "unique_user_micro_mastery",
+      "definition": "CREATE UNIQUE INDEX unique_user_micro_mastery ON public.sinag_core_usermicroskillmastery USING btree (user_id, micro_skill_id)"
+    },
+    {
+      "name": "unique_user_reward_source",
+      "definition": "CREATE UNIQUE INDEX unique_user_reward_source ON public.sinag_core_rewardledger USING btree (user_id, source_key)"
+    }
+  ],
+  "all_indexes_valid": true,
+  "default_deploy_check_ids": [
+    "security.W004",
+    "security.W008",
+    "security.W009",
+    "security.W012",
+    "security.W016",
+    "security.W018"
+  ],
+  "hardened_synthetic_deploy_check": "System check identified no issues (0 silenced).",
+  "hardened_deploy_check_ids": [],
+  "status": "passed",
+  "disposable_database_dropped": true
+}

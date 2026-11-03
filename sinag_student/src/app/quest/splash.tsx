@@ -16,6 +16,7 @@ type QuestDetail = {
   name: string;
   skill_name: string;
   problems: any[];
+  adaptive_pack?: any;
 };
 
 export default function QuizSplashScreen() {
@@ -43,6 +44,10 @@ export default function QuizSplashScreen() {
       setError('');
       const { data, offline } = await loadQuestDetail(api, { questId, assignmentId, completionItemId });
       if (!matchesSession(scope.owner, scope.epoch)) return;
+      if (data?.adaptive_pack) {
+        router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any);
+        return;
+      }
       setQuest(data);
       if (offline) {
         const saved = await savedQuest({ questId, assignmentId, completionItemId });
@@ -61,11 +66,20 @@ export default function QuizSplashScreen() {
       }
     } catch (e: any) {
       if (!matchesSession(scope.owner, scope.epoch)) return;
+      try {
+        const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
+        if (await cachedCoreGrant({ questId, assignmentId, completionItemId })) {
+          if (matchesSession(scope.owner, scope.epoch)) {
+            router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any);
+          }
+          return;
+        }
+      } catch {}
       setError(apiErrorMessage(e, 'Failed to load quest details.'));
     } finally {
       if (matchesSession(scope.owner, scope.epoch)) setLoading(false);
     }
-  }, [questId, assignmentId, completionItemId, user?.user_id]);
+  }, [questId, assignmentId, completionItemId, user?.user_id, router]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -121,7 +135,7 @@ export default function QuizSplashScreen() {
           <View className="flex-row gap-4 mb-6">
             <View className="flex-1 bg-light-card p-4 rounded-xl border border-light-border items-center justify-center shadow-sm">
               <MaterialIcons name="format-list-numbered" size={32} color="#7A304A" className="mb-2" />
-              <Text className="text-2xl font-black text-light-heading">{quest.problems.length}</Text>
+              <Text className="text-2xl font-black text-light-heading">{quest.problems?.length ?? 0}</Text>
               <Text className="text-sm font-bold text-light-muted">Problems</Text>
             </View>
             <View className="flex-1 bg-light-card p-4 rounded-xl border border-light-border items-center justify-center shadow-sm">

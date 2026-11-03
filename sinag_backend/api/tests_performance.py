@@ -198,3 +198,52 @@ class LearningPerformanceTests(APITestCase):
         self.classroom.save()
         self.client.force_authenticate(self.outsider)
         self.assertEqual(self.client.get(url).data, [])
+
+
+class AdaptiveInteractionPerformanceTests(APITestCase):
+    def approve(self):
+        from .tests_adaptive_bkt import AdaptiveEndpointTests
+        AdaptiveEndpointTests.approve(self)
+
+    def test_adaptive_submission_query_budget(self):
+        from .tests_adaptive_bkt import AdaptiveEndpointTests
+        from .tests_phase2 import AssessmentFoundationTests
+        from sinag_core.models import QuestAttempt
+        # Identical pool/account, compare first independent graded answer. No XP
+        # is requested (wrong answer), so ledger and terminal work are excluded.
+        AdaptiveEndpointTests.setUp(self)
+        run = AdaptiveEndpointTests.start(self)
+        event = AdaptiveEndpointTests.event(self, run, 'wrong')
+        with CaptureQueriesContext(connection) as adaptive_queries:
+            response = self.client.post('/api/v1/bkt/interaction/', event, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        # Use a different student for an equivalent cold mastery/interaction state.
+        from sinag_core.models import SinagUser, Enrollment
+        student = SinagUser.objects.create_user(username='budget-fixed', role='student', school=self.school)
+        Enrollment.objects.create(student=student, enrolled_class=self.classroom)
+        self.client.force_authenticate(student)
+        self.quest.delivery_mode = 'fixed'; self.quest.save()
+        run = AssessmentFoundationTests.start(self)
+        event = AssessmentFoundationTests.event(self, run, answer='wrong')
+        with CaptureQueriesContext(connection) as fixed_queries:
+            response = self.client.post('/api/v1/bkt/interaction/', event, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertLessEqual(len(adaptive_queries), len(fixed_queries) + 3,
+            f'adaptive={len(adaptive_queries)}, fixed={len(fixed_queries)}')
+
+
+class StruggleQueryBudgetTests(APITestCase):
+    def approve(self):
+        from .tests_adaptive_bkt import AdaptiveEndpointTests
+        AdaptiveEndpointTests.approve(self)
+    def test_detection_and_finalize_enqueue_add_at_most_two_queries(self):
+        from .tests_adaptive_bkt import AdaptiveEndpointTests
+        from sinag_core.models import StruggleEvent
+        AdaptiveEndpointTests.setUp(self)
+        run=AdaptiveEndpointTests.start(self)
+        self.client.post('/api/v1/bkt/interaction/',AdaptiveEndpointTests.event(self,run,'wrong'),format='json')
+        with CaptureQueriesContext(connection) as queries:
+            response=self.client.post('/api/v1/bkt/interaction/',AdaptiveEndpointTests.event(self,run,'wrong'),format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        extra=[q for q in queries if 'struggleevent' in q['sql'].lower() or 'aidraftjob' in q['sql'].lower()]
+        self.assertLessEqual(len(extra),2);self.assertTrue(StruggleEvent.objects.exists())

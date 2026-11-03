@@ -37,7 +37,7 @@ function prepare({ app, apiUrl, cacheDisabled = false, journeyMetrics = false, r
     const input = path.join(source, file);
     if (fs.existsSync(input)) fs.copyFileSync(input, path.join(project, file));
   }
-  for (const folder of ['src', 'assets']) {
+  for (const folder of ['src', 'assets', 'plugins', 'public']) {
     const input = path.join(source, folder);
     if (fs.existsSync(input)) fs.cpSync(input, path.join(project, folder), { recursive: true });
   }
@@ -52,7 +52,7 @@ function prepare({ app, apiUrl, cacheDisabled = false, journeyMetrics = false, r
       else if (entry.isFile()) { fingerprint.update(key); fingerprint.update(fs.readFileSync(filename)); }
     }
   }
-  for (const folder of ['src', 'assets']) {
+  for (const folder of ['src', 'assets', 'plugins', 'public']) {
     if (fs.existsSync(path.join(project, folder))) hashFolder(path.join(project, folder), folder);
   }
   hashFolder(path.join(root, 'sinag_shared'), 'sinag_shared');
@@ -80,6 +80,18 @@ function finalize(metadataPath, sdkPath) {
   if (!allowedRoots.some(root => resolved.startsWith(root))) throw new Error('Only an isolated performance snapshot can be finalized.');
   const metadata = JSON.parse(fs.readFileSync(resolved, 'utf8').replace(/^\uFEFF/, ''));
   if (!metadata.internal_test_only || path.dirname(resolved) !== metadata.project) throw new Error('Invalid snapshot marker.');
+  // Shared node_modules must not share transformed Router contexts between snapshots.
+  // Expo disables --reset-cache under CI, so namespace both caches explicitly.
+  const metroPath = path.join(metadata.project, 'metro.config.js');
+  if (fs.existsSync(metroPath)) {
+    fs.mkdirSync(path.join(metadata.project, '.metro-file-map'), { recursive: true });
+    const marker = '// SINAG isolated Metro cache';
+    const original = fs.readFileSync(metroPath, 'utf8').split(marker)[0].trimEnd();
+    fs.writeFileSync(metroPath, original + `\n\n${marker}\n` +
+      `module.exports.cacheVersion = ${JSON.stringify('sinag-' + metadata.source_sha256)};\n` +
+      `module.exports.cacheStores = [new (require('metro-cache').FileStore)({root: require('path').join(__dirname, '.metro-cache', ${JSON.stringify(metadata.source_sha256 || 'fixture')})})];\n` +
+      `module.exports.fileMapCacheDirectory = require('path').join(__dirname, '.metro-file-map');\n`);
+  }
   // Compile this one public diagnostic switch explicitly in the isolated copy.
   // Metro can otherwise reuse an env-inlined adapter across comparison builds.
   const adapterPath = path.join(metadata.project, 'src/lib/serverReads.ts');
@@ -138,6 +150,9 @@ function finalize(metadataPath, sdkPath) {
     }
   }
   metadata.native_prepared = true;
+  metadata.apk_built = false;
+  metadata.device_tested = false;
+  delete metadata.verified_bundle_sha256;
   fs.writeFileSync(resolved, JSON.stringify(metadata, null, 2) + '\n');
   return metadata;
 }

@@ -1,3 +1,5 @@
+import MathEngineView from './visual/MathEngineView';
+import { validWidget, type WidgetConfig } from './visual/bridge';
 import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,8 +15,10 @@ import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPre
 import { teacherCardShadow, teacherColors } from './teacherTheme';
 
 type Step = {
+  presentation?: 'direct'|'scaffold'; micro_skill_code?: string|null;
   instruction?: string;
-  step_type?: 'text_input' | 'multiple_choice' | 'equation_input';
+  step_type?: 'text_input' | 'multiple_choice' | 'equation_input' | 'widget';
+  answer_spec?: {kind: string; expected: any; variables?: string[]; tolerance?: number};
   options?: string[];
   answer_plain?: string;
   answer_latex?: string;
@@ -24,6 +28,8 @@ type Step = {
 };
 
 type ProblemPayload = {
+  difficulty_tier?: string; family_id?: string;
+  visual_widget_config?: WidgetConfig;
   problem_text?: string;
   diagram_type?: 'none' | 'svg' | 'image_url';
   diagram_data?: string | null;
@@ -32,7 +38,9 @@ type ProblemPayload = {
 };
 
 type ContentPayload = ProblemPayload & {
+  schema?: string; per_tier?: number; warnings?: {code:string;problem:number}[];
   quest_name?: string;
+  concept_refresher?: string;
   problems?: ProblemPayload[];
 };
 
@@ -43,6 +51,7 @@ type RevisionEntry = {
 };
 
 type GenerationMeta = {
+  tiered_pool?: boolean; micro_skills?: {code:string;name:string;description:string}[]; visual_modes?: string[];
   sources?: unknown[];
   grade?: number;
   config_version?: string;
@@ -59,7 +68,7 @@ type LessonReview = {
   skill_name?: string;
   tier: string;
   created_at: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'in_review' | 'approved' | 'rejected';
   template?: {
     id: string;
     content_payload: ContentPayload;
@@ -89,8 +98,10 @@ type ModuleLessonItem = {
 };
 
 type EditableStep = {
+  presentation?: 'direct'|'scaffold'; micro_skill_code?: string|null;
   instruction: string;
-  step_type: 'text_input' | 'multiple_choice';
+  step_type: 'text_input' | 'multiple_choice' | 'widget';
+  answer_spec?: Step['answer_spec'];
   options: string[];
   answer_plain: string;
   answer_latex: string;
@@ -98,6 +109,8 @@ type EditableStep = {
 };
 
 type EditableProblem = {
+  difficulty_tier?: string; family_id?: string; visual_config_json?: string;
+  visual_widget_config?: WidgetConfig;
   problem_text: string;
   diagram_type?: 'none' | 'svg' | 'image_url';
   diagram_data?: string | null;
@@ -129,6 +142,7 @@ function extractProblems(cp?: ContentPayload): ProblemPayload[] {
   if (Array.isArray(cp.problems) && cp.problems.length > 0) return cp.problems;
   if (cp.problem_text || (cp.steps && cp.steps.length > 0)) {
     return [{
+      visual_widget_config: cp.visual_widget_config,
       problem_text: cp.problem_text,
       diagram_type: cp.diagram_type,
       diagram_data: cp.diagram_data,
@@ -191,6 +205,7 @@ export default function TeacherReviewQueue({
 
   // Quiz Manual Edit & AI Co-Pilot Modal
   const [editingItem, setEditingItem] = useState<LessonReview | null>(null);
+  const [visualPreview, setVisualPreview] = useState<{config: WidgetConfig; key: string} | null>(null);
   const [editState, setEditState] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
   const [quizPrompt, setQuizPrompt] = useState('');
@@ -212,6 +227,9 @@ export default function TeacherReviewQueue({
   const buildEditState = (cp?: ContentPayload): EditState => {
     const probs = extractProblems(cp);
     const mapped: EditableProblem[] = (probs.length ? probs : [{ problem_text: '', steps: [{}] }]).map((p) => ({
+      difficulty_tier:p.difficulty_tier,family_id:p.family_id,
+      visual_config_json: p.visual_widget_config?JSON.stringify(p.visual_widget_config,null,2):'',
+      visual_widget_config: p.visual_widget_config,
       problem_text: p.problem_text || '',
       diagram_type: p.diagram_type || 'none',
       diagram_data: p.diagram_data || null,
@@ -222,11 +240,13 @@ export default function TeacherReviewQueue({
         const paddedOpts = isMC
           ? [rawOpts[0] || '', rawOpts[1] || '', rawOpts[2] || '', rawOpts[3] || '']
           : rawOpts;
-        const ans = s.answer_plain || s.expected_display || (isMC ? paddedOpts[0] : '');
+        const expected=s.answer_spec?.expected;const ans = expected!==undefined?(typeof expected==='string'?expected:JSON.stringify(expected)):(s.answer_plain || s.expected_display || (isMC ? paddedOpts[0] : ''));
         const hints = normalizeHints(s.hints);
         return {
+          presentation:s.presentation,micro_skill_code:s.micro_skill_code,
           instruction: s.instruction || '',
-          step_type: isMC ? 'multiple_choice' : 'text_input',
+          step_type: s.step_type === 'widget' ? 'widget' : isMC ? 'multiple_choice' : 'text_input',
+          answer_spec: s.answer_spec,
           options: paddedOpts,
           answer_plain: ans,
           answer_latex: s.answer_latex || '',
@@ -284,17 +304,19 @@ export default function TeacherReviewQueue({
   };
 
   const addProblem = () => {
-    if (!editState || editState.problems.length >= 10) return;
+    if (!editState || editState.problems.length >= (editingItem?.template?.generation_metadata?.tiered_pool?15:10)) return;
     setEditState({
       ...editState,
       problems: [
         ...editState.problems,
         {
+          difficulty_tier:editingItem?.template?.generation_metadata?.tiered_pool?'easy':undefined,family_id:editingItem?.template?.generation_metadata?.tiered_pool?'':undefined,
           problem_text: '',
           diagram_type: 'none',
           diagram_data: null,
           diagram_alt_text: '',
           steps: [{
+            presentation:editingItem?.template?.generation_metadata?.tiered_pool?'direct':undefined,
             instruction: 'Solve the problem',
             step_type: 'text_input',
             options: [],
@@ -327,12 +349,13 @@ export default function TeacherReviewQueue({
   const addStep = (pIdx: number) => {
     if (!editState) return;
     const probs = [...editState.problems];
-    if (probs[pIdx].steps.length >= 10) return;
+    if (probs[pIdx].steps.length >= (editingItem?.template?.generation_metadata?.tiered_pool?7:10)) return;
     probs[pIdx] = {
       ...probs[pIdx],
       steps: [
         ...probs[pIdx].steps,
         {
+          presentation:editingItem?.template?.generation_metadata?.tiered_pool?'scaffold':undefined,
           instruction: '',
           step_type: 'text_input',
           options: [],
@@ -359,6 +382,8 @@ export default function TeacherReviewQueue({
   const serializeEditPayload = (): ContentPayload => {
     const original = editingItem?.template?.content_payload || {};
     const problemsOut: ProblemPayload[] = (editState?.problems || []).map((p) => ({
+      difficulty_tier:p.difficulty_tier,family_id:p.family_id,
+      visual_widget_config: p.visual_config_json===undefined?p.visual_widget_config:p.visual_config_json.trim()?JSON.parse(p.visual_config_json):undefined,
       problem_text: p.problem_text.trim(),
       diagram_type: p.diagram_type || 'none',
       diagram_data: p.diagram_data || null,
@@ -369,10 +394,12 @@ export default function TeacherReviewQueue({
           : [];
         const cleanHints = s.hints.map((h) => h.trim()).filter(Boolean);
         return {
+          presentation:s.presentation,micro_skill_code:s.micro_skill_code,
           instruction: s.instruction.trim(),
           step_type: s.step_type,
+          ...(s.step_type === 'widget' ? {answer_spec: {...s.answer_spec, kind: s.answer_spec?.kind||'expression', expected: s.answer_spec?.kind&&s.answer_spec.kind!=='expression'?JSON.parse(s.answer_plain):s.answer_plain.trim()}} : {}),
           options: cleanOptions,
-          answer_plain: s.answer_plain.trim(),
+          answer_plain: s.step_type==='widget'?'':s.answer_plain.trim(),
           answer_latex: s.answer_latex.trim(),
           hints: cleanHints,
         };
@@ -385,6 +412,7 @@ export default function TeacherReviewQueue({
       return {
         ...(copy as ContentPayload),
         quest_name: (editState?.quest_name || '').trim(),
+        visual_widget_config: first.visual_widget_config,
         problem_text: first.problem_text,
         diagram_type: first.diagram_type,
         diagram_data: first.diagram_data,
@@ -393,7 +421,9 @@ export default function TeacherReviewQueue({
       };
     }
     return {
+      ...original,
       quest_name: (editState?.quest_name || '').trim(),
+      visual_widget_config: first.visual_widget_config,
       problem_text: first.problem_text,
       diagram_type: first.diagram_type,
       diagram_data: first.diagram_data,
@@ -648,7 +678,7 @@ export default function TeacherReviewQueue({
             </View>
             <View style={[styles.tierPill, item.status === 'approved' ? styles.tierHigh : styles.tierLow]}>
               <Text style={[styles.tierText, item.status === 'approved' ? styles.tierHigh_text : styles.tierLow_text]}>
-                {item.status === 'pending' ? 'Needs Approval' : item.status === 'approved' ? 'Approved' : 'Rejected'}
+                {(item.status === 'pending' || item.status === 'in_review') ? 'Needs Approval' : item.status === 'approved' ? 'Approved' : 'Rejected'}
               </Text>
             </View>
           </View>
@@ -683,6 +713,7 @@ export default function TeacherReviewQueue({
                 {problems.length > 1 && (
                   <Text style={styles.problemIndexLabel}>PROBLEM {pIdx + 1} OF {problems.length}</Text>
                 )}
+                {validWidget(prob.visual_widget_config) && <Pressable accessibilityRole="button" onPress={() => setVisualPreview({config: prob.visual_widget_config!, key: `${item.id}:${pIdx}`})}><Text style={styles.moduleLinkText}>Preview visual activity</Text></Pressable>}
                 {prob.problem_text ? <Text style={styles.problemText}>{prob.problem_text}</Text> : null}
                 {prob.diagram_type && prob.diagram_type !== 'none' && (
                   <SinagDiagram type={prob.diagram_type} data={prob.diagram_data || null} altText={prob.diagram_alt_text} />
@@ -744,7 +775,8 @@ export default function TeacherReviewQueue({
           <Text style={styles.noContent}>No content generated.</Text>
         )}
 
-        {item.status === 'pending' ? (
+        {!!item.template?.content_payload?.concept_refresher && <Text>{item.template.content_payload.concept_refresher}</Text>}
+        {(item.status === 'pending' || item.status === 'in_review') ? (
           <View style={styles.actions}>
             <Pressable disabled={!!reviewingId} style={styles.copilotBtn} onPress={() => openQuizStudio(item)}>
               <MaterialIcons name="auto-awesome" size={15} color="#5B21B6" />
@@ -995,6 +1027,7 @@ export default function TeacherReviewQueue({
             ) : null}
 
             <ScrollView style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {editingItem?.template?.generation_metadata?.tiered_pool&&<Text>Adaptive pool: edit the tier, family, micro-skill tags and visual answers below. To generate another AI revision, queue a new tiered pool in the class studio; fixed-quiz chat is disabled for this draft.</Text>}
               {/* Conversational AI Co-Pilot Box */}
               <View style={styles.copilotPanel}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -1055,7 +1088,7 @@ export default function TeacherReviewQueue({
                     multiline
                   />
                   <Pressable
-                    disabled={!quizPrompt.trim() || refiningQuiz}
+                    disabled={editingItem?.template?.generation_metadata?.tiered_pool || !quizPrompt.trim() || refiningQuiz}
                     onPress={() => handleRefineQuizWithAI()}
                     style={[styles.askAiBtn, (!quizPrompt.trim() || refiningQuiz) && { opacity: 0.5 }]}
                   >
@@ -1064,6 +1097,7 @@ export default function TeacherReviewQueue({
                 </View>
               </View>
 
+              {!!editingItem?.template?.content_payload?.concept_refresher && <View><Text style={styles.inputLabel}>CONCEPT REFRESHER (EDIT IN TARGETED PRACTICE)</Text><Text>{editingItem.template.content_payload.concept_refresher}</Text></View>}
               {/* Manual Fine-Tuning */}
               <Text style={styles.inputLabel}>QUIZ TITLE</Text>
               <TextInput
@@ -1096,6 +1130,8 @@ export default function TeacherReviewQueue({
                     placeholderTextColor="#9AA4B2"
                   />
 
+                  {editingItem?.template?.generation_metadata?.tiered_pool&&<View style={{gap:8,padding:8}}><Text>Adaptive pool: {prob.difficulty_tier} • family {prob.family_id}</Text><TextInput accessibilityLabel="Problem tier" value={prob.difficulty_tier||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,difficulty_tier:v}:p)}:prev)}/><TextInput accessibilityLabel="Problem family ID" value={prob.family_id||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,family_id:v}:p)}:prev)}/><Text>Active micro-skills: {editingItem.template.generation_metadata.micro_skills?.map(m=>`${m.code}: ${m.name}`).join('; ')}</Text>{editingItem.template.content_payload.warnings?.map((w,i)=><Text key={i}>Problem {w.problem}: {w.code.replaceAll('_',' ')}</Text>)}</View>}
+                  {(prob.visual_widget_config||editingItem?.template?.generation_metadata?.tiered_pool)&&<View style={{gap:8}}><Text>Public visual configuration (JSON). Keep private answers in the step answer fields.</Text><TextInput accessibilityLabel="Visual widget configuration JSON" multiline value={prob.visual_config_json||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,visual_config_json:v}:p)}:prev)} style={styles.textInput}/><Pressable onPress={()=>{try{const config=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(config))throw Error('Invalid visual configuration');setVisualPreview({config,key:`edit:${editingItem?.id}:${pIdx}`});}catch{setQuizModalError('Fix the visual configuration JSON before previewing.');}}}><Text>Preview edited visual</Text></Pressable></View>}
                   {prob.steps.map((step, sIdx) => (
                     <View key={sIdx} style={styles.stepFormCard}>
                       <View style={styles.stepFormHeader}>
@@ -1110,6 +1146,9 @@ export default function TeacherReviewQueue({
                         )}
                       </View>
 
+                      {editingItem?.template?.generation_metadata?.tiered_pool&&<View><Text>{step.presentation==='direct'?'Independent direct step':'Scaffold step'}</Text><TextInput accessibilityLabel="Step micro-skill code" value={step.micro_skill_code||''} onChangeText={v=>updateStepField(pIdx,sIdx,prev=>({...prev,micro_skill_code:v}))}/><Pressable onPress={()=>updateStepField(pIdx,sIdx,prev=>({...prev,presentation:prev.presentation==='direct'?'scaffold':'direct'}))}><Text>Switch direct / scaffold</Text></Pressable></View>}
+                      {step.step_type==='widget'&&<TextInput accessibilityLabel="Private answer grader kind" value={step.answer_spec?.kind||''} onChangeText={v=>updateStepField(pIdx,sIdx,prev=>({...prev,answer_spec:{...prev.answer_spec,expected:prev.answer_spec?.expected??'',kind:v}}))}/>}
+                      {step.step_type!=='widget'&&prob.visual_config_json&&<Pressable onPress={()=>{try{const c=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(c))throw Error();updateStepField(pIdx,sIdx,prev=>({...prev,step_type:'widget',answer_plain:'',answer_spec:{kind:c.response_kind||'expression',expected:''}}));}catch{setQuizModalError('Validate the visual configuration first.');}}}><Text>Use visual widget (enter its private expected answer)</Text></Pressable>}
                       {/* Answer Type Toggle */}
                       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                         {(['text_input', 'multiple_choice'] as const).map((st) => {
@@ -1117,12 +1156,13 @@ export default function TeacherReviewQueue({
                           return (
                             <Pressable
                               key={st}
+                              disabled={false}
                               onPress={() =>
                                 updateStepField(pIdx, sIdx, (prev) => {
                                   const nextOpts =
                                     st === 'multiple_choice'
                                       ? [
-                                          prev.options[0] || prev.answer_plain || '',
+                                          prev.options[0] || (prev.step_type==='widget'?'':prev.answer_plain) || '',
                                           prev.options[1] || '',
                                           prev.options[2] || '',
                                           prev.options[3] || '',
@@ -1132,7 +1172,7 @@ export default function TeacherReviewQueue({
                                     ...prev,
                                     step_type: st,
                                     options: nextOpts,
-                                    answer_plain: st === 'multiple_choice' ? (nextOpts.includes(prev.answer_plain) ? prev.answer_plain : nextOpts[0]) : prev.answer_plain,
+                                    answer_spec:undefined,answer_plain:prev.step_type==='widget'?'':st === 'multiple_choice' ? (nextOpts.includes(prev.answer_plain) ? prev.answer_plain : nextOpts[0]) : prev.answer_plain,
                                   };
                                 })
                               }
@@ -1200,12 +1240,12 @@ export default function TeacherReviewQueue({
                         </View>
                       ) : (
                         <View style={{ marginTop: 10 }}>
-                          <Text style={styles.smallLabel}>Expected Answer (plain text, e.g. 25 or (y - b)/m)</Text>
+                          <Text style={styles.smallLabel}>{step.step_type==='widget'?'Private expected answer (JSON for structured visual graders; expression text for math input)':'Expected Answer (plain text, e.g. 25 or (y - b)/m)'}</Text>
                           <TextInput
                             style={[styles.textInput, { backgroundColor: '#FFF' }]}
                             value={step.answer_plain}
                             onChangeText={(t) => updateStepField(pIdx, sIdx, (prev) => ({ ...prev, answer_plain: t }))}
-                            placeholder="Exact answer"
+                            placeholder={step.step_type==='widget'?'Example: {"degrees": 45}':'Exact answer'}
                             placeholderTextColor="#9AA4B2"
                           />
                         </View>
@@ -1235,7 +1275,7 @@ export default function TeacherReviewQueue({
               {!editingItem?.template?.remediation && (
                 <Pressable onPress={addProblem} style={[styles.secondaryAddBtn, { justifyContent: 'center', paddingVertical: 12, marginTop: 12 }]}>
                   <MaterialIcons name="add-circle-outline" size={18} color="#874723" />
-                  <Text style={styles.secondaryAddText}>Add Another Problem ({editState?.problems.length || 0}/10)</Text>
+                  <Text style={styles.secondaryAddText}>Add Another Problem ({editState?.problems.length || 0}/{editingItem?.template?.generation_metadata?.tiered_pool?15:10})</Text>
                 </Pressable>
               )}
 
@@ -1424,6 +1464,14 @@ export default function TeacherReviewQueue({
             </View>
           </View>
         </SheetBackdrop>
+      </Modal>
+      <Modal visible={!!visualPreview} transparent animationType="slide" onRequestClose={() => setVisualPreview(null)}>
+        <SheetBackdrop><View style={{backgroundColor: teacherColors.canvas, padding: 16, borderRadius: 20}}>
+          <Text style={styles.questName}>Visual activity preview</Text>
+          <Text style={styles.metaLine}>Try the keypad. Preview input does not submit or change the answer key.</Text>
+          {visualPreview && <MathEngineView visible config={visualPreview.config} stepKey={visualPreview.key} onChange={() => {}} />}
+          <Pressable accessibilityRole="button" onPress={() => setVisualPreview(null)} style={styles.confirmButton}><Text style={styles.confirmButtonText}>Close preview</Text></Pressable>
+        </View></SheetBackdrop>
       </Modal>
     </SafeAreaView>
   );

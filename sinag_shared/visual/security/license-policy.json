@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "allow": [
+    "MIT",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "0BSD",
+    "MPL-2.0",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "Python-2.0"
+  ],
+  "exceptions": [
+    {
+      "package": "react-native-fit-image",
+      "version": "1.5.5",
+      "license": "Beerware",
+      "reason": "Existing fit-image metadata explicitly accepted for Phase 5 closeout; not a blanket Beerware exception."
+    },
+    {
+      "package": "css-mediaquery",
+      "version": "0.1.2",
+      "license": "BSD",
+      "reason": "Existing BSD metadata; installed LICENSE contains the three-clause BSD terms.",
+      "licenseFile": "LICENSE",
+      "licenseSha256": "d3dfa68a3c80e64eb10e46cef10e4208502da5ffb1387b11db00e42a507ab8f7"
+    },
+    {
+      "package": "caniuse-lite",
+      "version": "1.0.30001810",
+      "license": "CC-BY-4.0",
+      "reason": "Existing browser-compatibility data under CC-BY-4.0; preserve attribution."
+    },
+    {
+      "package": "big-integer",
+      "version": "1.6.52",
+      "license": "Unlicense",
+      "reason": "Existing Unlicense package retained; no new licensing policy for unrelated packages."
+    },
+    {
+      "package": "stream-buffers",
+      "version": "2.2.0",
+      "license": "Unlicense",
+      "reason": "Existing Unlicense package retained."
+    }
+  ],
+  "vendors": {
+    "jsxgraph": {
+      "version": "1.14.2",
+      "metadataLicense": "(MIT OR LGPL-3.0-or-later)",
+      "selectedLicense": "MIT",
+      "notice": "JSXGraph-LICENSE.MIT",
+      "noticeSha256": "43e325001487de7f09745fbe086b054bb1b70d4ab58060e87153849365b23ff1",
+      "assets": [
+        "jsxgraphcore.js",
+        "jsxgraph.css"
+      ],
+      "assetSha256": {
+        "jsxgraphcore.js": "7cd005c139b63c5e2562df08dc5fe7c813b0c40438054941564a3453b4edd9b0",
+        "jsxgraph.css": "6b2ec1a1f794afbfe0677a921b2314765f0e5fc9773196ac4a4f8f6cc257fc3f"
+      }
+    },
+    "katex": {
+      "version": "0.19.1",
+      "metadataLicense": "MIT",
+      "selectedLicense": "MIT",
+      "notice": "KaTeX-LICENSE",
+      "noticeSha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
+      "assets": [
+        "katex.min.js",
+        "katex.min.css"
+      ],
+      "assetSha256": {
+        "katex.min.js": "fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc",
+        "katex.min.css": "0eb2ce8f0a2d205a96ac1cca43714b0357f4724945e6e4d6c4fe60e491cfc383"
+      }
+    },
+    "mathlive": {
+      "version": "0.111.1",
+      "metadataLicense": "MIT",
+      "selectedLicense": "MIT",
+      "notice": "MathLive-LICENSE",
+      "noticeSha256": "3caebd18611959ca725ab976a004d408017eb1d7093d6c9b9b09c5a4790eaff8",
+      "assets": [
+        "mathlive.min.js"
+      ],
+      "assetSha256": {
+        "mathlive.min.js": "51e9ab5c4739209a2951a550042dcecb99ad3047269c1d791d09d7d613226eae"
+      }
+    }
+  }
+}

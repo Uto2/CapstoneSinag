@@ -1,0 +1,67 @@
+Using src/app as the root directory for Expo Router.
+Starting Metro Bundler
+
+ WARN  Attempted to import the module "D:\Sinag\sinag_student\node_modules\@noble\hashes\crypto.js" which is not listed in the "exports" of "D:\Sinag\sinag_student\node_modules\@noble\hashes" under the requested subpath "./crypto.js". Falling back to file-based resolution. Consider updating the call site or asking the package maintainer(s) to expose this API.
+Android Bundled 45659ms node_modules\expo-router\entry.js (3247 modules)
+Static rendering is enabled. Learn more: https://docs.expo.dev/router/web/static-rendering/
+| (node:30388) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+ WARN  Attempted to import the module "D:\Sinag\sinag_student\node_modules\@noble\hashes\crypto.js" which is not listed in the "exports" of "D:\Sinag\sinag_student\node_modules\@noble\hashes" under the requested subpath "./crypto.js". Falling back to file-based resolution. Consider updating the call site or asking the package maintainer(s) to expose this API.
+λ Bundled 11630ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (2948 modules)
+Web Bundled 12176ms node_modules\expo-router\entry.js (2820 modules)
+
+› android bundles (1):
+_expo/static/js/android/entry-096a28f607636dab5cee8a385b6ab748.hbc (7.6MB)
+
+› web bundles (4):
+_expo/static/css/global-dec6c170514b707e04dd678f1a7cafba.css (13KB)
+_expo/static/js/web/corePoolAssets-dc51ac946085bbb058f66d4b426cb20f.js (24KB)
+_expo/static/js/web/Crypto-423b80953019cb5b0b0d1f122c1f5e63.js (10KB)
+_expo/static/js/web/entry-09931625eba2241ef3c34b70f92aecda.js (5MB)
+
+› Static routes (37):
+/shop (32KB)
+/ (index) (32KB)
+/offline (32KB)
+/sign-in (32KB)
+/library (32KB)
+/profile (32KB)
+/register (32KB)
+/_sitemap (31KB)
+/join-class (32KB)
+/+not-found (31KB)
+/skill-tree (32KB)
+/quest/quiz (32KB)
+/leaderboard (32KB)
+/(tabs)/shop (32KB)
+/(tabs) (32KB)
+/quest/lesson (32KB)
+/quest/review (32KB)
+/quest/splash (32KB)
+/quest/victory (32KB)
+/avatar-creator (32KB)
+/(tabs)/library (32KB)
+/(tabs)/profile (32KB)
+/quest/adaptive (32KB)
+/forgot-password (32KB)
+/quest/analytics (32KB)
+/teacher/profile (32KB)
+/(tabs)/skill-tree (32KB)
+/teacher/dashboard (32KB)
+/(tabs)/leaderboard (32KB)
+/teacher/remediation (32KB)
+/teacher/access-rules (32KB)
+/teacher/review-queue (32KB)
+/force-password-change (32KB)
+/quest/remedial-sandbox (32KB)
+/teacher/change-password (32KB)
+/teacher/class/[classId] (32KB)
+/curriculum/module/[moduleId] (32KB)
+Error: EPERM: operation not permitted, mkdir 'D:\Sinag\sinag_student\dist\phase5-final-bundle\_expo\static\js'
+Error: EPERM: operation not permitted, mkdir 'D:\Sinag\sinag_student\dist\phase5-final-bundle\_expo\static\js'
+    at async Object.mkdir (node:internal/fs/promises:859:10)
+    at async D:\Sinag\sinag_student\node_modules\expo\node_modules\@expo\cli\build\src\export\saveAssets.js:242:9
+    at async Promise.all (index 2)
+    at async persistMetroFilesAsync (D:\Sinag\sinag_student\node_modules\expo\node_modules\@expo\cli\build\src\export\saveAssets.js:236:5)
+    at async exportAppAsync (D:\Sinag\sinag_student\node_modules\expo\node_modules\@expo\cli\build\src\export\exportApp.js:396:5)
+    at async exportAsync (D:\Sinag\sinag_student\node_modules\expo\node_modules\@expo\cli\build\src\export\exportAsync.js:91:5)

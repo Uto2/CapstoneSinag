@@ -8,6 +8,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { syncQueue } from '../lib/offlineSync';
 import api from '../lib/api';
+import { refreshCoreContent } from '../lib/content/coreStatus';
 import { createSyncScheduler } from '../lib/syncScheduler';
 
 function RootLayoutNav() {
@@ -27,10 +28,11 @@ function RootLayoutNav() {
     let connected = true;
     const unsubscribe = NetInfo.addEventListener(state => {
       connected = state.isConnected !== false;
-      if (connected) void scheduler.trigger(true);
+      if (connected) { void refreshCoreContent(api); void scheduler.trigger(true); }
     });
-    const foreground = AppState.addEventListener('change', state => { if (state === 'active' && connected) void scheduler.trigger(true); });
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active' && connected) { void refreshCoreContent(api); void scheduler.trigger(true); } });
     const interval = setInterval(() => { if (connected && AppState.currentState !== 'background') void scheduler.trigger(); }, 15000);
+    void refreshCoreContent(api);
     void scheduler.trigger(true);
     return () => { scheduler.stop(); unsubscribe(); foreground.remove(); clearInterval(interval); };
   }, [user?.user_id, isLoading]);

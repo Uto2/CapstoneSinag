@@ -1,0 +1,27 @@
+BEGIN;
+--
+-- Add field content_fingerprints to contentpackrelease
+--
+CREATE TABLE "new__sinag_core_contentpackrelease" ("content_fingerprints" text NOT NULL CHECK ((JSON_VALID("content_fingerprints") OR "content_fingerprints" IS NULL)), "id" char(32) NOT NULL PRIMARY KEY, "version" integer unsigned NOT NULL UNIQUE CHECK ("version" >= 0), "channel" varchar(16) NOT NULL, "manifest_sha256" varchar(64) NOT NULL, "file_hashes" text NOT NULL CHECK ((JSON_VALID("file_hashes") OR "file_hashes" IS NULL)), "problem_ids" text NOT NULL CHECK ((JSON_VALID("problem_ids") OR "problem_ids" IS NULL)), "status" varchar(12) NOT NULL, "min_app_version" varchar(20) NOT NULL, "kdf_params" text NOT NULL CHECK ((JSON_VALID("kdf_params") OR "kdf_params" IS NULL)), "built_at" datetime NOT NULL, "built_by_id" char(32) NULL REFERENCES "USERS" ("User_ID") DEFERRABLE INITIALLY DEFERRED);
+INSERT INTO "new__sinag_core_contentpackrelease" ("id", "version", "channel", "manifest_sha256", "file_hashes", "problem_ids", "status", "min_app_version", "kdf_params", "built_at", "built_by_id", "content_fingerprints") SELECT "id", "version", "channel", "manifest_sha256", "file_hashes", "problem_ids", "status", "min_app_version", "kdf_params", "built_at", "built_by_id", '{}' FROM "sinag_core_contentpackrelease";
+DROP TABLE "sinag_core_contentpackrelease";
+ALTER TABLE "new__sinag_core_contentpackrelease" RENAME TO "sinag_core_contentpackrelease";
+CREATE INDEX "sinag_core_contentpackrelease_built_by_id_f44e35a2" ON "sinag_core_contentpackrelease" ("built_by_id");
+--
+-- Add field patch to contentpackrelease
+--
+CREATE TABLE "new__sinag_core_contentpackrelease" ("id" char(32) NOT NULL PRIMARY KEY, "version" integer unsigned NOT NULL UNIQUE CHECK ("version" >= 0), "channel" varchar(16) NOT NULL, "manifest_sha256" varchar(64) NOT NULL, "file_hashes" text NOT NULL CHECK ((JSON_VALID("file_hashes") OR "file_hashes" IS NULL)), "problem_ids" text NOT NULL CHECK ((JSON_VALID("problem_ids") OR "problem_ids" IS NULL)), "status" varchar(12) NOT NULL, "min_app_version" varchar(20) NOT NULL, "kdf_params" text NOT NULL CHECK ((JSON_VALID("kdf_params") OR "kdf_params" IS NULL)), "built_at" datetime NOT NULL, "built_by_id" char(32) NULL REFERENCES "USERS" ("User_ID") DEFERRABLE INITIALLY DEFERRED, "content_fingerprints" text NOT NULL CHECK ((JSON_VALID("content_fingerprints") OR "content_fingerprints" IS NULL)), "patch" text NOT NULL CHECK ((JSON_VALID("patch") OR "patch" IS NULL)));
+INSERT INTO "new__sinag_core_contentpackrelease" ("id", "version", "channel", "manifest_sha256", "file_hashes", "problem_ids", "status", "min_app_version", "kdf_params", "built_at", "built_by_id", "content_fingerprints", "patch") SELECT "id", "version", "channel", "manifest_sha256", "file_hashes", "problem_ids", "status", "min_app_version", "kdf_params", "built_at", "built_by_id", "content_fingerprints", '{}' FROM "sinag_core_contentpackrelease";
+DROP TABLE "sinag_core_contentpackrelease";
+ALTER TABLE "new__sinag_core_contentpackrelease" RENAME TO "sinag_core_contentpackrelease";
+CREATE INDEX "sinag_core_contentpackrelease_built_by_id_f44e35a2" ON "sinag_core_contentpackrelease" ("built_by_id");
+--
+-- Add field reviewed_at to contentpackrelease
+--
+ALTER TABLE "sinag_core_contentpackrelease" ADD COLUMN "reviewed_at" datetime NULL;
+--
+-- Add field reviewed_by to contentpackrelease
+--
+ALTER TABLE "sinag_core_contentpackrelease" ADD COLUMN "reviewed_by_id" char(32) NULL REFERENCES "USERS" ("User_ID") DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX "sinag_core_contentpackrelease_reviewed_by_id_edb757cb" ON "sinag_core_contentpackrelease" ("reviewed_by_id");
+COMMIT;

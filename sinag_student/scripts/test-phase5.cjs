@@ -20,12 +20,16 @@ const mocks = {
     setItem: async (key, value) => { if (diskFailure) throw new Error('Device storage full'); storage.set(key, value); } },
   'expo-secure-store': { getItemAsync: async key => secure.get(key) ?? null,
     setItemAsync: async (key, value) => secure.set(key, value), deleteItemAsync: async key => secure.delete(key) },
-  'react-native': { Platform: { OS: 'ios' } }, 'expo-constants': {},
+  'expo-crypto': {randomUUID:()=>require('node:crypto').randomUUID()},
+  'react-native': { Platform: { OS: 'ios' } }, 'expo-constants': {expoConfig:{version:'1.0.0'}},
+  '../../../assets/core_pool/manifest.json': {version:2},
   'jwt-decode': { jwtDecode: token => JSON.parse(token) },
   axios: { create: () => client, isAxiosError: error => !!error.response, post: (...args) => refreshTransport(...args) },
 };
 function load(name) {
-  const filename = path.resolve(root, name + '.ts');
+  const candidate = path.resolve(root, name);
+  if (candidate.endsWith('.cjs') || candidate.endsWith('.json')) return require(candidate);
+  const filename = candidate.endsWith('.ts') ? candidate : candidate + '.ts';
   if (modules.has(filename)) return modules.get(filename).exports;
   const module = { exports: {} }; modules.set(filename, module);
   const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -197,6 +201,85 @@ async function run() {
   const pass = scheduler.trigger(true); await scheduler.trigger(true); assert.equal(syncCalls, 1);
   unblock(); await pass; await scheduler.trigger(); assert.equal(syncCalls, 1, 'Periodic trigger respects retry spacing');
   scope.setSessionOwner('B'); await scheduler.trigger(true); assert.equal(syncCalls, 1, 'Scheduler stops for old session'); scheduler.stop();
+
+  storage.clear(); restart('A');
+  const adaptiveState=load('adaptive/tierMachine').initialState();
+  const pack={schema:'sinag.adaptive-pack.v1',owner_id:'A',quest_id:'quest',attempt_id:'run',content_version:'version',pack_version:'pack',model_version:'bkt-tiered-v1',mode:'assessment',state:adaptiveState,steps:[{id:'step'}],pool:[]};
+  const adaptiveOnline={post:async()=>({data:fakeRun()}),get:async()=>({data:structuredClone(pack)})};
+  const preparedAdaptive=await learning.prepareQuestDownload({post:adaptiveOnline.post,get:async(url)=>({data:url.endsWith('/adaptive-pack/')?structuredClone(pack):{name:'Adaptive',delivery_mode:'adaptive',problems:[]}})},context);
+  assert.equal(preparedAdaptive.quest.adaptive_pack.attempt_id,'run','Explicit adaptive delivery prepares even without static problems');
+  await assert.rejects(()=>learning.prepareQuestDownload({get:async()=>({data:{name:'Empty fixed',delivery_mode:'fixed',skill_id:'skill',problems:[]}})},context),/no complete downloadable content/);
+  await learning.loadAdaptiveRun(adaptiveOnline,context);
+  const checkpoint={...pack,state:{...adaptiveState,provisional_event_ids:['saved-event']}};
+  await learning.saveAdaptiveCheckpoint(context,checkpoint);
+  restart('A');
+  assert.deepEqual((await learning.loadAdaptiveRun(disconnected,context)).pack.state.provisional_event_ids,['saved-event']);
+  restart('B');await assert.rejects(()=>learning.loadAdaptiveRun(disconnected,context),/not been downloaded/);
+  restart('A');diskFailure=true;
+  await assert.rejects(()=>learning.loadAdaptiveRun(adaptiveOnline,context),/storage full/);diskFailure=false;
+  await assert.rejects(()=>learning.loadAdaptiveRun({post:adaptiveOnline.post,get:async()=>({data:{...pack,owner_id:'B'}})},context),/account/);
+  const forbidden=new Error('Denied');forbidden.response={status:403};
+  await assert.rejects(()=>learning.loadAdaptiveRun({post:async()=>{throw forbidden;}},context),/Denied/);
+  await assert.rejects(()=>learning.loadAdaptiveRun(disconnected,context),/Access or content changed/);
+  storage.clear(); restart('A');
+  const envelope={event_id:'envelope',attempt_id:'offline-run'};
+  const answer={event_id:'answer',attempt_id:'offline-run',step_id:'s'};
+  await queue.queueRequest('A',scope.sessionScope().epoch,'post','/bkt/interaction/',answer);
+  await queue.queueRequest('A',scope.sessionScope().epoch,'post','/adaptive/offline-attempts/',envelope);
+  const replay=[];
+  await queue.syncQueue({request:async config=>{replay.push(config.url);return {data:config.url.includes('offline-attempts')?{attempt_id:'offline-run',origin:'offline_started'}:{event_id:'answer',is_correct:true}};}},'A');
+  assert.deepEqual(replay,['/adaptive/offline-attempts/','/bkt/interaction/']);
+  storage.clear(); restart('A');
+  await queue.queueRequest('A',scope.sessionScope().epoch,'post','/adaptive/offline-attempts/',envelope);
+  await queue.queueRequest('A',scope.sessionScope().epoch,'post','/bkt/interaction/',answer);
+  const rejection=new Error('Expired claim');rejection.response={status:400};let envelopeCalls=0;
+  await queue.syncQueue({request:async()=>{envelopeCalls++;throw rejection;}},'A');
+  assert.equal(envelopeCalls,1);assert.equal(outbox().length,2);
+  await queue.syncQueue({request:async()=>{throw new Error('Must not replay dependent answers');}},'A');
+  let bypass=false;await queue.submitSavedAnswer({post:async()=>{bypass=true;}},answer);assert.equal(bypass,false);
+  storage.clear();restart('A');
+  let core=load('content/coreOffline'),patches=load('content/corePatches');
+  const coreContext={questId:'core-quest',completionItemId:'core-item'};
+  const state=load('adaptive/tierMachine').initialState();Object.assign(state,{config:load('adaptive/tierMachine').configuration(),pending:[],assisted_problems:[],scaffold_results:{},exposed_families:[],micro_scores:{}});
+  const coreFile=JSON.stringify({schema:'sinag.core-pool.v1',release:2,topics:[{quest_id:'core-quest',skill_id:'skill',steps:[0,1,2].map(i=>({id:'s'+i,problem_id:'p'+i,micro_skill_id:'m',family_id:'f'+i,difficulty_tier:'easy',presentation:'direct',problem_text:'Private question body '+i,step_type:'multiple_choice',options:['1','2'],answer_key:{}}))}]});
+  const digest=require('node:crypto').createHash('sha256').update(coreFile).digest('hex');
+  await patches.saveCorePatch({release:2,file:'g7_t1',sha256:digest},coreFile);
+  const grant={owner_id:'A',quest_id:'core-quest',completion_item_id:'core-item',class_id:'class',release:2,file:'g7_t1',sha256:digest,content_version:'version',valid_until:new Date(Date.now()+86400000).toISOString(),state,topic_p_l:.3,model_version:'bkt-tiered-v1',policy:'adaptive-independent-v3',tier_parameters:{},reviewed_problem_ids:['p0','p1','p2']};
+  await core.cacheCoreGrants({owner_id:'A',grants:[grant]});await core.cacheCoreStatus(2,{status:'active',revoked_problem_ids:[],min_app_version:'1.0.0'},'1.0.0');
+  const firstCore=await learning.loadAdaptiveRun(disconnected,coreContext);
+  assert.equal(firstCore.run.origin,'offline_started');assert.match(firstCore.run.attempt_id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(outbox()[0].url,'/adaptive/offline-attempts/');
+  const event0=await learning.reserveQuestEvent(coreContext,[],'version');assert.equal(event0.event_id,core.deterministicEventId(firstCore.run.attempt_id,0));
+  await learning.saveAdaptiveCheckpoint(coreContext,{...firstCore.pack,state:{...firstCore.pack.state,provisional_event_ids:['saved']}});
+  assert.ok(!storage.get('@sinag:A:core_runtime:v1').includes('Private question body'));
+  // Crash after checkpoint persistence but before envelope enqueue: recover the same UUID.
+  storage.delete('@sinag:A:offline_queue');restart('A');core=load('content/coreOffline');
+  const resumed=await learning.loadAdaptiveRun(disconnected,coreContext);assert.equal(resumed.run.attempt_id,firstCore.run.attempt_id);assert.equal(outbox().length,1);
+  assert.deepEqual(resumed.pack.state.provisional_event_ids,['saved']);
+  const coreEvent1=await learning.reserveQuestEvent(coreContext,[],'version');assert.notEqual(event0.event_id,coreEvent1.event_id);
+  const current=resumed.pack.steps.find(x=>x.id===resumed.pack.state.next_step_id);
+  await core.cacheCoreStatus(2,{status:'active',revoked_problem_ids:[current.problem_id],min_app_version:'1.0.0'},'1.0.0');
+  const skipped=await learning.loadAdaptiveRun(disconnected,coreContext);assert.notEqual(skipped.pack.state.next_step_id,current.id);
+  await core.cacheCoreStatus(2,{status:'active',revoked_problem_ids:[],min_app_version:'2.0.0'},'1.0.0');await assert.rejects(()=>learning.loadAdaptiveRun(disconnected,coreContext),/update/);
+  restart('B');core=load('content/coreOffline');await assert.rejects(()=>core.loadCoreRun(disconnected,coreContext),/Connect once/);
+  restart('A');core=load('content/coreOffline');await core.cacheCoreGrants({owner_id:'A',grants:[]});await assert.rejects(()=>core.loadCoreRun(disconnected,coreContext),/Connect once/);
+  storage.clear();restart('A');core=load('content/coreOffline');patches=load('content/corePatches');
+  await assert.rejects(()=>patches.saveCorePatch({release:2,file:'g7_t1',sha256:'0'.repeat(64)},coreFile),/integrity/);
+  await assert.rejects(()=>patches.saveCorePatch({release:2,file:'g7_t1',sha256:digest},'x'.repeat(150*1024+1)),/integrity/);
+  for(let release=2;release<5;release++){const raw=coreFile.replace('"release":2','"release":'+release),sha=require('node:crypto').createHash('sha256').update(raw).digest('hex');await patches.saveCorePatch({release,file:'g7_t1',sha256:sha},raw);}
+  assert.equal(JSON.parse(storage.get('@sinag:system:core_patches:v1')).length,2);assert.equal(await storage.get('@sinag:A:learning_downloads:v1'),undefined);
+  const statusRefresh=load('content/coreStatus');let statusCalls=0,patchCalls=0;
+  const statusApi={get:async(url)=>{
+    if(url.includes('grants'))return {data:{owner_id:'A',grants:[grant]}};
+    if(url.includes('status')){statusCalls++;return {data:{status:'active',revoked_problem_ids:[],min_app_version:'1.0.0',patch:{url:'/content/core-pool/patch/2/',release:2,file:'g7_t1',sha256:digest,bytes:Buffer.byteLength(coreFile)}}};}
+    patchCalls++;return {data:coreFile};
+  }};
+  await statusRefresh.refreshCoreContent(statusApi);await statusRefresh.refreshCoreContent(statusApi);
+  assert.equal(statusCalls,1,'Six-hour query freshness prevents repeated status requests');assert.equal(patchCalls,1);
+  console.log('Patch/status checks passed: hash/size rejection, bounded system storage, quota separation and foreground query freshness.');
+  console.log('First-start-offline passed: grant/owner gates, UUID, durable checkpoint/envelope crash recovery, event reservation, revocation skip and minimum version.');
+  console.log('Core envelope checks passed: ordering, rejection retention and no dependent-answer bypass.');
+  console.log('Adaptive storage checks passed: restart checkpoint, account isolation, storage failure, malformed owner and revocation.');
   console.log('Phase 5 client checks passed: durable downloads/media limits, restart, event reservation, write-ahead outbox, ordered replay, token expiry, 4xx/5xx handling, account isolation, revoked/changed content, deadlines, storage failure, retry/discard and scheduler.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

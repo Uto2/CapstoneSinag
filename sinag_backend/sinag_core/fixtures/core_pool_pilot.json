@@ -1,0 +1,337 @@
+{
+  "schema": "sinag.core-pilot.v2",
+  "authorship": "SINAG-authored local engineering pilot; aligned micro-skills are not official DepEd questions. Human app-admin content review is required for activation.",
+  "topic_key": "g7_t1_angle_pairs",
+  "problems": [
+    {
+      "id": "0f8e84fa-0cf7-5977-b2fd-d10bdc91cc00",
+      "family_id": "angle-pairs-complement-definition",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "Which statement defines complementary angles?",
+      "answer": "Their measures sum to 90 degrees",
+      "options": [
+        "Their measures sum to 90 degrees",
+        "Their measures are equal",
+        "Their measures sum to 180 degrees",
+        "They must share a vertex"
+      ],
+      "family_rationale": "complement definition"
+    },
+    {
+      "id": "23ae3b6b-3828-5064-bae7-419846dc65e9",
+      "family_id": "angle-pairs-supplement-pair-selection",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_identify_supplementary_angles",
+      "text": "Which pair of angle measures is supplementary?",
+      "answer": "72 and 108",
+      "options": [
+        "72 and 108",
+        "42 and 48",
+        "80 and 80",
+        "45 and 145"
+      ],
+      "family_rationale": "supplement pair selection"
+    },
+    {
+      "id": "cace8605-79d5-56f8-b488-19ac080688b4",
+      "family_id": "angle-pairs-vertical-equality-invariant",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "Two straight lines intersect. What is always true about vertically opposite angles?",
+      "answer": "They have equal measures",
+      "options": [
+        "They have equal measures",
+        "They share a side",
+        "Their sum is always 90 degrees",
+        "They must be acute"
+      ],
+      "family_rationale": "vertical equality invariant"
+    },
+    {
+      "id": "824f099d-a2ef-5e07-b2fb-429cca78adf7",
+      "family_id": "angle-pairs-linear-pair-total",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_find_an_adjacent_angle_on_a_straight_line",
+      "text": "A ray splits a straight angle into two adjacent angles. What is their total measure in degrees?",
+      "answer": "180",
+      "options": [
+        "90",
+        "180",
+        "270",
+        "360"
+      ],
+      "family_rationale": "linear pair total"
+    },
+    {
+      "id": "fae0fb0b-3280-5d32-bdf2-a861ad492a21",
+      "family_id": "angle-pairs-right-angle-completion",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "A right-angle corner is split into 28 degrees and another angle. Find the other angle in degrees.",
+      "answer": "62",
+      "options": [
+        "52",
+        "62",
+        "72",
+        "152"
+      ],
+      "family_rationale": "right angle completion"
+    },
+    {
+      "id": "757469ba-a1f8-5418-b33c-46449f2e439a",
+      "family_id": "angle-pairs-supplement-type",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_identify_supplementary_angles",
+      "text": "An angle is obtuse and less than 180 degrees. Its supplementary angle must be what type?",
+      "answer": "Acute",
+      "options": [
+        "Acute",
+        "Right",
+        "Obtuse",
+        "Straight"
+      ],
+      "family_rationale": "supplement type"
+    },
+    {
+      "id": "9fded3e7-7dec-5775-8cd2-ba812ec43c26",
+      "family_id": "angle-pairs-vertical-rays-identification",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "Lines AC and BD cross at O. OA and OC are opposite rays; OB and OD are opposite rays. Which angle is vertically opposite angle AOB?",
+      "answer": "COD",
+      "options": [
+        "BOC",
+        "COD",
+        "DOA",
+        "AOD"
+      ],
+      "family_rationale": "vertical rays identification"
+    },
+    {
+      "id": "3e53746a-f4e7-57ef-9c43-979b02f7cf1b",
+      "family_id": "angle-pairs-adjacency-counterexample",
+      "difficulty_tier": "easy",
+      "micro_skill_code": "g7_t1_find_an_adjacent_angle_on_a_straight_line",
+      "text": "Two adjacent angles measure 30 and 40 degrees. Do their outer rays form a straight line?",
+      "answer": "No, because their sum is not 180 degrees",
+      "options": [
+        "Yes, all adjacent angles form a line",
+        "Yes, because both are acute",
+        "No, because their sum is not 180 degrees",
+        "No, because adjacent angles must be equal"
+      ],
+      "family_rationale": "adjacency counterexample"
+    },
+    {
+      "id": "25747671-ffcf-55ee-a060-edf92f017fe4",
+      "family_id": "angle-pairs-complement-ratio",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "Two complementary angles have measures in the ratio 2:3. Find the smaller angle in degrees.",
+      "answer": "36",
+      "options": [
+        "30",
+        "36",
+        "45",
+        "54"
+      ],
+      "family_rationale": "complement ratio"
+    },
+    {
+      "id": "6d086fce-0e90-53c6-bc2a-6043baafe3b4",
+      "family_id": "angle-pairs-supplement-difference",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_identify_supplementary_angles",
+      "text": "Two supplementary angles differ by 40 degrees. Find the smaller angle in degrees.",
+      "answer": "70",
+      "options": [
+        "40",
+        "70",
+        "90",
+        "110"
+      ],
+      "family_rationale": "supplement difference"
+    },
+    {
+      "id": "6dcfc42a-185e-56b2-b477-c84ef45a317c",
+      "family_id": "angle-pairs-vertical-single-equation",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "Vertically opposite angles measure (4x - 9) and (x + 12) degrees. Find x.",
+      "answer": "7",
+      "options": [
+        "3",
+        "7",
+        "12",
+        "21"
+      ],
+      "family_rationale": "vertical single equation"
+    },
+    {
+      "id": "fc75c112-0c4c-5f19-bb64-f0b6c17f7b5e",
+      "family_id": "angle-pairs-straight-three-sectors",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_find_an_adjacent_angle_on_a_straight_line",
+      "text": "Three non-overlapping adjacent angles fill a straight angle. Two measure 35 and 65 degrees. Find the third in degrees.",
+      "answer": "80",
+      "options": [
+        "70",
+        "80",
+        "100",
+        "115"
+      ],
+      "family_rationale": "straight three sectors"
+    },
+    {
+      "id": "5bc7f6de-ae14-52c7-bb9b-42bf2be92699",
+      "family_id": "angle-pairs-complement-self-relation",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "One angle is twice its own complement. Find that angle in degrees.",
+      "answer": "60",
+      "options": [
+        "30",
+        "45",
+        "60",
+        "120"
+      ],
+      "family_rationale": "complement self relation"
+    },
+    {
+      "id": "4c9f5e6c-b71d-54dd-a85f-75d3f0d85a52",
+      "family_id": "angle-pairs-supplement-feasibility",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_identify_supplementary_angles",
+      "text": "Can two positive acute angles be supplementary?",
+      "answer": "No; each is less than 90 degrees",
+      "options": [
+        "Yes; any two acute angles work",
+        "Yes; if they are equal",
+        "No; each is less than 90 degrees",
+        "No; supplementary angles must both be obtuse"
+      ],
+      "family_rationale": "supplement feasibility"
+    },
+    {
+      "id": "4e1550ed-0fe2-5ca1-b8a6-58a7d48c7a04",
+      "family_id": "angle-pairs-vertical-reflex-conversion",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "Two lines intersect. The reflex angle outside a smaller angle is 286 degrees. Find the angle vertically opposite the smaller angle.",
+      "answer": "74",
+      "options": [
+        "74",
+        "106",
+        "143",
+        "286"
+      ],
+      "family_rationale": "vertical reflex conversion"
+    },
+    {
+      "id": "2b0c06fb-6e86-5724-9b64-557b974cba40",
+      "family_id": "angle-pairs-linear-pair-bisector",
+      "difficulty_tier": "medium",
+      "micro_skill_code": "g7_t1_find_an_adjacent_angle_on_a_straight_line",
+      "text": "A ray divides a straight angle into angles in the ratio 1:3. Another ray bisects the larger angle. Find each half of the larger angle in degrees.",
+      "answer": "67.5",
+      "options": [
+        "22.5",
+        "45",
+        "67.5",
+        "135"
+      ],
+      "family_rationale": "linear pair bisector"
+    },
+    {
+      "id": "97991a49-f86b-5ac9-ad69-cfcd2cc7acd0",
+      "family_id": "angle-pairs-complement-algebra-fractions",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "Complementary angles measure (x/2 + 10) and (x + 5) degrees. Find x.",
+      "answer": "50",
+      "options": [
+        "25",
+        "40",
+        "50",
+        "60"
+      ],
+      "family_rationale": "complement algebra fractions"
+    },
+    {
+      "id": "de82a359-c5ff-565c-a529-d9d3e17b1200",
+      "family_id": "angle-pairs-supplement-parameter-domain",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_identify_supplementary_angles",
+      "text": "Angles (3x + 12) and (5x - 8) degrees are supplementary. Find the larger angle in degrees.",
+      "answer": "102",
+      "options": [
+        "22",
+        "78",
+        "90",
+        "102"
+      ],
+      "family_rationale": "supplement parameter domain"
+    },
+    {
+      "id": "184ef646-597d-5a31-b199-6e691ecb9c80",
+      "family_id": "angle-pairs-vertical-and-linear-system",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "At intersecting lines, one angle is (2x + y) degrees, its vertical opposite is (x + 40) degrees, and an adjacent linear-pair angle is (3x) degrees. Find y.",
+      "answer": "5",
+      "options": [
+        "5",
+        "15",
+        "35",
+        "75"
+      ],
+      "family_rationale": "vertical and linear system"
+    },
+    {
+      "id": "e3e666d4-0990-5ffb-b85b-29229baca3ac",
+      "family_id": "angle-pairs-straight-nested-rotation",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_find_an_adjacent_angle_on_a_straight_line",
+      "text": "Rays OA and OD are opposite. OB and OC lie between them in that order. Angle AOB is 2x, BOC is x + 15, and COD is 3x - 9 degrees. Find angle BOC.",
+      "answer": "44",
+      "options": [
+        "29",
+        "44",
+        "58",
+        "78"
+      ],
+      "family_rationale": "straight nested rotation"
+    },
+    {
+      "id": "6ed4c83c-23b1-5df1-bc0a-e267d5b95397",
+      "family_id": "angle-pairs-complement-of-supplement",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_identify_complementary_angles",
+      "text": "The supplement of an angle is 3 times the complement of a 20-degree angle. Is a positive angle less than 180 degrees possible?",
+      "answer": "No; its required supplement would exceed 180 degrees",
+      "options": [
+        "Yes; the angle is 30 degrees",
+        "Yes; the angle is 150 degrees",
+        "No; its required supplement would exceed 180 degrees",
+        "No; complements cannot be calculated"
+      ],
+      "family_rationale": "complement of supplement"
+    },
+    {
+      "id": "b050a966-e6d9-57b5-aab4-c7e0f0ad583f",
+      "family_id": "angle-pairs-vertical-three-lines-sector-system",
+      "difficulty_tier": "hard",
+      "micro_skill_code": "g7_t1_find_a_missing_vertical_angle",
+      "text": "Three straight lines cross at O, creating six angles. Three consecutive angles measure x, 2x and 3x degrees and together form a straight angle. Find the vertical opposite of the 2x angle.",
+      "answer": "60",
+      "options": [
+        "30",
+        "60",
+        "90",
+        "120"
+      ],
+      "family_rationale": "vertical three lines sector system"
+    }
+  ]
+}

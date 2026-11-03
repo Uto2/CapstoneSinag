@@ -1,0 +1,100 @@
+Creating test database for alias 'default' ('test_phase3b')...
+
+Found 18 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: admin_engine, corsheaders, messages, rest_framework, rest_framework_simplejwt, staticfiles, verification_engine
+  Apply all migrations: admin, auth, contenttypes, sessions, sinag_core
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying sinag_core.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying sessions.0001_initial... OK
+  Applying sinag_core.0002_fix_hint_textfield_add_interaction_index... OK
+  Applying sinag_core.0003_alter_curriculumdocument_options_and_more... OK
+  Applying sinag_core.0004_alter_curriculumdocument_grade_level... OK
+  Applying sinag_core.0005_telemetrylog... OK
+  Applying sinag_core.0006_passwordresetotp... OK
+  Applying sinag_core.0007_secure_password_reset_otp... OK
+  Applying sinag_core.0008_user_account_status_and_teacher_id... OK
+  Applying sinag_core.0009_admininvitation... OK
+  Applying sinag_core.0010_admininvitation_school_details... OK
+  Applying sinag_core.0011_sinaguser_avatar_id... OK
+  Applying sinag_core.0012_avatar_borders... OK
+  Applying sinag_core.0013_unlimited_xp... OK
+  Applying sinag_core.0014_sinaguser_level... OK
+  Applying sinag_core.0015_profile_customization... OK
+  Applying sinag_core.0016_profile_banners... OK
+  Applying sinag_core.0011_remembereddevice... OK
+  Applying sinag_core.0012_usermastery_consecutive_failures... OK
+  Applying sinag_core.0017_merge_20260928_0232... OK
+  Applying sinag_core.0018_lessonmodule_lessonitem... OK
+  Applying sinag_core.0019_questprogress... OK
+  Applying sinag_core.0020_remove_lessonitem_is_published_and_more... OK
+  Applying sinag_core.0021_lessonmodule_prerequisite_lessonmodule_unlock_at... OK
+  Applying sinag_core.0022_add_lesson_item_progress... OK
+  Applying sinag_core.0023_problem_diagram_alt_text_problem_diagram_data_and_more... OK
+  Applying sinag_core.0024_lessontemplate_created_by... OK
+  Applying sinag_core.0025_assignment_completion_runs... OK
+  Applying sinag_core.0026_ai_review_publication... OK
+  Applying sinag_core.0027_quest_deadlines_and_confirmed_rewards... OK
+  Applying sinag_core.0028_assessment_event_ledger... OK
+  Applying sinag_core.0029_phase2_opening_records... OK
+  Applying sinag_core.0030_preserve_reusable_quest... OK
+  Applying sinag_core.0031_progression_and_evidence_policy... OK
+  Applying sinag_core.0032_align_mastery_flags... OK
+  Applying sinag_core.0033_grounded_ai_and_remediation... OK
+  Applying sinag_core.0034_insight_telemetry_provenance... OK
+  Applying sinag_core.0035_placement_evidence... OK
+  Applying sinag_core.0036_reviewed_assessment_metadata... OK
+  Applying sinag_core.0037_microskills_and_difficulty_tiers... OK
+  Applying sinag_core.0038_adaptive_delivery_and_mastery_state... OK
+  Applying sinag_core.0039_interaction_adaptive_evidence... OK
+  Applying sinag_core.0040_struggle_events_and_ai_jobs... OK
+  Applying sinag_core.0041_visual_widget_config... OK
+  Applying sinag_core.0042_backfill_microskills... OK
+  Applying sinag_core.0043_core_pool_releases... OK
+test_building_release_cannot_be_used_or_activated_after_edits (api.tests_core_pool.CorePoolTests.test_building_release_cannot_be_used_or_activated_after_edits) ... ok
+test_claimed_past_answer_is_accepted_with_offline_origin (api.tests_core_pool.CorePoolTests.test_claimed_past_answer_is_accepted_with_offline_origin) ... ok
+test_grants_are_owner_scoped_published_and_system_reviewed (api.tests_core_pool.CorePoolTests.test_grants_are_owner_scoped_published_and_system_reviewed) ... ok
+test_immutability_errors_translate_to_client_validation (api.tests_core_pool.CorePoolTests.test_immutability_errors_translate_to_client_validation) ... ok
+test_newly_revoked_question_skips_without_credit_and_replays (api.tests_core_pool.CorePoolTests.test_newly_revoked_question_skips_without_credit_and_replays) ... ok
+test_offline_complete_replay_fast_track_once (api.tests_core_pool.CorePoolTests.test_offline_complete_replay_fast_track_once) ... ok
+test_offline_evidence_uses_normal_grading_and_audit (api.tests_core_pool.CorePoolTests.test_offline_evidence_uses_normal_grading_and_audit) ... ok
+test_offline_start_is_idempotent_untimed_and_requires_access (api.tests_core_pool.CorePoolTests.test_offline_start_is_idempotent_untimed_and_requires_access) ... ok
+test_old_future_unpublished_and_revoked_claims_rejected (api.tests_core_pool.CorePoolTests.test_old_future_unpublished_and_revoked_claims_rejected) ... ok
+test_partial_export_still_requires_full_tier_counts (api.tests_core_pool.CorePoolTests.test_partial_export_still_requires_full_tier_counts) ... ok
+test_patch_publication_verifies_size_hash_review_and_endpoint (api.tests_core_pool.CorePoolTests.test_patch_publication_verifies_size_hash_review_and_endpoint) ... ok
+test_published_grant_has_no_answers_and_excludes_other_account (api.tests_core_pool.CorePoolTests.test_published_grant_has_no_answers_and_excludes_other_account) ... ok
+test_release_freezes_steps_and_problem_but_allows_revocation (api.tests_core_pool.CorePoolTests.test_release_freezes_steps_and_problem_but_allows_revocation) ... ok
+test_review_is_not_tied_to_class_teacher_and_unreviewed_rejected (api.tests_core_pool.CorePoolTests.test_review_is_not_tied_to_class_teacher_and_unreviewed_rejected) ... ok
+test_teacher_adds_draft_without_cloning_server_ids (api.tests_core_pool.CorePoolTests.test_teacher_adds_draft_without_cloning_server_ids) ... ok
+test_valid_pilot_export_hashes_and_redacts_answers (api.tests_core_pool.CorePoolTests.test_valid_pilot_export_hashes_and_redacts_answers) ... ok
+test_activation_blocks_late_edit (api.tests_core_pool.CoreReleaseRaceTests.test_activation_blocks_late_edit) ... ok
+test_edit_invalidates_pending_activation (api.tests_core_pool.CoreReleaseRaceTests.test_edit_invalidates_pending_activation) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 4.035s
+
+OK
+Destroying test database for alias 'default' ('test_phase3b')...
+
+  Applying sinag_core.0044_core_pool_review_and_patches... OK
+System check identified no issues (0 silenced).

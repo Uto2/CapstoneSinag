@@ -56,6 +56,8 @@ def validated_lesson(title, content):
         text = bounded_text(content.get('text'))
     except ValueError as error:
         raise ValidationError(str(error))
+    from api.widget_schema import validate_content
+    validate_content(content)
     return title, {**content, 'text': text}
 
 
@@ -70,7 +72,7 @@ def draft_class(user, class_id, skill):
     return classroom
 
 
-def _normalized_problem(problem_data, *, problem_index=None):
+def _normalized_problem(problem_data, *, problem_index=None, allow_incomplete=False):
     prefix = f'Problem {problem_index + 1}, ' if problem_index is not None else ''
     if not isinstance(problem_data, dict):
         raise ValidationError(f'{prefix or "Quiz "}problem entry must be an object.')
@@ -82,6 +84,10 @@ def _normalized_problem(problem_data, *, problem_index=None):
     if not text or len(text) > 10000 or not isinstance(steps, list) or not 1 <= len(steps) <= 20:
         raise ValidationError('Provide a title (up to 100 characters), problem text and at least one answered step.')
     validated_diagram(problem_data)
+    from api.widget_schema import validate_widget,validate_answer_spec,validate_content
+    validate_content(problem_data)
+    config=problem_data.get('visual_widget_config') or {}
+    if config:validate_widget(config)
     normalized_steps = []
     for index, step in enumerate(steps):
         step_label = f'{prefix}Step {index + 1}'
@@ -100,16 +106,21 @@ def _normalized_problem(problem_data, *, problem_index=None):
             except ValueError as error:
                 raise ValidationError(f'{step_label}: {error}')
         pattern = re.escape(answer).replace(r'\ ', r'\s*') if answer else str(step.get('regex') or '').strip()
-        if not pattern or len(pattern) > 255 or pattern in ['.*', '.+', '^.*$', '^.+$']:
+        if step.get('step_type')=='widget':
+            if not config:raise ValidationError('Widget steps require a validated visual configuration.')
+            validate_answer_spec(step.get('answer_spec'),config)
+            pattern='__widget__'
+        incomplete=allow_incomplete and not pattern and step.get('step_type','text_input')!='widget'
+        if (not pattern and not incomplete) or len(pattern) > 255 or pattern in ['.*', '.+', '^.*$', '^.+$']:
             raise ValidationError(f'{step_label} needs a specific answer.')
         from api.grading import validated_pattern, InvalidAnswerPattern
         try:
-            validated_pattern(pattern)
+            if not incomplete:validated_pattern(pattern)
         except InvalidAnswerPattern as error:
             raise ValidationError(f'{step_label}: {error}')
         step_type = step.get('step_type', 'text_input')
         options = step.get('options') or []
-        if step_type not in ['text_input', 'multiple_choice', 'equation_input']:
+        if step_type not in ['text_input', 'multiple_choice', 'equation_input','widget']:
             raise ValidationError(f'{step_label} has an unsupported answer type.')
         if not isinstance(options, list) or (step_type == 'multiple_choice' and (not options or not all(isinstance(o, str) for o in options))):
             raise ValidationError(f'{step_label} needs valid choices.')
@@ -142,11 +153,12 @@ def _normalized_problem(problem_data, *, problem_index=None):
                     normalized_hints.append(bounded_text(h_trimmed, 500))
                 except ValueError as error:
                     raise ValidationError(f'{step_label} hint: {error}')
-        step_out = {**step, **({'answer_plain': answer} if answer else {}), 'regex': pattern}
+        step_out = {**step, **({'needs_answer':incomplete} if allow_incomplete else {}), **({'answer_plain': answer} if answer else {}), 'regex': pattern}
         if normalized_hints is not None:
             step_out['hints'] = normalized_hints
         normalized_steps.append(step_out)
     return {
+        **({'visual_widget_config':config} if config else {}),
         'problem_text': text,
         'diagram_type': problem_data.get('diagram_type', 'none'),
         'diagram_data': problem_data.get('diagram_data'),
@@ -156,6 +168,12 @@ def _normalized_problem(problem_data, *, problem_index=None):
 
 
 def normalized_payload(payload, skill=None):
+    if isinstance(payload,dict) and payload.get('schema')=='sinag://ai/tiered-pool/v1':
+        if not skill:raise ValidationError('Tiered pools require a trusted topic context.')
+        from api.tiered_pools import normalize_pool
+        return normalize_pool(payload,skill)
+    from api.widget_schema import validate_content
+    validate_content(payload)
     if not isinstance(payload, dict):
         raise ValidationError('Quiz content must be an object.')
     if skill:
@@ -240,20 +258,33 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         raise ValidationError('Published content cannot be rejected through its draft.')
     if queue.status == 'rejected' and decision == 'rejected':
         return {'status': 'rejected', 'message': 'Draft retained in Rejected history. No learning content was published.'}
-    if queue.status != 'pending' and not (queue.status == 'approved' and decision == 'approved' and not template.published_quest_id):
+    if queue.status not in ['pending','in_review'] and not (queue.status == 'approved' and decision == 'approved' and not template.published_quest_id):
         raise ValidationError('This draft has already been reviewed.')
     if decision == 'rejected':
         queue.status = 'rejected'; queue.reviewed_by = user
         queue.save(update_fields=['status', 'reviewed_by'])
         return {'status': 'rejected', 'message': 'Draft retained in Rejected history. No learning content was published.'}
-    payload = normalized_payload(edited_payload if edited_payload is not None else template.content_payload, template.skill)
+    tiered=bool((template.generation_metadata or {}).get('tiered_pool'))
+    if tiered:
+        from api.tiered_pools import fingerprint,normalize_pool,readiness,exposed,SCHEMA
+        if fingerprint(template.content_payload)!=template.generation_metadata.get('draft_fingerprint'):raise ValidationError('Draft fingerprint changed outside review. Save a reviewed revision first.')
+        candidate=edited_payload if edited_payload is not None else template.content_payload
+        if not isinstance(candidate,dict) or candidate.get('schema')!=SCHEMA:raise ValidationError('An adaptive draft cannot silently become a fixed quiz.')
+        if not template.target_class_id:raise ValidationError('Adaptive pool requires its original class context.')
+        Class.objects.select_for_update().get(pk=template.target_class_id,teacher=user)
+        payload=readiness(normalize_pool(candidate,template.skill,avoid=exposed(template.target_class)),template.skill)
+    else:
+        payload = normalized_payload(edited_payload if edited_payload is not None else template.content_payload, template.skill)
     if template.target_class_id and template.target_class.grade_level != template.skill.grade_level:
         raise ValidationError('Draft skill does not match the class grade.')
     if template.remediation_id:
-        if payload.get('problems') and len(payload['problems']) != 1:
+        if template.remediation.origin!='struggle_event' and payload.get('problems') and len(payload['problems']) != 1:
             raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
         from api.remediation import validate_followup_payload
         validate_followup_payload(template.remediation, payload, template.purpose)
+        if template.remediation.origin=='struggle_event':
+            from api.remediation import validate_struggle_payload
+            validate_struggle_payload(template.remediation,payload,template.purpose)
     target_module = None
     target_module_id = (template.generation_metadata or {}).get('target_module_id')
     if target_module_id and not template.remediation_id:
@@ -264,6 +295,7 @@ def review_draft(user, queue_id, decision, edited_payload=None):
             raise ValidationError('Target curriculum module was not found or belongs to another teacher.')
         if template.target_class_id and target_module.class_ref_id != template.target_class_id:
             raise ValidationError('Target module does not belong to the draft target class.')
+        if tiered and target_module.skill_id!=template.skill_id:raise ValidationError('Adaptive pool topic must match its target module.')
         if target_module.class_ref.grade_level != template.skill.grade_level:
             raise ValidationError('Target module class grade does not match the quiz skill grade.')
     quest = QuestLine.objects.create(
@@ -271,6 +303,7 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         name=payload['quest_name'],
         created_by=user,
         is_shared=False,
+        delivery_mode='adaptive' if tiered else 'fixed',
         assigned_class=target_module.class_ref if target_module else None,
     )
     problems_list = payload.get('problems') or [payload]
@@ -278,7 +311,10 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         problem = Problem.objects.create(
             quest=quest,
             text=prob_data['problem_text'],
+            **({'difficulty_tier':prob_data['difficulty_tier'],'family_id':prob_data['family_id']} if tiered else {}),
             is_generated=True,
+            visual_widget_config=prob_data.get('visual_widget_config',{}),
+            widget_schema_version=1 if prob_data.get('visual_widget_config') else 0,
             diagram_type=prob_data.get('diagram_type', 'none'),
             diagram_data=prob_data.get('diagram_data') or '',
             diagram_alt_text=prob_data.get('diagram_alt_text') or '',
@@ -287,12 +323,14 @@ def review_draft(user, queue_id, decision, edited_payload=None):
             step_obj = ScaffoldedStep.objects.create(
                 problem=problem,
                 skill=template.skill,
+                **({'micro_skill':template.skill.micro_skills.get(code=step['micro_skill_code'],is_active=True),'presentation':step['presentation']} if tiered else {}),
                 step_order=index + 1,
                 expected_regex=step['regex'],
                 instruction=step.get('instruction', ''),
                 step_type=step.get('step_type', 'text_input'),
+                answer_spec=step.get('answer_spec',{}),
                 options=step.get('options', []),
-                expected_display=step.get('answer_latex') or step.get('answer_plain') or step.get('expected_display', ''),
+                expected_display=step.get('answer_latex') or step.get('answer_plain') or step.get('expected_display', '') or (step.get('answer_spec',{}).get('expected','') if isinstance(step.get('answer_spec',{}).get('expected'),str) and len(step['answer_spec']['expected'])<=255 else ''),
                 xp_reward=10,
             )
             for h_idx, h_text in enumerate(step.get('hints') or []):
@@ -305,9 +343,24 @@ def review_draft(user, queue_id, decision, edited_payload=None):
                     xp_cost=2 if h_idx == 0 else 3,
                     generation_metadata=template.generation_metadata or {},
                 )
+    if tiered:
+        from api.completion import quest_snapshot,content_version
+        from bkt_engine.runtime import pool_from_snapshot
+        from api.assessment_policy import review_fingerprint
+        from sinag_core.models import MicroSkill
+        micros={str(m.pk):m.code for m in MicroSkill.objects.filter(skill=template.skill,is_active=True)}
+        snapshot=quest_snapshot(quest);pool_from_snapshot(snapshot)
+        for row in snapshot:
+            meta={'purpose':'independent_assessment' if row['presentation']=='direct' else 'practice','support_level':'none' if row['presentation']=='direct' else 'scaffold','family_id':row['family_id'],'subskill_id':micros[row['micro_skill_id']],'review_status':'approved','reviewed_by':str(user.pk),'reviewed_at':timezone.now().isoformat()}
+            row['assessment_metadata']=meta;meta['review_fingerprint']=review_fingerprint(row)
+            ScaffoldedStep.objects.filter(pk=row['id']).update(assessment_metadata=meta)
+        template.generation_metadata={**template.generation_metadata,'draft_fingerprint':fingerprint(payload),'approved_content_version':content_version(quest_snapshot(quest))}
     now = timezone.now()
     template.published_quest = quest; template.content_payload = payload
     template.approved_by = user; template.approved_at = now; template.save()
+    if template.remediation_id and template.remediation.origin=='struggle_event':
+        from api.remediation import configure_struggle_quest
+        configure_struggle_quest(template,user)
     queue.status = 'approved'; queue.reviewed_by = user
     queue.save(update_fields=['status', 'reviewed_by'])
     if target_module:
@@ -337,16 +390,23 @@ def review_draft(user, queue_id, decision, edited_payload=None):
 @transaction.atomic
 def edit_draft(user, queue_id, payload):
     queue, template = locked_draft(user, queue_id)
-    if queue.status != 'pending':
+    if queue.status not in ['pending','in_review']:
         raise ValidationError('Only pending drafts can be edited.')
+    if (template.generation_metadata or {}).get('tiered_pool') and payload.get('schema')!='sinag://ai/tiered-pool/v1':raise ValidationError('Preserve adaptive pool metadata when editing.')
     normalized = normalized_payload(payload, template.skill)
     if template.remediation_id:
-        if normalized.get('problems') and len(normalized['problems']) != 1:
+        if template.remediation.origin != 'struggle_event' and normalized.get('problems') and len(normalized['problems']) != 1:
             raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
         from api.remediation import validate_followup_payload
         validate_followup_payload(template.remediation, normalized, template.purpose)
+        if template.remediation.origin == 'struggle_event':
+            from api.remediation import validate_struggle_payload
+            validate_struggle_payload(template.remediation,normalized,template.purpose)
     template.content_payload = normalized
-    template.save(update_fields=['content_payload'])
+    if (template.generation_metadata or {}).get('tiered_pool'):
+        from api.tiered_pools import fingerprint
+        template.generation_metadata={**template.generation_metadata,'draft_fingerprint':fingerprint(normalized)}
+    template.save(update_fields=['content_payload','generation_metadata'])
 
 
 @transaction.atomic

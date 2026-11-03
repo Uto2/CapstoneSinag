@@ -68,3 +68,5 @@ __all__ = [
     'PollResponseView',
     'HealthCheckView',
 ]
+
+from .tiered_jobs import TieredPoolJobsView, TieredPoolJobDetailView

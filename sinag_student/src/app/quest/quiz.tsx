@@ -1,3 +1,6 @@
+import AssessmentCalculator from '../../components/visual/AssessmentCalculator';
+import MathEngineView from '../../components/visual/MathEngineView';
+import StepCard from '../../components/quest/StepCard';
 import { AppAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, TextInput, KeyboardAvoidingView, Platform, Modal } from 'react-native';
@@ -91,8 +94,14 @@ export default function QuizScreen() {
     setLoadError('');
     setIsLoading(true);
     try {
+      const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
+      if (await cachedCoreGrant({questId,assignmentId,completionItemId})) {
+        if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId}} as any);
+        return;
+      }
       const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId });
       if (!matchesSession(scope.owner, scope.epoch)) return;
+      if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any); return; }
       const { data } = loaded;
       setOfflineLoaded(loaded.offline);
       if (data && data.problems && data.problems.length > 0) {
@@ -357,6 +366,7 @@ export default function QuizScreen() {
     }
   };
 
+  function renderScreen() {
   if (isLoading) {
     return (
       <StudentScreen className="flex-1 justify-center items-center">
@@ -506,31 +516,7 @@ export default function QuizScreen() {
               {activeStep.instruction || "What is the answer?"}
             </Text>
             
-            {activeStep.step_type === 'multiple_choice' && activeStep.options && activeStep.options.length > 0 ? (
-              <View className="gap-2.5">
-                {activeStep.options.map((opt: string, i: number) => (
-                  <TouchableOpacity 
-                    key={i}
-                    disabled={pendingValidation || isSubmitting}
-                    onPress={() => setChipAnswer(opt)}
-                    className={`w-full px-4 py-3.5 rounded-xl border flex-row items-center justify-between ${chipAnswer === opt ? 'bg-light-primary border-light-primary' : 'bg-light-card border-light-border'}`}
-                  >
-                    <Text className={`font-bold text-base flex-1 ${chipAnswer === opt ? 'text-white' : 'text-light-heading'}`}>{opt}</Text>
-                    {chipAnswer === opt && <MaterialIcons name="check-circle" size={20} color="#ffffff" />}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : (
-              <TextInput
-                editable={!pendingValidation && !isSubmitting}
-                value={textAnswer}
-                onChangeText={setTextAnswer}
-                placeholder="Type your answer here..."
-                className="w-full bg-light-card border-2 border-light-primary/30 p-4 rounded-2xl text-lg font-bold text-light-heading shadow-sm focus:border-light-primary focus:bg-light-soft/10"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            )}
+            <StepCard step={{...activeStep,widget_config:currentQuestion?.visual_widget_config}} answer={activeStep.step_type === 'multiple_choice' ? chipAnswer : textAnswer} onChange={activeStep.step_type === 'multiple_choice' ? setChipAnswer : setTextAnswer} disabled={pendingValidation || isSubmitting} />
             
             <TouchableOpacity disabled={offlineLoaded || (!isPractice && timeLeft === 0)} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
               <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
@@ -609,7 +595,7 @@ export default function QuizScreen() {
       </View>
 
       {/* Scratchpad Modal */}
-      <ScratchpadModal visible={showScratchpad} onClose={() => setShowScratchpad(false)} />
+
       <Modal visible={webFeedback !== null} transparent animationType="fade" onRequestClose={confirmFeedback}>
         <View className="flex-1 items-center justify-center p-6 bg-black/40">
           <View className="w-full max-w-md bg-light-card p-6 rounded-2xl border border-light-border" accessibilityViewIsModal>
@@ -625,4 +611,7 @@ export default function QuizScreen() {
       </KeyboardAvoidingView>
     </StudentScreen>
   );
+  }
+  return <View style={{flex:1}}>{renderScreen()}<AssessmentCalculator questId={questId||''} attemptId={attemptId||''}/><MathEngineView stepKey={JSON.stringify([sessionScope().owner,attemptId,activeStep?.id])} config={currentQuestion?.visual_widget_config} value={textAnswer} onChange={setTextAnswer} readOnly={isLoading||!!loadError||isSubmitting||pendingValidation} visible={!isLoading&&!loadError&&activeStep?.step_type==='widget'}/><ScratchpadModal question={[latexToReadable(currentQuestion?.text||""),activeStep?.instruction].filter(Boolean).join("\n")} visible={showScratchpad} onClose={()=>setShowScratchpad(false)} ownerId={sessionScope().owner||''} attemptId={attemptId||''} stepId={activeStep?.id||''}/></View>;
+
 }

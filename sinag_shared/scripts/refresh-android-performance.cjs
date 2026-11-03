@@ -24,11 +24,15 @@ function refresh(metadataPath) {
     if (apk !== archivedApk) fs.copyFileSync(apk, archivedApk);
     fs.writeFileSync(path.join(archive, 'performance-build.json'), JSON.stringify({ ...data, apk_path: archivedApk }, null, 2) + '\n');
   }
-  for (const folder of ['src', 'assets']) {
+  for (const folder of ['src', 'assets', 'plugins', 'public']) {
     if (fs.existsSync(path.join(source, folder))) fs.cpSync(path.join(source, folder), path.join(data.project, folder), { recursive: true });
   }
   const shared = path.join(path.dirname(data.project), 'sinag_shared');
   fs.cpSync(path.join(repository, 'sinag_shared'), shared, { recursive: true });
+  // A refresh must update already-generated native assets as well as JS inputs.
+  const mathSource=path.join(shared,'math_engine');
+  const mathTarget=path.join(data.project,'android/app/src/main/assets/math_engine');
+  if(fs.existsSync(mathSource))fs.cpSync(mathSource,mathTarget,{recursive:true});
   const hash = crypto.createHash('sha256');
   function hashFolder(folder, label) {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -37,7 +41,7 @@ function refresh(metadataPath) {
       else if (entry.isFile()) { hash.update(key); hash.update(fs.readFileSync(file)); }
     }
   }
-  for (const folder of ['src', 'assets']) {
+  for (const folder of ['src', 'assets', 'plugins', 'public']) {
     if (fs.existsSync(path.join(data.project, folder))) hashFolder(path.join(data.project, folder), folder);
   }
   hashFolder(shared, 'sinag_shared');
@@ -45,6 +49,7 @@ function refresh(metadataPath) {
   data.source_revisions = [...(data.source_revisions ?? []), revision];
   data.cache_disabled = false; data.journey_metrics = true; data.apk_built = false; data.device_tested = false;
   delete data.compiled_cache_adapter_sha256; delete data.compiled_cache_enabled;
+  delete data.verified_bundle_sha256;
   fs.writeFileSync(path.join(data.project, '.env'), `EXPO_PUBLIC_API_URL=${data.api_url}\nEXPO_PUBLIC_DISABLE_READ_CACHE=false\nEXPO_PUBLIC_PERFORMANCE_LOGS=false\nEXPO_PUBLIC_JOURNEY_METRICS=true\n`);
   fs.writeFileSync(filename, JSON.stringify(data, null, 2) + '\n');
   return { app: data.app, metadata_path: filename, source_sha256: data.source_sha256 };

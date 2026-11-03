@@ -1,0 +1,98 @@
+[
+  {
+    "name": "test-adaptive-bkt.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-adaptive-mastery.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-auth-storage.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-bridge-protocol.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-calculator.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-core-pool-size.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-core-pool.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-math-engine-host.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-math-engine-size.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-native-layout.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-performance-screens.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-performance.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase0.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase4.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase5.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase6.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase7.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-phase8.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-recommendations.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-scratchpad.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-visual-graders.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-visual-layout.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-wave6-contract.cjs",
+    "exit": 0
+  },
+  {
+    "name": "test-wave6-native.cjs",
+    "exit": 0
+  }
+]

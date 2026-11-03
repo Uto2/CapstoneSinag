@@ -1,0 +1,4900 @@
+{
+  "schema_version": 1,
+  "scope": "Shared expression and Wave 6A/6B structured graders; bounded units and exact categorical states.",
+  "cases": [
+    {
+      "id": "expression-01",
+      "answer": "1/2",
+      "spec": {
+        "kind": "expression",
+        "expected": ".5"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-02",
+      "answer": "2/4",
+      "spec": {
+        "kind": "expression",
+        "expected": "1/2"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-03",
+      "answer": "0.1+0.2",
+      "spec": {
+        "kind": "expression",
+        "expected": "0.3"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-04",
+      "answer": "2*(3+4)",
+      "spec": {
+        "kind": "expression",
+        "expected": "14"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-05",
+      "answer": "3^2",
+      "spec": {
+        "kind": "expression",
+        "expected": "9"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-06",
+      "answer": "10^-3",
+      "spec": {
+        "kind": "expression",
+        "expected": "0.001"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-07",
+      "answer": "2x+3x",
+      "spec": {
+        "kind": "expression",
+        "expected": "5x"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-08",
+      "answer": "(x+1)^2",
+      "spec": {
+        "kind": "expression",
+        "expected": "x^2+2x+1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-09",
+      "answer": "(x+1)*(x-1)",
+      "spec": {
+        "kind": "expression",
+        "expected": "x^2-1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-10",
+      "answer": "x/2+x/2",
+      "spec": {
+        "kind": "expression",
+        "expected": "x"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-11",
+      "answer": "3xy",
+      "spec": {
+        "kind": "expression",
+        "expected": "3*x*y"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-12",
+      "answer": "x(y+1)",
+      "spec": {
+        "kind": "expression",
+        "expected": "xy+x"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-13",
+      "answer": "sqrt(4)",
+      "spec": {
+        "kind": "expression",
+        "expected": "2"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-14",
+      "answer": "sqrt(2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1.4142135623730951"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-15",
+      "answer": "abs(-3)",
+      "spec": {
+        "kind": "expression",
+        "expected": "3"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-16",
+      "answer": "sin(0)",
+      "spec": {
+        "kind": "expression",
+        "expected": "0"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-17",
+      "answer": "cos(0)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-18",
+      "answer": "sin(pi/2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-19",
+      "answer": "tan(0)",
+      "spec": {
+        "kind": "expression",
+        "expected": "0"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-20",
+      "answer": "3*10^4",
+      "spec": {
+        "kind": "expression",
+        "expected": "30000"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-21",
+      "answer": "4.2e3",
+      "spec": {
+        "kind": "expression",
+        "expected": "4200"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-22",
+      "answer": "x=3",
+      "spec": {
+        "kind": "expression",
+        "expected": "2x=6"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-23",
+      "answer": "3>=x",
+      "spec": {
+        "kind": "expression",
+        "expected": "x<=3"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-24",
+      "answer": "-2x<-6",
+      "spec": {
+        "kind": "expression",
+        "expected": "x>3"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-25",
+      "answer": "2(x+y)",
+      "spec": {
+        "kind": "expression",
+        "expected": "2x+2y"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-26",
+      "answer": "x+x-x",
+      "spec": {
+        "kind": "expression",
+        "expected": "x"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-27",
+      "answer": "0*x",
+      "spec": {
+        "kind": "expression",
+        "expected": "0"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-28",
+      "answer": "(x-y)^2",
+      "spec": {
+        "kind": "expression",
+        "expected": "x^2-2xy+y^2"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-29",
+      "answer": "2/3+1/3",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-30",
+      "answer": "(-2)^3",
+      "spec": {
+        "kind": "expression",
+        "expected": "-8"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-31",
+      "answer": "2^-2",
+      "spec": {
+        "kind": "expression",
+        "expected": "1/4"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-32",
+      "answer": "x^0",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "correct": true
+    },
+    {
+      "id": "expression-33",
+      "answer": "1/3",
+      "spec": {
+        "kind": "expression",
+        "expected": "0.33333"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-34",
+      "answer": "x",
+      "spec": {
+        "kind": "expression",
+        "expected": "x+1"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-35",
+      "answer": "x^2",
+      "spec": {
+        "kind": "expression",
+        "expected": "x"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-36",
+      "answer": "x<3",
+      "spec": {
+        "kind": "expression",
+        "expected": "x<=3"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-37",
+      "answer": "x=3",
+      "spec": {
+        "kind": "expression",
+        "expected": "x=4"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-38",
+      "answer": "2/4",
+      "spec": {
+        "kind": "expression",
+        "expected": "1/3"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-39",
+      "answer": "x+y",
+      "spec": {
+        "kind": "expression",
+        "expected": "x-y"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-40",
+      "answer": "sqrt(9)",
+      "spec": {
+        "kind": "expression",
+        "expected": "2"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-41",
+      "answer": "2^3",
+      "spec": {
+        "kind": "expression",
+        "expected": "9"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-42",
+      "answer": "sin(pi/2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "0"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-43",
+      "answer": "1e-12*x",
+      "spec": {
+        "kind": "expression",
+        "expected": "0"
+      },
+      "correct": false
+    },
+    {
+      "id": "expression-44",
+      "answer": "1/0",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-45",
+      "answer": "sqrt(-1)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-46",
+      "answer": "tan(pi/2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-47",
+      "answer": "x/y",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-48",
+      "answer": "sqrt(x)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-49",
+      "answer": "sin(x)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-50",
+      "answer": "2**3",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-51",
+      "answer": "2^100",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-52",
+      "answer": "x=3=4",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-53",
+      "answer": "import(1)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-54",
+      "answer": "a.b",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-55",
+      "answer": "[1,2]",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-56",
+      "answer": "x;2",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-57",
+      "answer": "\"x\"",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-58",
+      "answer": "\\href{a}{b}",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-59",
+      "answer": "1e100",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "expression-60",
+      "answer": "",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "error": true
+    },
+    {
+      "id": "mathlive-fraction",
+      "answer": "(1)/(2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "0.5"
+      },
+      "correct": true
+    },
+    {
+      "id": "mathlive-power",
+      "answer": "(x)^(2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "x*x"
+      },
+      "correct": true
+    },
+    {
+      "id": "mathlive-root",
+      "answer": "sqrt(9)",
+      "spec": {
+        "kind": "expression",
+        "expected": "3"
+      },
+      "correct": true
+    },
+    {
+      "id": "mathlive-inequality",
+      "answer": "x<=3",
+      "spec": {
+        "kind": "expression",
+        "expected": "2*x<=6"
+      },
+      "correct": true
+    },
+    {
+      "id": "mathlive-trig",
+      "answer": "sin(pi/2)",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "correct": true
+    },
+    {
+      "id": "mathlive-scientific",
+      "answer": "3xx10^2",
+      "spec": {
+        "kind": "expression",
+        "expected": "300"
+      },
+      "correct": true
+    },
+    {
+      "id": "implicit-pi",
+      "answer": "2pi",
+      "spec": {
+        "kind": "expression",
+        "expected": "2*pi"
+      },
+      "correct": true
+    },
+    {
+      "id": "implicit-pi-bracket",
+      "answer": "(2)pi",
+      "spec": {
+        "kind": "expression",
+        "expected": "2*pi"
+      },
+      "correct": true
+    },
+    {
+      "id": "null-variables",
+      "answer": "1",
+      "spec": {
+        "kind": "expression",
+        "expected": "1",
+        "variables": null
+      },
+      "error": true
+    },
+    {
+      "id": "null-tolerance",
+      "answer": "1",
+      "spec": {
+        "kind": "expression",
+        "expected": "1",
+        "tolerance": null
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_point_equivalent",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "point": [
+          2.005,
+          3.005
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_point_wrong",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "point": [
+          2,
+          4
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_point_invalid",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_point_json",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        }
+      },
+      "answer": "{\"point\": [2.005, 3.005]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_point_large_tolerance",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "point": [
+          2.005,
+          3.005
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_intersection_equivalent",
+      "spec": {
+        "kind": "intersection",
+        "expected": {
+          "point": [
+            1,
+            2
+          ]
+        }
+      },
+      "answer": {
+        "point": [
+          1,
+          2
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_intersection_wrong",
+      "spec": {
+        "kind": "intersection",
+        "expected": {
+          "point": [
+            1,
+            2
+          ]
+        }
+      },
+      "answer": {
+        "point": [
+          2,
+          1
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_intersection_invalid",
+      "spec": {
+        "kind": "intersection",
+        "expected": {
+          "point": [
+            1,
+            2
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_intersection_json",
+      "spec": {
+        "kind": "intersection",
+        "expected": {
+          "point": [
+            1,
+            2
+          ]
+        }
+      },
+      "answer": "{\"point\": [1, 2]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_intersection_large_tolerance",
+      "spec": {
+        "kind": "intersection",
+        "expected": {
+          "point": [
+            1,
+            2
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "point": [
+          1,
+          2
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_line_equivalent",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 2,
+          "intercept": 1
+        }
+      },
+      "answer": {
+        "points": [
+          [
+            3,
+            7
+          ],
+          [
+            -1,
+            -1
+          ]
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_line_wrong",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 2,
+          "intercept": 1
+        }
+      },
+      "answer": {
+        "slope": -2,
+        "intercept": 1
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_line_invalid",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 2,
+          "intercept": 1
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_line_json",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 2,
+          "intercept": 1
+        }
+      },
+      "answer": "{\"points\": [[3, 7], [-1, -1]]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_line_large_tolerance",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 2,
+          "intercept": 1
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "points": [
+          [
+            3,
+            7
+          ],
+          [
+            -1,
+            -1
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_parabola_equivalent",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            2,
+            -4,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "vertex": [
+          1,
+          1
+        ],
+        "point": [
+          2,
+          3
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_parabola_wrong",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            2,
+            -4,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "coefficients": [
+          2,
+          -4,
+          4
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_parabola_invalid",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            2,
+            -4,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_parabola_json",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            2,
+            -4,
+            3
+          ]
+        }
+      },
+      "answer": "{\"vertex\": [1, 1], \"point\": [2, 3]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_parabola_large_tolerance",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            2,
+            -4,
+            3
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "vertex": [
+          1,
+          1
+        ],
+        "point": [
+          2,
+          3
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_circle_equivalent",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            1,
+            -2
+          ],
+          "radius": 3
+        }
+      },
+      "answer": {
+        "center": [
+          1,
+          -2
+        ],
+        "radius": 3.005
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_circle_wrong",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            1,
+            -2
+          ],
+          "radius": 3
+        }
+      },
+      "answer": {
+        "center": [
+          1,
+          -2
+        ],
+        "radius": 4
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_circle_invalid",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            1,
+            -2
+          ],
+          "radius": 3
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_circle_json",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            1,
+            -2
+          ],
+          "radius": 3
+        }
+      },
+      "answer": "{\"center\": [1, -2], \"radius\": 3.005}",
+      "correct": true
+    },
+    {
+      "id": "wave6_circle_large_tolerance",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            1,
+            -2
+          ],
+          "radius": 3
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "center": [
+          1,
+          -2
+        ],
+        "radius": 3.005
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_region_equivalent",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": {
+        "line": {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              -2
+            ]
+          ]
+        },
+        "side": 1,
+        "closed": false
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_region_wrong",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": {
+        "line": {
+          "slope": 1,
+          "intercept": 0
+        },
+        "side": -1,
+        "closed": false
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_region_invalid",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_region_json",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": "{\"line\": {\"points\": [[2, 2], [-2, -2]]}, \"side\": 1, \"closed\": false}",
+      "correct": true
+    },
+    {
+      "id": "wave6_region_large_tolerance",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "line": {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              -2
+            ]
+          ]
+        },
+        "side": 1,
+        "closed": false
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_transform_equivalent",
+      "spec": {
+        "kind": "transform",
+        "expected": {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "points": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_transform_wrong",
+      "spec": {
+        "kind": "transform",
+        "expected": {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "points": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_transform_invalid",
+      "spec": {
+        "kind": "transform",
+        "expected": {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_transform_json",
+      "spec": {
+        "kind": "transform",
+        "expected": {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "answer": "{\"points\": [[1, 0], [0, 1]]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_transform_large_tolerance",
+      "spec": {
+        "kind": "transform",
+        "expected": {
+          "points": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "points": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_angle_equivalent",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 90
+        }
+      },
+      "answer": {
+        "degrees": 91
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_angle_wrong",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 90
+        }
+      },
+      "answer": {
+        "degrees": 91.1
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_angle_invalid",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 90
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_angle_json",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 90
+        }
+      },
+      "answer": "{\"degrees\": 91}",
+      "correct": true
+    },
+    {
+      "id": "wave6_angle_large_tolerance",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 90
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "degrees": 91
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_polygon_equivalent",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "vertices": [
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_polygon_wrong",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "vertices": [
+          [
+            0,
+            0
+          ],
+          [
+            3,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_polygon_invalid",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_polygon_json",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": "{\"vertices\": [[2, 2], [2, 0], [0, 0], [0, 2]]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_polygon_large_tolerance",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "vertices": [
+          [
+            2,
+            2
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_construction_equivalent",
+      "spec": {
+        "kind": "construction",
+        "expected": {
+          "tool": "parallel",
+          "line": {
+            "slope": 2,
+            "intercept": 1
+          }
+        }
+      },
+      "answer": {
+        "tool": "parallel",
+        "line": {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_construction_wrong",
+      "spec": {
+        "kind": "construction",
+        "expected": {
+          "tool": "parallel",
+          "line": {
+            "slope": 2,
+            "intercept": 1
+          }
+        }
+      },
+      "answer": {
+        "tool": "perpendicular",
+        "line": {
+          "slope": 2,
+          "intercept": 1
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_construction_invalid",
+      "spec": {
+        "kind": "construction",
+        "expected": {
+          "tool": "parallel",
+          "line": {
+            "slope": 2,
+            "intercept": 1
+          }
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_construction_json",
+      "spec": {
+        "kind": "construction",
+        "expected": {
+          "tool": "parallel",
+          "line": {
+            "slope": 2,
+            "intercept": 1
+          }
+        }
+      },
+      "answer": "{\"tool\": \"parallel\", \"line\": {\"points\": [[0, 1], [1, 3]]}}",
+      "correct": true
+    },
+    {
+      "id": "wave6_construction_large_tolerance",
+      "spec": {
+        "kind": "construction",
+        "expected": {
+          "tool": "parallel",
+          "line": {
+            "slope": 2,
+            "intercept": 1
+          }
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "tool": "parallel",
+        "line": {
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_congruence_equivalent",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": {
+        "criterion": "SAS",
+        "pairs": [
+          [
+            "b",
+            "e"
+          ],
+          [
+            "a",
+            "d"
+          ]
+        ],
+        "scale": 2
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_congruence_wrong",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": {
+        "criterion": "SSS",
+        "pairs": [
+          [
+            "a",
+            "d"
+          ],
+          [
+            "b",
+            "e"
+          ]
+        ],
+        "scale": 2
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_congruence_invalid",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_congruence_json",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": "{\"criterion\": \"SAS\", \"pairs\": [[\"b\", \"e\"], [\"a\", \"d\"]], \"scale\": 2}",
+      "correct": true
+    },
+    {
+      "id": "wave6_congruence_large_tolerance",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "criterion": "SAS",
+        "pairs": [
+          [
+            "b",
+            "e"
+          ],
+          [
+            "a",
+            "d"
+          ]
+        ],
+        "scale": 2
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_value_read_equivalent",
+      "spec": {
+        "kind": "value_read",
+        "expected": {
+          "value": 0
+        }
+      },
+      "answer": {
+        "value": 0
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_value_read_wrong",
+      "spec": {
+        "kind": "value_read",
+        "expected": {
+          "value": 0
+        }
+      },
+      "answer": {
+        "value": 1
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_value_read_invalid",
+      "spec": {
+        "kind": "value_read",
+        "expected": {
+          "value": 0
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_value_read_json",
+      "spec": {
+        "kind": "value_read",
+        "expected": {
+          "value": 0
+        }
+      },
+      "answer": "{\"value\": 0}",
+      "correct": true
+    },
+    {
+      "id": "wave6_value_read_large_tolerance",
+      "spec": {
+        "kind": "value_read",
+        "expected": {
+          "value": 0
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "value": 0
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_chart_complete_equivalent",
+      "spec": {
+        "kind": "chart_complete",
+        "expected": {
+          "values": [
+            0,
+            2,
+            5
+          ]
+        }
+      },
+      "answer": {
+        "values": [
+          0,
+          2,
+          5
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_chart_complete_wrong",
+      "spec": {
+        "kind": "chart_complete",
+        "expected": {
+          "values": [
+            0,
+            2,
+            5
+          ]
+        }
+      },
+      "answer": {
+        "values": [
+          0,
+          5,
+          2
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_chart_complete_invalid",
+      "spec": {
+        "kind": "chart_complete",
+        "expected": {
+          "values": [
+            0,
+            2,
+            5
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_chart_complete_json",
+      "spec": {
+        "kind": "chart_complete",
+        "expected": {
+          "values": [
+            0,
+            2,
+            5
+          ]
+        }
+      },
+      "answer": "{\"values\": [0, 2, 5]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_chart_complete_large_tolerance",
+      "spec": {
+        "kind": "chart_complete",
+        "expected": {
+          "values": [
+            0,
+            2,
+            5
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "values": [
+          0,
+          2,
+          5
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_table_cells_equivalent",
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              2,
+              2
+            ],
+            [],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "rows": [
+          [
+            1,
+            2,
+            2
+          ],
+          [],
+          [
+            0
+          ]
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_table_cells_wrong",
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              2,
+              2
+            ],
+            [],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "rows": [
+          [
+            1,
+            2
+          ],
+          [],
+          [
+            0
+          ]
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_table_cells_invalid",
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              2,
+              2
+            ],
+            [],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_table_cells_json",
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              2,
+              2
+            ],
+            [],
+            [
+              0
+            ]
+          ]
+        }
+      },
+      "answer": "{\"rows\": [[1, 2, 2], [], [0]]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_table_cells_large_tolerance",
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              2,
+              2
+            ],
+            [],
+            [
+              0
+            ]
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "rows": [
+          [
+            1,
+            2,
+            2
+          ],
+          [],
+          [
+            0
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_point1d_equivalent",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1.41421356237
+        }
+      },
+      "answer": {
+        "value": 1.414
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_point1d_wrong",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1.41421356237
+        }
+      },
+      "answer": {
+        "value": 1.4
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_point1d_invalid",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1.41421356237
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_point1d_json",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1.41421356237
+        }
+      },
+      "answer": "{\"value\": 1.414}",
+      "correct": true
+    },
+    {
+      "id": "wave6_point1d_large_tolerance",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1.41421356237
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "value": 1.414
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_interval_equivalent",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": -2,
+              "high": 2,
+              "low_closed": false,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": -2,
+            "high": 2,
+            "low_closed": false,
+            "high_closed": true
+          }
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_interval_wrong",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": -2,
+              "high": 2,
+              "low_closed": false,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": -2,
+            "high": 2,
+            "low_closed": true,
+            "high_closed": true
+          }
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_interval_invalid",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": -2,
+              "high": 2,
+              "low_closed": false,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": {
+        "script": "bad"
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_interval_json",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": -2,
+              "high": 2,
+              "low_closed": false,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": "{\"intervals\": [{\"low\": -2, \"high\": 2, \"low_closed\": false, \"high_closed\": true}]}",
+      "correct": true
+    },
+    {
+      "id": "wave6_interval_large_tolerance",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": -2,
+              "high": 2,
+              "low_closed": false,
+              "high_closed": true
+            }
+          ]
+        },
+        "tolerance": 100
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": -2,
+            "high": 2,
+            "low_closed": false,
+            "high_closed": true
+          }
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_vertical_line",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "points": [
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "points": [
+          [
+            2,
+            8
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_degenerate_line",
+      "spec": {
+        "kind": "line",
+        "expected": {
+          "slope": 0,
+          "intercept": 1
+        }
+      },
+      "answer": {
+        "points": [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_degenerate_parabola",
+      "spec": {
+        "kind": "parabola",
+        "expected": {
+          "coefficients": [
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "answer": {
+        "coefficients": [
+          0,
+          0,
+          0
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_degenerate_circle",
+      "spec": {
+        "kind": "circle",
+        "expected": {
+          "center": [
+            0,
+            0
+          ],
+          "radius": 1
+        }
+      },
+      "answer": {
+        "center": [
+          0,
+          0
+        ],
+        "radius": 0
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_region_boundary",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": {
+        "line": {
+          "points": [
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              -2
+            ]
+          ]
+        },
+        "side": 1,
+        "closed": true
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_region_wrong_boundary",
+      "spec": {
+        "kind": "region",
+        "expected": {
+          "line": {
+            "slope": 1,
+            "intercept": 0
+          },
+          "side": 1,
+          "closed": false
+        }
+      },
+      "answer": {
+        "line": {
+          "slope": 2,
+          "intercept": 0
+        },
+        "side": 1,
+        "closed": false
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_polygon_crossing",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "vertices": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_polygon_degenerate",
+      "spec": {
+        "kind": "polygon",
+        "expected": {
+          "vertices": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "answer": {
+        "vertices": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_bool_number",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 1
+        }
+      },
+      "answer": {
+        "value": true
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_point_out_of_range",
+      "spec": {
+        "kind": "point",
+        "expected": {
+          "point": [
+            2,
+            3
+          ]
+        }
+      },
+      "answer": {
+        "point": [
+          100000000.0,
+          0
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_zero_tol",
+      "spec": {
+        "kind": "point1d",
+        "expected": {
+          "value": 0
+        },
+        "tolerance": 0
+      },
+      "answer": {
+        "value": 0.001
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_angle_wrap_not_equivalent",
+      "spec": {
+        "kind": "angle",
+        "expected": {
+          "degrees": 0
+        }
+      },
+      "answer": {
+        "degrees": 360
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_scale_wrong",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": {
+        "criterion": "SAS",
+        "pairs": [
+          [
+            "a",
+            "d"
+          ],
+          [
+            "b",
+            "e"
+          ]
+        ],
+        "scale": 1
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_duplicate_correspondence",
+      "spec": {
+        "kind": "congruence",
+        "expected": {
+          "criterion": "SAS",
+          "pairs": [
+            [
+              "a",
+              "d"
+            ],
+            [
+              "b",
+              "e"
+            ]
+          ],
+          "scale": 2
+        }
+      },
+      "answer": {
+        "criterion": "SAS",
+        "pairs": [
+          [
+            "a",
+            "d"
+          ],
+          [
+            "a",
+            "e"
+          ]
+        ],
+        "scale": 2
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_union_order",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": null,
+              "high": -2,
+              "low_closed": false,
+              "high_closed": false
+            },
+            {
+              "low": 2,
+              "high": null,
+              "low_closed": false,
+              "high_closed": false
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": 2,
+            "high": null,
+            "low_closed": false,
+            "high_closed": false
+          },
+          {
+            "low": null,
+            "high": -2,
+            "low_closed": false,
+            "high_closed": false
+          }
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_merge_touching",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": 0,
+              "high": 3,
+              "low_closed": true,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": 0,
+            "high": 1,
+            "low_closed": true,
+            "high_closed": true
+          },
+          {
+            "low": 1,
+            "high": 3,
+            "low_closed": false,
+            "high_closed": true
+          }
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_open_gap",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": 0,
+              "high": 3,
+              "low_closed": false,
+              "high_closed": false
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": 0,
+            "high": 1,
+            "low_closed": false,
+            "high_closed": false
+          },
+          {
+            "low": 1,
+            "high": 3,
+            "low_closed": false,
+            "high_closed": false
+          }
+        ]
+      },
+      "correct": false
+    },
+    {
+      "id": "wave6_closed_infinite",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": null,
+              "high": 3,
+              "low_closed": false,
+              "high_closed": false
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": null,
+            "high": 3,
+            "low_closed": true,
+            "high_closed": false
+          }
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_reversed_interval",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": 0,
+              "high": 1,
+              "low_closed": false,
+              "high_closed": false
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": 1,
+            "high": 0,
+            "low_closed": false,
+            "high_closed": false
+          }
+        ]
+      },
+      "error": true
+    },
+    {
+      "id": "wave6_interval_singleton",
+      "spec": {
+        "kind": "interval",
+        "expected": {
+          "intervals": [
+            {
+              "low": 2,
+              "high": 2,
+              "low_closed": true,
+              "high_closed": true
+            }
+          ]
+        }
+      },
+      "answer": {
+        "intervals": [
+          {
+            "low": 2,
+            "high": 2,
+            "low_closed": true,
+            "high_closed": true
+          }
+        ]
+      },
+      "correct": true
+    },
+    {
+      "id": "wave6_unicode_minus",
+      "spec": {
+        "kind": "expression",
+        "expected": "1"
+      },
+      "answer": "3−2",
+      "correct": true
+    },
+    {
+      "id": "wave6_unicode_multiply",
+      "spec": {
+        "kind": "expression",
+        "expected": "6"
+      },
+      "answer": "3×2",
+      "correct": true
+    },
+    {
+      "id": "wave6_unicode_divide",
+      "spec": {
+        "kind": "expression",
+        "expected": "3"
+      },
+      "answer": "6÷2",
+      "correct": true
+    },
+    {
+      "id": "wave6_unicode_less",
+      "spec": {
+        "kind": "expression",
+        "expected": "x<=2"
+      },
+      "answer": "x≤2",
+      "correct": true
+    },
+    {
+      "id": "wave6_unicode_greater",
+      "spec": {
+        "kind": "expression",
+        "expected": "x>=2"
+      },
+      "answer": "x≥2",
+      "correct": true
+    },
+    {
+      "id": "6b-arc-175",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 4.71238898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-arc-176",
+      "answer": "{\"start_degrees\": 0, \"sweep_degrees\": 90, \"radius\": 3, \"length\": 4.71238898038469}",
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-arc-177",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 4.71238898038469,
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-arc-178",
+      "answer": null,
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-arc-179",
+      "answer": [],
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-sector-180",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": 7.0685834705770345
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-sector-181",
+      "answer": "{\"radius\": 3, \"sweep_degrees\": 90, \"area\": 7.0685834705770345}",
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-sector-182",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": 7.0685834705770345,
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-sector-183",
+      "answer": null,
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-sector-184",
+      "answer": [],
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-trig_ratio-185",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 0.6
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-trig_ratio-186",
+      "answer": "{\"ratio\": \"sin\", \"opposite\": 3, \"adjacent\": 4, \"value\": 0.6}",
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-trig_ratio-187",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 0.6,
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-trig_ratio-188",
+      "answer": null,
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-trig_ratio-189",
+      "answer": [],
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-tree_outcomes-190",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.5
+          },
+          {
+            "path": [
+              "t"
+            ],
+            "probability": 0.5
+          }
+        ]
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-tree_outcomes-191",
+      "answer": "{\"branches\": [{\"id\": \"h\", \"parent\": null, \"label\": \"Heads\", \"probability\": 0.5}, {\"id\": \"t\", \"parent\": null, \"label\": \"Tails\", \"probability\": 0.5}], \"outcomes\": [{\"path\": [\"h\"], \"probability\": 0.5}, {\"path\": [\"t\"], \"probability\": 0.5}]}",
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-tree_outcomes-192",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.5
+          },
+          {
+            "path": [
+              "t"
+            ],
+            "probability": 0.5
+          }
+        ],
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-tree_outcomes-193",
+      "answer": null,
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-tree_outcomes-194",
+      "answer": [],
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-195",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          3,
+          7
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-venn_regions-196",
+      "answer": "{\"set_count\": 3, \"regions\": [3, 7]}",
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-venn_regions-197",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          3,
+          7
+        ],
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-198",
+      "answer": null,
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-199",
+      "answer": [],
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-dimension-200",
+      "answer": {
+        "solid": "cylinder",
+        "dimensions": {
+          "radius": 2,
+          "height": 4
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-dimension-201",
+      "answer": "{\"solid\": \"cylinder\", \"dimensions\": {\"radius\": 2, \"height\": 4}}",
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-dimension-202",
+      "answer": {
+        "solid": "cylinder",
+        "dimensions": {
+          "radius": 2,
+          "height": 4
+        },
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-dimension-203",
+      "answer": null,
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-dimension-204",
+      "answer": [],
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-net_match-205",
+      "answer": {
+        "solid": "sphere",
+        "net": "no_planar_net"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-206",
+      "answer": "{\"solid\": \"sphere\", \"net\": \"no_planar_net\"}",
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-207",
+      "answer": {
+        "solid": "sphere",
+        "net": "no_planar_net",
+        "script": "bad"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-net_match-208",
+      "answer": null,
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-net_match-209",
+      "answer": [],
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-arc-210",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 4.71738898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-arc-211",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 4.72338898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-arc-212",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 5.71238898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-arc-213",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": "3"
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-sector-214",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": 7.073583470577034
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-sector-215",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": 7.079583470577035
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-sector-216",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": 8.068583470577035
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-sector-217",
+      "answer": {
+        "radius": 3,
+        "sweep_degrees": 90,
+        "area": "3"
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-trig_ratio-218",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 0.605
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-trig_ratio-219",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 0.611
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-trig_ratio-220",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 1.6
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-trig_ratio-221",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": "3"
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-arc-222",
+      "answer": {
+        "start_degrees": 360,
+        "sweep_degrees": 90,
+        "radius": 3,
+        "length": 4.71238898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-arc-223",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 270,
+        "radius": 3,
+        "length": 4.71238898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-arc-224",
+      "answer": {
+        "start_degrees": 0,
+        "sweep_degrees": 361,
+        "radius": 3,
+        "length": 4.71238898038469
+      },
+      "spec": {
+        "kind": "arc",
+        "expected": {
+          "start_degrees": 0,
+          "sweep_degrees": 90,
+          "radius": 3,
+          "length": 4.71238898038469
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-sector-225",
+      "answer": {
+        "radius": -3,
+        "sweep_degrees": 90,
+        "area": 7.0685834705770345
+      },
+      "spec": {
+        "kind": "sector",
+        "expected": {
+          "radius": 3,
+          "sweep_degrees": 90,
+          "area": 7.0685834705770345
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-trig_ratio-226",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 6,
+        "adjacent": 8,
+        "value": 0.6
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-trig_ratio-227",
+      "answer": {
+        "ratio": "cos",
+        "opposite": 3,
+        "adjacent": 4,
+        "value": 0.6
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-trig_ratio-228",
+      "answer": {
+        "ratio": "sin",
+        "opposite": 3,
+        "adjacent": 0,
+        "value": 0.6
+      },
+      "spec": {
+        "kind": "trig_ratio",
+        "expected": {
+          "ratio": "sin",
+          "opposite": 3,
+          "adjacent": 4,
+          "value": 0.6
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-229",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          7,
+          3
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-venn_regions-230",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          3
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-venn_regions-231",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          3,
+          7,
+          1
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-venn_regions-232",
+      "answer": {
+        "set_count": 3,
+        "regions": []
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-venn_regions-233",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          3,
+          3
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-234",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          8
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-235",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          -1
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-236",
+      "answer": {
+        "set_count": 3,
+        "regions": [
+          true
+        ]
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 3,
+          "regions": [
+            3,
+            7
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-venn_regions-237",
+      "answer": {
+        "set_count": 2,
+        "regions": []
+      },
+      "spec": {
+        "kind": "venn_regions",
+        "expected": {
+          "set_count": 2,
+          "regions": []
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-tree_outcomes-238",
+      "answer": {
+        "branches": [
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          },
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "t"
+            ],
+            "probability": 0.5
+          },
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.5
+          }
+        ]
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-tree_outcomes-239",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": []
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-tree_outcomes-240",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.3
+          },
+          {
+            "path": [
+              "t"
+            ],
+            "probability": 0.5
+          }
+        ]
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-tree_outcomes-241",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "h",
+              "t"
+            ],
+            "probability": 0.5
+          }
+        ]
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-tree_outcomes-242",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": null,
+            "label": "Heads",
+            "probability": 0.5
+          },
+          {
+            "id": "t",
+            "parent": null,
+            "label": "Tails",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": [
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.5
+          },
+          {
+            "path": [
+              "h"
+            ],
+            "probability": 0.5
+          }
+        ]
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-tree_outcomes-243",
+      "answer": {
+        "branches": [
+          {
+            "id": "h",
+            "parent": "h",
+            "label": "Heads",
+            "probability": 0.5
+          }
+        ],
+        "outcomes": []
+      },
+      "spec": {
+        "kind": "tree_outcomes",
+        "expected": {
+          "branches": [
+            {
+              "id": "h",
+              "parent": null,
+              "label": "Heads",
+              "probability": 0.5
+            },
+            {
+              "id": "t",
+              "parent": null,
+              "label": "Tails",
+              "probability": 0.5
+            }
+          ],
+          "outcomes": [
+            {
+              "path": [
+                "h"
+              ],
+              "probability": 0.5
+            },
+            {
+              "path": [
+                "t"
+              ],
+              "probability": 0.5
+            }
+          ]
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-dimension-244",
+      "answer": {
+        "solid": "cylinder",
+        "dimensions": {
+          "radius": 2,
+          "height": 5
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-dimension-245",
+      "answer": {
+        "solid": "cylinder",
+        "dimensions": {
+          "radius": 2,
+          "height": 0
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cylinder",
+          "dimensions": {
+            "radius": 2,
+            "height": 4
+          }
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-net_match-246",
+      "answer": {
+        "solid": "sphere",
+        "net": "cone_sector_circle"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-net_match-247",
+      "answer": {
+        "solid": "sphere",
+        "net": "sphere_net"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "error": true
+    },
+    {
+      "id": "6b-dimension-248",
+      "answer": {
+        "solid": "cone",
+        "dimensions": {
+          "radius": 2,
+          "height": 3
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "cone",
+          "dimensions": {
+            "radius": 2,
+            "height": 3
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-249",
+      "answer": {
+        "solid": "cone",
+        "net": "cone_sector_circle"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "cone",
+          "net": "cone_sector_circle"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-dimension-250",
+      "answer": {
+        "solid": "square_pyramid",
+        "dimensions": {
+          "width": 3,
+          "height": 4
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "square_pyramid",
+          "dimensions": {
+            "width": 3,
+            "height": 4
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-251",
+      "answer": {
+        "solid": "square_pyramid",
+        "net": "square_pyramid_cross"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "square_pyramid",
+          "net": "square_pyramid_cross"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-dimension-252",
+      "answer": {
+        "solid": "rectangular_pyramid",
+        "dimensions": {
+          "width": 3,
+          "depth": 2,
+          "height": 4
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "rectangular_pyramid",
+          "dimensions": {
+            "width": 3,
+            "depth": 2,
+            "height": 4
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-253",
+      "answer": {
+        "solid": "rectangular_pyramid",
+        "net": "rectangular_pyramid_cross"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "rectangular_pyramid",
+          "net": "rectangular_pyramid_cross"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-dimension-254",
+      "answer": {
+        "solid": "sphere",
+        "dimensions": {
+          "radius": 2
+        }
+      },
+      "spec": {
+        "kind": "dimension",
+        "expected": {
+          "solid": "sphere",
+          "dimensions": {
+            "radius": 2
+          }
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-net_match-255",
+      "answer": {
+        "solid": "sphere",
+        "net": "no_planar_net"
+      },
+      "spec": {
+        "kind": "net_match",
+        "expected": {
+          "solid": "sphere",
+          "net": "no_planar_net"
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-table_cells-256",
+      "answer": {
+        "rows": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "correct": true
+    },
+    {
+      "id": "6b-table_cells-257",
+      "answer": {
+        "rows": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      },
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "correct": false
+    },
+    {
+      "id": "6b-table_cells-258",
+      "answer": {
+        "rows": [
+          [
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "spec": {
+        "kind": "table_cells",
+        "expected": {
+          "rows": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "correct": false
+    }
+  ]
+}

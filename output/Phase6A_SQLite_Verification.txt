@@ -1,0 +1,117 @@
+Creating test database for alias 'default'...
+
+............................................................................................Forbidden: /api/v1/admin/health/
+.Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Forbidden: /api/v1/admin/health/
+Unauthorized: /api/v1/admin/health/
+.....................................................................................................................................................................................................................................................................................................................s........ss...ssss.........sssss........EEEEE....
+======================================================================
+ERROR: test_shared_expression_vectors (api.tests_visual_engine.VisualGrammarTests.test_shared_expression_vectors) (case='wave6_unicode_minus')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_visual_engine.py", line 21, in test_shared_expression_vectors
+    else:self.assertEqual(grade_expression(c['answer'],c['spec']),c['correct'])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 168, in grade_visual
+    if isinstance(spec,dict) and spec.get('kind')=='expression':return grade_expression(answer,spec)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 104, in grade_expression
+    op,a=_expression(answer,variables);other,b=_expression(spec['expected'],variables)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 50, in _expression
+    if not re.fullmatch(r'[0-9a-z+*/^().<>=\s-]+',text): raise ValueError('Unsupported expression')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Unsupported expression
+
+======================================================================
+ERROR: test_shared_expression_vectors (api.tests_visual_engine.VisualGrammarTests.test_shared_expression_vectors) (case='wave6_unicode_multiply')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_visual_engine.py", line 21, in test_shared_expression_vectors
+    else:self.assertEqual(grade_expression(c['answer'],c['spec']),c['correct'])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 168, in grade_visual
+    if isinstance(spec,dict) and spec.get('kind')=='expression':return grade_expression(answer,spec)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 104, in grade_expression
+    op,a=_expression(answer,variables);other,b=_expression(spec['expected'],variables)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 50, in _expression
+    if not re.fullmatch(r'[0-9a-z+*/^().<>=\s-]+',text): raise ValueError('Unsupported expression')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Unsupported expression
+
+======================================================================
+ERROR: test_shared_expression_vectors (api.tests_visual_engine.VisualGrammarTests.test_shared_expression_vectors) (case='wave6_unicode_divide')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_visual_engine.py", line 21, in test_shared_expression_vectors
+    else:self.assertEqual(grade_expression(c['answer'],c['spec']),c['correct'])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 168, in grade_visual
+    if isinstance(spec,dict) and spec.get('kind')=='expression':return grade_expression(answer,spec)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 104, in grade_expression
+    op,a=_expression(answer,variables);other,b=_expression(spec['expected'],variables)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 50, in _expression
+    if not re.fullmatch(r'[0-9a-z+*/^().<>=\s-]+',text): raise ValueError('Unsupported expression')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Unsupported expression
+
+======================================================================
+ERROR: test_shared_expression_vectors (api.tests_visual_engine.VisualGrammarTests.test_shared_expression_vectors) (case='wave6_unicode_less')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_visual_engine.py", line 21, in test_shared_expression_vectors
+    else:self.assertEqual(grade_expression(c['answer'],c['spec']),c['correct'])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 168, in grade_visual
+    if isinstance(spec,dict) and spec.get('kind')=='expression':return grade_expression(answer,spec)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 104, in grade_expression
+    op,a=_expression(answer,variables);other,b=_expression(spec['expected'],variables)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 50, in _expression
+    if not re.fullmatch(r'[0-9a-z+*/^().<>=\s-]+',text): raise ValueError('Unsupported expression')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Unsupported expression
+
+======================================================================
+ERROR: test_shared_expression_vectors (api.tests_visual_engine.VisualGrammarTests.test_shared_expression_vectors) (case='wave6_unicode_greater')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Sinag\sinag_backend\api\tests_visual_engine.py", line 21, in test_shared_expression_vectors
+    else:self.assertEqual(grade_expression(c['answer'],c['spec']),c['correct'])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 168, in grade_visual
+    if isinstance(spec,dict) and spec.get('kind')=='expression':return grade_expression(answer,spec)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 104, in grade_expression
+    op,a=_expression(answer,variables);other,b=_expression(spec['expected'],variables)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Sinag\sinag_backend\api\visual_grading.py", line 50, in _expression
+    if not re.fullmatch(r'[0-9a-z+*/^().<>=\s-]+',text): raise ValueError('Unsupported expression')
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Unsupported expression
+
+----------------------------------------------------------------------
+Ran 447 tests in 105.528s
+
+FAILED (errors=5, skipped=12)
+Destroying test database for alias 'default'...
+
+No changes detected
+Found 447 test(s).
+System check identified no issues (0 silenced).
+Validated (dry run): 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.
+Shared demo accounts and classroom are ready.

@@ -1,10 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderPen, Bell, Settings, LogOut } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { FolderPen, Settings, LogOut, Search, Sun, Moon, X, Menu } from 'lucide-react';
 import api, { logoutAdminSession } from '../api';
 
-/* ── Debounce helper ── */
 function useDebounce(value, delay) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -14,7 +12,6 @@ function useDebounce(value, delay) {
   return debounced;
 }
 
-/* ── Global Search Dropdown ── */
 function GlobalSearch() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -23,52 +20,64 @@ function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const inputRef = useRef(null);
   const dropdownRef = useRef(null);
-  const debouncedQuery = useDebounce(query, 280);
+  const debouncedQuery = useDebounce(query, 260);
 
-  /* Close on outside click */
   useEffect(() => {
     function handler(e) {
       if (
-        dropdownRef.current && !dropdownRef.current.contains(e.target) &&
-        inputRef.current && !inputRef.current.contains(e.target)
-      ) setOpen(false);
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target) &&
+        inputRef.current &&
+        !inputRef.current.contains(e.target)
+      ) {
+        setOpen(false);
+      }
     }
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  /* Keyboard shortcut: Ctrl+K or / */
   useEffect(() => {
     function handler(e) {
-      if ((e.ctrlKey && e.key === 'k') || (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA')) {
+      if (
+        (e.ctrlKey && e.key.toLowerCase() === 'k') ||
+        (e.key === '/' &&
+          document.activeElement?.tagName !== 'INPUT' &&
+          document.activeElement?.tagName !== 'TEXTAREA' &&
+          document.activeElement?.tagName !== 'SELECT')
+      ) {
         e.preventDefault();
         inputRef.current?.focus();
         setOpen(true);
       }
-      if (e.key === 'Escape') { setOpen(false); setQuery(''); }
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setQuery('');
+      }
     }
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, []);
 
-  /* Search when debounced query changes */
   useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
+    if (!debouncedQuery || debouncedQuery.trim().length < 2) {
       setResults(null);
       setLoading(false);
       return;
     }
     setLoading(true);
-    const q = encodeURIComponent(debouncedQuery);
+    const q = encodeURIComponent(debouncedQuery.trim());
     Promise.allSettled([
       api.get(`/api/v1/admin/users/?search=${q}`),
       api.get(`/api/v1/admin/problems/?search=${q}`),
-    ]).then(([usersRes, problemsRes]) => {
-      setResults({
-        users:    usersRes.status    === 'fulfilled' ? (usersRes.value.data    || []).slice(0, 4) : [],
-        problems: problemsRes.status === 'fulfilled' ? (problemsRes.value.data || []).slice(0, 4) : [],
-      });
-    }).finally(() => setLoading(false));
+    ])
+      .then(([usersRes, problemsRes]) => {
+        setResults({
+          users: usersRes.status === 'fulfilled' ? (usersRes.value.data || []).slice(0, 5) : [],
+          problems: problemsRes.status === 'fulfilled' ? (problemsRes.value.data || []).slice(0, 5) : [],
+        });
+      })
+      .finally(() => setLoading(false));
   }, [debouncedQuery]);
 
   function go(path) {
@@ -78,132 +87,268 @@ function GlobalSearch() {
     setResults(null);
   }
 
-  const hasResults = results && (results.users.length + results.problems.length) > 0;
+  const hasResults = results && results.users.length + results.problems.length > 0;
 
   return (
-    <div style={{ position: 'relative', flex: 1, maxWidth: 480 }}>
-      {/* Input */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8,
-        background: 'var(--bg-darker, #0a0d14)', border: `1px solid ${open ? 'var(--blue)' : 'var(--border)'}`,
-        borderRadius: 10, padding: '0 12px', transition: 'border-color 0.2s',
-      }}>
-        <span style={{ color: 'var(--text-muted)', fontSize: 14, flexShrink: 0 }}>
-          {loading ? '' : ''}
-        </span>
+    <div style={{ position: 'relative', width: '100%' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 9,
+          background: 'var(--bg-darker)',
+          border: `1px solid ${open ? 'var(--blue)' : 'var(--border)'}`,
+          borderRadius: 'var(--radius)',
+          padding: '0 12px',
+          transition: 'border-color 0.16s, box-shadow 0.16s',
+          boxShadow: open ? '0 0 0 3px var(--blue-glow)' : 'none',
+        }}
+      >
+        <Search size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
         <input
           ref={inputRef}
           value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true); }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
           onFocus={() => setOpen(true)}
-          placeholder="Search users and problems… (Ctrl+K)"
+          placeholder="Search students, teachers, or questions..."
+          aria-label="Global search"
           style={{
-            flex: 1, background: 'transparent', border: 'none', outline: 'none',
-            color: 'var(--text-primary)', fontSize: 13, padding: '9px 0',
-            fontFamily: 'inherit',
+            flex: 1,
+            background: 'transparent',
+            border: 'none',
+            outline: 'none',
+            color: 'var(--text-primary)',
+            fontSize: 13,
+            padding: '8px 0',
           }}
         />
-        {query && (
-          <button onClick={() => { setQuery(''); setResults(null); inputRef.current?.focus(); }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 16, padding: 0, lineHeight: 1 }}>
-            ×
+        {query ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setResults(null);
+              inputRef.current?.focus();
+            }}
+            style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
+            title="Clear search"
+          >
+            <X size={14} />
           </button>
+        ) : (
+          <kbd
+            style={{
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: 'var(--text-muted)',
+              background: 'var(--bg-card)',
+              padding: '2px 6px',
+              borderRadius: 5,
+              border: '1px solid var(--border)',
+              flexShrink: 0,
+            }}
+          >
+            Ctrl K
+          </kbd>
         )}
-        <kbd style={{
-          fontSize: 10, color: 'var(--text-muted)', background: 'var(--border)',
-          padding: '2px 6px', borderRadius: 5, fontFamily: 'inherit', flexShrink: 0,
-          border: '1px solid rgba(255,255,255,0.07)',
-        }}>Ctrl+K</kbd>
       </div>
 
-      {/* Dropdown */}
-      {open && query.length >= 2 && (
-        <div ref={dropdownRef} style={{
-          position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0,
-          background: 'var(--bg-card)', border: '1px solid var(--border)',
-          borderRadius: 14, boxShadow: '0 16px 48px rgba(0,0,0,0.6)',
-          zIndex: 200, overflow: 'hidden', maxHeight: 420, overflowY: 'auto',
-        }}>
+      {open && query.trim().length >= 2 && (
+        <div
+          ref={dropdownRef}
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 8px)',
+            left: 0,
+            right: 0,
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: 'var(--shadow-lg)',
+            zIndex: 250,
+            overflow: 'hidden',
+            maxHeight: 420,
+            overflowY: 'auto',
+          }}
+        >
           {loading && (
-            <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <span style={{ width: 16, height: 16, border: '2px solid var(--border)', borderTopColor: 'var(--blue)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} />
-              Searching…
+            <div
+              style={{
+                padding: '20px',
+                textAlign: 'center',
+                color: 'var(--text-secondary)',
+                fontSize: 13,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <span className="spinner" />
+              <span>Searching directory &amp; question bank...</span>
             </div>
           )}
 
           {!loading && !hasResults && results && (
-            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-              No results found for <strong style={{ color: 'var(--text-secondary)' }}>"{query}"</strong>
+            <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+              No matching records for <strong style={{ color: 'var(--text-primary)' }}>"{query}"</strong>
             </div>
           )}
 
           {!loading && hasResults && (
             <>
-              {/* Users */}
               {results.users.length > 0 && (
                 <div>
-                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                    👤 Users ({results.users.length})
+                  <div
+                    style={{
+                      padding: '10px 14px 4px',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    Accounts ({results.users.length})
                   </div>
-                  {results.users.map(u => {
-                    const initials = u.full_name?.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() || '?';
-                    const roleColor = u.role === 'student' ? '#3b82f6' : '#22c55e';
+                  {results.users.map((u) => {
+                    const initials =
+                      u.full_name
+                        ?.split(' ')
+                        .map((p) => p[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase() || '?';
+                    const isStudent = u.role === 'student';
                     return (
-                      <button key={u.id} onClick={() => go(`/users/${u.id}/view`)}
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => go(`/users/${u.id}/view`)}
                         style={{
-                          width: '100%', textAlign: 'left', padding: '10px 16px',
-                          background: 'transparent', border: 'none', cursor: 'pointer',
-                          display: 'flex', alignItems: 'center', gap: 12, transition: 'background 0.1s',
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '9px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          transition: 'background 0.12s',
                         }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover, rgba(255,255,255,0.04))'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                       >
-                        <div style={{ width: 30, height: 30, borderRadius: '50%', background: `${roleColor}22`, border: `1.5px solid ${roleColor}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: roleColor, flexShrink: 0 }}>{initials}</div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.full_name}</div>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>@{u.username} · {u.role}</div>
+                        <div
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: 7,
+                            background: isStudent ? 'var(--blue-glow)' : 'var(--green-glow)',
+                            color: isStudent ? 'var(--blue)' : 'var(--green)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {initials}
                         </div>
-                        <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>View →</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontWeight: 600,
+                              fontSize: 13,
+                              color: 'var(--text-primary)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {u.full_name}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            @{u.username} · <span style={{ textTransform: 'capitalize' }}>{u.role}</span>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 600 }}>Open →</span>
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {/* Problems */}
               {results.problems.length > 0 && (
                 <div style={{ borderTop: results.users.length > 0 ? '1px solid var(--border)' : 'none' }}>
-                  <div style={{ padding: '10px 16px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <FolderPen size={12} /> Problems ({results.problems.length})
+                  <div
+                    style={{
+                      padding: '10px 14px 4px',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    Question Bank ({results.problems.length})
                   </div>
-                  {results.problems.map(p => (
-                    <button key={p.id} onClick={() => go(`/questions/${p.id}/view`)}
+                  {results.problems.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => go(`/questions/${p.id}/view`)}
                       style={{
-                        width: '100%', textAlign: 'left', padding: '10px 16px',
-                        background: 'transparent', border: 'none', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: 12, transition: 'background 0.1s',
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '9px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        transition: 'background 0.12s',
                       }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover, rgba(255,255,255,0.04))'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
-                      <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--purple)', flexShrink: 0 }}><FolderPen size={14} /></div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {p.text?.slice(0, 70)}{p.text?.length > 70 ? '…' : ''}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.skill_name || 'Unknown skill'} · {p.steps?.length || 0} steps</div>
+                      <div
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 7,
+                          background: 'var(--purple-glow)',
+                          color: 'var(--purple)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <FolderPen size={14} />
                       </div>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>View →</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: 13,
+                            color: 'var(--text-primary)',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {p.text}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {p.skill_name || 'Curriculum Skill'} · {p.steps?.length || 0} steps
+                        </div>
+                      </div>
+                      <span style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 600 }}>Open →</span>
                     </button>
                   ))}
                 </div>
               )}
-
-              {/* Footer hint */}
-              <div style={{ padding: '8px 16px', borderTop: '1px solid var(--border)', display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-muted)' }}>
-                <span>↵ to select</span>
-                <span>Esc to close</span>
-              </div>
             </>
           )}
         </div>
@@ -212,11 +357,12 @@ function GlobalSearch() {
   );
 }
 
-export default function Topbar({ title }) {
+export default function Topbar({ onToggleSidebar }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isDark, setIsDark] = useState(() => localStorage.getItem('sinag_admin_dark_mode') !== 'false');
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const username = localStorage.getItem('sinag_admin_username') || 'admin_root';
+  const username = localStorage.getItem('sinag_admin_username') || 'School Admin';
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -226,7 +372,14 @@ export default function Topbar({ title }) {
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [menuRef]);
+  }, []);
+
+  function toggleTheme() {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
+    document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
+  }
 
   async function handleLogout() {
     await logoutAdminSession();
@@ -234,51 +387,129 @@ export default function Topbar({ title }) {
   }
 
   return (
-    <header className="topbar">
-      <span className="topbar-brand">SINAG Admin</span>
+    <header
+      className="topbar"
+      style={{
+        background: 'var(--glass-surface)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
+      }}
+    >
+      {onToggleSidebar && (
+        <button
+          type="button"
+          className="topbar-icon-btn mobile-menu-btn"
+          onClick={onToggleSidebar}
+          aria-label="Toggle navigation sidebar"
+          style={{ display: 'none' }}
+        >
+          <Menu size={18} />
+        </button>
+      )}
 
-      {/* Global search */}
-      <div className="topbar-search" style={{ flex: 1, maxWidth: 480, padding: 0, background: 'transparent', border: 'none' }}>
+      <div className="topbar-search">
         <GlobalSearch />
       </div>
 
       <div className="topbar-actions">
-        <button className="topbar-icon-btn" title="Notifications" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => toast('No new notifications.', {
-          style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 14 },
-          duration: 3000,
-        })}><Bell size={18} /></button>
+        <button
+          type="button"
+          className="topbar-icon-btn"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to Light Studio theme' : 'Switch to Dark Slate theme'}
+          aria-label="Toggle color theme"
+        >
+          {isDark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
 
         <div style={{ position: 'relative' }} ref={menuRef}>
-          <div className="topbar-avatar" title={`Logged in as ${username}`} onClick={() => setMenuOpen(!menuOpen)} style={{ cursor: 'pointer' }}>
-            {username[0]?.toUpperCase()}
-          </div>
+          <button
+            type="button"
+            className="topbar-avatar"
+            title={`Signed in as ${username}`}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {username[0]?.toUpperCase() || 'A'}
+          </button>
 
           {menuOpen && (
-            <div style={{
-              position: 'absolute', top: 45, right: 0, width: 200,
-              background: 'var(--bg-card)', border: '1px solid var(--border)',
-              borderRadius: 'var(--radius)', boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-              zIndex: 50, padding: '8px 0'
-            }}>
-              <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border)', marginBottom: 8 }}>
-                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Signed in as</div>
-                <div style={{ fontWeight: 600 }}>{username}</div>
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: 210,
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-strong)',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-lg)',
+                zIndex: 120,
+                padding: '6px',
+              }}
+            >
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderBottom: '1px solid var(--border)',
+                  marginBottom: 4,
+                }}
+              >
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Signed in as</div>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    fontSize: 13,
+                    color: 'var(--text-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {username}
+                </div>
               </div>
               <button
-                onClick={() => { setMenuOpen(false); navigate('/settings'); }}
-                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--text-primary)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/settings');
+                }}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '8px 10px',
+                  borderRadius: 7,
+                  color: 'var(--text-primary)',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
               >
-                <Settings size={14} /> Settings
+                <Settings size={14} /> Portal Settings
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
-                style={{ width: '100%', textAlign: 'left', padding: '8px 16px', background: 'transparent', color: 'var(--red)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-card-hover)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '8px 10px',
+                  borderRadius: 7,
+                  color: 'var(--red)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--red-glow)')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
               >
-                <LogOut size={14} /> Sign out
+                <LogOut size={14} /> Sign Out
               </button>
             </div>
           )}

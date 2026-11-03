@@ -8,7 +8,7 @@ from sinag_core.models import (UserSession, QuestAttempt, LessonItemProgress, Te
     Skill, UserMastery, SinagUser, CurriculumDocument)
 from api.insights import Period, confirmed_runs, run_metrics, csv_response, DEFINITIONS
 from api.reporting import observation_metrics
-from api.mastery import MASTERY_THRESHOLD
+from api.mastery import MASTERY_THRESHOLD, mastery_state
 
 
 def scoped_runs(user, people):
@@ -84,7 +84,8 @@ def mastery_insights(user, people, params):
             saved = sorted([r for r in group['confirmed'] if r.mastery_after is not None], key=lambda r: (r.timestamp, str(r.pk)))
             p_l = saved[-1].mastery_after if period.start and saved else None if period.start else estimate.p_l if estimate else None
             row['mastery'][sid] = round(p_l*100) if p_l is not None else None
-            row['mastery_status'][sid] = 'not_assessed' if p_l is None else 'mastered' if p_l >= MASTERY_THRESHOLD else 'learning'
+            gate = saved[-1].mastery_parameters.get('topic_mastered', p_l is not None and p_l >= MASTERY_THRESHOLD) if period.start and saved else mastery_state(estimate)['is_mastered']
+            row['mastery_status'][sid] = 'not_assessed' if p_l is None else 'mastered' if gate else 'learning'
             from api.reporting import accuracy
             row['evidence'][sid] = {'observation_count': len(group['confirmed']), 'independent_accuracy': accuracy(group['independent']),
                 'last_received_at': max((r.timestamp for r in group['confirmed']), default=None)}

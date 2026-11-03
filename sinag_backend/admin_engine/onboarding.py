@@ -25,6 +25,44 @@ class IsOnboardingStaff(permissions.BasePermission):
 class InviteAdminView(APIView):
     permission_classes = [IsOnboardingStaff]
 
+    def get(self, request):
+        now = timezone.now()
+        invitations = AdminInvitation.objects.select_related('school', 'created_by').order_by('-created_at')[:100]
+        data = []
+        for inv in invitations:
+            if inv.used_at:
+                inv_status = 'accepted'
+            elif inv.expires_at <= now:
+                inv_status = 'expired'
+            else:
+                inv_status = 'pending'
+            data.append({
+                'id': inv.id,
+                'school_name': inv.school_name,
+                'school_code': inv.school.school_code if inv.school else None,
+                'region': inv.school.region if inv.school else None,
+                'email': inv.email,
+                'created_at': inv.created_at.isoformat() if inv.created_at else None,
+                'expires_at': inv.expires_at.isoformat() if inv.expires_at else None,
+                'used_at': inv.used_at.isoformat() if inv.used_at else None,
+                'created_by': inv.created_by.username if inv.created_by else None,
+                'status': inv_status,
+            })
+        return Response(data)
+
+    def delete(self, request):
+        inv_id = request.query_params.get('id') or request.data.get('id')
+        if not inv_id:
+            return Response({'error': 'Invitation id is required.'}, status=400)
+        invitation = AdminInvitation.objects.filter(pk=inv_id).first()
+        if not invitation:
+            return Response({'error': 'Invitation not found.'}, status=404)
+        if invitation.used_at:
+            return Response({'error': 'Accepted invitations cannot be revoked.'}, status=400)
+        invitation.expires_at = timezone.now()
+        invitation.save(update_fields=['expires_at'])
+        return Response({'message': 'Invitation revoked.'})
+
     def post(self, request):
         if settings.EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and (
             not settings.EMAIL_HOST_USER or not settings.EMAIL_HOST_PASSWORD
@@ -112,3 +150,119 @@ class AcceptAdminInvitationView(APIView):
         except IntegrityError:
             return Response({'error': 'An account with these details already exists.'}, status=400)
         return Response({'message': 'School Admin account created.', 'access': access, 'refresh': refresh}, status=201)
+
+
+import json
+from pathlib import Path
+
+_APPLICATIONS_FILE = Path(settings.BASE_DIR) / 'admin_engine' / '.school_applications.json'
+
+
+def _load_applications():
+    try:
+        if _APPLICATIONS_FILE.exists():
+            data = json.loads(_APPLICATIONS_FILE.read_text(encoding='utf-8'))
+            if isinstance(data, list):
+                return data
+    except Exception:
+        pass
+    return []
+
+
+def _save_applications(items):
+    try:
+        _APPLICATIONS_FILE.write_text(json.dumps(items, indent=2), encoding='utf-8')
+    except Exception:
+        pass
+
+
+class SchoolApplicationView(APIView):
+    """
+    Public POST: Prospective DepEd schools submit an onboarding application.
+    Superuser GET / DELETE: App Admin reviews or declines incoming school applications.
+    """
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [permissions.AllowAny()]
+        return [IsOnboardingStaff()]
+
+    def get_authenticators(self):
+        if self.request.method == 'POST':
+            return []
+        return super().get_authenticators()
+
+    def get(self, request):
+        apps = _load_applications()
+        invited_emails = {
+            e.lower() for e in AdminInvitation.objects.values_list('email', flat=True) if e
+        }
+        onboarded_schools = {
+            n.lower() for n in School.objects.values_list('name', flat=True) if n
+        }
+        enriched = []
+        for item in apps:
+            email_l = str(item.get('email', '')).lower()
+            school_l = str(item.get('school_name', '')).lower()
+            status = item.get('status', 'pending_review')
+            if school_l in onboarded_schools:
+                status = 'onboarded'
+            elif email_l in invited_emails and status == 'pending_review':
+                status = 'invited'
+            enriched.append({**item, 'status': status})
+        return Response(enriched)
+
+    def post(self, request):
+        data = request.data
+        school_name = str(data.get('school_name', '')).strip()
+        school_code = str(data.get('school_code', '')).strip().upper()
+        region = str(data.get('region', '')).strip()
+        contact_name = str(data.get('contact_name', '')).strip()
+        contact_role = str(data.get('contact_role', 'School Administrator')).strip()
+        email = str(data.get('email', '')).strip().lower()
+        try:
+            if not school_name or len(school_name) > 150:
+                raise ValueError('Official school name is required (max 150 characters).')
+            if not school_code or len(school_code) > 10:
+                raise ValueError('DepEd School ID / Code is required (max 10 characters).')
+            if not region or len(region) > 100:
+                raise ValueError('DepEd Region / Division is required.')
+            if not contact_name or len(contact_name) > 120:
+                raise ValueError('Applicant full name is required.')
+            if len(email) > 254:
+                raise ValueError('Email must be at most 254 characters.')
+            validate_email(email)
+            if School.objects.filter(school_code__iexact=school_code).exists():
+                raise ValueError('That DepEd School ID is already onboarded on SINAG.')
+            if SinagUser.objects.filter(email__iexact=email).exists():
+                raise ValueError('An account already uses this email address.')
+        except (ValidationError, ValueError) as exc:
+            return Response({'error': str(exc)}, status=400)
+
+        apps = _load_applications()
+        apps = [a for a in apps if str(a.get('email', '')).lower() != email]
+        entry = {
+            'id': secrets.token_hex(8),
+            'school_name': school_name,
+            'school_code': school_code,
+            'region': region,
+            'contact_name': contact_name,
+            'contact_role': contact_role[:80],
+            'email': email,
+            'created_at': timezone.now().isoformat(),
+            'status': 'pending_review',
+        }
+        apps.insert(0, entry)
+        _save_applications(apps[:100])
+        return Response({
+            'message': 'Your school onboarding application has been submitted. Our platform team will verify your DepEd school details and send a 48-hour activation link to your official email.',
+            'application': entry,
+        }, status=201)
+
+    def delete(self, request):
+        app_id = request.query_params.get('id') or request.data.get('id')
+        if not app_id:
+            return Response({'error': 'Application id is required.'}, status=400)
+        apps = _load_applications()
+        updated = [a for a in apps if str(a.get('id')) != str(app_id)]
+        _save_applications(updated)
+        return Response({'message': 'Application removed.'})

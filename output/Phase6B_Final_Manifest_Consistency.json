@@ -1,0 +1,29 @@
+{
+  "nativeHash": "d8a8778f01bfc82189b556783342545aa53e3d701fd88110d4bf57eaeea59070",
+  "webHash": "9ccfa80abec73dbbc8788025da151090118732e6bf66e550bace1bd49305237a",
+  "apps": {
+    "sinag_student": {
+      "android": [
+        "_expo\\static\\js\\android\\entry-aaad6de94d97e6f89fa00a59b0f91404.hbc"
+      ],
+      "web": [
+        "_expo\\static\\js\\web\\entry-0ed4dbd22e931251d4ccb6c0b5dfa8a0.js"
+      ],
+      "assetManifestVerified": true
+    },
+    "sinag_teacher": {
+      "android": [
+        "_expo\\static\\js\\android\\entry-198866f464be8263dd96fb81d0d83caf.hbc"
+      ],
+      "web": [
+        "_expo\\static\\js\\web\\entry-8c495d2bb788fe3e16a1de7bbabf1ebe.js"
+      ],
+      "assetManifestVerified": true
+    }
+  },
+  "browserReceipts": {
+    "Phase6B_Browser_Verification.json": "final manifest matched",
+    "Phase6B_6A_Regression_Browser_Verification.json": "final manifest matched",
+    "Phase6B_MathInput_Browser_Verification.json": "final manifest matched"
+  }
+}

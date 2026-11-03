@@ -1,0 +1,106 @@
+Creating test database for alias 'default' ('test_phase1')...
+
+Found 23 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: admin_engine, corsheaders, messages, rest_framework, rest_framework_simplejwt, staticfiles, verification_engine
+  Apply all migrations: admin, auth, contenttypes, sessions, sinag_core
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying sinag_core.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying sessions.0001_initial... OK
+  Applying sinag_core.0002_fix_hint_textfield_add_interaction_index... OK
+  Applying sinag_core.0003_alter_curriculumdocument_options_and_more... OK
+  Applying sinag_core.0004_alter_curriculumdocument_grade_level... OK
+  Applying sinag_core.0005_telemetrylog... OK
+  Applying sinag_core.0006_passwordresetotp... OK
+  Applying sinag_core.0007_secure_password_reset_otp... OK
+  Applying sinag_core.0008_user_account_status_and_teacher_id... OK
+  Applying sinag_core.0009_admininvitation... OK
+  Applying sinag_core.0010_admininvitation_school_details... OK
+  Applying sinag_core.0011_sinaguser_avatar_id... OK
+  Applying sinag_core.0012_avatar_borders... OK
+  Applying sinag_core.0013_unlimited_xp... OK
+  Applying sinag_core.0014_sinaguser_level... OK
+  Applying sinag_core.0015_profile_customization... OK
+  Applying sinag_core.0016_profile_banners... OK
+  Applying sinag_core.0011_remembereddevice... OK
+  Applying sinag_core.0012_usermastery_consecutive_failures... OK
+  Applying sinag_core.0017_merge_20260928_0232... OK
+  Applying sinag_core.0018_lessonmodule_lessonitem... OK
+  Applying sinag_core.0019_questprogress... OK
+  Applying sinag_core.0020_remove_lessonitem_is_published_and_more... OK
+  Applying sinag_core.0021_lessonmodule_prerequisite_lessonmodule_unlock_at... OK
+  Applying sinag_core.0022_add_lesson_item_progress... OK
+  Applying sinag_core.0023_problem_diagram_alt_text_problem_diagram_data_and_more... OK
+  Applying sinag_core.0024_lessontemplate_created_by... OK
+  Applying sinag_core.0025_assignment_completion_runs... OK
+  Applying sinag_core.0026_ai_review_publication... OK
+  Applying sinag_core.0027_quest_deadlines_and_confirmed_rewards... OK
+  Applying sinag_core.0028_assessment_event_ledger... OK
+  Applying sinag_core.0029_phase2_opening_records... OK
+  Applying sinag_core.0030_preserve_reusable_quest... OK
+  Applying sinag_core.0031_progression_and_evidence_policy... OK
+  Applying sinag_core.0032_align_mastery_flags... OK
+  Applying sinag_core.0033_grounded_ai_and_remediation... OK
+  Applying sinag_core.0034_insight_telemetry_provenance... OK
+  Applying sinag_core.0035_placement_evidence... OK
+  Applying sinag_core.0036_reviewed_assessment_metadata... OK
+  Applying sinag_core.0037_microskills_and_difficulty_tiers... OK
+  Applying sinag_core.0038_adaptive_delivery_and_mastery_state... OK
+  Applying sinag_core.0039_interaction_adaptive_evidence... OK
+  Applying sinag_core.0040_struggle_events_and_ai_jobs... OK
+  Applying sinag_core.0041_visual_widget_config... OK
+test_bad_code_rejected_at_database (api.tests_adaptive_schema.AdaptiveSchemaTests.test_bad_code_rejected_at_database) ... ok
+test_code_validates_grade_term_and_format (api.tests_adaptive_schema.AdaptiveSchemaTests.test_code_validates_grade_term_and_format) ... ok
+test_diagnostic_mastery_unique_and_probability_bounded (api.tests_adaptive_schema.AdaptiveSchemaTests.test_diagnostic_mastery_unique_and_probability_bounded) ... ok
+test_existing_defaults_remain_nonadaptive (api.tests_adaptive_schema.AdaptiveSchemaTests.test_existing_defaults_remain_nonadaptive) ... ok
+test_invalid_problem_tier_is_rejected (api.tests_adaptive_schema.AdaptiveSchemaTests.test_invalid_problem_tier_is_rejected) ... ok
+test_job_retry_limit_and_independent_json_defaults (api.tests_adaptive_schema.AdaptiveSchemaTests.test_job_retry_limit_and_independent_json_defaults) ... ok
+test_partial_unique_all_active_states_and_closed_history (api.tests_adaptive_schema.AdaptiveSchemaTests.test_partial_unique_all_active_states_and_closed_history) ... ok
+test_struggle_event_id_is_unique (api.tests_adaptive_schema.AdaptiveSchemaTests.test_struggle_event_id_is_unique) ... ok
+test_unique_code (api.tests_adaptive_schema.AdaptiveSchemaTests.test_unique_code) ... ok
+test_catalogue_coverage_provenance_and_local_source_integrity (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_catalogue_coverage_provenance_and_local_source_integrity) ... ok
+test_dry_run_then_idempotent_active_import (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_dry_run_then_idempotent_active_import) ... ok
+test_existing_code_cannot_be_reparented (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_existing_code_cannot_be_reparented) ... ok
+test_incomplete_mapping_is_rejected (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_incomplete_mapping_is_rejected) ... ok
+test_parent_mismatch_fails_without_partial_writes (api.tests_adaptive_schema.MicroSkillCatalogueTests.test_parent_mismatch_fails_without_partial_writes) ... ok
+test_conflicting_parent_tags_and_families_are_not_guessed (api.tests_adaptive_schema.MicroSkillBackfillTests.test_conflicting_parent_tags_and_families_are_not_guessed) ... ok
+test_migration_preserves_metadata_skips_ambiguous_tags_and_is_idempotent (api.tests_adaptive_schema.MicroSkillBackfillTests.test_migration_preserves_metadata_skips_ambiguous_tags_and_is_idempotent) ... ok
+test_same_last_item_concurrently_rewards_once (api.tests_phase1.ConcurrentCompletionTests.test_same_last_item_concurrently_rewards_once) ... ok
+test_two_final_items_concurrently_rewards_once (api.tests_phase1.ConcurrentCompletionTests.test_two_final_items_concurrently_rewards_once) ... ok
+test_duplicate_transport_under_race_has_one_grade_and_reward (api.tests_phase2.ConcurrentEventTests.test_duplicate_transport_under_race_has_one_grade_and_reward) ... ok
+test_parallel_final_steps_finalize_and_reward_module_once (api.tests_phase2.ConcurrentEventTests.test_parallel_final_steps_finalize_and_reward_module_once) ... ok
+test_parallel_generation_saves_only_one_active_pair (api.tests_phase6.ConcurrentAIWorkflowTests.test_parallel_generation_saves_only_one_active_pair) ... ok
+test_parallel_plan_release_creates_one_targeted_pair (api.tests_phase6.ConcurrentAIWorkflowTests.test_parallel_plan_release_creates_one_targeted_pair) ... ok
+test_two_review_records_publish_one_usable_quest (api.tests_phase6.ConcurrentAIWorkflowTests.test_two_review_records_publish_one_usable_quest) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 9.780s
+
+OK
+Destroying test database for alias 'default' ('test_phase1')...
+
+  Applying sinag_core.0042_backfill_microskills... OK
+System check identified no issues (0 silenced).
+Validated (dry run): 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.
+Applied: 276 micro-skills. No parent skills created.

@@ -1,0 +1,37 @@
+{
+  "successful_samples": 20,
+  "errors": 0,
+  "statistics": "median and nearest-rank p95",
+  "metrics": {
+    "RN mount to ready": {
+      "median_ms": 659.4723455011845,
+      "p95_ms": 678.5753840059042,
+      "min_ms": 640.538461998105,
+      "max_ms": 683.0649230033159
+    },
+    "Page ready": {
+      "median_ms": 487.55000000447035,
+      "p95_ms": 511.20000000298023,
+      "min_ms": 476.09999999403954,
+      "max_ms": 513.5
+    },
+    "JSXGraph init": {
+      "median_ms": 91.39999999850988,
+      "p95_ms": 92.29999999701977,
+      "min_ms": 89.40000000596046,
+      "max_ms": 95.20000000298023
+    },
+    "Prewarmed reveal RN estimate": {
+      "median_ms": 29.044192500412464,
+      "p95_ms": 55.738153994083405,
+      "min_ms": 21.404230996966362,
+      "max_ms": 61.02253898978233
+    },
+    "Activity am start total": {
+      "median_ms": 1158.5,
+      "p95_ms": 1183,
+      "min_ms": 1137,
+      "max_ms": 1194
+    }
+  }
+}

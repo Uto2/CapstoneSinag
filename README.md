@@ -2,7 +2,7 @@
 
 SINAG is a mathematics learning platform combining teacher-managed curriculum, server-graded quests, Bayesian Knowledge Tracing (BKT), teacher-reviewed AI support and gamified rewards. **Sinag** means a ray or beam of light in Filipino/Tagalog.
 
-This guide describes the `sinagImprovementsTesting` branch as of **10 October 2026**. Local development and regression checks are working; physical-device acceptance, complete pilot curriculum and production rollout remain open.
+This guide describes the `sinagBeforeNewUI` branch as of **3 November 2026**. This branch preserves the complete, verified functional baseline (Phase 8 adaptive BKT, visual math engine, full MATATAG micro-skills catalogue, offline practice synchronization, and Supabase migrations 0037–0048) prior to the planned mobile UI redesign.
 
 ## Repository map
 
@@ -41,7 +41,7 @@ Commands below assume the checkout is `D:\Sinag`. Replace that path if you clone
 For a new checkout:
 
 ```powershell
-git clone --branch sinagImprovementsTesting https://github.com/Uto2/CapstoneSinag.git D:\Sinag
+git clone --branch sinagBeforeNewUI https://github.com/Uto2/CapstoneSinag.git D:\Sinag
 cd D:\Sinag
 git status
 ```
@@ -51,8 +51,8 @@ For an existing checkout, save or commit local work before switching/pulling:
 ```powershell
 cd D:\Sinag
 git fetch origin
-git switch sinagImprovementsTesting
-git pull --ff-only origin sinagImprovementsTesting
+git switch sinagBeforeNewUI
+git pull --ff-only origin sinagBeforeNewUI
 ```
 
 Use `npm ci` below to install each app's checked-in lockfile. Keep all project folders together because both Expo apps import `sinag_shared`. Backend `requirements.txt` currently uses lower bounds; the versions above record the tested environment, rather than a fully pinned Python dependency lock.
@@ -163,7 +163,9 @@ cd D:\Sinag\sinag_backend
 
 `migrate` updates the configured database schema and runs migration data operations. Back up before applying changes to a shared environment. Keep every checked-in migration; do not create replacement migrations or use `--fake` as a setup shortcut.
 
-Current `sinag_core` history runs through **0034_insight_telemetry_provenance**. A fresh database applies the full chain; an updated database reports **No migrations to apply**. The latest mobile UI and folder cleanup add no schema migration. Restart Django after deploying updated sources.
+Current `sinag_core` history runs through **0048_class_calculator_policy** (including 0037 micro-skills & difficulty tiers, 0038 adaptive delivery, 0039 interaction adaptive evidence, 0040 struggle events & AI jobs, 0041 visual widget config, 0042 backfill micro-skills, 0043 core pool releases, 0044 core pool review & patches, 0045 struggle pipeline guards, 0046 math input step type, 0047 structured visual answers, and 0048 class calculator policy). A fresh database applies the full chain; an updated database reports **No migrations to apply**.
+
+All 12 migrations (0037–0048) have been applied and verified against the cloud Supabase database (`db.fhdoixlapvbgbzjspbeb.supabase.co:5432`) following a verified pre-migration custom-format backup (`D:\SinagBackups\sinag-public-20261103-153314.dump`, 476 TOC entries, SHA-256 `AF6306B7679E1D78A2314F7B7284CC3C0BC5C0500EAED88D6BF707C1048447ED`).
 
 The safe isolated regression runner in Step 10 does **not** migrate or seed your configured Supabase database.
 
@@ -375,7 +377,7 @@ Then run the read-only recovery checks and report/ownership checks against that 
 
 ## Progress and current limits
 
-Repository checkpoint (1 November 2026): backend regression suite completed with **351 tests, 7 skipped**; student and teacher TypeScript checks, adaptive/recommendation/performance client checks, and the admin production build passed. This source checkpoint includes migrations through **0036**; run `manage.py migrate` for your target database before starting the updated backend. Local test success does not confirm shared-database migration status, teacher content approval, or production rollout readiness.
+Repository checkpoint (3 November 2026, `sinagBeforeNewUI` baseline): backend regression suite completed with **351 tests, 7 skipped**; student and teacher TypeScript checks, adaptive BKT, visual math engine, scratchpad regression checks, and performance client builds passed. This source checkpoint includes migrations through **0048** and the 276 MATATAG micro-skills catalogue. All migrations have been applied and verified on the cloud Supabase database, and Stages 1–4 repair-and-verification checks have passed on physical Android devices. This branch serves as the preserved pre-redesign baseline before the mobile UI modernization.
 
 Reviewed-evidence follow-up (31 October 2026): migration **0036_reviewed_assessment_metadata** adds opt-in reviewed assessment metadata and observation audit records while preserving existing class policy defaults. Eighteen neutral pilot questions are prepared locally and remain unpublished/pending teacher review. No class was switched to the new policy and no shared migration was applied by this work. See [reviewed evidence checkpoint and teacher review steps](output/SINAG_Reviewed_Evidence_Progress_2026-10-31.md).
 
@@ -395,6 +397,10 @@ Adaptive learning update (31 October 2026): truthful unassessed mastery, recorde
 | Performance, Oct 30 | Bulk curriculum availability and class counts; per-session shared read caching; independent/lazy sections; lightweight homework and module summaries; timing/query/cache regression checks. Device and PostgreSQL timing verification remains open. |
 | P5 follow-up, Oct 30 | Internal student/teacher release-mode APKs built and installed on Android 11. Student tabs/module and teacher Dashboard/class/Students/Content/Homework/Insights verified through view-only checks; startup/frame diagnostics collected. Native teacher startup crash fixed; existing login design retained. Module item-list queries reduced from 272 to 9 for 30 basic items; cached module-header loading improvement verified on the phone. 313 backend tests passed with 7 skips. Full latency, frame-outlier, controlled cache comparison and rollout acceptance remain open; see the [P5 evidence](output/SINAG_P5_Android_Verification_2026-10-30.md). |
 | P5 rendering/cache verification, Oct 30 | Teacher curriculum now windows skill rows; all trimester sections remain reachable. Thirty-cycle Content median settled JS readiness: 259 → 207 ms, with p95 still around 1.9 s. Student same-source cache-on/bypass/restored runs show warm Library/Skill Tree median readiness around 73–86 ms with caching versus 1.94–2.00 s in bypass. Normal caching restored; diagnostic flags default off in source. These are JS readiness measurements, not physical tap-to-pixel acceptance; see [comparison report](output/SINAG_P5_Rendering_Followup_2026-10-30.md). |
+| Phase 8 Adaptive BKT & Visual Math, Oct 31–Nov 2 | Migrations 0037–0048: MicroSkill catalogue, difficulty tiers, BKT adaptive runtime engine, Core Pool release packaging/verification, struggle detection, and interactive visual answer widgets (NumericVisualAnswer, Canvas, Angle Drag, Coordinate Plane). Verified across 351 unit tests. |
+| Stages 1–4 Repair & Verification, Nov 3 | Stage 1: Scratchpad highlighter color selector fix and queued cancellation feedback with HTTP 409 worker race handling. Stage 2: Offline first-start bundled practice (Release 2) and downloaded activity offline sync verified on device. Stage 3: Gemini AI tiered pool draft generation diagnosed and fixed (gemini-3-flash-preview, compact schema, 90s timeout). Stage 4: Teacher AI review/publish and student adaptive completion victory screen redirection fix. All tests passed on phone. |
+| Supabase Cloud Migration, Nov 3 | Full pre-migration pg_dump backup (sinag-public-20261103-153314.dump, 5.14 MB, 476 TOC entries), migrations 0037–0048 applied with 5s lock timeout, and all 276 DepEd MATATAG micro-skills + 45 legacy topic micro-skills seeded (321 active micro-skills total, 0 curriculum skills unmapped). Cloud DB fully verified and ready. |
+| sinagBeforeNewUI Baseline, Nov 3 | Preserved codebase state prior to the mobile UI redesign. Shop, Login Screen, and Leaderboard designs remain fixed and protected. |
 
 The approved mastery policy remains **95%**, with only the first independent answer to a previously unseen assessment step updating mastery. Practice, hints, retries and reviewed answers are graded without adding independent evidence. Failed requests never award credit; offline work remains pending until accepted by the server. Reports distinguish unknown evidence from a real zero score. BKT probabilities are not official school grades, and a before/after comparison alone does not prove learning impact.
 

@@ -1,0 +1,3 @@
+Real browser smoke passed: six local keypads, fraction rendering/serialization, read-only state and fonts.
+Wave 6A browser passed: 13 board kinds, visible SVG dimensions, controls, pointer drag, snapshots, read-only and stale-step rejection.
+Wave 6B browser passed: five specialized board modes, all solid projections/nets, visible dimensions, controls, view-only rotations, snapshots and read-only; existing pointer/nonce regression retained.

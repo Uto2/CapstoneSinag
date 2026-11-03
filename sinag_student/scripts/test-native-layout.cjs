@@ -96,3 +96,5 @@ for (const dimensions of [
  }
 }
 console.log(`Native layout checks passed: ${checked} Shop ScrollViews across portrait, landscape and enlarged-text inputs. This is a component/prop check, not a physical-device test.`);
+
+require('./test-visual-layout.cjs');

@@ -416,6 +416,7 @@ export default function LibraryScreen() {
             <Feather name="download-cloud" size={14} color="#7A304A" />
             <Text style={styles.offlineBtnText}>Offline</Text>
           </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Explore math tools, not graded" onPress={()=>router.push('/math-tools' as any)} style={styles.offlineBtn}><MaterialIcons name="architecture" size={17} color="#7A304A"/><Text style={styles.offlineBtnText}>Math studio</Text></TouchableOpacity>
 
           {library && (
             <View style={styles.overallBadge}>

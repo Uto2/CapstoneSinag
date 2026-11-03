@@ -7,6 +7,7 @@ import {
   ScrollView, Share, Text, TextInput, View,
 } from 'react-native';
 import type { TeacherClassroom as Classroom, TeacherApi } from './teacherApi';
+import TeacherTieredPool from './TeacherTieredPool';
 import TeacherInsights from './TeacherInsights';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
 import { workspaceTab, type WorkspaceTab } from './teacherWorkspace';
@@ -86,6 +87,7 @@ export default function TeacherClassWorkspace({
   const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('mixed');
   const [quizDifficulty, setQuizDifficulty] = useState<'easy' | 'average' | 'challenging'>('average');
   const [quizFocus, setQuizFocus] = useState('');
+  const [tieredDraft,setTieredDraft]=useState(false);
   const [generating, setGenerating] = useState(false);
 
   // Student Profile
@@ -809,6 +811,7 @@ export default function TeacherClassWorkspace({
     const mod = classModules.find((m) => m.id === moduleId);
     setQuizTargetModule(mod ? { id: mod.id, title: mod.title } : null);
     setSelectedSkill(mod ? mod.skill : null);
+    setTieredDraft(false);
     setQuizQuestionCount(3);
     setQuizFormat('mixed');
     setQuizDifficulty('average');
@@ -822,6 +825,7 @@ export default function TeacherClassWorkspace({
     if (!classId) return;
     setQuizTargetModule(null);
     setSelectedSkill(null);
+    setTieredDraft(false);
     setQuizQuestionCount(3);
     setQuizFormat('mixed');
     setQuizDifficulty('average');
@@ -874,6 +878,20 @@ export default function TeacherClassWorkspace({
     if (tab === 'roster' || tab === 'curriculum' || tab === 'analytics') beginJourney(`teacher.${tab}`);
     setActiveTab(tab);
     if (tab === 'quests') void loadQuests();
+  };
+
+  const calculatorScope=useRef(0);
+  useEffect(()=>{calculatorScope.current++;setSavingCalculator(false);return()=>{calculatorScope.current++;};},[viewerId,classId]);
+  const [savingCalculator,setSavingCalculator] = useState(false);
+  const toggleCalculator = async () => {
+    if (!classroom || savingCalculator) return;
+    const ticket=calculatorScope.current;
+    setSavingCalculator(true);
+    try {
+      const response=await api.patch(`/classes/${classId}/`,{calculator_enabled:!classroom.calculator_enabled});
+      if(calculatorScope.current===ticket)setClassroom(response.data);
+    } catch { if(calculatorScope.current===ticket)Alert.alert('Could not update calculator policy','Please try again.'); }
+    finally { if(calculatorScope.current===ticket)setSavingCalculator(false); }
   };
 
   const toggleTerm = async (termNumber: 1 | 2 | 3) => {
@@ -1167,6 +1185,7 @@ export default function TeacherClassWorkspace({
                 </Pressable>
               </View>
 
+              <View style={{paddingVertical:12,gap:8}}><Text style={styles.studioQuickTitle}>In-app assessment calculator</Text><Text style={styles.studioQuickSub}>Off by default. Offline permission expires after five minutes without a policy refresh. This does not prevent external calculator use.</Text><Pressable accessibilityRole="switch" accessibilityState={{checked:!!classroom.calculator_enabled,disabled:savingCalculator}} disabled={savingCalculator} onPress={toggleCalculator} style={styles.termFilterPill}><Text style={styles.termFilterPillText}>{savingCalculator?'Saving…':classroom.calculator_enabled?'Enabled — tap to disable':'Disabled — tap to enable'}</Text></Pressable></View>
               {/* Trimester Filter Pills */}
               <View style={styles.termFilterRow}>
                 {([
@@ -1753,6 +1772,24 @@ export default function TeacherClassWorkspace({
               <View style={{ marginLeft: 14, flex: 1 }}>
                 <Text style={styles.addItemSheetOptionTitle}>Lecture Note</Text>
                 <Text style={styles.addItemSheetOptionSub}>Write or paste Markdown lesson notes.</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={styles.addItemSheetOption} disabled={saving}
+              onPress={async () => {
+                if (!addItemModuleId || saving) return;
+                setSaving(true);
+                try {
+                  await api.post(`/modules/${addItemModuleId}/add-core-practice/`);
+                  setShowAddItem(false);
+                  Alert.alert('Practice added', 'Added as a draft. Refresh the curriculum, review it and publish when ready.');
+                } catch (error) { Alert.alert('Unable to add practice', formatTeacherError(error)); }
+                finally { setSaving(false); }
+              }}>
+              <MaterialIcons name="auto-graph" size={23} color={teacherColors.primary} />
+              <View style={{ marginLeft: 14, flex: 1 }}>
+                <Text style={styles.addItemSheetOptionTitle}>Add SINAG adaptive practice</Text>
+                <Text style={styles.addItemSheetOptionSub}>Use the released Core Pool for this topic.</Text>
               </View>
             </Pressable>
 
@@ -2429,6 +2466,67 @@ export default function TeacherClassWorkspace({
             </View>
 
             <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.configLabel}>STEP 1 · CHOOSE QUIZ GENERATION MODE</Text>
+              <View style={{flexDirection:'row',gap:8,marginBottom:14}}>
+                {[false,true].map(adaptive=>{
+                  const active = tieredDraft === adaptive;
+                  return (
+                    <Pressable
+                      key={String(adaptive)}
+                      accessibilityRole="radio"
+                      accessibilityState={{selected:active}}
+                      onPress={()=>setTieredDraft(adaptive)}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
+                        {adaptive?'Generate tiered pool':'Fixed quiz'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {!quizTargetModule && (
+                <View style={{ marginBottom: 14 }}>
+                  <Text style={styles.configLabel}>STEP 2 · SELECT DEPED CURRICULUM SKILL (TOPIC)</Text>
+                  {skills.length === 0 ? (
+                    <ActivityIndicator style={{ paddingVertical: 20 }} color={teacherColors.primary} />
+                  ) : (
+                    skills.map((item) => {
+                      const checked = selectedSkill === item.id;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          onPress={() => setSelectedSkill(item.id)}
+                          style={[
+                            styles.pickRow,
+                            checked && {
+                              backgroundColor: teacherColors.primarySoft,
+                              borderRadius: 12,
+                              paddingHorizontal: 10,
+                            },
+                          ]}
+                        >
+                          <MaterialIcons
+                            name={checked ? 'radio-button-checked' : 'radio-button-unchecked'}
+                            size={22}
+                            color={checked ? teacherColors.primary : teacherColors.inkSubtle}
+                          />
+                          <View style={styles.studentCopy}>
+                            <Text style={[styles.studentName, checked && { color: teacherColors.primary, fontWeight: '800' }]}>
+                              {item.name}
+                            </Text>
+                            <Text style={styles.studentMeta}>Trimester {item.term_number}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })
+                  )}
+                </View>
+              )}
+
+              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}:${selectedSkill}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onReview={()=>{setShowGenerateModal(false);refreshReviewSummary();if(reviewQueueRoute)router.push(reviewQueueRoute as any);}}/>}
+              {!tieredDraft&&<>
               <Text style={styles.configLabel}>NUMBER OF QUESTIONS</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
                 {([1, 3, 5] as const).map((cnt) => (
@@ -2488,45 +2586,23 @@ export default function TeacherClassWorkspace({
                 style={styles.focusTextarea}
               />
 
-              {!quizTargetModule && (
-                <>
-                  <Text style={styles.configLabel}>SELECT DEPED CURRICULUM SKILL</Text>
-                  {skills.length === 0 ? (
-                    <ActivityIndicator style={{ paddingVertical: 20 }} color={teacherColors.primary} />
-                  ) : (
-                    skills.map((item) => {
-                      const checked = selectedSkill === item.id;
-                      return (
-                        <Pressable key={item.id} onPress={() => setSelectedSkill(item.id)} style={styles.pickRow}>
-                          <MaterialIcons
-                            name={checked ? 'radio-button-checked' : 'radio-button-unchecked'}
-                            size={22}
-                            color={checked ? teacherColors.primary : teacherColors.inkSubtle}
-                          />
-                          <View style={styles.studentCopy}>
-                            <Text style={styles.studentName}>{item.name}</Text>
-                            <Text style={styles.studentMeta}>Trimester {item.term_number}</Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })
-                  )}
-                </>
-              )}
+              </>}
               <View style={{ height: 16 }} />
             </ScrollView>
 
-            <Pressable
-              disabled={(!selectedSkill && !quizTargetModule) || generating}
-              onPress={generateQuiz}
-              style={[
-                styles.confirmButton,
-                { backgroundColor: teacherColors.aiViolet },
-                ((!selectedSkill && !quizTargetModule) || generating) && styles.disabled,
-              ]}
-            >
-              {generating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.addText}>GENERATE {quizQuestionCount}-QUESTION DRAFT</Text>}
-            </Pressable>
+            {!tieredDraft && (
+              <Pressable
+                disabled={(!selectedSkill && !quizTargetModule) || generating}
+                onPress={generateQuiz}
+                style={[
+                  styles.confirmButton,
+                  { backgroundColor: teacherColors.aiViolet },
+                  ((!selectedSkill && !quizTargetModule) || generating) && styles.disabled,
+                ]}
+              >
+                {generating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.addText}>GENERATE {quizQuestionCount}-QUESTION DRAFT</Text>}
+              </Pressable>
+            )}
           </View>
         </SheetBackdrop>
       </Modal>

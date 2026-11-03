@@ -1,0 +1,12 @@
+{
+  "database": "isolated local-preview.sqlite3",
+  "catalogue_active": 276,
+  "mapped_topics": 69,
+  "release": 2,
+  "status": "active",
+  "quest_id": "6438aca2-132d-549e-89c0-01910fc51edc",
+  "module_id": "de2d2450-89b2-4396-988e-5b32f833ab60",
+  "grant_check": 200,
+  "bundled_manifest_matches": true,
+  "activation_scope": "Local engineering exercise only; not human content sign-off for production."
+}

@@ -1,0 +1,52 @@
+name: Visual engine dependency and license gate
+on:
+  pull_request:
+  push:
+    branches: [sinagImprovementsTesting]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            sinag_student/package-lock.json
+            sinag_teacher/package-lock.json
+      - name: Install exact locked dependencies without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --prefix sinag_student
+          npm ci --ignore-scripts --prefix sinag_teacher
+      - name: Build pinned offline assets
+        run: node sinag_student/scripts/build-math-engine.mjs
+      - name: Check live audit against reviewed baseline and verify MIT assets
+        run: |
+          npm run check:visual-supply-chain --prefix sinag_student
+          npm run check:visual-supply-chain --prefix sinag_teacher
+      - name: Test gate rejection cases and visual contracts
+        run: |
+          node sinag_student/scripts/test-visual-supply-chain.cjs
+          npm run test:visual --prefix sinag_student
+          npm run test:visual --prefix sinag_teacher
+      - name: Check TypeScript and vendor import boundaries
+        run: |
+          cd sinag_student
+          node node_modules/typescript/bin/tsc --noEmit
+          node node_modules/eslint/bin/eslint.js src
+          cd ../sinag_teacher
+          node node_modules/typescript/bin/tsc --noEmit
+          node node_modules/eslint/bin/eslint.js src
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: visual-supply-chain-receipts
+          path: output/Phase5_Closeout_Gate_*.json
+          retention-days: 14

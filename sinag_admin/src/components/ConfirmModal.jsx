@@ -1,99 +1,126 @@
-import React from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { AlertTriangle, Info, Trash2, X } from 'lucide-react';
+import logo from '../assets/logo.png';
 
-export default function ConfirmModal({ 
-  isOpen, 
-  title, 
-  message, 
-  onConfirm, 
-  onCancel, 
-  confirmText = "Confirm", 
-  cancelText = "Cancel",
-  type = "danger" // danger, warning, info
+export default function ConfirmModal({
+  isOpen,
+  title,
+  message,
+  onConfirm,
+  onCancel,
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
+  type,
+  isDanger = false,
 }) {
-  if (!isOpen) return null;
+  const resolvedType = type || (isDanger ? 'danger' : 'info');
 
   const typeConfig = {
     danger: {
-      icon: <Trash2 size={24} />,
+      icon: <Trash2 size={20} />,
       color: 'var(--red)',
       bg: 'var(--red-glow)',
-      border: 'rgba(239,68,68,0.3)',
+      border: 'rgba(239, 68, 68, 0.3)',
       btnClass: 'btn-danger',
-      btnStyle: { background: 'var(--red)', color: '#fff', borderColor: 'var(--red)' }
+      btnStyle: { background: 'var(--red)', color: '#fff', borderColor: 'var(--red)' },
     },
     warning: {
-      icon: <AlertTriangle size={24} />,
+      icon: <AlertTriangle size={20} />,
       color: 'var(--amber)',
       bg: 'var(--amber-glow)',
-      border: 'rgba(245,158,11,0.3)',
+      border: 'rgba(245, 158, 11, 0.3)',
       btnClass: 'btn-primary',
-      btnStyle: {}
+      btnStyle: {},
     },
     info: {
-      icon: <Info size={24} />,
+      icon: <Info size={20} />,
       color: 'var(--blue)',
       bg: 'var(--blue-glow)',
-      border: 'rgba(59,130,246,0.3)',
+      border: 'rgba(59, 130, 246, 0.3)',
       btnClass: 'btn-primary',
-      btnStyle: {}
-    }
+      btnStyle: {},
+    },
   };
 
-  const config = typeConfig[type] || typeConfig.info;
+  const config = typeConfig[resolvedType] || typeConfig.info;
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0,
-      background: 'rgba(0,0,0,0.75)',
-      backdropFilter: 'blur(6px)',
-      zIndex: 1000,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      <div className="glass-modal" style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '32px',
-        width: '420px',
-        maxWidth: '90vw',
-        animation: 'fadeUp 0.2s cubic-bezier(0.4,0,0.2,1)',
-        boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        {/* Top Glow */}
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: '4px',
-          background: `linear-gradient(90deg, transparent, ${config.color}, transparent)`
-        }} />
+    <AnimatePresence>
+      {isOpen && (
+        <div className="modal-overlay" style={{ backdropFilter: 'blur(10px)', zIndex: 600 }}>
+          <motion.div
+            className="modal"
+            style={{
+              width: 460,
+              background: 'var(--glass-surface)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid var(--border-strong)',
+              boxShadow: '0 24px 60px -15px rgba(0,0,0,0.65)',
+            }}
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: 'spring', damping: 26, stiffness: 340 }}
+          >
+            {/* Header with SINAG emblem */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="brand-orb-badge">
+                  <img src={logo} alt="SINAG" />
+                </div>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: config.bg,
+                    color: config.color,
+                    border: `1px solid ${config.border}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {config.icon}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 16.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                    {title}
+                  </h3>
+                </div>
+              </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
-          <div style={{
-            width: 48, height: 48, borderRadius: 12,
-            background: config.bg, color: config.color, border: `1px solid ${config.border}`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center'
-          }}>
-            {config.icon}
-          </div>
-          <div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>{title}</h3>
-          </div>
-        </div>
-        
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 28px 0', lineHeight: 1.6 }}>
-          {message}
-        </p>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={onCancel}
+                aria-label="Close dialog"
+              >
+                <X size={15} />
+              </button>
+            </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-          <button className="btn btn-outline" onClick={onCancel}>
-            {cancelText}
-          </button>
-          <button className={`btn ${config.btnClass}`} style={config.btnStyle} onClick={onConfirm}>
-            {confirmText}
-          </button>
+            <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.6 }}>
+              {message}
+            </p>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="btn btn-outline" onClick={onCancel}>
+                {cancelText}
+              </button>
+              <button
+                type="button"
+                className={`btn ${config.btnClass}`}
+                style={config.btnStyle}
+                onClick={onConfirm}
+              >
+                {confirmText}
+              </button>
+            </div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

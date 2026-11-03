@@ -1,0 +1,15 @@
+
+D:\Sinag\sinag_shared\TeacherClassWorkspace.tsx
+  0:0  warning  File ignored because outside of base path
+
+D:\Sinag\sinag_shared\TeacherTieredPool.tsx
+  0:0  warning  File ignored because outside of base path
+
+D:\Sinag\sinag_shared\visual\MathEngineView.tsx
+  0:0  warning  File ignored because outside of base path
+
+D:\Sinag\sinag_student\src\app\offline.tsx
+  54:541  error  Parsing error: '}' expected
+
+✖ 4 problems (1 error, 3 warnings)
+

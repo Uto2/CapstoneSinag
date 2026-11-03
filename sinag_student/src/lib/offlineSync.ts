@@ -86,7 +86,12 @@ export async function syncQueue(api: AxiosInstance, userId: string) {
     const queue: QueuedRequest[] = raw ? JSON.parse(raw) : [];
     if (!queue.some(item => item.ownerId === userId && !item.errorStatus) || !matchesSession(userId, scope.epoch)) return;
     notified = true; syncingOwners.add(userId); offlineChanged(userId, 'sync');
-    for (const item of queue) {
+    const envelopeUrl = '/adaptive/offline-attempts/';
+    const blockedAttempts = new Set(queue.filter(x => x.url === envelopeUrl).map(x => (x.data as any)?.attempt_id));
+    // Stable ordering within each group; unrelated interactions retain their order.
+    const ordered = [...queue.filter(x => x.url === envelopeUrl), ...queue.filter(x => x.url !== envelopeUrl)];
+    for (const item of ordered) {
+      if (item.url === '/bkt/interaction/' && blockedAttempts.has((item.data as any)?.attempt_id)) continue;
       if (!matchesSession(userId, scope.epoch)) break;
       if (item.ownerId !== userId) continue;
       if (item.errorStatus) continue; // A permanent rejection needs an explicit retry/discard decision.
@@ -99,6 +104,10 @@ export async function syncQueue(api: AxiosInstance, userId: string) {
         });
         if (response.data?.offline) break;
         const payload = item.data as any;
+        if (item.url === envelopeUrl) {
+          if (response.data?.attempt_id !== payload?.attempt_id || response.data?.origin !== 'offline_started') throw new Error('Server did not confirm the offline attempt.');
+          blockedAttempts.delete(payload.attempt_id);
+        }
         if (item.url === '/bkt/interaction/' && payload?.event_id &&
             (response.data?.event_id !== payload.event_id || typeof response.data?.is_correct !== 'boolean')) {
           throw new Error('Server did not confirm this submission event.');
@@ -177,6 +186,7 @@ export async function submitSavedAnswer(api: AxiosInstance, payload: any) {
   await writes.get(scope.owner);
   const saved: QueuedRequest[] = JSON.parse(await AsyncStorage.getItem(key(scope.owner)) || '[]');
   if (!matchesSession(scope.owner, scope.epoch)) throw new Error('Session changed. Saved work belongs to the previous account.');
+  if (saved.some(row => row.ownerId === scope.owner && row.url === '/adaptive/offline-attempts/' && (row.data as any)?.attempt_id === payload.attempt_id)) return { data: { offline: true } };
   const first = saved.find(row => row.ownerId === scope.owner && !row.errorStatus);
   if (workers.has(scope.owner) || (first && (first.data as any)?.event_id !== payload.event_id)) {
     // The worker owns ordered replay. A later answer must not bypass its backlog.

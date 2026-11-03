@@ -7,6 +7,7 @@ export type TeacherApi = {
 };
 export type TeacherClassroom = {
   id: string; name: string; grade_level: number; invite_code: string; student_count: number;
+  calculator_enabled?: boolean;
   current_quest?: string | null; quest_progress?: number | null;
   term1_locked: boolean; term2_locked: boolean; term3_locked: boolean;
 };

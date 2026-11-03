@@ -1,0 +1,4 @@
+Operations to perform:
+  Target specific migration: 0047_structured_visual_answers, from sinag_core
+Running migrations:
+  Applying sinag_core.0047_structured_visual_answers... OK

@@ -1,0 +1,3 @@
+Native math host checks passed: prewarm, navigation/file restrictions, recovery snapshot, stale nonce, account/step isolation and read-only feedback. Component mocks; not an Android device test.
+Wave 6A native host mocks passed: all structured modes, chart/native dispatch, one renderer and read-only state.
+Structured snapshot recovery passed after native renderer termination.

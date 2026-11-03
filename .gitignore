@@ -44,3 +44,4 @@ Thumbs.db
 /sinag_backend/create_db.py
 *.dump
 *.backup
+/sinag_backend/admin_engine/.school_applications.json

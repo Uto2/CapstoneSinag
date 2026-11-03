@@ -1,3 +1,5 @@
+import {classifyLearnerTier} from './learnerPriority';
+import TeacherStruggleAlerts from './TeacherStruggleAlerts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -52,7 +54,9 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [studentFilter, setStudentFilter] = useState<'all' | 'review' | 'engagement'>('all');
+  const [studentFilter, setStudentFilter] = useState<
+    'all' | 'review' | 'mid' | 'on_track' | 'engagement'
+  >('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showDefinitions, setShowDefinitions] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -136,17 +140,23 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
   const filteredStudents = useMemo(() => {
     if (!data?.students) return [];
     const q = searchQuery.trim().toLowerCase();
-    return data.students.filter((s) => {
-      if (studentFilter === 'review' && s.difficulty !== 'review_suggested') return false;
-      if (studentFilter === 'engagement' && s.engagement.status !== 'check_engagement') return false;
-      if (!q) return true;
-      const fullName = `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase();
-      return fullName.includes(q) || s.username.toLowerCase().includes(q);
-    });
+    return [...data.students]
+      .filter((s) => {
+        const tierInfo = classifyLearnerTier(s);
+        if (studentFilter === 'review' && tierInfo.tier !== 'needs_help') return false;
+        if (studentFilter === 'mid' && tierInfo.tier !== 'mid') return false;
+        if (studentFilter === 'on_track' && tierInfo.tier !== 'on_track') return false;
+        if (studentFilter === 'engagement' && s.engagement.status !== 'check_engagement') return false;
+        if (!q) return true;
+        const fullName = `${s.first_name || ''} ${s.last_name || ''}`.toLowerCase();
+        return fullName.includes(q) || s.username.toLowerCase().includes(q);
+      })
+      .sort((a, b) => classifyLearnerTier(b).priorityRank - classifyLearnerTier(a).priorityRank);
   }, [data?.students, searchQuery, studentFilter]);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <TeacherStruggleAlerts api={api} viewerId={viewerId} classId={classId} reteachOnly />
       {/* Top Analytics Header Card */}
       <View style={styles.headerCard}>
         <View style={styles.headerTopRow}>
@@ -340,7 +350,15 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
                   { id: 'all', label: `All Learners (${data.students.length})` },
                   {
                     id: 'review',
-                    label: `Math Review (${data.students.filter((s) => s.difficulty === 'review_suggested').length})`,
+                    label: `Needs Help · Priority (${data.students.filter((s) => classifyLearnerTier(s).tier === 'needs_help').length})`,
+                  },
+                  {
+                    id: 'mid',
+                    label: `Mid · Developing (${data.students.filter((s) => classifyLearnerTier(s).tier === 'mid').length})`,
+                  },
+                  {
+                    id: 'on_track',
+                    label: `On Track (${data.students.filter((s) => classifyLearnerTier(s).tier === 'on_track').length})`,
                   },
                   {
                     id: 'engagement',
@@ -422,18 +440,9 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
                   ? 'Engagement unknown'
                   : 'Active recently';
 
-            const mathTone =
-              student.difficulty === 'review_suggested'
-                ? 'danger'
-                : student.difficulty === 'unknown'
-                  ? 'neutral'
-                  : 'success';
-            const mathLabel =
-              student.difficulty === 'review_suggested'
-                ? 'Review suggested'
-                : student.difficulty === 'unknown'
-                  ? 'No independent evidence'
-                  : 'On track';
+            const learnerTier = classifyLearnerTier(student);
+            const mathTone = learnerTier.tone;
+            const mathLabel = learnerTier.label;
 
             return (
               <View key={student.id} style={styles.studentCard}>

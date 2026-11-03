@@ -66,9 +66,12 @@ class SubmitInteractionView(APIView):
         attempt = validate_attempt(user, step, run_id, item_id, authorized_classroom=classroom)
         if 'content_version' in request.data and request.data.get('content_version') != attempt.content_version:
             return Response({'code': 'content_version_mismatch', 'detail': 'The saved activity version does not match this run. Reconnect and ask your teacher to review the saved work.'}, status=409)
-        if occurred_at < attempt.started_at - timedelta(minutes=5):
+        if occurred_at < (attempt.client_started_at if attempt.origin == 'offline_started' else attempt.started_at) - timedelta(minutes=5):
             from rest_framework.exceptions import ValidationError
             raise ValidationError('Submission time precedes this run.')
+        if attempt.quest.delivery_mode == 'adaptive':
+            from .runtime import submit
+            return Response(submit(user, step, attempt, classroom, request.data, event_id, occurred_at, payload_hash))
         hint_attempt_ids = set(Hint.objects.filter(student=user, step=step).values_list('attempt_id', flat=True))
         used_hint = attempt.pk in hint_attempt_ids
         ever_hinted = bool(hint_attempt_ids)
@@ -77,6 +80,7 @@ class SubmitInteractionView(APIView):
         try:
             is_correct, normalized = grade_answer(snapshot['expected_regex'] if snapshot else step.expected_regex, answer,
                 step_type=snapshot['step_type'] if snapshot else step.step_type,
+                answer_spec=snapshot.get('answer_spec') if snapshot else step.answer_spec,
                 options=snapshot['options'] if snapshot else step.options)
         except InvalidAnswerPattern:
             return Response({'error': 'This step has an invalid or unsafe answer pattern. Ask your teacher to repair it.', 'code': 'invalid_answer_pattern'}, status=500)

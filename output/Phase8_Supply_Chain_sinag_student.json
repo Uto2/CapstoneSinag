@@ -1,0 +1,56 @@
+{
+  "app": "sinag_student",
+  "checkedAt": "2026-11-02T14:28:52.415Z",
+  "lockSha256": "054feedd0a4773dc425df8c837686fbfcdac592a2816d61156885d8e45f4741a",
+  "baselineCommit": "c9ceb0217ee7b6252b02016a8b47792b06cf6b30",
+  "audit": {
+    "violations": [],
+    "concreteAdvisories": 32,
+    "visualDependencyNodes": 13,
+    "counts": {
+      "info": 0,
+      "low": 2,
+      "moderate": 19,
+      "high": 11,
+      "critical": 0,
+      "total": 32
+    }
+  },
+  "licenses": {
+    "checked": 749,
+    "exceptionsUsed": [
+      {
+        "package": "big-integer",
+        "version": "1.6.52",
+        "license": "Unlicense"
+      },
+      {
+        "package": "caniuse-lite",
+        "version": "1.0.30001810",
+        "license": "CC-BY-4.0"
+      },
+      {
+        "package": "css-mediaquery",
+        "version": "0.1.2",
+        "license": "BSD"
+      },
+      {
+        "package": "react-native-fit-image",
+        "version": "1.5.5",
+        "license": "Beerware"
+      },
+      {
+        "package": "stream-buffers",
+        "version": "2.2.0",
+        "license": "Unlicense"
+      }
+    ],
+    "bundledVendors": [
+      "jsxgraph",
+      "katex",
+      "mathlive"
+    ],
+    "violations": []
+  },
+  "pass": true
+}

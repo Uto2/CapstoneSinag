@@ -1,36 +1,73 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Pencil,
+  Archive,
+  UserCheck,
+  AlertTriangle,
+  School,
+  Flame,
+  Calendar,
+  Hash,
+  Mail,
+} from 'lucide-react';
 import Layout from '../../components/Layout';
 import api from '../../api';
 import toast from 'react-hot-toast';
 
-/* ── Shared loading & error states ── */
 function LoadingState() {
   return (
     <Layout>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 300, gap: 16 }}>
-        <div style={{ width: 44, height: 44, border: '3px solid var(--border)', borderTopColor: 'var(--blue)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading details...</span>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: 300,
+          gap: 14,
+        }}
+      >
+        <span className="spinner" style={{ width: 32, height: 32 }} />
+        <span style={{ color: 'var(--text-secondary)', fontSize: 13.5 }}>Loading account details...</span>
       </div>
     </Layout>
   );
 }
 
-/* ── Stat pill component ── */
-function StatPill({ label, value, color = 'var(--text-primary)', mono = false }) {
+function StatPill({ icon, label, value, color = 'var(--text-primary)', mono = false }) {
   return (
-    <div style={{
-      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-      padding: '14px 20px',
-      background: 'linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)',
-      border: '1px solid var(--border)', borderRadius: 12,
-      transition: 'border-color 0.2s',
-    }}
-    onMouseEnter={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)'}
-    onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '13px 16px',
+        background: 'var(--bg-darker)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius)',
+      }}
     >
-      <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 500 }}>{label}</span>
-      <span style={{ fontSize: 15, fontWeight: 700, color, fontFamily: mono ? 'monospace' : 'inherit' }}>{value}</span>
+      <span
+        style={{
+          fontSize: 13,
+          color: 'var(--text-secondary)',
+          fontWeight: 500,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        {icon}
+        {label}
+      </span>
+      <span
+        className={mono ? 'mono' : ''}
+        style={{ fontSize: 13.5, fontWeight: 700, color }}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -45,93 +82,189 @@ export function ViewUserPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get(`/api/v1/admin/users/${id}/`)
-      .then(res => setUser(res.data))
+    api
+      .get(`/api/v1/admin/users/${id}/`)
+      .then((res) => setUser(res.data))
       .catch(() => toast.error('Failed to load user details.'))
       .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) return <LoadingState />;
-  if (!user) return <Layout><div style={{ padding: 40, textAlign: 'center', color: 'var(--red)' }}>User not found.</div></Layout>;
+  if (!user) {
+    return (
+      <Layout>
+        <div className="section-card" style={{ textAlign: 'center', color: 'var(--red)' }}>
+          User account not found.
+        </div>
+      </Layout>
+    );
+  }
 
-  const initials = `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase() || user.username?.[0]?.toUpperCase();
-  const roleColors = { student: 'var(--blue)', teacher: 'var(--green)', admin: 'var(--purple)' };
-  const roleColor = roleColors[user.role] || 'var(--text-secondary)';
+  const initials =
+    `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase() ||
+    user.username?.[0]?.toUpperCase() ||
+    'U';
+  const isStudent = user.role === 'student';
 
   return (
     <Layout>
-      {/* Page header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-        <button onClick={() => navigate('/users')} style={{
-          background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
-          borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', gap: 6
-        }}>← Back</button>
-        <div>
-          <h1 className="page-title" style={{ margin: 0 }}>User Profile</h1>
-          <p className="page-subtitle" style={{ margin: 0 }}>@{user.username}</p>
+      <div className="page-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => navigate('/users')}
+          >
+            <ArrowLeft size={14} /> Back to Directory
+          </button>
+          <div>
+            <h1 className="page-title">Account Profile</h1>
+            <p className="page-subtitle mono">@{user.username}</p>
+          </div>
         </div>
       </div>
 
       <div style={{ maxWidth: 680, margin: '0 auto' }}>
-        {/* Hero card */}
-        <div style={{
-          background: 'linear-gradient(135deg, var(--bg-card) 0%, rgba(59,130,246,0.08) 100%)',
-          border: '1px solid var(--border)', borderRadius: 20,
-          padding: '32px 28px', marginBottom: 20,
-          display: 'flex', alignItems: 'center', gap: 24,
-        }}>
-          {/* Avatar */}
-          <div style={{
-            width: 72, height: 72, borderRadius: '50%',
-            background: `linear-gradient(135deg, ${roleColor}33, ${roleColor}66)`,
-            border: `2px solid ${roleColor}`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 26, fontWeight: 800, color: roleColor, flexShrink: 0,
-          }}>
-            {initials}
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>
-              {user.first_name} {user.last_name}
+        <div className="section-card">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 20,
+              paddingBottom: 20,
+              marginBottom: 20,
+              borderBottom: '1px solid var(--border)',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 14,
+                background: isStudent ? 'var(--blue-glow)' : 'var(--green-glow)',
+                color: isStudent ? 'var(--blue)' : 'var(--green)',
+                border: `1.5px solid ${isStudent ? 'rgba(59,130,246,0.35)' : 'rgba(16,185,129,0.35)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 22,
+                fontWeight: 800,
+                flexShrink: 0,
+              }}
+            >
+              {initials}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{
-                padding: '3px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700,
-                background: `${roleColor}22`, color: roleColor, border: `1px solid ${roleColor}44`,
-                textTransform: 'capitalize',
-              }}>
-                {user.role}
-              </span>
-              {user.school_name && (
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                  🏫 {user.school_name}
+
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ fontSize: 21, fontWeight: 800, marginBottom: 6 }}>
+                {user.first_name} {user.last_name}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className={`badge ${isStudent ? 'badge-blue' : 'badge-green'}`}>
+                  {user.role}
                 </span>
-              )}
+                <span
+                  className={`badge ${
+                    user.account_status === 'active'
+                      ? 'badge-green'
+                      : user.account_status === 'pending'
+                        ? 'badge-amber'
+                        : 'badge-red'
+                  }`}
+                >
+                  {user.account_status}
+                </span>
+                {user.school_name && (
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      color: 'var(--text-secondary)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <School size={13} /> {user.school_name}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-          {/* XP badge */}
-          <div style={{ textAlign: 'center', padding: '10px 18px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 12 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--amber)' }}>{user.current_xp}</div>
-            <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 600 }}>XP</div>
-          </div>
-        </div>
 
-        {/* Stats grid */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
-          <StatPill label="LRN / Student ID" value={user.student_id_number || '—'} mono />
-          <StatPill label="Login Streak" value={`${user.login_streak || 0} 🔥`} color="var(--amber)" />
-          <StatPill label="Date Joined" value={user.date_joined ? new Date(user.date_joined).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'} />
-          <StatPill label="Account Status" value={user.account_status || 'unknown'} color={user.account_status === 'active' ? 'var(--green)' : 'var(--amber)'} />
-        </div>
+            {isStudent && (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '10px 18px',
+                  background: 'var(--amber-glow)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  borderRadius: 12,
+                }}
+              >
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--amber)' }}>
+                  {user.current_xp}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--amber)', fontWeight: 700 }}>
+                  TOTAL XP
+                </div>
+              </div>
+            )}
+          </div>
 
-        {/* Actions */}
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/edit`)}>
-            Edit User
-          </button>
-          <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => navigate(`/users/${id}/archive`)}>
-            {user.account_status === 'archived' ? 'Restore User' : 'Archive User'}
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+            <StatPill
+              icon={<Mail size={14} />}
+              label="Email Address"
+              value={user.email || '—'}
+            />
+            <StatPill
+              icon={<Hash size={14} />}
+              label={isStudent ? 'Learner Reference Number (LRN)' : 'Educator ID'}
+              value={user.student_id_number || user.teacher_id_number || '—'}
+              mono
+            />
+            {isStudent && (
+              <StatPill
+                icon={<Flame size={14} />}
+                label="Current Login Streak"
+                value={`${user.login_streak || 0} days`}
+                color="var(--amber)"
+              />
+            )}
+            <StatPill
+              icon={<Calendar size={14} />}
+              label="Date Provisioned"
+              value={
+                user.date_joined
+                  ? new Date(user.date_joined).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : '—'
+              }
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => navigate(`/users/${id}/edit`)}
+            >
+              <Pencil size={15} /> Edit Account
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              style={{ flex: 1 }}
+              onClick={() => navigate(`/users/${id}/archive`)}
+            >
+              <Archive size={15} />{' '}
+              {user.account_status === 'archived' ? 'Restore Account' : 'Archive Account'}
+            </button>
+          </div>
         </div>
       </div>
     </Layout>
@@ -157,15 +290,18 @@ export function EditUserPage() {
   const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
-    api.get(`/api/v1/admin/users/${id}/`).then(uRes => {
-      setUser(uRes.data);
-      setFirstName(uRes.data.first_name || '');
-      setLastName(uRes.data.last_name || '');
-      setRole(uRes.data.role || 'student');
-      setStudentId(uRes.data.student_id_number || '');
-      setEmail(uRes.data.email || '');
-      setAccountStatus(uRes.data.account_status || 'active');
-    }).catch(() => toast.error('Failed to load data.'))
+    api
+      .get(`/api/v1/admin/users/${id}/`)
+      .then((uRes) => {
+        setUser(uRes.data);
+        setFirstName(uRes.data.first_name || '');
+        setLastName(uRes.data.last_name || '');
+        setRole(uRes.data.role || 'student');
+        setStudentId(uRes.data.student_id_number || '');
+        setEmail(uRes.data.email || '');
+        setAccountStatus(uRes.data.account_status || 'active');
+      })
+      .catch(() => toast.error('Failed to load user details.'))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -174,112 +310,175 @@ export function EditUserPage() {
     setSaving(true);
     try {
       await api.put(`/api/v1/admin/users/${id}/`, {
-        first_name: firstName, last_name: lastName,
-        role, email, account_status: accountStatus,
+        first_name: firstName,
+        last_name: lastName,
+        role,
+        email,
+        account_status: accountStatus,
         student_id_number: role === 'student' ? studentId : '',
-        ...(newPassword ? { new_password: newPassword } : {})
+        ...(newPassword ? { new_password: newPassword } : {}),
       });
-      toast.success('User updated successfully!');
+      toast.success('Account updated');
       navigate('/users');
     } catch (err) {
-      toast.error(err.response?.data?.new_password?.[0] || err.response?.data?.error || 'Failed to update user.');
+      toast.error(
+        err.response?.data?.new_password?.[0] ||
+          err.response?.data?.error ||
+          'Failed to update user.'
+      );
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) return <LoadingState />;
-  if (!user) return <Layout><div style={{ padding: 40, textAlign: 'center', color: 'var(--red)' }}>User not found.</div></Layout>;
+  if (!user) {
+    return (
+      <Layout>
+        <div className="section-card" style={{ textAlign: 'center', color: 'var(--red)' }}>
+          User not found.
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-        <button onClick={() => navigate('/users')} style={{
-          background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
-          borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontSize: 14
-        }}>← Back</button>
-        <div>
-          <h1 className="page-title" style={{ margin: 0 }}>Edit User</h1>
-          <p className="page-subtitle" style={{ margin: 0 }}>Updating @{user.username}</p>
+      <div className="page-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => navigate('/users')}
+          >
+            <ArrowLeft size={14} /> Back to Directory
+          </button>
+          <div>
+            <h1 className="page-title">Edit Account</h1>
+            <p className="page-subtitle mono">@{user.username}</p>
+          </div>
         </div>
       </div>
 
-      <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div style={{
-          background: 'var(--bg-card)', border: '1px solid var(--border)',
-          borderRadius: 20, padding: '32px 28px',
-        }}>
-          {/* Section label */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24, paddingBottom: 16, borderBottom: '1px solid var(--border)' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(59,130,246,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}></div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>Account Information</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Edit the fields below and save.</div>
-            </div>
-          </div>
-
+      <div style={{ maxWidth: 620, margin: '0 auto' }}>
+        <div className="section-card">
           <form onSubmit={handleSubmit}>
-            <div className="form-row" style={{ marginBottom: 18 }}>
+            <div className="form-row">
               <div className="form-group">
                 <label className="form-label">First Name</label>
-                <input className="form-input" value={firstName} onChange={e => setFirstName(e.target.value)} required placeholder="First name..." />
+                <input
+                  className="form-input"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  required
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Last Name</label>
-                <input className="form-input" value={lastName} onChange={e => setLastName(e.target.value)} required placeholder="Last name..." />
+                <input
+                  className="form-input"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  required
+                />
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label">Role</label>
-              <select className="form-input" value={role} onChange={e => setRole(e.target.value)} required>
-                <option value="student">🎓 Student</option>
-                <option value="teacher">Teacher</option>
-              </select>
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Role</label>
+                <select
+                  className="form-select"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  required
+                >
+                  <option value="student">Student</option>
+                  <option value="teacher">Teacher</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Account Status</label>
+                <select
+                  className="form-select"
+                  value={accountStatus}
+                  onChange={(e) => setAccountStatus(e.target.value)}
+                  required
+                >
+                  <option value="active">Active</option>
+                  {user.is_first_login && <option value="pending">Pending</option>}
+                  <option value="inactive">Inactive</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label">Account Status</label>
-              <select className="form-input" value={accountStatus} onChange={e => setAccountStatus(e.target.value)} required>
-                <option value="active">Active</option>
-                {user.is_first_login && <option value="pending">Pending</option>}
-                <option value="inactive">Inactive</option>
-                <option value="archived">Archived</option>
-              </select>
+            <div className="form-group">
+              <label className="form-label">Email Address</label>
+              <input
+                className="form-input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
             </div>
 
-            <div className="form-group" style={{ marginBottom: 18 }}>
-              <label className="form-label">Email</label>
-              <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
+            {role === 'student' && (
+              <div className="form-group">
+                <label className="form-label">Learner Reference Number (LRN)</label>
+                <input
+                  className="form-input mono"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                  placeholder="12-digit LRN"
+                  required
+                />
+              </div>
+            )}
 
-            {role === 'student' && <div className="form-group" style={{ marginBottom: 28 }}>
-              <label className="form-label">LRN / Student ID</label>
-              <input className="form-input" value={studentId} onChange={e => setStudentId(e.target.value)} placeholder="Learner reference number" required style={{ fontFamily: 'monospace' }} />
-            </div>}
-
-            <div className="form-group" style={{ marginBottom: 28 }}>
-              <label className="form-label">Set temporary password (optional)</label>
+            <div className="form-group">
+              <label className="form-label">Set Temporary Password (Optional)</label>
               <input
                 className="form-input"
                 type="password"
                 autoComplete="new-password"
                 value={newPassword}
-                onChange={e => setNewPassword(e.target.value)}
-                placeholder="Leave blank to keep the current password"
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Leave blank to keep existing password"
                 minLength={8}
               />
-              <div style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 12 }}>
-                The current password and its hash are never shown. Entering a value replaces it securely.
+              <div className="form-hint">
+                Setting a temporary password marks the account as Pending until the user signs in and chooses a new password.
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate('/users')} disabled={saving}>Cancel</button>
-              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={saving}>
-                {saving
-                  ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Saving...</span>
-                  : 'Save Changes'}
+            <div
+              style={{
+                display: 'flex',
+                gap: 10,
+                marginTop: 22,
+                paddingTop: 16,
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ flex: 1 }}
+                onClick={() => navigate('/users')}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ flex: 2 }}
+                disabled={saving}
+              >
+                {saving ? 'Saving Changes...' : 'Save Changes'}
               </button>
             </div>
           </form>
@@ -290,7 +489,7 @@ export function EditUserPage() {
 }
 
 /* ══════════════════════════════════════════════
-   ARCHIVE USER
+   ARCHIVE / RESTORE USER
 ══════════════════════════════════════════════ */
 export function ArchiveUserPage() {
   const { id } = useParams();
@@ -301,8 +500,9 @@ export function ArchiveUserPage() {
   const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
-    api.get(`/api/v1/admin/users/${id}/`)
-      .then(res => setUser(res.data))
+    api
+      .get(`/api/v1/admin/users/${id}/`)
+      .then((res) => setUser(res.data))
       .catch(() => toast.error('Failed to load user details.'))
       .finally(() => setLoading(false));
   }, [id]);
@@ -311,8 +511,10 @@ export function ArchiveUserPage() {
     setSaving(true);
     try {
       const restoring = user.account_status === 'archived';
-      await api.patch(`/api/v1/admin/users/${id}/status/`, { status: restoring ? (user.is_first_login ? 'pending' : 'active') : 'archived' });
-      toast.success(restoring ? 'User restored successfully!' : 'User archived successfully!');
+      await api.patch(`/api/v1/admin/users/${id}/status/`, {
+        status: restoring ? (user.is_first_login ? 'pending' : 'active') : 'archived',
+      });
+      toast.success(restoring ? 'Account restored' : 'Account archived');
       navigate('/users');
     } catch (e) {
       toast.error(e.response?.data?.error || 'Failed to update account status.');
@@ -321,88 +523,137 @@ export function ArchiveUserPage() {
   }
 
   if (loading) return <LoadingState />;
-  if (!user) return <Layout><div style={{ padding: 40, textAlign: 'center', color: 'var(--red)' }}>User not found.</div></Layout>;
+  if (!user) {
+    return (
+      <Layout>
+        <div className="section-card" style={{ textAlign: 'center', color: 'var(--red)' }}>
+          User not found.
+        </div>
+      </Layout>
+    );
+  }
 
-  const initials = `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase() || '?';
+  const restoring = user.account_status === 'archived';
 
   return (
     <Layout>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-        <button onClick={() => navigate('/users')} style={{
-          background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
-          borderRadius: 10, padding: '8px 14px', cursor: 'pointer', fontSize: 14
-        }}>← Back</button>
-        <div>
-          <h1 className="page-title" style={{ margin: 0, color: 'var(--amber)' }}>{user.account_status === 'archived' ? 'Restore User' : 'Archive User'}</h1>
-          <p className="page-subtitle" style={{ margin: 0 }}>Account history and related records will be preserved.</p>
+      <div className="page-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => navigate('/users')}
+          >
+            <ArrowLeft size={14} /> Back to Directory
+          </button>
+          <div>
+            <h1 className="page-title">{restoring ? 'Restore Account' : 'Archive Account'}</h1>
+            <p className="page-subtitle">
+              Learning records and historical attempts remain preserved
+            </p>
+          </div>
         </div>
       </div>
 
       <div style={{ maxWidth: 560, margin: '0 auto' }}>
-        {/* User preview */}
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(239,68,68,0.06) 0%, var(--bg-card) 100%)',
-          border: '1px solid rgba(239,68,68,0.35)', borderRadius: 20,
-          padding: '28px 24px', marginBottom: 16,
-          display: 'flex', alignItems: 'center', gap: 20,
-        }}>
-          <div style={{
-            width: 60, height: 60, borderRadius: '50%',
-            background: 'rgba(239,68,68,0.15)', border: '2px solid rgba(239,68,68,0.5)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 22, fontWeight: 800, color: 'var(--red)', flexShrink: 0,
-          }}>{initials}</div>
-          <div>
-            <div style={{ fontSize: 20, fontWeight: 800 }}>{user.first_name} {user.last_name}</div>
-            <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>@{user.username}</div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Role: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{user.role}</strong></span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>School: <strong style={{ color: 'var(--text-primary)' }}>{user.school_name || '—'}</strong></span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>XP: <strong style={{ color: 'var(--amber)' }}>{user.current_xp}</strong></span>
+        <div className="section-card">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 16,
+              paddingBottom: 16,
+              marginBottom: 16,
+              borderBottom: '1px solid var(--border)',
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                background: restoring ? 'var(--green-glow)' : 'var(--amber-glow)',
+                color: restoring ? 'var(--green)' : 'var(--amber)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {restoring ? <UserCheck size={22} /> : <Archive size={22} />}
+            </div>
+            <div>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>
+                {user.first_name} {user.last_name}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                @{user.username} · <span style={{ textTransform: 'capitalize' }}>{user.role}</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Warning box */}
-        <div style={{
-          background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)',
-          borderRadius: 12, padding: '14px 18px', marginBottom: 20,
-          display: 'flex', gap: 12, alignItems: 'flex-start',
-        }}>
-          <span style={{ fontSize: 20, flexShrink: 0 }}></span>
-          <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
-            {user.account_status !== 'archived' ? 'Archiving prevents this user from signing in. Their progress, interactions, and enrollments remain available.' : 'Restoring allows this user to sign in again.'}
+          <div className={`alert-banner ${restoring ? 'info' : 'warn'}`}>
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+            <div>
+              {restoring
+                ? 'Restoring this account re-enables sign-in access while keeping all prior enrollments and mastery records intact.'
+                : 'Archiving disables sign-in access for this account without deleting any historical BKT evidence, quiz attempts, or class records.'}
+            </div>
           </div>
-        </div>
 
-        {/* Confirm checkbox */}
-        <label style={{
-          display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer',
-          padding: '14px 18px', borderRadius: 12,
-          background: confirmed ? 'rgba(239,68,68,0.08)' : 'var(--bg-card)',
-          border: `1px solid ${confirmed ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
-          marginBottom: 20, transition: 'all 0.2s',
-        }}>
-          <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}
-            style={{ width: 18, height: 18, accentColor: 'var(--red)', cursor: 'pointer' }} />
-          <span style={{ fontSize: 14, fontWeight: 500 }}>
-            I confirm that I want to {user.account_status === 'archived' ? 'restore' : 'archive'} <strong>{user.first_name} {user.last_name}</strong>'s account.
-          </span>
-        </label>
-
-        {/* Actions */}
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => navigate('/users')} disabled={saving}>
-            Cancel
-          </button>
-          <button
-            className="btn btn-danger" style={{ flex: 1, opacity: confirmed ? 1 : 0.4, transition: 'opacity 0.2s' }}
-            onClick={handleArchive} disabled={saving || !confirmed}
+          <label
+            style={{
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: '12px 14px',
+              borderRadius: 'var(--radius)',
+              background: 'var(--bg-darker)',
+              border: '1px solid var(--border)',
+              marginBottom: 20,
+              fontSize: 13.5,
+            }}
           >
-            {saving
-              ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}><span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', display: 'inline-block' }} /> Saving...</span>
-              : (user.account_status === 'archived' ? 'Restore Account' : 'Archive Account')}
-          </button>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+              style={{ width: 16, height: 16, accentColor: 'var(--blue)' }}
+            />
+            <span>
+              I confirm that I want to {restoring ? 'restore' : 'archive'}{' '}
+              <strong>
+                {user.first_name} {user.last_name}
+              </strong>
+              .
+            </span>
+          </label>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ flex: 1 }}
+              onClick={() => navigate('/users')}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`btn ${restoring ? 'btn-success' : 'btn-danger'}`}
+              style={{ flex: 1 }}
+              onClick={handleArchive}
+              disabled={saving || !confirmed}
+            >
+              {saving
+                ? 'Updating...'
+                : restoring
+                  ? 'Restore Account'
+                  : 'Archive Account'}
+            </button>
+          </div>
         </div>
       </div>
     </Layout>

@@ -709,6 +709,34 @@ This replaces the current text-only `ScratchpadModal.tsx`.
 | Persistence | In memory per `attempt_id + step_id`, with optional AsyncStorage autosave. **Never submitted or graded** (keeps the current "private working notes" promise). |
 | Cost | No new dependency, 0 MB added. |
 
+### 3.8A Math workspace revision — approved plan, 2026-11-03
+
+**Status: planned, not implemented.** This revision addresses physical-phone feedback and refines the overlay-only scratchpad design above. Complete and verify it locally before shared-environment rollout; do not change Supabase as part of this work.
+
+The current scratchpad offers drawing only. Question-specific visual modes are separate, and mathematical input is not a standalone calculator. The reported filled-triangle grid is a rendering defect, not a graph. The prepared Angle Pairs Core Pool uses multiple-choice questions; its topic name does not imply an interactive geometry board.
+
+#### Intended experience
+
+- **Working paper (default):** a dedicated sheet with a soft opaque paper background, compact expandable question reference, pen/highlighter/eraser, undo/redo, clear confirmation and optional light square grid. Keep navigation and answer controls readable. Preserve private notes per account, attempt and step, including close/reopen and restart. Never grade or submit strokes.
+- **Annotate question (optional):** retain transparent annotation as an explicitly selected mode, with clear Draw/Interact touch routing. It is no longer the only/default working space.
+- **Question tools:** expose the current question's configured graph, geometry board or mathematical keypad with a clear name, loading/error state and numeric alternative. Only this question-bound tool may update its answer. Do not imply that an ordinary MCQ has an interactive diagram.
+- **Explore tools:** a separate, clearly labeled area for free graphing and geometry exploration. Exploratory changes must never submit an answer, change mastery or award XP. Reuse validated visual modes with bounded inputs and offline assets.
+- **Calculator:** an explicit new standalone capability, separate from mathematical answer entry. Design its supported operations and safe expression evaluation before coding. Teacher-controlled availability during assessments must be enforced by an authoritative policy and reflected in offline packs; do not silently enable it in existing assessments. Do not claim that a client restriction prevents external calculator use.
+- **Local demonstration activities:** clearly labeled synthetic visual examples for the implemented modes, including graphs, angles and math input, so manual testing does not depend on live AI generation. Keep demonstrations separate from official curriculum and mastery-bearing assessments; never silently substitute them when generation fails.
+
+#### Execution order and gates
+
+1. **P0 — Grid repair and accurate labels.** Diagnose/fix filled triangles on Android; confirm the grid is thin square lines at different screen sizes and does not obscure content. Distinguish drawing, diagrams, interactive tools and calculator labels.
+2. **P0 — Reproducible native test setup.** Prepare current local native builds and explicit visual demonstrations. Verify bundled assets, owner-scoped grants and first-start-offline behavior. In parallel, resolve missing local RAG context and actionable AI job errors from the Phase 8 feedback.
+3. **P1 — Working-paper layout.** Review a small layout proposal before implementation, then build the dedicated sheet and optional annotation mode. Preserve safe areas, readable controls, account isolation and existing saved notes; do not silently erase or misalign earlier drawings.
+4. **P1 — Question-tool integration.** Trace student entry points and implement a clear tool switcher. Verify handles/keypads update the intended answer, read-only states are labeled, and Draw mode cannot accidentally move graph handles.
+5. **P2 — Exploration and calculator.** Specify free-tool scope and teacher policy, then implement with bounded safe parsing and no answer-key access. Define offline behavior for unavailable/stale policy and test it explicitly. Teacher setup must be understandable without editing widget JSON.
+6. **Acceptance — Real-device walkthrough.** Test normal questions, all visual modes, private working paper, restart/account switch, offline reconciliation, TalkBack, large text, renderer recovery and the deferred 3 GB device. Check both student usage and teacher permission/preview flows. Record failures honestly before rollout sign-off.
+
+**Architecture constraints:** preserve the single-WebView-per-screen rule. Switch modes/state in the existing persistent host, or suspend the previous host before opening another workspace; do not mount duplicate engines in sheets or list items. Keep scratchpad rendering native SVG. Separate exploratory state from graded question state, retain private answer-spec boundaries, and keep confirmed credit server-authoritative.
+
+**Done means:** the Android grid renders correctly; working paper is usable without covering the question controls; relevant question tools are discoverable and interactive; exploration cannot affect grades; calculator policy behaves consistently online/offline; demonstrations are clearly non-curriculum; and automated plus physical-device receipts are recorded. Existing feature-phase test passes alone do not close these new items.
+
 ### 3.9 Offline grading and answer-key exposure (Decision D2)
 
 | Pack type | What ships on device | Local feedback | Authoritative |
@@ -883,29 +911,32 @@ Draft 2020-12 schema outline. One schema per mode, chosen by `mode`:
 
 ### 4.4 Teacher AI Co-Pilot output schema (tiered pools)
 
-Extends `rag_engine/utils.generate_quiz_item` and `verification_engine/publication.normalized_payload`. New action: **"Generate tiered pool"** (Easy × n, Medium × n, Hard × n, n ≤ 5 per call to stay within the existing 60/hour throttle).
+Adds `rag_engine/utils.generate_tiered_pool` alongside the fixed generator and extends `verification_engine/publication.normalized_payload`. New action: **"Generate tiered pool"** (Easy × n, Medium × n, Hard × n, n ≤ 5 per call to stay within the existing 60/hour throttle).
 
 ```json
 {
   "schema": "sinag://ai/tiered-pool/v1",
   "skill_id": "uuid",
-  "micro_skill_whitelist": ["g8_t2_slope_two_points", "g8_t2_line_slope_intercept_form"],
+  "quest_name": "Slope and intercept",
+  "per_tier": 1,
   "problems": [
     {
       "difficulty_tier": "medium",
       "family_id": "slope_from_points_a",
       "problem_text": "Find the equation of the line through (1, 3) and (3, 7).",
-      "visual_widget_config": { "schema_version": 1, "mode": "cartesian", "student_tools": ["line"], "accessibility": { "alt_text": "Empty coordinate plane", "numeric_fallback": true } },
+      "visual_widget_config": { "schema_version": 1, "mode": "cartesian", "response_kind": "line", "accessibility": { "alt_text": "Empty coordinate plane", "numeric_fallback": true } },
       "direct_step": {
         "instruction": "Draw or type the line.",
         "step_type": "widget",
-        "micro_skill": "g8_t2_line_slope_intercept_form",
-        "answer_spec": { "kind": "line", "slope": 2, "intercept": 1, "tol": 0.05 },
+        "micro_skill_code": "g8_t2_line_slope_intercept_form",
+        "answer_spec": { "kind": "line", "expected": { "slope": 2, "intercept": 1 }, "tolerance": 0.05 },
+        "answer_plain": "",
+        "fallback": { "answer_plain": "y = 2x + 1", "options": [] },
         "expected_display": "y = 2x + 1"
       },
       "scaffold_steps": [
-        { "instruction": "Compute the slope m.", "step_type": "text_input", "micro_skill": "g8_t2_slope_two_points", "regex": "^2$", "expected_display": "2" },
-        { "instruction": "Find b using (1, 3).", "step_type": "text_input", "micro_skill": "g8_t2_line_slope_intercept_form", "regex": "^1$", "expected_display": "1" }
+        { "instruction": "Compute the slope m.", "step_type": "text_input", "micro_skill_code": "g8_t2_slope_two_points", "answer_plain": "2" },
+        { "instruction": "Find b using (1, 3).", "step_type": "text_input", "micro_skill_code": "g8_t2_line_slope_intercept_form", "answer_plain": "1" }
       ],
       "provenance": { "sources": ["…retrieval metadata…"] }
     }
@@ -914,12 +945,12 @@ Extends `rag_engine/utils.generate_quiz_item` and `verification_engine/publicati
 ```
 
 **Validation and safety:**
-- `micro_skill` values **must** come from the whitelist passed to the prompt. Anything else is rejected.
-- Tier balance is checked. `family_id` must be unique per pool.
+- `micro_skill_code` values come from the active topic whitelist (code, name, description) passed to the prompt. Unknown AI tags are stripped to null with a sanitized warning; teacher approval blocks until all tags are valid. The example above shows one problem only; a complete pool requires the requested count in all three tiers. Example codes must be replaced with actual active catalogue codes.
+- Tier balance is checked at approval. `family_id` must be unique per pool and at most 64 characters (matching the database). Each problem has one direct step and at most six scaffolds.
 - Problems already exposed to any student in the class are filtered out.
-- Widget configs are validated against 4.3. LaTeX is sanitized (3.5).
-- The output always lands in `LessonReviewQueue` as `pending`. The teacher preview renders through the **single** shared `MathEngineView`.
-- **Struggle remediation prompt** (new, `generate_microskill_remediation`): inputs are the micro-skill, the evidence (wrong answers and served items), a grade-locked MATATAG retrieval and the problems to avoid. Outputs are a Step 1 refresher (Markdown) plus 2–3 Easy/Medium scaffolded practice problems, and a Step 2 single new Medium follow-up.
+- Widget configs and private answer specs are validated against the implemented visual contract. LaTeX is sanitized (3.5). Invalid generated widgets downgrade to safe text/MCQ with a warning; missing fallback answers require teacher repair before approval.
+- Async `AIDraftJob(kind=tiered_pool)` output lands in `LessonReviewQueue` as `in_review`. The teacher preview renders through the **single** shared `MathEngineView` (native preview for chart/table modes). Generation never auto-publishes. Review fingerprints, current access, active tags and pool readiness are rechecked at approval.
+- **Struggle remediation prompt** (new, `generate_microskill_remediation`): inputs are the micro-skill, the evidence (wrong answers and served items), a grade-locked MATATAG retrieval and the problems to avoid. Outputs are a Step 1 refresher (Markdown) plus four Easy/Medium scaffolded practice problems (two per tier, as implemented in Phase 4), and a Step 2 single new Medium follow-up.
 
 ---
 
@@ -986,18 +1017,35 @@ Extends `rag_engine/utils.generate_quiz_item` and `verification_engine/publicati
 - [ ] The `math_input` mode ships first (largest coverage).
 
 #### Phase 6: Mode rollout
+
+Wave 6A and Wave 6B local implementation (2026-11-02): all listed visual modes
+are implemented. Wave 6B adds circle, trig, tree, venn, solid3d projections/net
+views, and native outcome_grid. See `output/SINAG_Phase6B_Visual_Modes_Report_2026-11-02.md`
+for the final 259-vector parity, 459-test SQLite, 96-test isolated PostgreSQL,
+client/browser/export and size/security receipts. Shared/production data was not
+accessed. Local coding gates pass; physical-device performance/accessibility
+sign-off and the deferred 3 GB measurement remain open. The combined checklist
+below stays open because it includes device sign-off. Phase 7 local implementation is recorded below.
+
 - [ ] Modes in priority order: `cartesian` → `geometry` → `chart`/`stem_leaf` → `number_line` → `circle` → `trig` → `tree` → `venn` → `solid3d` → `outcome_grid`.
 - [ ] Each mode needs: the mode JS, a TS grader, a Python grader, grader vectors, a numeric fallback, an alt text check, and device performance sign-off.
 
 #### Phase 7: AI Co-Pilot (Stage 4.4)
-- [ ] Tiered-pool generation and the remediation prompt, plus `normalized_payload` validation.
-- [ ] Teacher Review Queue widget preview (single engine sheet).
-- [ ] `api/tests_ai_schema.py`: whitelist enforcement, widget schema, LaTeX sanitizer, exposure filtering.
+- [x] Tiered-pool generation and the existing remediation prompt, plus `normalized_payload` validation.
+- [x] Teacher Review Queue widget preview (single engine sheet), editable tier/family/micro-skill fields and visual-to-text/MCQ conversion.
+- [x] `api/tests_ai_schema.py`: whitelist enforcement, widget schema, LaTeX sanitizer, exposure filtering, jobs, publication and PostgreSQL races.
+
+Local verification and operational limits: `output/SINAG_Phase7_AI_CoPilot_Report_2026-11-02.md`. Provider responses are mocked in automated tests; no shared/production rollout or Phase 8 pilot activation is included. Live provider quality and physical-device studio sign-off remain separate checks.
 
 #### Phase 8: Hardening and pilot
-- [ ] Enable for 1–2 pilot classes (`adaptive_engine_enabled`).
+- [ ] Complete the approved Math workspace revision in Stage 3.8A: grid repair, working paper, question tools, exploration, calculator policy and local visual demonstrations. This is additional usability/integration work identified during manual acceptance.
+- [x] Local-only engineering pilot: 276 catalogue micro-skills mapped, Release 2 activated, local class enabled, owner-scoped grant verified.
+- [x] Integrated API/worker acceptance, full SQLite/PostgreSQL/client verification, migration lock/backfill audit and rollout runbook. See `output/SINAG_Phase8_Pilot_Closeout_Report_2026-11-02.md` and `PHASE8_ROLLOUT_RUNBOOK.md`.
+- [ ] Enable for 1–2 real pilot classes (`adaptive_engine_enabled`) after device/content/staging sign-off and explicit environment authorization. Shared Supabase remains untouched.
 - [ ] Monitor `selection_mismatch`, client/server P(L) divergence, struggle-event volume, AI job failure rate.
 - [ ] Hold a teacher feedback session, then tune thresholds via `adaptive_config` (no code change needed).
+
+Numerical client P(L) is not currently included in submitted provisional telemetry; live numerical divergence monitoring remains open. Existing client parity/queue checks and local acceptance do not replace physical device testing or real pilot observation.
 
 ### 5.2 Risk register
 

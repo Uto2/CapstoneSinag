@@ -698,8 +698,45 @@ class CurriculumDetailView(APIView):
 # ==============================================================================
 
 class SchoolListView(APIView):
+    def _app_admin_schools(self):
+        schools = School.objects.all().order_by('name')
+        data = []
+        for s in schools:
+            users = SinagUser.objects.filter(school=s)
+            admins = list(users.filter(role='admin', is_active=True).values_list('email', flat=True))
+            data.append({
+                "id": str(s.id),
+                "name": s.name,
+                "school_code": s.school_code,
+                "region": s.region,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "admin_count": len(admins),
+                "admin_emails": [e for e in admins if e],
+                "teacher_count": users.filter(role='teacher', account_status=SinagUser.STATUS_ACTIVE).count(),
+                "student_count": users.filter(role='student', account_status=SinagUser.STATUS_ACTIVE).count(),
+                "class_count": Class.objects.filter(teacher__school=s).count(),
+            })
+        return Response(data, status=status.HTTP_200_OK)
+
+    def dispatch(self, request, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        request = self.initialize_request(request, *args, **kwargs)
+        self.request = request
+        self.headers = self.default_response_headers
+        try:
+            self.initial(request, *args, **kwargs)
+            if request.method.lower() == 'get' and request.user.is_authenticated and request.user.is_superuser:
+                response = self._app_admin_schools()
+            else:
+                handler = getattr(self, request.method.lower(), self.http_method_not_allowed)
+                response = handler(request, *args, **kwargs)
+        except Exception as exc:
+            response = self.handle_exception(exc)
+        self.response = self.finalize_response(request, response, *args, **kwargs)
+        return self.response
     """
-    Lists all schools (for the Create User dropdown).
+    Lists all schools (for the Create User dropdown or App Admin directory).
     GET /api/v1/admin/schools/
     """
     permission_classes = [IsAdmin]

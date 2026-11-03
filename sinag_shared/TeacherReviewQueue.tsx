@@ -13,6 +13,7 @@ import type { TeacherApi } from './teacherApi';
 import SinagDiagram from './TeacherDiagram';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
 import { teacherCardShadow, teacherColors } from './teacherTheme';
+import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 type Step = {
   presentation?: 'direct'|'scaffold'; micro_skill_code?: string|null;
@@ -1473,6 +1474,18 @@ export default function TeacherReviewQueue({
           <Pressable accessibilityRole="button" onPress={() => setVisualPreview(null)} style={styles.confirmButton}><Text style={styles.confirmButtonText}>Close preview</Text></Pressable>
         </View></SheetBackdrop>
       </Modal>
+
+      <TeacherBottomNav
+        activeTab="review"
+        pendingReviewCount={pendingCounts.quizzes + pendingCounts.lessons}
+        onSelectTab={(tab) => {
+          if (tab === 'today' || tab === 'classes') {
+            router.push('/dashboard' as any);
+          } else if (tab === 'profile') {
+            router.push('/profile' as any);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }

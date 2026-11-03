@@ -4,13 +4,14 @@ import { ColorValue, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { beginJourney } from '../../../../sinag_shared/journeyMetrics';
+import { colors, radius, shadows, space, typography } from '../../../../sinag_shared/ui/tokens';
 
 type TabIconName = React.ComponentProps<typeof Feather>['name'];
 
 function TabIcon({ name, color, focused }: { name: TabIconName; color: ColorValue; focused: boolean }) {
   return (
     <View style={[styles.iconFrame, focused && styles.iconFrameActive]}>
-      <Feather name={name} size={21} color={color} />
+      <Feather name={name} size={22} color={focused ? colors.brand : color} />
     </View>
   );
 }
@@ -23,68 +24,75 @@ export default function TabLayout() {
   if (isLoading) return null;
   if (!user || user.role !== 'student') return <Redirect href="/sign-in" />;
 
+  const bottomInset = Math.max(insets.bottom, 8);
+  const barHeight = 64 + bottomInset + Math.max(0, fontScale - 1) * 16;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         animation: 'none',
-        tabBarActiveTintColor: '#7A304A',
-        tabBarInactiveTintColor: '#8A675C',
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.muted,
         tabBarLabelPosition: 'below-icon',
-        tabBarLabelStyle: styles.label,
-        tabBarLabel: ({ children, color }) => <Text style={[styles.label, { color }]} numberOfLines={2}>{children}</Text>,
+        tabBarLabel: ({ children, focused }) => (
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.label,
+              { color: focused ? colors.brand : colors.muted },
+              focused && styles.activeLabel,
+            ]}
+          >
+            {children}
+          </Text>
+        ),
         tabBarItemStyle: styles.item,
         tabBarHideOnKeyboard: true,
-        tabBarStyle: [styles.bar, { height: 62 + Math.max(insets.bottom, 8) + Math.max(0, fontScale - 1) * 22, paddingBottom: Math.max(insets.bottom, 8) }],
+        tabBarStyle: [
+          styles.bar,
+          {
+            height: barHeight,
+            paddingBottom: bottomInset,
+          },
+        ],
       }}
     >
+      {/* 1. Today (Home) */}
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: 'Today',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="home" color={color} focused={focused} />
+            <TabIcon name="sun" color={color} focused={focused} />
           ),
         }}
       />
+
+      {/* 2. Learn (Path + Modules + To-Do) */}
       <Tabs.Screen
-        name="library"
-        listeners={{ tabPress: () => beginJourney('student.library') }}
+        name="learn"
+        listeners={{ tabPress: () => beginJourney('student.learn') }}
         options={{
-          title: 'Library',
+          title: 'Learn',
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="book-open" color={color} focused={focused} />
           ),
         }}
       />
-      <Tabs.Screen
-        name="skill-tree"
-        listeners={{ tabPress: () => beginJourney('student.skill-tree') }}
-        options={{
-          title: 'Skill Tree',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="git-branch" color={color} focused={focused} />
-          ),
-        }}
-      />
+
+      {/* 3. Leaderboard (Ranks - fixed design) */}
       <Tabs.Screen
         name="leaderboard"
         options={{
           title: 'Ranks',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="bar-chart-2" color={color} focused={focused} />
+            <TabIcon name="award" color={color} focused={focused} />
           ),
         }}
       />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="user" color={color} focused={focused} />
-          ),
-        }}
-      />
+
+      {/* 4. Shop (Fixed design) */}
       <Tabs.Screen
         name="shop"
         options={{
@@ -96,38 +104,75 @@ export default function TabLayout() {
           ),
         }}
       />
+
+      {/* 5. Profile (Me) */}
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Me',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="user" color={color} focused={focused} />
+          ),
+        }}
+      />
+
+      {/* Hidden legacy tab redirects so old deep links don't 404 */}
+      <Tabs.Screen
+        name="library"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="skill-tree"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    marginHorizontal: 6,
-    height: 66,
-    paddingTop: 5,
-    paddingBottom: 7,
+    marginHorizontal: 8,
+    marginBottom: 4,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xxl,
+    borderWidth: 1.5,
+    borderTopWidth: 1.5,
+    borderColor: colors.lineStrong,
+    borderBottomWidth: 3.5,
+    borderBottomColor: colors.lineStrong,
+    paddingTop: 6,
     paddingHorizontal: 4,
-    backgroundColor: '#FFFAE7',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderTopWidth: 1,
-    borderColor: '#E9BC58',
-    shadowColor: '#A64A25',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 1,
+    ...shadows.md,
   },
-  item: { paddingVertical: 0 },
-  label: { fontSize: 10, lineHeight: 12, fontWeight: '700', marginTop: 3, textAlign: 'center', flexShrink: 1 },
+  item: {
+    paddingVertical: 2,
+  },
+  label: {
+    fontSize: 12,
+    lineHeight: 14,
+    fontWeight: '700',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  activeLabel: {
+    fontWeight: '900',
+    color: colors.brand,
+  },
   iconFrame: {
-    width: 34,
-    height: 27,
-    borderRadius: 12,
+    width: 38,
+    height: 30,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  iconFrameActive: { backgroundColor: '#F8E2E5', borderColor: '#E7BFCA' },
+  iconFrameActive: {
+    backgroundColor: colors.brandSoft,
+    borderColor: '#E7BFCA',
+  },
 });

@@ -1,17 +1,36 @@
-import { learningStyles, AppAlert as Alert } from '../../../../sinag_shared/mobileUI';
-import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import StudentScreen from '../../components/StudentScreen';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../lib/api';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
 import { latexToReadable } from '../../lib/latexToReadable';
 import { loadLesson } from '../../lib/offlineLearning';
 import OfflineDownloadButton from '../../components/OfflineDownloadButton';
-import { sessionScope, matchesSession } from '../../lib/sessionScope';
+import { matchesSession, sessionScope } from '../../lib/sessionScope';
 import { apiErrorMessage } from '../../lib/availability';
+import {
+  AppHeader,
+  Card,
+  ChunkyButton,
+  Screen,
+  StatusBanner,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../../sinag_shared/ui';
 
 type LessonItem = {
   id: string;
@@ -24,12 +43,23 @@ type LessonItem = {
 export default function LessonScreen() {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
   const router = useRouter();
+
   const [item, setItem] = useState<LessonItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [markingComplete, setMarkingComplete] = useState(false);
-  const [offline, setOffline] = useState(false), [error, setError] = useState('');
-  const scrollViewRef = React.useRef<ScrollView>(null);
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState('');
+
+  const scrollViewRef = useRef<ScrollView>(null);
   const scrollKey = `@sinag:${sessionScope().owner}:lesson_scroll:${itemId}`;
+
+  const processMathInMarkdown = (text: string) => {
+    let result = text;
+    result = result.replace(/\\\((.*?)\\\)/g, (match) => latexToReadable(match));
+    result = result.replace(/\$(.*?)\$/g, (match) => latexToReadable(match));
+    result = result.replace(/\\\[(.*?)\\\]/gs, (match) => latexToReadable(match));
+    return result;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,56 +69,44 @@ export default function LessonScreen() {
       const { data, offline: downloaded } = await loadLesson(api, itemId);
       if (!scope.owner || !matchesSession(scope.owner, scope.epoch)) return;
       setOffline(downloaded);
-      // Optional: if the markdown has latex formulas, we could run it through latexToReadable
-      // But typically latex in Markdown is better rendered with a math plugin.
-      // For now, we'll preprocess with our text-based converter as a fallback.
+
       if (data.content?.text) {
         data.content.text = processMathInMarkdown(data.content.text);
       }
       setItem(data);
     } catch (e: any) {
       if (!scope.owner || !matchesSession(scope.owner, scope.epoch)) return;
-      setItem(null); setError(apiErrorMessage(e, e.message || 'Could not load lesson content.'));
+      setItem(null);
+      setError(apiErrorMessage(e, e.message || 'Could not load lesson content.'));
     } finally {
       if (!scope.owner || !matchesSession(scope.owner, scope.epoch)) return;
       setLoading(false);
-      // Restore scroll position after a short delay to ensure content is measured
+
       setTimeout(async () => {
         try {
           const savedScroll = await AsyncStorage.getItem(scrollKey);
           if (savedScroll && scrollViewRef.current && matchesSession(scope.owner!, scope.epoch)) {
             scrollViewRef.current.scrollTo({ y: parseFloat(savedScroll), animated: false });
           }
-        } catch (err) {}
+        } catch {}
       }, 500);
     }
-  }, [itemId]);
+  }, [itemId, scrollKey]);
 
-  useFocusEffect(useCallback(() => { if (itemId) load(); }, [itemId, load]));
-
-  // Simple regex to replace \( ... \) or $ ... $ with readable unicode math
-  const processMathInMarkdown = (text: string) => {
-    let result = text;
-    // Replace inline latex \( ... \)
-    result = result.replace(/\\\((.*?)\\\)/g, (match, p1) => latexToReadable(match));
-    // Replace inline latex $ ... $
-    result = result.replace(/\$(.*?)\$/g, (match, p1) => latexToReadable(match));
-    // Block math \[ ... \]
-    result = result.replace(/\\\[(.*?)\\\]/gs, (match, p1) => latexToReadable(match));
-    return result;
-  };
+  useFocusEffect(
+    useCallback(() => {
+      if (itemId) load();
+    }, [itemId, load]),
+  );
 
   const handleMarkComplete = async () => {
     if (!item) return;
     setMarkingComplete(true);
     try {
-      const { data } = await api.post(`/items/${item.id}/complete/`);
-      if (data.module_complete) {
-        Alert.alert('Module complete', `Your participation is recorded. ${data.xp_awarded ?? 0} XP awarded.`);
-      }
-      router.back(); // Return to curriculum after reading
+      await api.post(`/items/${item.id}/complete/`);
+      router.back();
     } catch {
-      setError('Reading completion was not recorded. Connect and retry.');
+      setError('Completion was not saved. Please check connection and retry.');
     } finally {
       setMarkingComplete(false);
     }
@@ -98,107 +116,166 @@ export default function LessonScreen() {
     const y = event.nativeEvent.contentOffset.y;
     try {
       if (sessionScope().owner) await AsyncStorage.setItem(scrollKey, y.toString());
-    } catch (error) {
-      console.log('Failed to save scroll position', error);
-    }
+    } catch {}
   };
 
   if (loading) {
     return (
-      <StudentScreen style={styles.screen}>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#7A304A" />
-          <Text style={{ marginTop: 12, color: '#8A675C' }}>Loading content…</Text>
+      <Screen>
+        <AppHeader title="Lesson" onBack={() => router.back()} />
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.brand} />
+          <Text style={styles.loadingText}>Loading lesson content...</Text>
         </View>
-      </StudentScreen>
+      </Screen>
     );
   }
 
-  if (!item) return <StudentScreen style={styles.screen}><View style={styles.center}><Text>{error || 'Lesson unavailable.'}</Text><TouchableOpacity onPress={load}><Text>Retry</Text></TouchableOpacity><TouchableOpacity onPress={() => router.push('/offline' as any)}><Text>Offline learning</Text></TouchableOpacity></View></StudentScreen>;
+  if (!item) {
+    return (
+      <Screen>
+        <AppHeader title="Lesson" onBack={() => router.back()} />
+        <View style={styles.centerBox}>
+          <Feather name="alert-circle" size={44} color={colors.gold} />
+          <Text style={styles.errorText}>{error || 'Lesson unavailable.'}</Text>
+          <ChunkyButton
+            title="Retry"
+            variant="brand"
+            size="md"
+            onPress={load}
+            style={{ marginTop: space.sm }}
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
-    <StudentScreen style={styles.screen}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <MaterialIcons name="close" size={24} color="#542E43" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{item.title}</Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <Screen scrollable={false}>
+      {/* App Header */}
+      <AppHeader
+        title={item.title}
+        subtitle={item.type === 'ai_lesson' ? 'AI Generated Lesson' : 'Lecture Notes'}
+        onBack={() => router.back()}
+      />
 
-      <ScrollView 
+      <ScrollView
         ref={scrollViewRef}
-        style={styles.content} 
-        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
         onMomentumScrollEnd={handleScrollEnd}
         onScrollEndDrag={handleScrollEnd}
         scrollEventThrottle={16}
       >
-        {offline && <Text className="text-light-heading mb-3">Downloaded lesson. Links and completion recording require a connection.</Text>}
-        {!!error && <Text accessibilityRole="alert" className="text-light-heading mb-3">{error}</Text>}
-        <OfflineDownloadButton itemId={itemId} />
-        {item.type === 'ai_lesson' && (
-          <View style={styles.aiBadge}>
-            <MaterialIcons name="auto-awesome" size={16} color="#9A4260" />
-            <Text style={styles.aiBadgeText}>AI GENERATED LESSON</Text>
-          </View>
+        {offline && (
+          <StatusBanner
+            type="info"
+            title="Downloaded lesson"
+            message="Read offline. Completion will sync once connected."
+          />
         )}
-        
-        <MarkdownRenderer content={item.content?.text || 'No content provided.'} />
+
+        {Boolean(error) && (
+          <StatusBanner
+            type="error"
+            title={error}
+            onDismiss={() => setError('')}
+          />
+        )}
+
+        <View style={styles.topActionsRow}>
+          <OfflineDownloadButton itemId={itemId} />
+          {item.type === 'ai_lesson' && (
+            <View style={styles.aiBadge}>
+              <MaterialIcons name="auto-awesome" size={15} color={colors.brand} />
+              <Text style={styles.aiBadgeText}>AI LESSON</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Lesson Markdown Card */}
+        <Card style={styles.markdownCard}>
+          <MarkdownRenderer content={item.content?.text || 'No content provided.'} />
+        </Card>
       </ScrollView>
 
-      {/* Action Footer */}
-      <View style={styles.footer}>
-        <TouchableOpacity 
-          style={[styles.doneBtn, item.is_completed && { backgroundColor: '#16a34a' }]}
-          onPress={handleMarkComplete}
+      {/* Sticky Bottom Footer CTA */}
+      <View style={styles.footerContainer}>
+        <ChunkyButton
+          title={
+            offline
+              ? 'Connect to Record Completion'
+              : item.is_completed
+              ? 'Completed — Return to Module'
+              : "I've Finished Reading"
+          }
+          variant={item.is_completed ? 'surface' : 'primary'}
+          size="lg"
+          icon={item.is_completed ? 'check-circle' : 'check'}
+          fullWidth
           disabled={markingComplete || offline}
-        >
-          {markingComplete ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <>
-              <MaterialIcons name={item.is_completed ? "check-circle" : "check"} size={24} color="#fff" />
-              <Text style={styles.doneBtnText}>{offline ? 'Connect to record reading completion' : item.is_completed ? "Completed — Close" : "I've finished reading"}</Text>
-            </>
-          )}
-        </TouchableOpacity>
+          loading={markingComplete}
+          onPress={item.is_completed ? () => router.back() : handleMarkComplete}
+        />
       </View>
-    </StudentScreen>
+    </Screen>
   );
 }
 
-const styles = learningStyles({
-  screen: { flex: 1, backgroundColor: 'rgba(255, 252, 241, 0.94)' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 12,
-    borderWidth: 1, borderColor: '#E9BC58', borderRadius: 26, marginHorizontal: 14, marginTop: 10,
-    backgroundColor: 'rgba(255, 250, 231, 0.94)',
+const styles = StyleSheet.create({
+  centerBox: {
+    paddingVertical: space.huge,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
   },
-  closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFE9CF', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: '#542E43', marginHorizontal: 12 },
-  
-  content: { flex: 1, backgroundColor: 'rgba(255, 252, 241, 0.96)', borderRadius: 22, margin: 16 },
-  contentContainer: { padding: 20, paddingBottom: 24 },
-  
+  loadingText: {
+    ...typography.bodySm,
+    color: colors.muted,
+  },
+  errorText: {
+    ...typography.label,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  scrollContent: {
+    paddingHorizontal: 2,
+    paddingVertical: space.xs,
+    paddingBottom: space.huge + 20,
+    gap: space.sm,
+  },
+  topActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+  },
   aiBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#F8E2E5', paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: 8, alignSelf: 'flex-start', marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.brandSoft,
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
   },
-  aiBadgeText: { color: '#7A304A', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  
-  footer: {
-    width: '100%',
-    padding: 16, backgroundColor: 'rgba(255, 252, 241, 0.94)',
-    borderTopWidth: 1, borderTopColor: '#FFE9CF',
+  aiBadgeText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.brand,
   },
-  doneBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: '#7A304A', borderRadius: 14, paddingVertical: 12,
+  markdownCard: {
+    backgroundColor: colors.surface,
+    padding: space.md,
   },
-  doneBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  footerContainer: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.line,
+    padding: space.md,
+    ...shadows.md,
+  },
 });

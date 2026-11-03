@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 
-export type Journey = 'student.library' | 'student.skill-tree' | 'teacher.roster' | 'teacher.curriculum' | 'teacher.analytics';
+export type Journey = 'student.library' | 'student.skill-tree' | 'student.learn' | 'teacher.roster' | 'teacher.curriculum' | 'teacher.analytics';
 const enabled = process.env.EXPO_PUBLIC_JOURNEY_METRICS === 'true';
 const pending = new Map<Journey, { id: number; started: number }>();
 let nextId = 0;

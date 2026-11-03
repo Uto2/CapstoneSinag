@@ -32,6 +32,7 @@ import {
   teacherCardShadow,
   teacherColors,
 } from './teacherTheme';
+import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 export type Classroom = {
   id: string;
@@ -715,6 +716,22 @@ export default function TeacherDashboardScreen({
           </ScrollView>
         </SheetBackdrop>
       </Modal>
+
+      <TeacherBottomNav
+        activeTab="today"
+        pendingReviewCount={pendingReviews}
+        onSelectTab={(tab) => {
+          if (tab === 'today') {
+            // Active on today
+          } else if (tab === 'classes') {
+            // Already on classes list or scroll down
+          } else if (tab === 'review') {
+            router.push(reviewQueueRoute as any);
+          } else if (tab === 'profile') {
+            router.push(profileRoute as any);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1006,6 +1023,7 @@ const styles = StyleSheet.create({
   },
   cardTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -1017,7 +1035,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   gradePillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -1038,7 +1056,7 @@ const styles = StyleSheet.create({
   },
   invitePillText: {
     color: teacherColors.inkSecondary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
   },
@@ -1051,6 +1069,7 @@ const styles = StyleSheet.create({
     color: teacherColors.inkSecondary,
     fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   className: {
     color: teacherColors.ink,

@@ -53,7 +53,7 @@ export default function RecommendationCard({ skillId, onPrimary }: {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#FFF9E9', borderColor: '#EADDBD', borderWidth: 1, borderRadius: 16, padding: 16, marginVertical: 12 },
-  eyebrow: { color: '#836438', fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  eyebrow: { color: '#836438', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   title: { color: '#703448', fontSize: 17, fontWeight: '700', marginTop: 6 },
   detail: { color: '#695C52', fontSize: 13, lineHeight: 19, marginTop: 6 },
   button: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14,

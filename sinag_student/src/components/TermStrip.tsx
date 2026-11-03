@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     marginBottom: 8,
   },
-  label: { color: '#785A46', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  label: { color: '#785A46', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   row: { paddingHorizontal: 18, gap: 10 },
   chip: {
     minHeight: 64,
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
   iconBadgeOpen: { backgroundColor: '#FFE9CF' },
   iconBadgeLocked: { backgroundColor: '#E7E0D3' },
   iconBadgeActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  title: { color: '#3D2230', fontSize: 13, fontWeight: '800' },
-  detail: { color: '#785A46', fontSize: 11, marginTop: 5, fontWeight: '600' },
+  title: { color: '#3D2230', fontSize: 14, fontWeight: '800' },
+  detail: { color: '#785A46', fontSize: 12, marginTop: 4, fontWeight: '600' },
   detailActive: { color: '#FCE7F3' },
   white: { color: '#FFF' },
 });

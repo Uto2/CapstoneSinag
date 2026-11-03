@@ -1,10 +1,28 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import api from '../lib/api';
 import StudentAvatar from '../components/StudentAvatar';
+import {
+  AppHeader,
+  ChunkyButton,
+  Screen,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../sinag_shared/ui';
 
 export default function AvatarCreatorScreen() {
   const router = useRouter();
@@ -13,15 +31,25 @@ export default function AvatarCreatorScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    api.get<{ avatar_id: number }>('/auth/profile/').then(({ data }) => {
-      if (active) setSelected(data.avatar_id || 0);
-    }).catch(() => {
-      if (active) Alert.alert('Could not load avatar', 'Please try again.');
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      api
+        .get<{ avatar_id: number }>('/auth/profile/')
+        .then(({ data }) => {
+          if (active) setSelected(data.avatar_id || 0);
+        })
+        .catch(() => {
+          if (active) Alert.alert('Could not load avatar', 'Please try again.');
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const save = async () => {
     if (!selected || saving) return;
@@ -36,36 +64,122 @@ export default function AvatarCreatorScreen() {
     }
   };
 
-  return <SafeAreaView style={styles.screen}>
-    <View style={styles.header}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityLabel="Close"><MaterialIcons name="close" size={24} color="#34244C" /></TouchableOpacity>
-      <Text style={styles.title}>Choose Avatar</Text><View style={styles.back} />
-    </View>
-    {loading ? <View style={styles.loading}><ActivityIndicator size="large" color="#5920D9" /></View> : <ScrollView contentContainerStyle={styles.grid}>
-      {Array.from({ length: 12 }, (_, index) => index + 1).map(id => <TouchableOpacity key={id} onPress={() => setSelected(id)} accessibilityLabel={`Avatar ${id}`} accessibilityState={{ selected: selected === id }} style={[styles.option, selected === id && styles.selected]}>
-        <StudentAvatar avatarId={id} name="" size={Math.min(82, (width - 64) / 3 - 16)} />
-        {selected === id && <View style={styles.check}><MaterialIcons name="check" size={15} color="#FFFFFF" /></View>}
-      </TouchableOpacity>)}
-    </ScrollView>}
-    <View style={styles.footer}>
-      <TouchableOpacity onPress={save} disabled={!selected || saving} style={[styles.save, (!selected || saving) && styles.disabled]}>
-        {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveText}>Save Avatar</Text>}
-      </TouchableOpacity>
-    </View>
-  </SafeAreaView>;
+  const avatarSize = Math.min(82, (width - 64) / 3 - 16);
+
+  return (
+    <Screen scrollable={false}>
+      <AppHeader title="Choose Your Avatar" onBack={() => router.back()} />
+
+      {loading ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.brand} />
+          <Text style={styles.loadingText}>Loading avatars...</Text>
+        </View>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.gridContainer}
+        >
+          {Array.from({ length: 12 }, (_, index) => index + 1).map((id) => {
+            const isSelected = selected === id;
+            return (
+              <TouchableOpacity
+                key={id}
+                onPress={() => setSelected(id)}
+                accessibilityLabel={`Avatar option ${id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                style={[
+                  styles.avatarCard,
+                  isSelected ? styles.avatarCardSelected : styles.avatarCardNormal,
+                ]}
+              >
+                <StudentAvatar avatarId={id} name="" size={avatarSize} />
+                {isSelected && (
+                  <View style={styles.checkCircle}>
+                    <Feather name="check" size={14} color={colors.surfaceWhite} />
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* Sticky Bottom Save Action */}
+      <View style={styles.footer}>
+        <ChunkyButton
+          title="Save Avatar"
+          variant="primary"
+          size="lg"
+          icon="check"
+          fullWidth
+          disabled={!selected || saving}
+          loading={saving}
+          onPress={save}
+        />
+      </View>
+    </Screen>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F5F1FF' },
-  header: { height: 66, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontWeight: '800', color: '#34244C' },
-  loading: { flex: 1, justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 30 },
-  option: { width: '31%', aspectRatio: 1, marginBottom: 12, borderRadius: 8, borderWidth: 2, borderColor: '#E1D9EE', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  selected: { borderColor: '#5920D9', backgroundColor: '#EEE5FF' },
-  check: { position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5920D9' },
-  footer: { padding: 20, backgroundColor: '#FFFFFF' },
-  save: { minHeight: 48, borderRadius: 8, backgroundColor: '#5920D9', alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.5 }, saveText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  centerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+  },
+  loadingText: {
+    ...typography.bodySm,
+    color: colors.muted,
+  },
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    paddingTop: space.xs,
+    paddingBottom: space.xl,
+    gap: space.xs,
+  },
+  avatarCard: {
+    width: '31%',
+    aspectRatio: 1,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarCardNormal: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderBottomWidth: 3.5,
+    borderBottomColor: colors.lineStrong,
+  },
+  avatarCardSelected: {
+    backgroundColor: colors.brandSoft,
+    borderColor: colors.brand,
+    borderBottomWidth: 3.5,
+    borderBottomColor: colors.brandDark,
+  },
+  checkCircle: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  footer: {
+    padding: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.line,
+    ...shadows.md,
+  },
 });

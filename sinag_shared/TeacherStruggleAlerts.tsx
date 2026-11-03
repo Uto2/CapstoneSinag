@@ -529,39 +529,39 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   notifTitleText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
     color: '#2B1B22',
   },
   glowBadgeCritical: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 999,
     backgroundColor: '#E11D48',
   },
   glowBadgeCriticalText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   glowBadgeMid: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 999,
     backgroundColor: '#D97706',
   },
   glowBadgeMidText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   notifSubText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#6E5A4F',
-    marginTop: 1,
+    marginTop: 2,
   },
   notifActionPill: {
     paddingHorizontal: 10,
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2D3C1',
   },
   notifActionPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
     color: teacherColors.primary || '#7A304A',
   },
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
     borderColor: '#B45309',
   },
   filterPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#542E43',
   },
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#B45309',
   },
   reteachBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     color: '#FFFFFF',
   },

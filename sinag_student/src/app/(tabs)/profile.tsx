@@ -1,91 +1,147 @@
-import { ProfileAlert as Alert } from '../../../../sinag_shared/mobileUI';
-// ─── Imports ────────────────────────────────────────────────────────────────
 import React, { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAuth } from '../../context/AuthContext';           // Auth context for user data & logout
+import { useAuth } from '../../context/AuthContext';
 import api, { readGet } from '../../lib/api';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
-import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder'; // Avatar with decorative frame
-import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';                 // Banner image component
+import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
+import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
+import {
+  AppHeader,
+  Card,
+  ChunkyButton,
+  Screen,
+  StatTile,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../../sinag_shared/ui';
 
-// ─── Type Definitions ───────────────────────────────────────────────────────
-// Shape of user profile data returned from the API
-type Profile = { username: string; first_name: string; last_name: string; avatar_id: number; level: number; current_xp?: number; currency_coins?: number; login_streak?: number; profile_bio: string; profile_banner: string };
-// Shape of an inventory item (frames and banners the student owns)
-type Inventory = { id: string; is_equipped: boolean; item: { asset_key: string; name: string } };
-// Shape of a badge/achievement the student has earned
-type Badge = { id: string; achievement: { badge_name: string; description: string } };
+type Profile = {
+  username: string;
+  first_name: string;
+  last_name: string;
+  avatar_id: number;
+  level: number;
+  current_xp?: number;
+  currency_coins?: number;
+  login_streak?: number;
+  profile_bio: string;
+  profile_banner: string;
+};
 
-// ─── Profile Screen Component ───────────────────────────────────────────────
+type Inventory = {
+  id: string;
+  is_equipped: boolean;
+  item: { asset_key: string; name: string };
+};
+
+type Badge = {
+  id: string;
+  achievement: { badge_name: string; description: string };
+};
+
 export default function ProfileScreen() {
-  // ── Auth & Navigation ──
-  const { user, logout } = useAuth();   // Current user session and logout function
-  const router = useRouter();           // Router for navigating to other screens
+  const { user, logout } = useAuth();
+  const router = useRouter();
 
-  // ── State Variables ──
-  const [profile, setProfile] = useState<Profile | null>(null);                 // User profile data from API
-  const [inventory, setInventory] = useState<Inventory[]>([]);                  // All owned inventory items (frames, banners)
-  const [badges, setBadges] = useState<Badge[]>([]);                            // Earned badges/achievements
-  const [badgesError, setBadgesError] = useState(false);                        // Whether badges failed to load
-  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null); // Which editor modal is open (null = closed)
-  const [bio, setBio] = useState('');                                           // Bio text being edited in the modal
-  const [saving, setSaving] = useState(false);                                  // Loading state for save operations
-  const [bannerError, setBannerError] = useState('');                           // Error message when applying a banner
-  const [selectedBanner, setSelectedBanner] = useState('midnight');             // Currently selected banner in the picker
-  const profileRevision = useRef(0);                                            // Tracks profile saves to prevent stale fetches from overwriting newer data
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [badges, setBadges] = useState<Badge[]>([]);
+  const [badgesError, setBadgesError] = useState(false);
+  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null);
+  const [bio, setBio] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [bannerError, setBannerError] = useState('');
+  const [selectedBanner, setSelectedBanner] = useState('midnight');
+  const profileRevision = useRef(0);
 
-  // ── Data Fetching (runs every time the tab gains focus) ──
-  useReadRefresh(useCallback(() => {
-    let active = true;                        // Cleanup flag to prevent setting state on unmounted component
-    const revision = profileRevision.current; // Capture current revision to compare later
+  useReadRefresh(
+    useCallback(() => {
+      let active = true;
+      const revision = profileRevision.current;
 
-    // Fetch profile data; only update state if no new save happened since this fetch started
-    readGet<Profile>('/auth/profile/').then(({ data }) => { if (active && revision === profileRevision.current) { setProfile(data); setBio(data.profile_bio || ''); } }).catch(() => { });
+      readGet<Profile>('/auth/profile/')
+        .then(({ data }) => {
+          if (active && revision === profileRevision.current) {
+            setProfile(data);
+            setBio(data.profile_bio || '');
+          }
+        })
+        .catch(() => {});
 
-    // Fetch inventory (handles both array and paginated { results: [] } responses)
-    readGet<Inventory[] | { results: Inventory[] }>('/inventory/').then(({ data }) => { if (active) setInventory(Array.isArray(data) ? data : data.results || []); }).catch(() => { });
+      readGet<Inventory[] | { results: Inventory[] }>('/inventory/')
+        .then(({ data }) => {
+          if (active) setInventory(Array.isArray(data) ? data : data.results || []);
+        })
+        .catch(() => {});
 
-    // Fetch achievements/badges
-    readGet<Badge[] | { results: Badge[] }>('/my-achievements/').then(({ data }) => { if (active) { setBadges(Array.isArray(data) ? data : data.results || []); setBadgesError(false); } }).catch(() => { if (active) setBadgesError(true); });
+      readGet<Badge[] | { results: Badge[] }>('/my-achievements/')
+        .then(({ data }) => {
+          if (active) {
+            setBadges(Array.isArray(data) ? data : data.results || []);
+            setBadgesError(false);
+          }
+        })
+        .catch(() => {
+          if (active) setBadgesError(true);
+        });
 
-    // Cleanup: mark as inactive so pending API calls don't update state
-    return () => { active = false; };
-  }, []));
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
-  // ── Save Profile (bio changes) ──
-  // Patches the profile on the backend and updates local state
   const saveProfile = async (changes: Partial<Profile>) => {
-    if (saving) return;                     // Prevent double-submits
-    profileRevision.current += 1;           // Bump revision so stale fetches are ignored
+    if (saving) return;
+    profileRevision.current += 1;
     setSaving(true);
-    try { const { data } = await api.patch<Profile>('/auth/profile/', changes); setProfile(data); setEditor(null); }
-    catch { Alert.alert('Could not save profile', 'Please try again.'); }
-    finally { setSaving(false); }
+    try {
+      const { data } = await api.patch<Profile>('/auth/profile/', changes);
+      setProfile(data);
+      setEditor(null);
+    } catch {
+      Alert.alert('Could not save profile', 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  // ── Apply Banner ──
-  // Sends the selected banner key to the backend and verifies it was saved correctly
   const applyBanner = async (entry: Inventory | null) => {
     if (saving) return;
     profileRevision.current += 1;
     setSaving(true);
     setBannerError('');
     try {
-      // Strip the "profile-banner-" prefix to get the short key the backend expects
       const expected = entry ? entry.item.asset_key.replace('profile-banner-', '') : 'midnight';
       const { data } = await api.patch<Profile>('/auth/profile/', { profile_banner: expected });
       const savedBanner = data.profile_banner;
-
-      // Verify the backend actually saved the banner (catches missing migration/field issues)
-      if (savedBanner !== expected) throw new Error('The backend has not loaded banner support. Restart the Django server and reload the app.');
-      setProfile(current => current ? { ...current, profile_banner: savedBanner } : current);
+      if (savedBanner !== expected) {
+        throw new Error('Banner update was not saved. Please try again.');
+      }
+      setProfile((current) => (current ? { ...current, profile_banner: savedBanner } : current));
       setEditor(null);
     } catch (error: any) {
-      // Try to extract a meaningful error message from the API response
-      const detail = error.response?.data?.error || error.response?.data?.detail || error.response?.data?.profile_banner?.[0];
+      const detail =
+        error.response?.data?.error ||
+        error.response?.data?.detail ||
+        error.response?.data?.profile_banner?.[0];
       setBannerError(detail || error.message || 'Could not apply banner. Please try again.');
     } finally {
       setSaving(false);
@@ -97,11 +153,11 @@ export default function ProfileScreen() {
     setSaving(true);
     try {
       await api.post(`/inventory/${entry.id}/equip/`);
-      // Mark only this frame as equipped, unequip all others
-      setInventory(current => current.map(item => ({ ...item, is_equipped: item.id === entry.id })));
+      setInventory((current) =>
+        current.map((item) => ({ ...item, is_equipped: item.id === entry.id })),
+      );
       setEditor(null);
     } catch (error: any) {
-      console.error("equipFrame Error:", error.response?.data || error.message);
       const detail = error.response?.data?.detail || error.response?.data?.error || error.message;
       Alert.alert('Could not equip frame', detail || 'Please try again.');
     } finally {
@@ -109,15 +165,16 @@ export default function ProfileScreen() {
     }
   };
 
-  // ── Derived Values ──
-  const frames = inventory.filter(entry => frameKeys.includes(entry.item.asset_key));           // Filter inventory to only avatar frames
-  const equipped = frames.find(entry => entry.is_equipped)?.item.asset_key || null;              // Currently equipped frame asset key (or null)
-  const ownedBanners = inventory.filter(entry => bannerKeys.includes(entry.item.asset_key));     // Filter inventory to only banners
-  const bannerKey = `profile-banner-${profile?.profile_banner || 'midnight'}`;                   // Full asset key for the current banner image
+  const frames = inventory.filter((entry) => frameKeys.includes(entry.item.asset_key));
+  const equipped = frames.find((entry) => entry.is_equipped)?.item.asset_key || null;
+  const ownedBanners = inventory.filter((entry) => bannerKeys.includes(entry.item.asset_key));
+  const bannerKey = `profile-banner-${profile?.profile_banner || 'midnight'}`;
 
-  // Handler for the "Save banner" button in the banner picker modal
   const saveSelectedBanner = () => {
-    const entry = selectedBanner === 'midnight' ? null : ownedBanners.find(item => item.item.asset_key === `profile-banner-${selectedBanner}`);
+    const entry =
+      selectedBanner === 'midnight'
+        ? null
+        : ownedBanners.find((item) => item.item.asset_key === `profile-banner-${selectedBanner}`);
     if (selectedBanner !== 'midnight' && !entry) {
       setBannerError('Buy this banner in the Shop first.');
       return;
@@ -125,252 +182,661 @@ export default function ProfileScreen() {
     applyBanner(entry || null);
   };
 
-  // Build display name from profile or auth context, fallback to "Student"
-  const name = [profile?.first_name || user?.first_name, profile?.last_name || user?.last_name].filter(Boolean).join(' ') || 'Student';
+  const name =
+    [profile?.first_name || user?.first_name, profile?.last_name || user?.last_name]
+      .filter(Boolean)
+      .join(' ') || 'Student';
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // ─── UI RENDER ─────────────────────────────────────────────────────────────
-  // ════════════════════════════════════════════════════════════════════════════
-  return <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+  const handleLogoutConfirm = () => {
+    Alert.alert('Log Out', 'Are you sure you want to log out of SINAG?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: async () => {
+          await logout();
+          router.replace('/sign-in');
+        },
+      },
+    ]);
+  };
 
-      {/* ── Profile Card (banner + identity) ── */}
-      <View style={styles.profileCard}>
+  return (
+    <Screen hasBottomTabs>
+      <AppHeader title="My Profile" subtitle="Your learner identity & achievements" />
 
-        {/* Banner image with edit button overlay */}
-        <View style={styles.banner}>
+      {/* Main Profile Card */}
+      <Card variant="elevated" style={styles.profileCard}>
+        {/* Banner with Edit Overlay */}
+        <View style={styles.bannerContainer}>
           <ProfileBannerImage assetKey={bannerKey} style={styles.bannerImage} />
-          <TouchableOpacity style={styles.bannerEdit} onPress={() => { setSelectedBanner(profile?.profile_banner || 'midnight'); setBannerError(''); setEditor('banner'); }} accessibilityLabel="Change banner">
-            <MaterialIcons name="edit" size={19} color="#FFFFFF" />
+          <TouchableOpacity
+            style={styles.bannerEditBtn}
+            onPress={() => {
+              setSelectedBanner(profile?.profile_banner || 'midnight');
+              setBannerError('');
+              setEditor('banner');
+            }}
+            accessibilityLabel="Change profile banner"
+          >
+            <Feather name="image" size={16} color={colors.surfaceWhite} />
           </TouchableOpacity>
         </View>
 
-        {/* Identity section: avatar, name, username, level, edit button */}
-        <View style={styles.identity}>
-          {/* Avatar with decorative frame – tapping opens the avatar creator screen */}
-          <TouchableOpacity style={styles.avatar} activeOpacity={1} onPress={() => router.push('/avatar-creator')} accessibilityLabel="Change avatar">
-            <AvatarWithBorder avatarId={profile?.avatar_id || 0} borderAssetKey={equipped} name={name} size={100} />
-            {/* Small edit icon on the avatar */}
-            <View style={styles.avatarEdit}><MaterialIcons name="edit" size={15} color="#FFFFFF" /></View>
+        {/* Identity & Avatar Section */}
+        <View style={styles.identityContent}>
+          <TouchableOpacity
+            style={styles.avatarTouchTarget}
+            activeOpacity={0.9}
+            onPress={() => router.push('/avatar-creator')}
+            accessibilityLabel="Change avatar"
+          >
+            <AvatarWithBorder
+              avatarId={profile?.avatar_id || 0}
+              borderAssetKey={equipped}
+              name={name}
+              size={96}
+            />
+            <View style={styles.avatarEditPill}>
+              <Feather name="edit-2" size={13} color={colors.surfaceWhite} />
+            </View>
           </TouchableOpacity>
 
-          {/* Display name and username/level */}
-          <Text style={styles.name}>{name}</Text>
-          <Text style={styles.muted}>@{profile?.username || user?.username || 'student'}  ·  Level {profile?.level || 1}</Text>
+          <Text numberOfLines={1} style={styles.profileName}>
+            {name}
+          </Text>
+          <Text numberOfLines={1} style={styles.profileHandle}>
+            @{profile?.username || user?.username || 'student'} · Level {profile?.level || 1}
+          </Text>
 
-          {/* Player XP, Coins & Streak Summary Strip */}
-          <View style={styles.statsStrip}>
-            <View style={styles.statChip}>
-              <MaterialIcons name="bolt" size={16} color="#D97706" />
-              <Text style={styles.statChipText}>{(profile?.current_xp ?? 0).toLocaleString()} XP</Text>
-            </View>
-            <View style={styles.statChip}>
-              <MaterialIcons name="local-fire-department" size={16} color="#EA580C" />
-              <Text style={styles.statChipText}>{profile?.login_streak ?? 0}d Streak</Text>
-            </View>
-            <View style={styles.statChip}>
-              <MaterialIcons name="workspace-premium" size={16} color="#7A304A" />
-              <Text style={styles.statChipText}>{badges.length} Badges</Text>
-            </View>
+          {/* Stats strip */}
+          <View style={styles.statsRow}>
+            <StatTile
+              compact
+              materialIconName="bolt"
+              accentColor={colors.gold}
+              value={(profile?.current_xp ?? 0).toLocaleString()}
+              label="XP"
+            />
+            <StatTile
+              compact
+              materialIconName="local-fire-department"
+              accentColor={colors.action}
+              value={`${profile?.login_streak ?? 0}d`}
+              label="Streak"
+            />
+            <StatTile
+              compact
+              materialIconName="workspace-premium"
+              accentColor={colors.brand}
+              value={badges.length}
+              label="Badges"
+            />
           </View>
 
-          {/* Action buttons row: avatar, frame, and profile editors */}
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actionButton} onPress={() => router.push('/avatar-creator')}>
-              <MaterialIcons name="face" size={18} color="#7A304A" />
-              <Text style={styles.actionText}>Edit Avatar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton} onPress={() => setEditor('frame')}>
-              <MaterialIcons name="filter-frames" size={18} color="#B45309" />
-              <Text style={styles.actionText}>Change Frame</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton} onPress={() => { setBio(profile?.profile_bio || ''); setEditor('profile'); }}>
-              <MaterialIcons name="edit" size={18} color="#7A304A" />
-              <Text style={styles.actionText}>Edit Profile</Text>
-            </TouchableOpacity>
+          {/* Action buttons row */}
+          <View style={styles.actionsGrid}>
+            <ChunkyButton
+              title="Edit Avatar"
+              variant="surface"
+              size="sm"
+              icon="smile"
+              onPress={() => router.push('/avatar-creator')}
+              style={styles.gridBtn}
+            />
+            <ChunkyButton
+              title="Frames"
+              variant="surface"
+              size="sm"
+              icon="square"
+              onPress={() => setEditor('frame')}
+              style={styles.gridBtn}
+            />
+            <ChunkyButton
+              title="Edit Bio"
+              variant="surface"
+              size="sm"
+              icon="edit"
+              onPress={() => {
+                setBio(profile?.profile_bio || '');
+                setEditor('profile');
+              }}
+              style={styles.gridBtn}
+            />
           </View>
         </View>
+      </Card>
+
+      {/* About Me Section */}
+      <View style={styles.sectionWrap}>
+        <Text style={styles.sectionTitle}>About Me</Text>
+        <Card style={styles.bioCard}>
+          <Text style={profile?.profile_bio ? styles.bioText : styles.bioPlaceholder}>
+            {profile?.profile_bio || 'Add a little about yourself by tapping "Edit Bio" above!'}
+          </Text>
+        </Card>
       </View>
 
-      {/* ── About Me Section ── */}
-      <View style={styles.section}>
-        <Text style={styles.label}>ABOUT ME</Text>
-        <Text style={profile?.profile_bio ? styles.body : styles.muted}>{profile?.profile_bio || 'Add a little about yourself...'}</Text>
-      </View>
-
-      {/* ── Badges Collection Section ── */}
-      <View style={styles.section}>
-        {/* Section header with badge count */}
-        <View style={styles.heading}>
-          <View><Text style={styles.label}>YOUR COLLECTION</Text><Text style={styles.title}>Badges</Text></View>
-          <Text style={styles.count}>{badges.length}</Text>
+      {/* Badges Collection Section */}
+      <View style={styles.sectionWrap}>
+        <View style={styles.badgesHeaderRow}>
+          <Text style={styles.sectionTitle}>Your Badge Collection</Text>
+          <View style={styles.badgeCountBadge}>
+            <Text style={styles.badgeCountText}>{badges.length}</Text>
+          </View>
         </View>
-        {/* Conditionally render: error state, empty state, or badges grid */}
-        {badgesError
-          ? <Text style={styles.muted}>Could not load badges.</Text>
-          : badges.length === 0
-            ? <View style={styles.empty}><MaterialIcons name="workspace-premium" size={34} color="#DFBB79" /><Text style={styles.muted}>Earn a badge to start your collection!</Text></View>
-            : <View style={styles.grid}>
-              {badges.map(item =>
-                <TouchableOpacity key={item.id} style={styles.badge} onPress={() => Alert.alert(item.achievement.badge_name, item.achievement.description)}>
-                  <View style={styles.badgeIcon}><MaterialIcons name="workspace-premium" size={29} color="#F2C66D" /></View>
-                  <Text style={styles.badgeName} numberOfLines={2}>{item.achievement.badge_name}</Text>
+
+        <Card style={styles.badgesCard}>
+          {badgesError ? (
+            <Text style={styles.emptyText}>Could not load badges.</Text>
+          ) : badges.length === 0 ? (
+            <View style={styles.emptyBadgesBox}>
+              <MaterialIcons name="workspace-premium" size={36} color={colors.gold} />
+              <Text style={styles.emptyBadgesText}>
+                Complete quests and modules to earn your first badge!
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.badgesGrid}>
+              {badges.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.badgeItem}
+                  onPress={() =>
+                    Alert.alert(item.achievement.badge_name, item.achievement.description)
+                  }
+                >
+                  <View style={styles.badgeIconCircle}>
+                    <MaterialIcons name="workspace-premium" size={26} color={colors.gold} />
+                  </View>
+                  <Text numberOfLines={2} style={styles.badgeItemName}>
+                    {item.achievement.badge_name}
+                  </Text>
                 </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </Card>
+      </View>
+
+      {/* Account Settings & Logout */}
+      <View style={styles.sectionWrap}>
+        <Text style={styles.sectionTitle}>Account & Session</Text>
+        <Card style={styles.accountCard}>
+          <ChunkyButton
+            title="Log Out of SINAG"
+            variant="ghost"
+            size="md"
+            icon="log-out"
+            fullWidth
+            onPress={handleLogoutConfirm}
+          />
+        </Card>
+      </View>
+
+      {/* ── Editor Modal (Bio / Banner / Frame) ── */}
+      <Modal
+        visible={editor !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditor(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <SafeAreaView edges={['bottom', 'left', 'right']} style={{ width: '100%' }}>
+            <View style={styles.modalSheet}>
+              <View style={styles.modalSheetHeader}>
+                <Text style={styles.modalSheetTitle}>
+                  {editor === 'banner'
+                    ? 'Choose Banner'
+                    : editor === 'frame'
+                    ? 'Choose Avatar Frame'
+                    : 'Edit Profile Bio'}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Close editor"
+                  style={styles.modalCloseBtn}
+                  onPress={() => setEditor(null)}
+                >
+                  <Feather name="x" size={20} color={colors.ink} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Bio Editor */}
+              {editor === 'profile' && (
+                <View style={styles.bioEditorBox}>
+                  <TextInput
+                    style={styles.bioInput}
+                    value={bio}
+                    onChangeText={setBio}
+                    maxLength={160}
+                    multiline
+                    placeholder="Tell your classmates and teachers a bit about yourself..."
+                    placeholderTextColor={colors.muted}
+                  />
+                  <Text style={styles.charLimitText}>{bio.length}/160</Text>
+                  <ChunkyButton
+                    title="Save Bio"
+                    variant="primary"
+                    fullWidth
+                    loading={saving}
+                    disabled={saving}
+                    onPress={() => saveProfile({ profile_bio: bio.trim() })}
+                    style={{ marginTop: space.sm }}
+                  />
+                </View>
+              )}
+
+              {/* Banner Picker */}
+              {editor === 'banner' && (
+                <ScrollView nestedScrollEnabled style={styles.pickerScroll}>
+                  <TouchableOpacity
+                    style={[
+                      styles.bannerPickerItem,
+                      { backgroundColor: '#6E4A35' },
+                      selectedBanner === 'midnight' && styles.bannerPickerItemSelected,
+                    ]}
+                    onPress={() => {
+                      setSelectedBanner('midnight');
+                      setBannerError('');
+                    }}
+                  >
+                    <Text style={styles.bannerPickerItemText}>Solid Color (Default)</Text>
+                    {selectedBanner === 'midnight' && (
+                      <Feather name="check" size={20} color={colors.surfaceWhite} />
+                    )}
+                  </TouchableOpacity>
+
+                  {bannerKeys.map((key) => {
+                    const owned = ownedBanners.find((entry) => entry.item.asset_key === key);
+                    const value = key.replace('profile-banner-', '');
+                    const isSelected = selectedBanner === value;
+
+                    return (
+                      <TouchableOpacity
+                        key={key}
+                        style={[
+                          styles.bannerPickerItem,
+                          isSelected && styles.bannerPickerItemSelected,
+                        ]}
+                        onPress={() => {
+                          if (owned) {
+                            setSelectedBanner(value);
+                            setBannerError('');
+                          } else {
+                            Alert.alert('Banner Locked', 'Purchase this banner in the Shop first.');
+                          }
+                        }}
+                      >
+                        <ProfileBannerImage assetKey={key} style={StyleSheet.absoluteFill} />
+                        <View style={styles.bannerPickerOverlay}>
+                          <Text style={styles.bannerPickerItemText}>
+                            {owned?.item.name || `${value} Banner`}
+                          </Text>
+                          <Text style={styles.bannerPickerItemSub}>
+                            {profile?.profile_banner === value
+                              ? 'Active'
+                              : owned
+                              ? 'Owned'
+                              : 'Locked'}
+                          </Text>
+                        </View>
+                        {isSelected && (
+                          <Feather name="check" size={20} color={colors.surfaceWhite} />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  {Boolean(bannerError) && (
+                    <Text style={styles.pickerErrorText}>{bannerError}</Text>
+                  )}
+
+                  <ChunkyButton
+                    title="Save Banner"
+                    variant="primary"
+                    fullWidth
+                    loading={saving}
+                    disabled={saving}
+                    onPress={saveSelectedBanner}
+                    style={{ marginTop: space.sm, marginBottom: space.md }}
+                  />
+                </ScrollView>
+              )}
+
+              {/* Frame Picker */}
+              {editor === 'frame' && (
+                <ScrollView nestedScrollEnabled style={styles.pickerScroll}>
+                  {frames.length === 0 ? (
+                    <Text style={styles.emptyText}>No avatar frames owned yet. Find one in the Shop!</Text>
+                  ) : (
+                    frames.map((entry) => (
+                      <TouchableOpacity
+                        key={entry.id}
+                        style={[
+                          styles.framePickerItem,
+                          entry.is_equipped && styles.framePickerItemSelected,
+                        ]}
+                        onPress={() => equipFrame(entry)}
+                        disabled={saving}
+                      >
+                        <AvatarBorderPreview borderAssetKey={entry.item.asset_key} size={50} />
+                        <Text style={styles.framePickerItemName}>{entry.item.name}</Text>
+                        {entry.is_equipped && (
+                          <Feather name="check-circle" size={20} color={colors.gold} />
+                        )}
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
               )}
             </View>
-        }
-      </View>
-
-      {/* ── Logout Button ── */}
-      <TouchableOpacity style={styles.logout} onPress={async () => { await logout(); router.replace('/sign-in'); }}>
-        <MaterialIcons name="logout" size={18} color="#7A304A" />
-        <Text style={[styles.muted, { color: '#7A304A', fontWeight: '800', marginTop: 0 }]}>Log out</Text>
-      </TouchableOpacity>
-
-    </ScrollView>
-
-    {/* ════════════════════════════════════════════════════════════════════════ */}
-    {/* ─── EDITOR MODAL (profile bio / banner picker / frame picker) ──────── */}
-    {/* ════════════════════════════════════════════════════════════════════════ */}
-    <Modal visible={editor !== null} transparent animationType="slide" onRequestClose={() => setEditor(null)}>
-      <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ width: '100%', maxHeight: '100%' }}>
-        <ScrollView style={[styles.sheet, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled" nestedScrollEnabled contentContainerStyle={{ paddingBottom: 8 }}>
-          {/* Modal header with dynamic title and close button */}
-          <View style={styles.heading}>
-            <Text style={styles.title}>{editor === 'banner' ? 'Choose banner' : editor === 'frame' ? 'Choose frame' : 'Edit profile'}</Text>
-            <TouchableOpacity accessibilityLabel="Close editor" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setEditor(null)}><MaterialIcons name="close" size={24} color="#3D2230" /></TouchableOpacity>
-          </View>
-
-          {/* ── Profile Bio Editor ── */}
-          {editor === 'profile' && <>
-            <Text style={styles.label}>BIO</Text>
-            <TextInput style={styles.input} value={bio} onChangeText={setBio} maxLength={160} multiline placeholder="Tell your story" placeholderTextColor="#858A9B" />
-            <Text style={styles.limit}>{bio.length}/160</Text>
-            <TouchableOpacity style={styles.save} onPress={() => saveProfile({ profile_bio: bio.trim() })} disabled={saving}>
-              <Text style={styles.buttonText}>{saving ? 'Saving...' : 'Save profile'}</Text>
-            </TouchableOpacity>
-          </>}
-
-          {/* ── Banner Picker ── */}
-          {editor === 'banner' && <>
-            <ScrollView nestedScrollEnabled style={styles.frameList}>
-              {/* Default "Solid color" banner option */}
-              <TouchableOpacity style={[styles.bannerOption, { backgroundColor: '#6E4A35' }, selectedBanner === 'midnight' && styles.selected]} onPress={() => { setSelectedBanner('midnight'); setBannerError(''); }} disabled={saving}>
-                <View pointerEvents="none" style={styles.optionOverlay}>
-                  <Text style={styles.buttonText}>Solid color</Text>
-                  <Text style={styles.optionStatus}>{profile?.profile_banner === 'midnight' ? 'In use' : 'Default banner'}</Text>
-                </View>
-                {selectedBanner === 'midnight' && <MaterialIcons name="check-circle" size={25} color="#FFF5D6" style={styles.optionCheck} pointerEvents="none" />}
-              </TouchableOpacity>
-
-              {/* List all available banner options from assets */}
-              {bannerKeys.map(key => {
-                const owned = ownedBanners.find(entry => entry.item.asset_key === key);      // Check if the student owns this banner
-                const value = key.replace('profile-banner-', '');                             // Short key for comparison
-                const selected = selectedBanner === value;                                    // Is this the currently selected one?
-                return <TouchableOpacity key={key} style={[styles.bannerOption, selected && styles.selected]} onPress={() => { if (owned) { setSelectedBanner(value); setBannerError(''); } else Alert.alert('Banner locked', 'Buy this banner in the Shop first.'); }} disabled={saving}>
-                  <ProfileBannerImage assetKey={key} style={styles.optionImage} />
-                  <View pointerEvents="none" style={styles.optionOverlay}>
-                    <Text style={styles.buttonText}>{owned?.item.name || value.replace(/^./, first => first.toUpperCase()) + ' Banner'}</Text>
-                    <Text style={styles.optionStatus}>{profile?.profile_banner === value ? 'In use' : owned ? 'Owned' : 'Buy in Shop'}</Text>
-                  </View>
-                  {selected && <MaterialIcons name="check-circle" size={25} color="#FFF5D6" style={styles.optionCheck} pointerEvents="none" />}
-                </TouchableOpacity>;
-              })}
-            </ScrollView>
-            {/* Show banner error if any */}
-            {bannerError ? <Text style={styles.bannerError}>{bannerError}</Text> : null}
-            {/* Save banner button */}
-            <TouchableOpacity style={styles.save} onPress={saveSelectedBanner} disabled={saving}>
-              <Text style={styles.buttonText}>{saving ? 'Saving banner...' : 'Save banner'}</Text>
-            </TouchableOpacity>
-          </>}
-
-          {/* ── Frame Picker ── */}
-          {editor === 'frame' && <ScrollView nestedScrollEnabled style={styles.frameList}>
-            {frames.length === 0
-              ? <Text style={styles.muted}>No frames yet. Find one in the Shop.</Text>
-              : frames.map(entry =>
-                <TouchableOpacity key={entry.id} style={[styles.frameOption, entry.is_equipped && styles.selected]} onPress={() => equipFrame(entry)} disabled={saving}>
-                  <AvatarBorderPreview borderAssetKey={entry.item.asset_key} size={52} />
-                  <Text style={[styles.buttonText, { flex: 1 }]}>{entry.item.name}</Text>
-                  {entry.is_equipped && <MaterialIcons name="check-circle" size={22} color="#EFC77D" />}
-                </TouchableOpacity>
-              )
-            }
-          </ScrollView>}
-
-        </ScrollView>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </Modal>
-  </SafeAreaView>;
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+    </Screen>
+  );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  // Screen & layout
-  screen: { flex: 1, backgroundColor: '#FFF4DD' },                // Warm SINAG sunlit background
-  content: { paddingBottom: 28 },                                 // Bottom padding so content doesn't hide behind tab bar
-
-  // Profile card (wraps banner + identity)
-  profileCard: { marginTop: 12, marginHorizontal: 16, borderRadius: 22, backgroundColor: '#FFFDF8', borderWidth: 1.5, borderColor: '#E9BC58', overflow: 'hidden', shadowColor: '#8C4A27', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 3 },
-
-  // Banner area at top of profile card
-  banner: { height: 170, overflow: 'hidden', backgroundColor: '#6E4A35' },  // Banner container with fallback brown background
-  bannerImage: { width: '100%', height: '100%' },                           // Banner image fills the container
-  bannerEdit: { minWidth: 48, minHeight: 48, position: 'absolute', right: 17, top: 14, width: 38, height: 38, borderRadius: 11, backgroundColor: '#251C1BCC', alignItems: 'center', justifyContent: 'center' }, // Edit icon overlay on banner
-
-  // Identity section (below banner)
-  identity: { paddingHorizontal: 20, paddingBottom: 22, alignItems: 'flex-start' },
-  avatar: { marginTop: -65, width: 130, height: 130, alignItems: 'center', justifyContent: 'center' },  // Negative margin pulls avatar up to overlap banner
-  avatarEdit: { minWidth: 40, minHeight: 40, position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: '#7A304A', alignItems: 'center', justifyContent: 'center', zIndex: 2 }, // SINAG maroon edit circle on avatar
-  name: { color: '#3D2230', fontSize: 24, fontWeight: '900', marginTop: 10 },           // Student display name
-  muted: { color: '#6E5A4F', fontSize: 13, marginTop: 5, fontWeight: '600' },           // Muted/secondary text (username, level, placeholders)
-  statsStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  statChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFF6E5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: '#E9BC58' },
-  statChipText: { color: '#3D2230', fontSize: 12, fontWeight: '800' },
-  actionRow: { flexDirection: 'row', gap: 8, marginTop: 16, alignSelf: 'stretch' },      // Row of action buttons
-  actionButton: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 12, backgroundColor: '#FFE9CF', borderWidth: 1, borderColor: '#E9BC58' }, // Individual action button
-  actionText: { flexShrink: 1, textAlign: 'center', color: '#3D2230', fontSize: 12, fontWeight: '800' },                     // Action button label
-  buttonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },                     // Shared button text style
-
-  // Content sections (About Me, Badges)
-  section: { marginHorizontal: 16, marginTop: 14, padding: 18, borderRadius: 20, backgroundColor: '#FFFDF8', borderWidth: 1.5, borderColor: '#E9BC58' },  // Card section
-  label: { color: '#8C4A27', fontSize: 11, fontWeight: '800', letterSpacing: 1 },                        // Section label (e.g., "ABOUT ME")
-  body: { color: '#3D2230', fontSize: 14, lineHeight: 21, marginTop: 10 },                               // Body text for bio content
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }, // Section heading row (title + count)
-  title: { color: '#3D2230', fontSize: 20, fontWeight: '900', marginTop: 4 },                            // Section title (e.g., "Badges")
-  count: { color: '#78350F', fontWeight: '900', backgroundColor: '#FEF3C7', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: '#F59E0B' }, // Badge count pill
-
-  // Badges grid
-  empty: { minHeight: 120, borderRadius: 14, backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#EAD7B7', alignItems: 'center', justifyContent: 'center', padding: 18 },  // Empty state container
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },                                              // Grid layout for badge cards
-  badge: { width: '31%', minHeight: 108, borderRadius: 14, backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#E9BC58', alignItems: 'center', padding: 9 },               // Individual badge card
-  badgeIcon: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center' },    // Badge icon circle
-  badgeName: { color: '#3D2230', fontSize: 11, textAlign: 'center', marginTop: 6, fontWeight: '800' },    // Badge name text
-
-  // Logout button
-  logout: { flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'center', marginTop: 18, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, backgroundColor: '#FFE9CF', borderWidth: 1, borderColor: '#E9BC58' },
-
-  // Modal (shared by profile editor, banner picker, frame picker)
-  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28, 25, 23, 0.5)' },                                // Dark overlay behind the modal
-  sheet: { backgroundColor: '#FFFDF8', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 36, maxHeight: '75%', borderTopWidth: 2, borderColor: '#E9BC58' }, // Bottom sheet container
-  input: { minHeight: 90, borderRadius: 12, padding: 12, color: '#3D2230', backgroundColor: '#FFF6E5', borderWidth: 1, borderColor: '#E9BC58', textAlignVertical: 'top', marginTop: 8 }, // Bio text input
-  limit: { color: '#6E5A4F', textAlign: 'right', marginTop: 5, fontSize: 11 },                             // Character count (e.g., "42/160")
-  save: { backgroundColor: '#7A304A', borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 18 }, // Save button (SINAG Maroon)
-
-  // Banner picker options
-  bannerOption: { height: 86, borderRadius: 12, marginBottom: 10, overflow: 'hidden', justifyContent: 'center', paddingHorizontal: 14 },  // Each banner option row
-  optionImage: { position: 'absolute', width: '100%', height: '100%' },                                     // Banner preview image (fills the option)
-  optionOverlay: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 7, backgroundColor: '#1B202BCC' },   // Semi-transparent label overlay
-  optionStatus: { color: '#F2D69B', fontSize: 11 },                                                         // Status text (e.g., "In use", "Owned")
-  optionCheck: { position: 'absolute', right: 14, top: 30 },                                                // Checkmark icon position
-  bannerError: { color: '#B91C1C', fontSize: 13, marginTop: 10, fontWeight: '700' },                        // Error text for banner issues
-  selected: { borderWidth: 2.5, borderColor: '#F59E0B' },                                                   // Gold border for selected option
-
-  // Frame picker options
-  frameList: { flexShrink: 1, maxHeight: 350 },                                                              // Scrollable list container
-  frameOption: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, padding: 10, marginBottom: 8, backgroundColor: '#3D2230' }, // Each frame option row
+  profileCard: {
+    padding: 0,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    marginTop: space.xs,
+  },
+  bannerContainer: {
+    height: 140,
+    backgroundColor: '#6E4A35',
+    overflow: 'hidden',
+  },
+  bannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  bannerEditBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  identityContent: {
+    paddingHorizontal: space.md,
+    paddingBottom: space.md,
+    alignItems: 'center',
+  },
+  avatarTouchTarget: {
+    marginTop: -48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarEditPill: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.surfaceWhite,
+  },
+  profileName: {
+    ...typography.title,
+    fontSize: 22,
+    color: colors.ink,
+    marginTop: space.xs,
+    textAlign: 'center',
+  },
+  profileHandle: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.inkSecondary,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: space.xs,
+    marginVertical: space.sm,
+    width: '100%',
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    gap: space.xs,
+    width: '100%',
+    marginTop: space.xs,
+  },
+  gridBtn: {
+    flex: 1,
+  },
+  sectionWrap: {
+    marginTop: space.md,
+  },
+  sectionTitle: {
+    ...typography.heading,
+    fontSize: 16,
+    color: colors.ink,
+    marginBottom: space.xs,
+  },
+  bioCard: {
+    padding: space.md,
+    backgroundColor: colors.surface,
+  },
+  bioText: {
+    ...typography.body,
+    fontSize: 14,
+    color: colors.ink,
+    lineHeight: 22,
+  },
+  bioPlaceholder: {
+    ...typography.body,
+    fontSize: 14,
+    color: colors.muted,
+    fontStyle: 'italic',
+  },
+  badgesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.xs,
+  },
+  badgeCountBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLight,
+  },
+  badgeCountText: {
+    ...typography.caption,
+    fontWeight: '800',
+    color: colors.goldShade,
+    ...typography.tabular,
+  },
+  badgesCard: {
+    padding: space.sm,
+    backgroundColor: colors.surface,
+  },
+  emptyBadgesBox: {
+    paddingVertical: space.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+  },
+  emptyBadgesText: {
+    ...typography.bodySm,
+    color: colors.muted,
+    textAlign: 'center',
+  },
+  emptyText: {
+    ...typography.caption,
+    color: colors.muted,
+  },
+  badgesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs,
+  },
+  badgeItem: {
+    width: '31%',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: space.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 100,
+  },
+  badgeIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  badgeItemName: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  accountCard: {
+    padding: space.md,
+    backgroundColor: colors.surface,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(61, 34, 48, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    borderWidth: 1.5,
+    borderTopWidth: 2,
+    borderColor: colors.lineStrong,
+    padding: space.lg,
+    maxHeight: '80%',
+    ...shadows.lg,
+  },
+  modalSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.md,
+  },
+  modalSheetTitle: {
+    ...typography.title,
+    fontSize: 18,
+    color: colors.ink,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bioEditorBox: {
+    gap: space.xs,
+  },
+  bioInput: {
+    minHeight: 100,
+    backgroundColor: colors.surfaceWhite,
+    borderWidth: 1.5,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.md,
+    padding: space.sm,
+    ...typography.body,
+    fontSize: 15,
+    color: colors.ink,
+    textAlignVertical: 'top',
+  },
+  charLimitText: {
+    ...typography.caption,
+    color: colors.muted,
+    textAlign: 'right',
+  },
+  pickerScroll: {
+    maxHeight: 360,
+  },
+  bannerPickerItem: {
+    height: 70,
+    borderRadius: radius.md,
+    marginBottom: space.xs + 2,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  bannerPickerItemSelected: {
+    borderColor: colors.gold,
+  },
+  bannerPickerOverlay: {
+    flex: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.xs,
+    backgroundColor: 'rgba(27, 32, 43, 0.75)',
+    alignSelf: 'center',
+  },
+  bannerPickerItemText: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.surfaceWhite,
+  },
+  bannerPickerItemSub: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.goldLight,
+  },
+  pickerErrorText: {
+    ...typography.caption,
+    color: colors.danger,
+    marginTop: space.xs,
+  },
+  framePickerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.surfaceWhite,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    padding: space.sm,
+    marginBottom: space.xs + 2,
+  },
+  framePickerItemSelected: {
+    borderColor: colors.gold,
+    backgroundColor: colors.goldSoft,
+  },
+  framePickerItemName: {
+    flex: 1,
+    ...typography.label,
+    fontSize: 14,
+    color: colors.ink,
+  },
 });

@@ -1,19 +1,36 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import AssessmentCalculator from '../../components/visual/AssessmentCalculator';
 import MathEngineView from '../../components/visual/MathEngineView';
 import ScratchpadModal from '../../components/ScratchpadModal';
-import { subscribeOfflineChanges } from '../../lib/offlineSignals';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
-import StudentScreen from '../../components/StudentScreen';
 import StepCard from '../../components/quest/StepCard';
 import api from '../../lib/api';
+import { subscribeOfflineChanges } from '../../lib/offlineSignals';
 import { loadAdaptiveRun, reserveQuestEvent, saveAdaptiveCheckpoint } from '../../lib/offlineLearning';
 import { submitSavedAnswer, queuedAttemptEvents, syncQueue } from '../../lib/offlineSync';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
 import { localGradeStep } from '../../lib/adaptive/localGrader';
 import { AdaptivePack, advancePack } from '../../lib/adaptive/adaptivePack';
+import {
+  Card,
+  ChunkyButton,
+  Screen,
+  StatusBanner,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../../sinag_shared/ui';
 
 export default function AdaptiveQuest() {
   const { questId, completionItemId, assignmentId } = useLocalSearchParams<{
@@ -23,6 +40,7 @@ export default function AdaptiveQuest() {
   }>();
   const router = useRouter();
   const context = { questId, completionItemId, assignmentId };
+
   const [pack, setPack] = useState<AdaptivePack | null>(null);
   const [run, setRun] = useState<any>(null);
   const [answer, setAnswer] = useState('');
@@ -47,10 +65,13 @@ export default function AdaptiveQuest() {
       owner.current = scope;
       await syncQueue(api, scope.owner);
       if (!valid()) return;
+
       const loaded = await loadAdaptiveRun(api, context);
       if (!valid()) return;
+
       const queued = await queuedAttemptEvents(loaded.run.attempt_id);
       if (!valid()) return;
+
       if (!loaded.offline && loaded.run.expired && queued.length === 0) {
         await api.post(`/quests/${questId}/finalize/`, { attempt_id: loaded.run.attempt_id });
         if (!valid()) return;
@@ -60,25 +81,31 @@ export default function AdaptiveQuest() {
         } as any);
         return;
       }
+
       setPack(loaded.pack);
       setRun(loaded.run);
       setPending(
         queued.some(
-          q => q.status !== 'pending' || !loaded.offline || !loaded.pack.state.provisional_event_ids?.includes(q.event_id)
-        )
+          (q) =>
+            q.status !== 'pending' ||
+            !loaded.offline ||
+            !loaded.pack.state.provisional_event_ids?.includes(q.event_id),
+        ),
       );
+
       if (loaded.run.state === 'finalized') {
         router.replace({
           pathname: '/quest/victory',
           params: { questId, attemptId: loaded.run.attempt_id, completionItemId },
         } as any);
       }
+
       setNotice(
         queued.length
           ? 'Saved answers need synchronization before continuing.'
           : loaded.offline
           ? 'Offline provisional feedback · Mastery and rewards require server confirmation.'
-          : 'Server-connected adaptive activity · Questions adjust to your real-time BKT mastery.'
+          : '',
       );
     } catch (e: any) {
       if (valid()) setError(e.message || 'Unable to load adaptive activity.');
@@ -97,26 +124,32 @@ export default function AdaptiveQuest() {
 
   useEffect(
     () =>
-      subscribeOfflineChanges(change => {
-        if (change.kind === 'sync' && change.owner === owner.current.owner && valid() && !guard.current) void load();
+      subscribeOfflineChanges((change) => {
+        if (change.kind === 'sync' && change.owner === owner.current.owner && valid() && !guard.current) {
+          void load();
+        }
       }),
-    [load]
+    [load],
   );
 
-  const step = pack?.steps.find(s => s.id === pack.state.next_step_id);
+  const step = pack?.steps.find((s) => s.id === pack.state.next_step_id);
 
   const submit = async () => {
     if (guard.current || !pack || !run || !step || !answer.trim() || pending) return;
     guard.current = true;
     setBusy(true);
     setError('');
+
     try {
       if (run.local_deadline !== null && Date.now() >= run.local_deadline)
         throw new Error('Time has expired. Reconnect to finalize this run.');
+
       const event = await reserveQuestEvent(context, run.event_ids, run.content_version);
       if (!valid()) return;
+
       const provisional = await localGradeStep(answer, step, pack.mode);
       if (!valid()) return;
+
       const response = await submitSavedAnswer(api, {
         ...event,
         attempt_id: run.attempt_id,
@@ -126,7 +159,9 @@ export default function AdaptiveQuest() {
         answer,
         client_provisional: { is_correct: provisional, pack_version: pack.pack_version },
       });
+
       if (!valid()) return;
+
       if (response.data?.offline) {
         if (provisional !== null) {
           const next = advancePack(pack, step.id, provisional);
@@ -139,16 +174,16 @@ export default function AdaptiveQuest() {
         setAnswer('');
         setNotice(
           provisional === null
-            ? 'Answer saved on device. Grading requires the server.'
-            : 'Saved with provisional feedback. Mastery, XP and unlocks await server confirmation.'
+            ? 'Answer saved on device. Grading requires server connection.'
+            : 'Answer saved! +XP and mastery will sync once online.',
         );
       } else {
         setNotice(
           response.data.revoked_content
-            ? 'This question was withdrawn. Continuing without changing your score.'
+            ? 'This question was updated. Advancing without affecting your score.'
             : response.data.is_correct
-            ? 'Correct! Answer confirmed — advancing adaptive path.'
-            : 'Answer recorded. Let’s work through the next adaptive step.'
+            ? 'Correct answer! Advancing your adaptive quest.'
+            : 'Answer recorded. Let’s keep working through the questions!',
         );
         setAnswer('');
         if (response.data?.completion?.quest_complete) {
@@ -162,7 +197,7 @@ export default function AdaptiveQuest() {
       }
     } catch (e: any) {
       if (valid()) {
-        setError(e.message || 'Submission failed. No credit confirmed.');
+        setError(e.message || 'Submission failed. Please try again.');
         setPending(true);
       }
     } finally {
@@ -171,164 +206,161 @@ export default function AdaptiveQuest() {
     }
   };
 
-  const tierLabel = pack?.state?.tier ? pack.state.tier.toUpperCase() : 'ADAPTIVE';
   const answeredCount = pack?.state?.served_direct ?? 0;
   const totalTarget = Math.max(pack?.steps?.length || 6, answeredCount + 1);
   const progressPct = Math.min(100, Math.max(10, Math.round(((answeredCount + 1) / totalTarget) * 100)));
+  const tierLabel = pack?.state?.tier ? pack.state.tier.toUpperCase() : 'ADAPTIVE';
 
   return (
-    <StudentScreen className="flex-1 bg-light-card/95">
-      {/* Top Header Card */}
-      <View className="px-5 pt-4 pb-4 bg-light-card shadow-sm z-10 border border-light-border rounded-2xl mx-3.5 mt-2.5">
-        <View className="flex-row items-center justify-between mb-3">
+    <Screen scrollable={false}>
+      {/* 1. Header Row: Save & leave button, progress indicator, scratchpad button */}
+      <View style={styles.headerCard}>
+        <View style={styles.headerTopRow}>
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel="Save and leave quest"
             onPress={() => router.back()}
-            className="flex-row items-center px-3 py-2 rounded-xl bg-light-soft border border-light-border"
+            style={styles.backButton}
           >
-            <MaterialIcons name="arrow-back" size={18} color="#7A304A" />
-            <Text className="text-light-heading font-bold text-xs ml-1.5">Save and leave</Text>
+            <Feather name="arrow-left" size={18} color={colors.ink} />
+            <Text style={styles.backButtonText}>Exit</Text>
           </TouchableOpacity>
 
-          <View className="flex-row items-center bg-amber-50 px-3 py-1.5 rounded-full border border-amber-300">
-            <MaterialIcons name="auto-awesome" size={15} color="#b45309" />
-            <Text className="text-amber-900 font-extrabold text-xs ml-1 tracking-wider">
-              {tierLabel} TIER
-            </Text>
+          <View style={styles.tierPill}>
+            <MaterialIcons name="auto-awesome" size={15} color={colors.action} />
+            <Text style={styles.tierPillText}>{tierLabel} TIER</Text>
           </View>
 
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel="Open scratchpad and drawing tools"
             onPress={() => setScratch(true)}
-            className="flex-row items-center px-3 py-2 rounded-xl bg-light-primary shadow-sm"
+            style={styles.scratchButton}
           >
-            <MaterialIcons name="draw" size={16} color="#ffffff" />
-            <Text className="text-white font-bold text-xs ml-1.5">Open scratchpad</Text>
+            <Feather name="edit-3" size={16} color={colors.surfaceWhite} />
+            <Text style={styles.scratchButtonText}>Scratchpad</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Progress Bar */}
-        <View className="w-full h-2.5 bg-light-track rounded-full overflow-hidden mb-1.5">
-          <View
-            className="h-full bg-light-primary rounded-full"
-            style={{ width: `${progressPct}%` }}
-          />
-        </View>
-
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xs font-extrabold text-light-heading uppercase tracking-wider">
-            Adaptive practice
-          </Text>
-          {pack && (
-            <Text className="text-xs font-bold text-light-muted">
-              {pack.state.tier.toUpperCase()} · {pack.state.served_direct} questions answered
+        {/* Progress Bar & Counter */}
+        <View style={styles.progressContainer}>
+          <View style={styles.progressBarTrack}>
+            <View style={[styles.progressBarFill, { width: `${progressPct}%` }]} />
+          </View>
+          <View style={styles.progressLabelRow}>
+            <Text style={styles.progressSubLabel}>Adaptive Practice</Text>
+            <Text style={styles.progressCountLabel}>
+              Question {answeredCount + 1} of {totalTarget}
             </Text>
-          )}
+          </View>
         </View>
       </View>
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        className="flex-1 px-4 pt-3"
-        contentContainerStyle={{ paddingBottom: 32, gap: 14 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
       >
         {/* Status / Notice Banner */}
         {!!notice && (
-          <View className="bg-light-soft/80 px-4 py-3 rounded-2xl border border-light-border flex-row items-center">
-            <MaterialIcons name="info-outline" size={18} color="#7A304A" />
-            <Text accessibilityLiveRegion="polite" className="text-xs font-semibold text-light-heading ml-2.5 flex-1 leading-5">
-              {notice}
-            </Text>
-          </View>
+          <StatusBanner
+            type="info"
+            title={notice}
+            onDismiss={() => setNotice('')}
+            style={{ marginBottom: space.xs }}
+          />
         )}
 
-        {/* Error Alert Card */}
-        {error ? (
-          <View className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex-row items-center">
-            <MaterialIcons name="error-outline" size={20} color="#9f1239" />
-            <Text accessibilityRole="alert" className="text-rose-900 font-bold text-sm ml-2.5 flex-1">
-              {error}
-            </Text>
-          </View>
-        ) : null}
+        {/* Error Alert */}
+        {!!error && (
+          <StatusBanner
+            type="error"
+            title={error}
+            actionLabel="Retry"
+            onAction={load}
+            style={{ marginBottom: space.xs }}
+          />
+        )}
 
         {busy && (
-          <View className="py-4 items-center">
-            <ActivityIndicator size="small" color="#7A304A" />
+          <View style={styles.busyBox}>
+            <ActivityIndicator size="small" color={colors.brand} />
           </View>
         )}
 
-        {/* Main Problem & Step Card */}
+        {/* Problem Card */}
         {step && !pending && (
-          <View className="gap-4">
-            <View className="bg-light-card p-5 rounded-2xl border border-light-border shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <Text className="text-xs font-extrabold uppercase tracking-wider text-light-muted">
-                  Problem Prompt
-                </Text>
+          <View style={styles.stepContainer}>
+            <Card variant="elevated" style={styles.problemCard}>
+              <View style={styles.problemPromptHeader}>
+                <Text style={styles.problemEyebrow}>QUESTION PROMPT</Text>
                 <TouchableOpacity
                   accessibilityRole="button"
                   onPress={() => setScratch(true)}
-                  className="flex-row items-center px-2.5 py-1 rounded-lg bg-light-soft border border-light-border"
+                  style={styles.scratchInlineBtn}
                 >
-                  <MaterialIcons name="architecture" size={14} color="#7A304A" />
-                  <Text className="text-xs font-bold text-light-primary ml-1">
-                    Scratchpad & Visual Aids
-                  </Text>
+                  <MaterialIcons name="architecture" size={15} color={colors.brand} />
+                  <Text style={styles.scratchInlineText}>Drawing Tools</Text>
                 </TouchableOpacity>
               </View>
-              <Text className="text-xl font-bold text-light-heading leading-7">
-                {step.problem_text}
-              </Text>
-              {!!step.instruction && step.instruction !== step.problem_text && (
-                <Text className="text-sm font-semibold text-light-muted mt-2 leading-5">
-                  {step.instruction}
-                </Text>
+
+              <Text style={styles.problemText}>{step.problem_text}</Text>
+
+              {Boolean(step.instruction && step.instruction !== step.problem_text) && (
+                <Text style={styles.instructionText}>{step.instruction}</Text>
               )}
-            </View>
+            </Card>
 
-            <StepCard step={step} answer={answer} onChange={setAnswer} disabled={busy} />
+            {/* Answer Choices or Input */}
+            <StepCard
+              step={step}
+              answer={answer}
+              onChange={setAnswer}
+              disabled={busy}
+            />
 
-            <TouchableOpacity
-              accessibilityRole="button"
+            {/* Submit Button */}
+            <ChunkyButton
+              title="Submit Answer"
+              variant="primary"
+              size="lg"
+              fullWidth
+              icon="check-circle"
               disabled={busy || !answer.trim()}
+              loading={busy}
               onPress={submit}
-              className={`py-4 px-6 rounded-2xl flex-row items-center justify-center shadow-sm ${
-                busy || !answer.trim() ? 'bg-light-muted/40' : 'bg-light-primary'
-              }`}
-            >
-              <MaterialIcons name="check-circle" size={20} color="#ffffff" />
-              <Text className="text-white text-center font-extrabold text-base ml-2">
-                Submit answer
-              </Text>
-            </TouchableOpacity>
+              style={styles.submitBtn}
+            />
           </View>
         )}
 
-        {/* Synchronize / Refresh Card when pending or no step */}
-        {(pending || error || !step) && (
-          <View className="bg-light-card rounded-2xl border border-light-border p-5 gap-3">
-            <Text className="text-base font-bold text-light-heading">
+        {/* Sync / Refresh Card when pending or waiting */}
+        {(pending || (!step && !busy)) && (
+          <Card style={styles.syncCard}>
+            <Feather name="refresh-cw" size={32} color={colors.brand} />
+            <Text style={styles.syncTitle}>
               {pending
                 ? 'Saved response waiting for server confirmation'
-                : 'Reconnect or refresh this adaptive activity'}
+                : 'Adaptive run completed or needs refresh'}
             </Text>
-            <Text className="text-xs text-light-muted leading-5">
-              Connect to the local server or Wi-Fi and tap below to synchronize saved progress and load your next adaptive question.
+            <Text style={styles.syncDesc}>
+              Tap below to synchronize your saved progress with the server and advance your quest.
             </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
+            <ChunkyButton
+              title="Synchronize & Continue"
+              variant="brand"
+              size="md"
+              icon="refresh-cw"
               disabled={busy}
+              loading={busy}
               onPress={load}
-              className="py-3.5 px-5 rounded-xl bg-light-primary flex-row items-center justify-center"
-            >
-              <MaterialIcons name="sync" size={18} color="#ffffff" />
-              <Text className="text-white font-bold ml-2">Synchronize and refresh</Text>
-            </TouchableOpacity>
-          </View>
+              style={{ marginTop: space.sm }}
+            />
+          </Card>
         )}
       </ScrollView>
 
+      {/* Floating Visual Calculator & Scratchpad */}
       <AssessmentCalculator
         questId={questId}
         attemptId={run?.attempt_id || ''}
@@ -340,7 +372,7 @@ export default function AdaptiveQuest() {
         value={answer}
         onChange={setAnswer}
         readOnly={busy || pending}
-        visible={!!step && step.step_type === 'widget' && !pending}
+        visible={Boolean(step && step.step_type === 'widget' && !pending)}
       />
       <ScratchpadModal
         question={[step?.problem_text, step?.instruction].filter(Boolean).join('\n')}
@@ -350,6 +382,187 @@ export default function AdaptiveQuest() {
         attemptId={run?.attempt_id || ''}
         stepId={step?.id || ''}
       />
-    </StudentScreen>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  headerCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderBottomWidth: 3.5,
+    borderBottomColor: colors.lineStrong,
+    padding: space.sm,
+    marginHorizontal: 2,
+    marginBottom: space.xs,
+    ...shadows.sm,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+    marginBottom: space.sm,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceWhite,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    gap: 4,
+  },
+  backButtonText: {
+    ...typography.label,
+    fontSize: 12,
+    color: colors.ink,
+  },
+  tierPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.full,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLight,
+    gap: 4,
+  },
+  tierPillText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.action,
+  },
+  scratchButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand,
+    gap: 5,
+  },
+  scratchButtonText: {
+    ...typography.label,
+    fontSize: 12,
+    color: colors.surfaceWhite,
+  },
+  progressContainer: {
+    gap: 5,
+  },
+  progressBarTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EFE7D8',
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: colors.action,
+    borderRadius: 4,
+  },
+  progressLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  progressSubLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.muted,
+    textTransform: 'uppercase',
+  },
+  progressCountLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.ink,
+    ...typography.tabular,
+  },
+  scrollContent: {
+    paddingVertical: space.xs,
+    paddingBottom: space.huge,
+    gap: space.sm,
+  },
+  busyBox: {
+    paddingVertical: space.xs,
+    alignItems: 'center',
+  },
+  stepContainer: {
+    gap: space.sm,
+  },
+  problemCard: {
+    backgroundColor: colors.surface,
+    padding: space.md,
+  },
+  problemPromptHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.xs,
+  },
+  problemEyebrow: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.muted,
+    letterSpacing: 0.8,
+  },
+  scratchInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  scratchInlineText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brand,
+  },
+  problemText: {
+    ...typography.title,
+    fontSize: 19,
+    lineHeight: 26,
+    color: colors.ink,
+  },
+  instructionText: {
+    ...typography.bodySm,
+    color: colors.inkSecondary,
+    marginTop: space.xs,
+    lineHeight: 20,
+  },
+  submitBtn: {
+    marginTop: space.xs,
+  },
+  syncCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.xl,
+    paddingHorizontal: space.md,
+    gap: space.xs,
+  },
+  syncTitle: {
+    ...typography.heading,
+    fontSize: 16,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  syncDesc: {
+    ...typography.bodySm,
+    color: colors.muted,
+    textAlign: 'center',
+  },
+});

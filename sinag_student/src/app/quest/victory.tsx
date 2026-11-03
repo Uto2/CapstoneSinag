@@ -1,13 +1,31 @@
-import AdaptiveCelebration from '../../components/quest/AdaptiveCelebration';
-import { LightArt } from '../../../../sinag_shared/mobileUI';
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
-import StudentScreen from '../../components/StudentScreen';
-import { MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import AdaptiveCelebration from '../../components/quest/AdaptiveCelebration';
 import api from '../../lib/api';
 import { latexToReadable } from '../../lib/latexToReadable';
 import { useAttemptReport } from '../../lib/useAttemptReport';
+import {
+  AppHeader,
+  Card,
+  ChunkyButton,
+  Screen,
+  SkillStrengthBadge,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../../sinag_shared/ui';
+import { masteryPresentation } from '../../lib/masteryPresentation';
 
 type ReviewStep = {
   step_id: string;
@@ -25,8 +43,8 @@ export default function VictoryScreen() {
     questId: string;
     completionItemId?: string;
     attemptId?: string;
-    failedTopics?: string;
   }>();
+
   const { report, error, queueError, queued, loading, reload } = useAttemptReport(questId, attemptId);
   const questConfirmed = report?.state === 'finalized';
 
@@ -40,7 +58,7 @@ export default function VictoryScreen() {
     setReviewLoading(true);
     api
       .get(`/quests/${questId}/review/`, { params: { attempt_id: attemptId } })
-      .then(res => {
+      .then((res) => {
         if (!cancelled && Array.isArray(res.data?.steps)) {
           setReviewSteps(res.data.steps);
         }
@@ -65,7 +83,6 @@ export default function VictoryScreen() {
       ? Math.round(report.first_response_accuracy.value * 100)
       : null;
   const missedCount = Math.max(0, totalSteps - correctCount);
-  const hasMistakes = missedCount > 0;
 
   const beforePct = skill?.mastery_before != null ? Math.round(skill.mastery_before * 100) : null;
   const afterPct = skill?.mastery_after != null ? Math.round(skill.mastery_after * 100) : null;
@@ -75,438 +92,539 @@ export default function VictoryScreen() {
       : beforePct != null && afterPct != null
       ? afterPct - beforePct
       : null;
-  const goalPct = Math.round((report?.mastery_threshold ?? 0.95) * 100);
-  const isMastered = report?.adaptive ? skill?.mastery_status === 'mastered' : afterPct != null && afterPct >= goalPct;
 
+  const pres = masteryPresentation(skill?.mastery_after, skill?.mastery_status);
   const totalXpEarned =
     report?.rewards.earned_xp ??
-    (report?.rewards.step_xp != null ? report.rewards.step_xp + (report.rewards.module_xp ?? 0) : null);
+    (report?.rewards.step_xp != null
+      ? report.rewards.step_xp + (report.rewards.module_xp ?? 0)
+      : null);
   const badgeName = report?.rewards.new_badges[0]?.name ?? null;
 
-  const excludedReasons = skill?.excluded_observations ? Object.keys(skill.excluded_observations) : [];
-  const excludedExplain =
-    report?.mode === 'practice'
-      ? 'Practice mode builds confidence without changing your formal BKT mastery rating.'
-      : excludedReasons.includes('hinted')
-      ? 'Steps where an AI Hint was used do not change independent BKT mastery.'
-      : excludedReasons.includes('previously_seen')
-      ? 'Repeating previously seen steps records your quiz score above without inflating BKT mastery.'
-      : excludedReasons.length > 0
-      ? 'This run awaits teacher evidence review before updating BKT mastery.'
-      : null;
-
   return (
-    <StudentScreen className="flex-1 bg-light-bg relative">
-      <ScrollView className="flex-1 px-5 pt-6 z-10" contentContainerStyle={{ paddingBottom: 40 }}>
-        {questConfirmed && report?.adaptive && <AdaptiveCelebration result={report.adaptive} />}
-        {/* Header Banner */}
-        <View className="items-center mb-6">
-          {questConfirmed && <LightArt kind="seal" size={84} />}
-          <View
-            className={`px-3.5 py-1 rounded-full mt-2 mb-2 ${
-              !questConfirmed
-                ? 'bg-amber-100'
-                : scorePct === 100
-                ? 'bg-emerald-100'
-                : (scorePct ?? 0) >= 70
-                ? 'bg-sky-100'
-                : 'bg-amber-100'
-            }`}
-          >
-            <Text
-              className={`text-xs font-extrabold uppercase tracking-wider ${
-                !questConfirmed
-                  ? 'text-amber-800'
-                  : scorePct === 100
-                  ? 'text-emerald-800'
-                  : (scorePct ?? 0) >= 70
-                  ? 'text-sky-800'
-                  : 'text-amber-800'
-              }`}
-            >
-              {!questConfirmed
-                ? loading
-                  ? 'Checking Results...'
-                  : 'Syncing Submission'
-                : report?.mode === 'practice'
-                ? 'Practice Complete'
-                : scorePct === 100
-                ? 'Perfect Quiz Score!'
-                : (scorePct ?? 0) >= 70
-                ? 'Great Effort!'
-                : 'Quiz Completed · Review Recommended'}
-            </Text>
-          </View>
-          <Text className="text-2xl font-black text-light-heading text-center">
-            {report?.quest_name || (questConfirmed ? 'Quest Results' : 'Checking Results')}
+    <Screen>
+      {questConfirmed && report?.adaptive && <AdaptiveCelebration result={report.adaptive} />}
+
+      {/* Top Header Card */}
+      <View style={styles.headerHero}>
+        <View style={styles.celebrationCircle}>
+          <MaterialIcons name="emoji-events" size={44} color={colors.gold} />
+        </View>
+
+        <View style={styles.statusPill}>
+          <Text style={styles.statusPillText}>
+            {!questConfirmed
+              ? loading
+                ? 'Checking Results...'
+                : 'Syncing Submission'
+              : report?.mode === 'practice'
+              ? 'Practice Complete'
+              : scorePct === 100
+              ? 'Perfect Quiz Score!'
+              : (scorePct ?? 0) >= 70
+              ? 'Great Effort!'
+              : 'Quest Completed'}
           </Text>
-          {skill?.skill_name ? (
-            <Text className="text-sm font-bold text-light-primary mt-1 text-center">{skill.skill_name}</Text>
-          ) : null}
         </View>
 
-        {/* Sync / Offline Notice */}
-        {(error || queueError || queued.pending.length > 0 || queued.needsAttention.length > 0) && (
-          <View className="bg-amber-50 p-4 rounded-2xl border border-amber-200 mb-5">
-            {error ? (
-              <Text className="text-amber-900 text-sm">
-                {report ? 'Showing last confirmed results. ' : ''}
-                {error}
-              </Text>
-            ) : null}
-            {queueError ? <Text className="text-amber-900 text-sm">{queueError}</Text> : null}
-            {queued.pending.length > 0 && (
-              <Text className="text-amber-900 text-sm">
-                {queued.pending.length} saved answer(s) are still syncing with the server.
-              </Text>
-            )}
-            {queued.needsAttention.length > 0 && (
-              <Text className="text-amber-900 text-sm">
-                {queued.needsAttention.length} saved submission(s) need attention.
-              </Text>
-            )}
-            <TouchableOpacity onPress={() => void reload()} className="mt-2 self-start bg-amber-600 px-3.5 py-1.5 rounded-lg">
-              <Text className="text-white font-bold text-xs">Refresh Results</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        <Text style={styles.questTitle}>
+          {report?.quest_name || (questConfirmed ? 'Quest Summary' : 'Recording Progress')}
+        </Text>
+        {skill?.skill_name ? (
+          <Text style={styles.skillSubtitle}>{skill.skill_name}</Text>
+        ) : null}
+      </View>
 
-        {/* Module Completed Banner */}
-        {moduleCompleted && (
-          <View className="bg-emerald-50 p-4 rounded-2xl border border-emerald-300 mb-5 flex-row items-center">
-            <MaterialIcons name="emoji-events" size={26} color="#15803d" />
-            <View className="ml-3 flex-1">
-              <Text className="text-emerald-900 font-black text-base">Module Completed!</Text>
-              <Text className="text-emerald-800 text-xs mt-0.5">
-                {moduleReward && moduleReward > 0
-                  ? `You earned +${moduleReward} bonus Module XP in this run!`
-                  : 'All published activities in this module are complete.'}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Badge Unlocked Card */}
-        {badgeName && (
-          <View className="bg-light-card p-5 rounded-2xl items-center border border-light-border shadow-sm mb-5 flex-row">
-            <View className="w-14 h-14 rounded-full bg-light-soft items-center justify-center border-2 border-light-primary/20 mr-4">
-              <FontAwesome5 name="award" size={26} color="#7A304A" />
-            </View>
-            <View className="flex-1">
-              <Text className="text-light-primary font-bold tracking-widest uppercase text-xs">New Badge Unlocked</Text>
-              <Text className="text-lg font-black text-light-heading mt-0.5">{badgeName}</Text>
-            </View>
-          </View>
-        )}
-
-        {/* 1. Primary Score & XP Summary Row */}
-        <View className="flex-row gap-3.5 mb-5">
-          {/* Quiz Score Card */}
-          <View className="flex-1 bg-light-card p-5 rounded-2xl border border-light-border items-center justify-center shadow-sm">
-            <View className="w-10 h-10 rounded-full bg-light-soft items-center justify-center mb-2">
-              <MaterialIcons name="fact-check" size={22} color="#7A304A" />
-            </View>
-            <Text className="text-light-muted text-xs font-bold uppercase tracking-wider">Quiz Score</Text>
-            {loading && !report ? (
-              <ActivityIndicator size="small" color="#7A304A" className="my-2" />
-            ) : (
-              <>
-                <Text className="text-3xl font-black text-light-heading mt-1">
-                  {scorePct !== null ? `${correctCount}/${totalSteps}` : '--'}
-                </Text>
-                <View className="bg-light-soft px-3 py-1 rounded-full mt-2">
-                  <Text className="text-light-primary font-extrabold text-xs">
-                    {scorePct !== null ? `${scorePct}% Accuracy` : 'Pending'}
-                  </Text>
-                </View>
-              </>
-            )}
-          </View>
-
-          {/* XP Earned Card */}
-          <View className="flex-1 bg-light-card p-5 rounded-2xl border border-light-border items-center justify-center shadow-sm">
-            <View className="w-10 h-10 rounded-full bg-orange-50 items-center justify-center mb-2">
-              <MaterialIcons name="local-fire-department" size={24} color="#f96800" />
-            </View>
-            <Text className="text-light-muted text-xs font-bold uppercase tracking-wider">XP Reward</Text>
-            {loading && !report ? (
-              <ActivityIndicator size="small" color="#f96800" className="my-2" />
-            ) : (
-              <>
-                <Text className="text-3xl font-black text-light-heading mt-1">
-                  {totalXpEarned !== null ? `+${totalXpEarned}` : '+0'}
-                </Text>
-                <View className="bg-orange-50 px-3 py-1 rounded-full mt-2">
-                  <Text className="text-orange-700 font-extrabold text-xs">
-                    {totalXpEarned !== null ? 'XP Confirmed' : 'Previously Rewarded'}
-                  </Text>
-                </View>
-              </>
-            )}
-          </View>
-        </View>
-
-        {/* 2. BKT Skill Mastery & Adaptive Guidance Card */}
-        <View className="w-full bg-light-card p-5 rounded-2xl border border-light-border shadow-sm mb-5">
-          <View className="flex-row justify-between items-start mb-3">
-            <View className="flex-1 mr-3">
-              <View className="flex-row items-center">
-                <MaterialIcons name="psychology" size={18} color="#7A304A" />
-                <Text className="text-light-primary text-xs font-extrabold uppercase tracking-wider ml-1.5">
-                  BKT Skill Mastery
-                </Text>
-              </View>
-              <Text className="text-lg font-black text-light-heading mt-1">
-                {skill?.skill_name ?? 'Topic Mastery'}
-              </Text>
-            </View>
-            <View className="items-end">
-              <Text className="text-3xl font-black text-light-primary">
-                {afterPct === null ? '--' : `${afterPct}%`}
-              </Text>
-              {deltaPct !== null && (
-                <Text
-                  className={`text-xs font-extrabold ${
-                    deltaPct > 0 ? 'text-emerald-700' : deltaPct < 0 ? 'text-amber-700' : 'text-light-muted'
-                  }`}
-                >
-                  {beforePct !== null ? `${beforePct}% → ${afterPct}% ` : ''}
-                  ({deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`})
-                </Text>
-              )}
-            </View>
-          </View>
-
-          {/* Progress Bar with 95% Goal Marker */}
-          <View className="w-full h-4 bg-light-track rounded-full overflow-hidden relative">
-            <View
-              style={{ width: `${Math.min(100, Math.max(0, afterPct ?? 0))}%` }}
-              className={`h-full rounded-full ${
-                isMastered ? 'bg-emerald-600' : (afterPct ?? 0) < 40 ? 'bg-amber-500' : 'bg-light-primary'
-              }`}
-            />
-          </View>
-          <View className="flex-row justify-between items-center mt-1.5">
-            <Text className="text-[11px] font-bold text-light-muted">0% Beginner</Text>
-            <Text className="text-[11px] font-extrabold text-light-primary">Goal: {goalPct}% Mastery</Text>
-          </View>
-
-          {/* Plain-English BKT Explanation */}
-          <View
-            className={`mt-4 p-3.5 rounded-xl border ${
-              isMastered
-                ? 'bg-emerald-50 border-emerald-200'
-                : hasMistakes
-                ? 'bg-amber-50 border-amber-200'
-                : 'bg-light-soft/70 border-light-border'
-            }`}
-          >
-            <Text
-              className={`text-sm font-bold ${
-                isMastered ? 'text-emerald-900' : hasMistakes ? 'text-amber-900' : 'text-light-heading'
-              }`}
-            >
-              {isMastered
-                ? '🎉 Skill Mastered! You reached the 95% BKT threshold.'
-                : hasMistakes
-                ? `🛟 BKT Adaptive Support: You missed ${missedCount} step${missedCount === 1 ? '' : 's'} (${correctCount}/${totalSteps} correct).`
-                : afterPct !== null
-                ? `📈 Great job getting ${correctCount}/${totalSteps} correct! Your BKT mastery is now ${afterPct}%.`
-                : 'Quiz score recorded above.'}
-            </Text>
-            <Text
-              className={`text-xs mt-1 leading-5 ${
-                isMastered ? 'text-emerald-800' : hasMistakes ? 'text-amber-800' : 'text-light-muted'
-              }`}
-            >
-              {isMastered
-                ? 'You have demonstrated strong independent mastery of this topic. Connected topics on your Skill Tree are ready!'
-                : hasMistakes
-                ? 'SINAG BKT identified the exact steps that lowered your mastery. Open the AI Tutor Review below for a personalized step-by-step walkthrough and remediation plan.'
-                : afterPct !== null
-                ? `BKT starts at 30% and updates after each new unassisted assessment step until you reach ${goalPct}%. ${excludedExplain || 'Keep completing activities on this topic to reach 95%!'}`
-                : excludedExplain || 'Complete an unassisted assessment on new questions to update your BKT Skill Mastery.'}
-            </Text>
-          </View>
-
-          {/* Adaptive Action Buttons inside BKT Card */}
-          {questConfirmed && attemptId && report?.mode === 'assessment' && hasMistakes && (
-            <TouchableOpacity
-              className="w-full bg-amber-500 py-3.5 px-4 rounded-xl flex-row justify-center items-center mt-4 shadow-sm"
-              onPress={() =>
-                router.push({
-                  pathname: '/quest/remedial-sandbox',
-                  params: { attemptId, skillId: skill?.skill_id, questId },
-                } as any)
-              }
-            >
-              <MaterialIcons name="auto-awesome" size={20} color="#ffffff" />
-              <Text className="text-white font-black text-sm ml-2">
-                Open AI Tutor & BKT Remediation ({missedCount} Missed)
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {skill?.next_action?.kind === 'practice' && (
-            <TouchableOpacity
-              className="w-full bg-light-primary py-3.5 px-4 rounded-xl flex-row justify-center items-center mt-3"
-              onPress={() =>
-                router.push({
-                  pathname: '/quest/splash',
-                  params: {
-                    questId: skill.next_action!.quest_id,
-                    assignmentId: skill.next_action!.assignment_id,
-                    completionItemId: skill.next_action!.completion_item_id,
-                  },
-                } as any)
-              }
-            >
-              <MaterialIcons name="play-circle-fill" size={20} color="#ffffff" />
-              <Text className="text-white font-bold text-sm ml-2">{skill.next_action.label}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* 3. Inline Step-by-Step Answer Breakdown */}
-        {questConfirmed && (
-          <View className="w-full bg-light-card p-5 rounded-2xl border border-light-border shadow-sm mb-6">
-            <TouchableOpacity
-              className="flex-row items-center justify-between"
-              onPress={() => setShowAllSteps(prev => !prev)}
-            >
-              <View className="flex-row items-center">
-                <MaterialIcons name="assignment-turned-in" size={20} color="#7A304A" />
-                <Text className="text-base font-black text-light-heading ml-2">
-                  Question-by-Question Review ({correctCount}/{totalSteps})
-                </Text>
-              </View>
-              <MaterialIcons
-                name={showAllSteps ? 'expand-less' : 'expand-more'}
-                size={24}
-                color="#7A304A"
-              />
-            </TouchableOpacity>
-
-            {showAllSteps && (
-              <View className="mt-4">
-                {reviewLoading ? (
-                  <ActivityIndicator size="small" color="#7A304A" className="my-4" />
-                ) : reviewSteps.length === 0 ? (
-                  <Text className="text-light-muted text-xs">
-                    Step-by-step details are not available for this run.
-                  </Text>
-                ) : (
-                  reviewSteps.map((step, index) => {
-                    const correct = step.is_correct === true;
-                    return (
-                      <View
-                        key={step.step_id || index}
-                        className={`p-4 rounded-xl border mb-3 ${
-                          correct
-                            ? 'bg-emerald-50/50 border-emerald-200'
-                            : 'bg-rose-50/50 border-rose-200'
-                        }`}
-                      >
-                        <View className="flex-row items-center justify-between mb-1.5">
-                          <View className="flex-row items-center">
-                            <MaterialIcons
-                              name={correct ? 'check-circle' : 'cancel'}
-                              size={18}
-                              color={correct ? '#15803d' : '#be123c'}
-                            />
-                            <Text
-                              className={`font-extrabold text-xs uppercase tracking-wider ml-1.5 ${
-                                correct ? 'text-emerald-800' : 'text-rose-800'
-                              }`}
-                            >
-                              Step {index + 1} · {correct ? 'Correct' : 'Incorrect'}
-                            </Text>
-                          </View>
-                          {step.used_hint && (
-                            <View className="bg-amber-100 px-2 py-0.5 rounded-full">
-                              <Text className="text-[10px] font-bold text-amber-800">Hint Used</Text>
-                            </View>
-                          )}
-                        </View>
-
-                        <Text className="text-light-heading font-bold text-sm leading-5">
-                          {latexToReadable(step.problem_text || '')}
-                        </Text>
-                        {step.instruction ? (
-                          <Text className="text-light-muted text-xs mt-1">
-                            {latexToReadable(step.instruction)}
-                          </Text>
-                        ) : null}
-
-                        <View className="mt-2.5 pt-2.5 border-t border-light-border/60 flex-row flex-wrap gap-4">
-                          <View className="flex-1 min-w-[120px]">
-                            <Text className="text-[10px] font-bold uppercase text-light-muted">Your Answer</Text>
-                            <Text
-                              className={`text-sm font-bold mt-0.5 ${
-                                correct ? 'text-emerald-800' : 'text-rose-700'
-                              }`}
-                            >
-                              {step.student_answer || 'Recorded'}
-                            </Text>
-                          </View>
-                          <View className="flex-1 min-w-[120px]">
-                            <Text className="text-[10px] font-bold uppercase text-light-muted">
-                              Correct Answer
-                            </Text>
-                            <Text className="text-sm font-bold text-light-heading mt-0.5">
-                              {step.expected_answer || 'Verified by grading rule'}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    );
-                  })
-                )}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Primary Navigation Footer */}
-        <View className="w-full gap-3">
-          <TouchableOpacity
-            className="w-full py-4 rounded-xl flex-row justify-center items-center bg-light-primary shadow-sm"
-            onPress={() => {
-              if (report?.module_id) {
-                router.replace({
-                  pathname: '/curriculum/module/[moduleId]',
-                  params: { moduleId: report.module_id },
-                } as any);
-              } else {
-                router.replace('/(tabs)/skill-tree' as any);
-              }
-            }}
-          >
-            <MaterialIcons name={report?.module_id ? 'menu-book' : 'account-tree'} size={20} color="#ffffff" />
-            <Text className="text-white font-black text-base ml-2">
-              {report?.module_id ? 'Return to Module' : 'Return to Skill Tree'}
-            </Text>
+      {/* Sync Warning if any */}
+      {(Boolean(error) || Boolean(queueError) || queued.pending.length > 0) && (
+        <Card style={styles.syncNoticeCard}>
+          <Feather name="info" size={18} color={colors.warning} />
+          <Text style={styles.syncNoticeText}>
+            {error || queueError || `${queued.pending.length} saved answer(s) are syncing with the server.`}
+          </Text>
+          <TouchableOpacity onPress={() => void reload()} style={styles.refreshBtn}>
+            <Text style={styles.refreshBtnText}>Refresh</Text>
           </TouchableOpacity>
+        </Card>
+      )}
 
-          <View className="flex-row gap-3">
-            <TouchableOpacity
-              className="flex-1 py-3 rounded-xl items-center justify-center bg-light-track border border-light-border flex-row"
-              onPress={() => router.push({ pathname: '/quest/analytics', params: { questId, attemptId } } as any)}
-            >
-              <MaterialIcons name="insights" size={16} color="#7A304A" />
-              <Text className="text-light-heading font-bold text-xs ml-1.5">Detailed Attempt Log</Text>
-            </TouchableOpacity>
+      {/* Module Complete Banner */}
+      {moduleCompleted && (
+        <Card style={styles.moduleCompleteCard}>
+          <Feather name="award" size={24} color={colors.success} />
+          <View style={styles.moduleCompleteCopy}>
+            <Text style={styles.moduleCompleteTitle}>Lesson Module Completed!</Text>
+            <Text style={styles.moduleCompleteSub}>
+              {moduleReward && moduleReward > 0
+                ? `You earned +${moduleReward} bonus Module XP!`
+                : 'All activities in this module are complete.'}
+            </Text>
+          </View>
+        </Card>
+      )}
 
-            <TouchableOpacity
-              className="flex-1 py-3 rounded-xl items-center justify-center bg-light-track border border-light-border flex-row"
-              onPress={() => router.replace('/(tabs)' as any)}
-            >
-              <MaterialIcons name="home" size={16} color="#7A304A" />
-              <Text className="text-light-heading font-bold text-xs ml-1.5">Student Home</Text>
+      {/* Badge Unlocked Banner */}
+      {Boolean(badgeName) && (
+        <Card style={styles.badgeUnlockedCard}>
+          <View style={styles.badgeIconBox}>
+            <MaterialIcons name="workspace-premium" size={26} color={colors.gold} />
+          </View>
+          <View style={styles.badgeCopy}>
+            <Text style={styles.badgeEyebrow}>NEW BADGE UNLOCKED</Text>
+            <Text style={styles.badgeName}>{badgeName}</Text>
+          </View>
+        </Card>
+      )}
+
+      {/* Primary Score & XP Tiles */}
+      <View style={styles.summaryTilesRow}>
+        <Card style={styles.summaryTile}>
+          <View style={styles.summaryTileIconBox}>
+            <MaterialIcons name="fact-check" size={22} color={colors.brand} />
+          </View>
+          <Text style={styles.summaryTileLabel}>ACCURACY</Text>
+          <Text style={styles.summaryTileValue}>
+            {scorePct !== null ? `${correctCount}/${totalSteps}` : '--'}
+          </Text>
+          <Text style={styles.summaryTileSub}>
+            {scorePct !== null ? `${scorePct}% correct` : 'Pending'}
+          </Text>
+        </Card>
+
+        <Card style={styles.summaryTile}>
+          <View style={[styles.summaryTileIconBox, { backgroundColor: colors.goldSoft }]}>
+            <MaterialIcons name="bolt" size={24} color={colors.action} />
+          </View>
+          <Text style={styles.summaryTileLabel}>XP REWARD</Text>
+          <Text style={[styles.summaryTileValue, { color: colors.action }]}>
+            {totalXpEarned !== null ? `+${totalXpEarned}` : '+0'}
+          </Text>
+          <Text style={styles.summaryTileSub}>XP Earned</Text>
+        </Card>
+      </View>
+
+      {/* Skill Strength Card with 4-Pip Meter */}
+      <Card variant="elevated" style={styles.strengthCard}>
+        <View style={styles.strengthHeaderRow}>
+          <View style={styles.strengthCopy}>
+            <Text style={styles.strengthEyebrow}>SKILL STRENGTH</Text>
+            <Text style={styles.strengthSkillTitle}>
+              {skill?.skill_name ?? 'Topic Mastery'}
+            </Text>
+          </View>
+          <SkillStrengthBadge
+            strength={pres.strength}
+            showLabel
+            showPips
+            size="md"
+          />
+        </View>
+
+        {/* Plain-Language Explanation */}
+        <View style={styles.explanationBox}>
+          <Text style={styles.explanationTitle}>
+            {pres.strength === 'mastered'
+              ? 'Outstanding! You have mastered this skill.'
+              : pres.strength === 'strong'
+              ? 'Great progress! You are strong in this topic.'
+              : pres.strength === 'learning'
+              ? 'Good effort! Review the notes to keep strengthening your understanding.'
+              : 'Keep practicing to level up your strength.'}
+          </Text>
+          {deltaPct !== null && deltaPct > 0 && (
+            <Text style={styles.explanationSub}>
+              +{deltaPct}% strength increase from this practice session!
+            </Text>
+          )}
+        </View>
+      </Card>
+
+      {/* Step Review Section */}
+      {reviewSteps.length > 0 && (
+        <View style={styles.sectionWrap}>
+          <View style={styles.reviewHeaderRow}>
+            <Text style={styles.sectionHeading}>Step Review</Text>
+            <TouchableOpacity onPress={() => setShowAllSteps((v) => !v)}>
+              <Text style={styles.toggleReviewLink}>
+                {showAllSteps ? 'Show Missed Only' : 'Show All Steps'}
+              </Text>
             </TouchableOpacity>
           </View>
+
+          <View style={styles.reviewList}>
+            {reviewSteps
+              .filter((st) => showAllSteps || !st.is_correct)
+              .map((st, i) => (
+                <Card
+                  key={st.step_id || i}
+                  style={[
+                    styles.reviewStepCard,
+                    st.is_correct ? styles.reviewStepCorrect : styles.reviewStepMissed,
+                  ]}
+                >
+                  <View style={styles.reviewStepTop}>
+                    <View
+                      style={[
+                        styles.reviewStatusCircle,
+                        st.is_correct ? styles.reviewStatusCorrect : styles.reviewStatusMissed,
+                      ]}
+                    >
+                      <Feather
+                        name={st.is_correct ? 'check' : 'x'}
+                        size={16}
+                        color={colors.surfaceWhite}
+                      />
+                    </View>
+                    <Text style={styles.reviewStepNumber}>Question {i + 1}</Text>
+                  </View>
+
+                  <Text style={styles.reviewProblemText}>
+                    {latexToReadable(st.problem_text)}
+                  </Text>
+
+                  <View style={styles.reviewAnswersRow}>
+                    <Text style={styles.reviewAnswerLabel}>
+                      Your Answer:{' '}
+                      <Text
+                        style={[
+                          styles.reviewAnswerValue,
+                          st.is_correct ? styles.reviewAnswerCorrect : styles.reviewAnswerMissed,
+                        ]}
+                      >
+                        {st.student_answer ? latexToReadable(st.student_answer) : 'None'}
+                      </Text>
+                    </Text>
+                    {!st.is_correct && st.expected_answer && (
+                      <Text style={styles.reviewAnswerLabel}>
+                        Correct Answer:{' '}
+                        <Text style={[styles.reviewAnswerValue, styles.reviewAnswerExpected]}>
+                          {latexToReadable(st.expected_answer)}
+                        </Text>
+                      </Text>
+                    )}
+                  </View>
+                </Card>
+              ))}
+          </View>
         </View>
-      </ScrollView>
-    </StudentScreen>
+      )}
+
+      {/* Primary Bottom Actions */}
+      <View style={styles.actionsBox}>
+        <ChunkyButton
+          title="Back to Learn"
+          variant="primary"
+          size="lg"
+          icon="arrow-left"
+          fullWidth
+          onPress={() => router.replace('/(tabs)/learn')}
+        />
+        <ChunkyButton
+          title="Return to Home"
+          variant="surface"
+          size="md"
+          fullWidth
+          onPress={() => router.replace('/(tabs)')}
+          style={{ marginTop: space.xs }}
+        />
+      </View>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  headerHero: {
+    alignItems: 'center',
+    paddingVertical: space.md,
+    gap: space.xs,
+  },
+  celebrationCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 2,
+    borderColor: colors.goldLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  statusPill: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  statusPillText: {
+    ...typography.caption,
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.brand,
+    textTransform: 'uppercase',
+  },
+  questTitle: {
+    ...typography.title,
+    fontSize: 22,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  skillSubtitle: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.brand,
+    textAlign: 'center',
+  },
+  syncNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    backgroundColor: colors.warningSoft,
+    borderColor: '#FDE68A',
+    marginBottom: space.sm,
+  },
+  syncNoticeText: {
+    flex: 1,
+    ...typography.caption,
+    color: colors.warning,
+  },
+  refreshBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: space.xs,
+    borderRadius: radius.sm,
+    backgroundColor: colors.warning,
+  },
+  refreshBtnText: {
+    ...typography.caption,
+    color: colors.surfaceWhite,
+    fontWeight: '800',
+  },
+  moduleCompleteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.successSoft,
+    borderColor: '#86EFAC',
+    marginBottom: space.sm,
+  },
+  moduleCompleteCopy: {
+    flex: 1,
+  },
+  moduleCompleteTitle: {
+    ...typography.label,
+    fontSize: 15,
+    color: colors.success,
+  },
+  moduleCompleteSub: {
+    ...typography.caption,
+    color: '#166534',
+    marginTop: 2,
+  },
+  badgeUnlockedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.surface,
+    marginBottom: space.sm,
+  },
+  badgeIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1.5,
+    borderColor: colors.goldLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeCopy: {
+    flex: 1,
+  },
+  badgeEyebrow: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.action,
+  },
+  badgeName: {
+    ...typography.label,
+    fontSize: 16,
+    color: colors.ink,
+    marginTop: 1,
+  },
+  summaryTilesRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+    marginBottom: space.sm,
+  },
+  summaryTile: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.md,
+    backgroundColor: colors.surface,
+  },
+  summaryTileIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  summaryTileLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.muted,
+  },
+  summaryTileValue: {
+    ...typography.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.ink,
+    marginVertical: 2,
+    ...typography.tabular,
+  },
+  summaryTileSub: {
+    ...typography.caption,
+    color: colors.inkSecondary,
+  },
+  strengthCard: {
+    backgroundColor: colors.surface,
+    padding: space.md,
+    marginBottom: space.sm,
+  },
+  strengthHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.sm,
+  },
+  strengthCopy: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: space.xs,
+  },
+  strengthEyebrow: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.muted,
+  },
+  strengthSkillTitle: {
+    ...typography.heading,
+    fontSize: 17,
+    color: colors.ink,
+    marginTop: 2,
+  },
+  explanationBox: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radius.md,
+    padding: space.sm,
+    gap: 4,
+  },
+  explanationTitle: {
+    ...typography.bodySm,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  explanationSub: {
+    ...typography.caption,
+    color: colors.success,
+    fontWeight: '800',
+  },
+  sectionWrap: {
+    marginTop: space.xs,
+    marginBottom: space.md,
+  },
+  reviewHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: space.xs,
+  },
+  sectionHeading: {
+    ...typography.heading,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  toggleReviewLink: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.brand,
+  },
+  reviewList: {
+    gap: space.xs + 2,
+  },
+  reviewStepCard: {
+    padding: space.sm,
+    backgroundColor: colors.surface,
+  },
+  reviewStepCorrect: {
+    borderLeftWidth: 4,
+    borderLeftColor: colors.success,
+  },
+  reviewStepMissed: {
+    borderLeftWidth: 4,
+    borderLeftColor: colors.danger,
+  },
+  reviewStepTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    marginBottom: space.xs,
+  },
+  reviewStatusCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewStatusCorrect: {
+    backgroundColor: colors.success,
+  },
+  reviewStatusMissed: {
+    backgroundColor: colors.danger,
+  },
+  reviewStepNumber: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.muted,
+  },
+  reviewProblemText: {
+    ...typography.bodySm,
+    fontWeight: '600',
+    color: colors.ink,
+    marginBottom: space.xs,
+  },
+  reviewAnswersRow: {
+    gap: 3,
+    paddingTop: space.xs - 2,
+    borderTopWidth: 1,
+    borderTopColor: colors.lineLight,
+  },
+  reviewAnswerLabel: {
+    ...typography.caption,
+    color: colors.muted,
+  },
+  reviewAnswerValue: {
+    fontWeight: '800',
+  },
+  reviewAnswerCorrect: {
+    color: colors.success,
+  },
+  reviewAnswerMissed: {
+    color: colors.danger,
+  },
+  reviewAnswerExpected: {
+    color: colors.success,
+  },
+  actionsBox: {
+    paddingVertical: space.sm,
+    paddingBottom: space.lg,
+  },
+});

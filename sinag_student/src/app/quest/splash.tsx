@@ -1,15 +1,31 @@
-import { LightArt } from '../../../../sinag_shared/mobileUI';
 import React, { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
-import StudentScreen from '../../components/StudentScreen';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../lib/api';
 import { apiErrorMessage } from '../../lib/availability';
 import { useAuth } from '../../context/AuthContext';
 import { matchesSession, sessionScope } from '../../lib/sessionScope';
 import { loadQuestDetail, savedQuest } from '../../lib/offlineLearning';
 import OfflineDownloadButton from '../../components/OfflineDownloadButton';
+import {
+  AppHeader,
+  Card,
+  ChunkyButton,
+  Screen,
+  colors,
+  radius,
+  shadows,
+  space,
+  typography,
+} from '../../../../sinag_shared/ui';
 
 type QuestDetail = {
   id: string;
@@ -22,47 +38,82 @@ type QuestDetail = {
 export default function QuizSplashScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { questId, completionItemId, assignmentId } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string }>();
-  
+  const { questId, completionItemId, assignmentId } = useLocalSearchParams<{
+    questId: string;
+    completionItemId?: string;
+    assignmentId?: string;
+  }>();
+
   const [quest, setQuest] = useState<QuestDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [runs, setRuns] = useState<{ attempt_id: string; state: string; started_at: string; completed_at: string | null }[]>([]);
+  const [runs, setRuns] = useState<
+    { attempt_id: string; state: string; started_at: string; completed_at: string | null }[]
+  >([]);
   const [historyError, setHistoryError] = useState('');
   const [loadedScope, setLoadedScope] = useState<ReturnType<typeof sessionScope> | null>(null);
 
   const load = useCallback(async () => {
     const scope = sessionScope();
     if (!scope.owner) return;
-    setLoadedScope(scope); setLoading(true); setQuest(null); setRuns([]); setHistoryError('');
+    setLoadedScope(scope);
+    setLoading(true);
+    setQuest(null);
+    setRuns([]);
+    setHistoryError('');
+
     if (!questId) {
       setError('No quest ID provided.');
       setLoading(false);
       return;
     }
+
     try {
       setError('');
-      const { data, offline } = await loadQuestDetail(api, { questId, assignmentId, completionItemId });
+      const { data, offline } = await loadQuestDetail(api, {
+        questId,
+        assignmentId,
+        completionItemId,
+      });
+
       if (!matchesSession(scope.owner, scope.epoch)) return;
+
       if (data?.adaptive_pack) {
-        router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any);
+        router.replace({
+          pathname: '/quest/adaptive',
+          params: { questId, completionItemId, assignmentId },
+        } as any);
         return;
       }
+
       setQuest(data);
+
       if (offline) {
         const saved = await savedQuest({ questId, assignmentId, completionItemId });
         if (!matchesSession(scope.owner, scope.epoch)) return;
-        setRuns([{ attempt_id: saved.run.attempt_id, state: saved.run.state, started_at: saved.run.started_at || new Date(saved.savedAt).toISOString(), completed_at: null }]);
+        setRuns([
+          {
+            attempt_id: saved.run.attempt_id,
+            state: saved.run.state,
+            started_at: saved.run.started_at || new Date(saved.savedAt).toISOString(),
+            completed_at: null,
+          },
+        ]);
         setHistoryError('Downloaded run. Results and access are rechecked when connected.');
         return;
       }
+
       try {
-        const history = await api.get(`/quests/${questId}/attempts/`, { params: { assignment_id: assignmentId, completion_item_id: completionItemId } });
+        const history = await api.get(`/quests/${questId}/attempts/`, {
+          params: { assignment_id: assignmentId, completion_item_id: completionItemId },
+        });
         if (!matchesSession(scope.owner, scope.epoch)) return;
-        setRuns(history.data.attempts); setHistoryError('');
+        setRuns(history.data.attempts || []);
+        setHistoryError('');
       } catch {
         if (!matchesSession(scope.owner, scope.epoch)) return;
-        setRuns([]); setHistoryError('Saved results could not be loaded. Reconnect and reopen this quest to try again.');
+        setRuns([]);
+        setHistoryError('Previous attempt history could not be loaded.');
       }
     } catch (e: any) {
       if (!matchesSession(scope.owner, scope.epoch)) return;
@@ -70,7 +121,10 @@ export default function QuizSplashScreen() {
         const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
         if (await cachedCoreGrant({ questId, assignmentId, completionItemId })) {
           if (matchesSession(scope.owner, scope.epoch)) {
-            router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any);
+            router.replace({
+              pathname: '/quest/adaptive',
+              params: { questId, completionItemId, assignmentId },
+            } as any);
           }
           return;
         }
@@ -81,126 +135,297 @@ export default function QuizSplashScreen() {
     }
   }, [questId, assignmentId, completionItemId, user?.user_id, router]);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
-  if (loading || !loadedScope?.owner || loadedScope.owner !== user?.user_id || !matchesSession(loadedScope.owner, loadedScope.epoch)) {
+  if (
+    loading ||
+    !loadedScope?.owner ||
+    loadedScope.owner !== user?.user_id ||
+    !matchesSession(loadedScope.owner, loadedScope.epoch)
+  ) {
     return (
-      <StudentScreen className="flex-1 bg-light-card/95 items-center justify-center">
-        <ActivityIndicator size="large" color="#7A304A" />
-        <Text className="mt-4 text-light-muted">Loading Quest...</Text>
-      </StudentScreen>
+      <Screen>
+        <AppHeader title="Quest" onBack={() => router.back()} />
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.brand} />
+          <Text style={styles.loadingText}>Loading quest...</Text>
+        </View>
+      </Screen>
     );
   }
 
   if (error || !quest) {
     return (
-      <StudentScreen className="flex-1 bg-light-card/95 items-center justify-center p-5">
-        <MaterialIcons name="error-outline" size={64} color="#EFCB76" />
-        <Text className="text-lg font-bold text-light-heading text-center mt-4">{error}</Text>
-        <TouchableOpacity 
-          className="mt-6 bg-light-primary px-6 py-3 rounded-full"
-          onPress={() => router.back()}
-        >
-          <Text className="text-white font-bold">Go Back</Text>
-        </TouchableOpacity>
-      </StudentScreen>
+      <Screen>
+        <AppHeader title="Quest" onBack={() => router.back()} />
+        <View style={styles.centerBox}>
+          <Feather name="alert-circle" size={44} color={colors.gold} />
+          <Text style={styles.errorText}>{error || 'Could not load quest.'}</Text>
+          <ChunkyButton
+            title="Go Back"
+            variant="surface"
+            size="md"
+            onPress={() => router.back()}
+            style={{ marginTop: space.sm }}
+          />
+        </View>
+      </Screen>
     );
   }
 
   return (
-    <StudentScreen className="flex-1 bg-light-card/95">
-      
-      {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pt-4 pb-4 bg-light-card/95 border border-light-border rounded-2xl mx-3.5 mt-2.5">
-        <TouchableOpacity onPress={() => router.back()} className="p-2 -ml-2">
-          <MaterialIcons name="close" size={28} color="#707884" />
-        </TouchableOpacity>
-        <Text className="text-xl font-black text-light-primary tracking-tighter">SINAG</Text>
-        <View className="w-10" />
-      </View>
+    <Screen scrollable={false}>
+      {/* App Header */}
+      <AppHeader
+        title={quest.name}
+        subtitle={quest.skill_name || 'Adaptive Quest'}
+        onBack={() => router.back()}
+      />
 
-      <ScrollView className="flex-1 px-5 pt-4" contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-        
-        {/* Title Section */}
-        <View className="items-center mb-5">
-          <LightArt size={104} />
-          <Text className="text-2xl font-bold text-light-heading text-center mb-2 tracking-tighter">{quest.name}</Text>
-          <Text className="text-base font-bold text-light-primary">{quest.skill_name || 'Quest'}</Text>
-        </View>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Quest Hero Card */}
+        <Card variant="elevated" style={styles.heroCard}>
+          <View style={styles.heroIconCircle}>
+            <MaterialIcons name="sports-esports" size={36} color={colors.action} />
+          </View>
+          <Text style={styles.heroQuestName}>{quest.name}</Text>
+          <Text style={styles.heroSkillName}>{quest.skill_name || 'Mathematics Practice'}</Text>
 
-        {/* Info Card */}
-        <View className="bg-light-card rounded-2xl p-6 border border-light-border shadow-sm mb-5 relative overflow-hidden">
-          <Text className="text-xl font-bold text-light-heading mb-6 border-b border-light-border pb-3">Quest Details</Text>
-          
-          <View className="flex-row gap-4 mb-6">
-            <View className="flex-1 bg-light-card p-4 rounded-xl border border-light-border items-center justify-center shadow-sm">
-              <MaterialIcons name="format-list-numbered" size={32} color="#7A304A" className="mb-2" />
-              <Text className="text-2xl font-black text-light-heading">{quest.problems?.length ?? 0}</Text>
-              <Text className="text-sm font-bold text-light-muted">Problems</Text>
+          {/* Quick Metrics */}
+          <View style={styles.metricsRow}>
+            <View style={styles.metricItem}>
+              <Feather name="list" size={20} color={colors.brand} />
+              <Text style={styles.metricValue}>{quest.problems?.length ?? 'Adaptive'}</Text>
+              <Text style={styles.metricLabel}>Problems</Text>
             </View>
-            <View className="flex-1 bg-light-card p-4 rounded-xl border border-light-border items-center justify-center shadow-sm">
-              <MaterialIcons name="stars" size={32} color="#f96800" className="mb-2" />
-              <Text className="text-2xl font-black text-light-heading">XP</Text>
-              <Text className="text-sm font-bold text-light-muted">Rewards</Text>
+            <View style={styles.metricDivider} />
+            <View style={styles.metricItem}>
+              <MaterialIcons name="bolt" size={22} color={colors.gold} />
+              <Text style={[styles.metricValue, { color: colors.goldShade }]}>XP</Text>
+              <Text style={styles.metricLabel}>Earn Rewards</Text>
             </View>
           </View>
+        </Card>
 
-          {/* Warning */}
-          <View className="flex-row items-start gap-3 p-4 bg-light-soft/30 rounded-xl border border-light-primary/30">
-            <MaterialIcons name="info" size={24} color="#7A304A" />
-            <View className="flex-1">
-              <Text className="font-bold text-base text-light-heading mb-1">Adaptive Learning</Text>
-              <Text className="text-sm text-light-muted leading-5">Hints are optional. Assisted answers are graded and saved, but do not add independent mastery evidence.</Text>
-            </View>
+        {/* Adaptive Guidance Card */}
+        <Card style={styles.guidanceCard}>
+          <Feather name="cpu" size={22} color={colors.brand} />
+          <View style={styles.guidanceCopy}>
+            <Text style={styles.guidanceTitle}>Adaptive Learning</Text>
+            <Text style={styles.guidanceText}>
+              Questions adapt in real-time to your answers. Optional visual math scratchpads are available on every step!
+            </Text>
           </View>
-        </View>
+        </Card>
 
-        {/* Checklist */}
-        {(runs.length > 0 || historyError) && <View className="bg-light-card p-5 rounded-2xl border border-light-border mb-6">
-          <Text className="text-lg font-bold text-light-heading">Your saved runs</Text>
-          {historyError ? <Text className="text-light-muted mt-3">{historyError}</Text> : null}
-          {runs.map(run => <TouchableOpacity key={run.attempt_id} className="bg-light-track p-4 rounded-xl mt-3" onPress={() => router.push({ pathname: '/quest/analytics', params: { questId, attemptId: run.attempt_id } } as any)}>
-            <Text className="text-light-heading font-bold">{run.completed_at || run.state === 'finalized' ? 'View submitted results' : 'View saved progress'} · {new Date(run.started_at).toLocaleString()}</Text>
-          </TouchableOpacity>)}
-        </View>}
+        {/* Previous Runs History */}
+        {(runs.length > 0 || historyError) && (
+          <View style={styles.historySection}>
+            <Text style={styles.sectionHeading}>Your Saved Runs</Text>
+            {historyError ? <Text style={styles.historyErrorText}>{historyError}</Text> : null}
+            {runs.map((run) => (
+              <TouchableOpacity
+                key={run.attempt_id}
+                style={styles.runRow}
+                onPress={() =>
+                  router.push({
+                    pathname: '/quest/analytics',
+                    params: { questId, attemptId: run.attempt_id },
+                  } as any)
+                }
+              >
+                <Feather
+                  name={run.completed_at || run.state === 'finalized' ? 'check-circle' : 'clock'}
+                  size={18}
+                  color={run.completed_at || run.state === 'finalized' ? colors.success : colors.action}
+                />
+                <View style={styles.runTextBox}>
+                  <Text numberOfLines={1} style={styles.runTitle}>
+                    {run.completed_at || run.state === 'finalized' ? 'Submitted Results' : 'Saved Progress'}
+                  </Text>
+                  <Text style={styles.runDate}>{new Date(run.started_at).toLocaleDateString()}</Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={colors.muted} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <OfflineDownloadButton quest={{ questId, assignmentId, completionItemId }} />
-
-        <View className="p-5 mb-5 bg-light-card/95 border border-light-border rounded-2xl">
-          <Text className="font-bold text-sm text-light-muted uppercase tracking-widest mb-4">What to expect</Text>
-          
-          <View className="space-y-4 gap-4">
-            <View className="flex-row items-center gap-3">
-              <View className="w-6 h-6 rounded-full bg-light-soft items-center justify-center">
-                <MaterialIcons name="check" size={16} color="#7A304A" />
-              </View>
-              <Text className="text-light-heading text-sm flex-1">Earn XP for the first correct completion of each step.</Text>
-            </View>
-            <View className="flex-row items-center gap-3">
-              <View className="w-6 h-6 rounded-full bg-light-soft items-center justify-center">
-                <MaterialIcons name="check" size={16} color="#7A304A" />
-              </View>
-              <Text className="text-light-heading text-sm flex-1">Completion is separate from mastery and teacher release rules.</Text>
-            </View>
-          </View>
-        </View>
-
       </ScrollView>
 
-      {/* Bottom Action */}
-      <View className="w-full px-5 py-3 bg-light-card/95 border-t border-light-border">
-        <TouchableOpacity 
-          className="w-full bg-light-primary py-3 rounded-xl flex-row items-center justify-center shadow-sm shadow-light-primary/30"
-          onPress={() => router.replace({
-            pathname: '/quest/quiz',
-            params: { questId, completionItemId, assignmentId }
-          } as any)}
-        >
-          <Text className="text-white font-bold text-base mr-2 uppercase">Start Quest</Text>
-          <MaterialIcons name="play-arrow" size={24} color="white" />
-        </TouchableOpacity>
+      {/* Sticky Bottom Start Button */}
+      <View style={styles.bottomBar}>
+        <ChunkyButton
+          title="Start Quest"
+          variant="primary"
+          size="lg"
+          icon="play"
+          iconPosition="right"
+          fullWidth
+          onPress={() =>
+            router.replace({
+              pathname: '/quest/quiz',
+              params: { questId, completionItemId, assignmentId },
+            } as any)
+          }
+        />
       </View>
-
-    </StudentScreen>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  centerBox: {
+    paddingVertical: space.huge,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+  },
+  loadingText: {
+    ...typography.bodySm,
+    color: colors.muted,
+  },
+  errorText: {
+    ...typography.label,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  scrollContent: {
+    paddingHorizontal: 2,
+    paddingVertical: space.xs,
+    paddingBottom: space.huge + 24,
+    gap: space.sm,
+  },
+  heroCard: {
+    backgroundColor: colors.surface,
+    padding: space.lg,
+    alignItems: 'center',
+  },
+  heroIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: colors.actionSoft,
+    borderWidth: 1.5,
+    borderColor: '#FFAE60',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  heroQuestName: {
+    ...typography.title,
+    fontSize: 22,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  heroSkillName: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.brand,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: space.lg,
+    paddingTop: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.lineLight,
+    width: '100%',
+  },
+  metricItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  metricDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: colors.line,
+  },
+  metricValue: {
+    ...typography.heading,
+    fontSize: 18,
+    color: colors.ink,
+    ...typography.tabular,
+  },
+  metricLabel: {
+    ...typography.caption,
+    color: colors.muted,
+  },
+  guidanceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  guidanceCopy: {
+    flex: 1,
+  },
+  guidanceTitle: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.brand,
+  },
+  guidanceText: {
+    ...typography.caption,
+    color: colors.inkWarm,
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  historySection: {
+    gap: space.xs,
+  },
+  sectionHeading: {
+    ...typography.heading,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  historyErrorText: {
+    ...typography.caption,
+    color: colors.muted,
+  },
+  runRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    padding: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    gap: space.sm,
+  },
+  runTextBox: {
+    flex: 1,
+    minWidth: 0,
+  },
+  runTitle: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  runDate: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 1,
+  },
+  bottomBar: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1.5,
+    borderTopColor: colors.line,
+    padding: space.md,
+    ...shadows.md,
+  },
+});

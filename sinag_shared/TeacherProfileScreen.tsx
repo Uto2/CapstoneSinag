@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppAlert as Alert, MobileScreen as SafeAreaView } from './mobileUI';
 import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
+import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 type Profile = {
   id: string;
@@ -349,6 +350,17 @@ export default function TeacherProfileScreen({
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <TeacherBottomNav
+        activeTab="profile"
+        onSelectTab={(tab) => {
+          if (tab === 'today' || tab === 'classes') {
+            router.push('/dashboard' as any);
+          } else if (tab === 'review') {
+            router.push('/review-queue' as any);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }

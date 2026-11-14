@@ -112,11 +112,11 @@ TOPIC_EXPANSION_BLUEPRINTS = [
                     "A single grain of palay",
                 ],
                 "problems": [
-                    _mc("DepEd Module 1 Benchmark Check #1: What is the most reasonable estimate for the height of a standard classroom door?", ["2 mm", "20 cm", "2 m", "2 km"], "2 m", ["1 meter is roughly the height of a doorknob from the floor.", "A classroom door is about twice the height of a doorknob: 2 m."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M1-ESTIMATION"),
-                    _mc("DepEd Module 1 Benchmark Check #2: Which is the best estimate for the mass of a newly born human baby?", ["3 mg", "3 g", "3 kg", "300 kg"], "3 kg", ["3 grams is only the mass of three paper clips.", "A healthy newborn baby typically has a mass around 3 kilograms (3 kg)."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M1-ESTIMATION"),
-                    _mc("DepEd Module 1 Benchmark Check #3: What is the most reasonable estimate for the capacity of a standard kitchen soup spoon?", ["15 mL", "15 L", "150 L", "1,500 L"], "15 mL", ["1 liter is a full water bottle.", "A tablespoon holds about 15 milliliters (15 mL)."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M1-ESTIMATION"),
-                    _mc("DepEd Module 1 Benchmark Check #4: About how long is a standard unsharpened wooden pencil?", ["19 mm", "19 cm", "19 m", "1.9 km"], "19 cm", ["19 mm is less than 2 cm.", "A wooden pencil is just under 20 centimeters: 19 cm."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M1-ESTIMATION"),
-                    _mc("DepEd Module 1 Benchmark Check #5: What is a reasonable normal body temperature for a healthy Grade 7 student?", ["0 °C", "20 °C", "37 °C", "100 °C"], "37 °C", ["0 °C is freezing and 100 °C is boiling water.", "Normal human body temperature is 37 °C."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M1-ESTIMATION"),
+                    _mc("What is the most reasonable estimate for the height of a standard classroom door?", ["2 mm", "20 cm", "2 m", "2 km"], "2 m", ["1 meter is roughly the height of a doorknob from the floor.", "A classroom door is about twice the height of a doorknob: 2 m."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M1-ESTIMATION"),
+                    _mc("Which is the best estimate for the mass of a newly born human baby?", ["3 mg", "3 g", "3 kg", "300 kg"], "3 kg", ["3 grams is only the mass of three paper clips.", "A healthy newborn baby typically has a mass around 3 kilograms (3 kg)."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M1-ESTIMATION"),
+                    _mc("What is the most reasonable estimate for the capacity of a standard kitchen soup spoon?", ["15 mL", "15 L", "150 L", "1,500 L"], "15 mL", ["1 liter is a full water bottle.", "A tablespoon holds about 15 milliliters (15 mL)."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M1-ESTIMATION"),
+                    _mc("About how long is a standard unsharpened wooden pencil?", ["19 mm", "19 cm", "19 m", "1.9 km"], "19 cm", ["19 mm is less than 2 cm.", "A wooden pencil is just under 20 centimeters: 19 cm."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M1-ESTIMATION"),
+                    _mc("What is a reasonable normal body temperature for a healthy Grade 7 student?", ["0 °C", "20 °C", "37 °C", "100 °C"], "37 °C", ["0 °C is freezing and 100 °C is boiling water.", "Normal human body temperature is 37 °C."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M1-ESTIMATION"),
                 ],
             },
             {
@@ -141,11 +141,11 @@ TOPIC_EXPANSION_BLUEPRINTS = [
                     "Keep the number unchanged",
                 ],
                 "problems": [
-                    _txt("DepEd Module 2 Metric Practice #1: Convert 3.6 kilometers (km) to meters (m). Enter the exact number of meters.", "3600", ["1 km = 1,000 m.", "Multiply 3.6 by 1,000 = 3600."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Metric Practice #2: Convert 4,500 grams (g) to kilograms (kg). Enter the exact decimal value.", "4.5", ["1,000 g = 1 kg.", "Divide 4,500 by 1,000 = 4.5."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Metric Practice #3: Convert 2.75 liters (L) to milliliters (mL). Enter the exact number of milliliters.", "2750", ["1 L = 1,000 mL.", "Multiply 2.75 by 1,000 = 2750."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Metric Practice #4: Convert 850 millimeters (mm) to centimeters (cm). Enter the exact number of centimeters.", "85", ["10 mm = 1 cm.", "Divide 850 by 10 = 85."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Metric Practice #5: Convert 0.6 kilograms (kg) to grams (g). Enter the exact number of grams.", "600", ["1 kg = 1,000 g.", "Multiply 0.6 by 1,000 = 600."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 3.6 kilometers (km) to meters (m). Enter the exact number of meters.", "3600", ["1 km = 1,000 m.", "Multiply 3.6 by 1,000 = 3600."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 4,500 grams (g) to kilograms (kg). Enter the exact decimal value.", "4.5", ["1,000 g = 1 kg.", "Divide 4,500 by 1,000 = 4.5."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 2.75 liters (L) to milliliters (mL). Enter the exact number of milliliters.", "2750", ["1 L = 1,000 mL.", "Multiply 2.75 by 1,000 = 2750."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 850 millimeters (mm) to centimeters (cm). Enter the exact number of centimeters.", "85", ["10 mm = 1 cm.", "Divide 850 by 10 = 85."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 0.6 kilograms (kg) to grams (g). Enter the exact number of grams.", "600", ["1 kg = 1,000 g.", "Multiply 0.6 by 1,000 = 600."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
                 ],
             },
             {
@@ -170,11 +170,11 @@ TOPIC_EXPANSION_BLUEPRINTS = [
                     "1 inch = 36 centimeters",
                 ],
                 "problems": [
-                    _txt("Adapted DepEd Conversion #1: Convert 5 feet to inches (using 1 foot = 12 inches).", "60", ["Multiply the number of feet by 12 inches per foot.", "5 * 12 = 60 inches."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("Adapted DepEd Conversion #2: Convert 10 inches to centimeters (using 1 inch = 2.54 cm).", "25.4", ["Multiply 10 by 2.54 cm/in.", "10 * 2.54 = 25.4 cm."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("Adapted DepEd Conversion #3: Convert 2.5 hours to minutes (using 1 hour = 60 minutes).", "150", ["Multiply 2.5 hours by 60 minutes per hour.", "2.5 * 60 = 150 minutes."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("Adapted DepEd Conversion #4: Convert 100 °C (boiling point of water) to degrees Fahrenheit using F = (9/5)C + 32.", "212", ["Compute (9/5)(100) = 180.", "Add 32: 180 + 32 = 212 °F."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
-                    _mc("Adapted DepEd Conversion #5: A sack of flour weighs 50 kilograms (kg). Using 1 kg = 2.2 pounds (lb), what is its weight in pounds?", ["22 lb", "75 lb", "100 lb", "110 lb"], "110 lb", ["Multiply 50 kg by 2.2 lb/kg.", "50 * 2.2 = 110 lb."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 5 feet to inches (using 1 foot = 12 inches).", "60", ["Multiply the number of feet by 12 inches per foot.", "5 * 12 = 60 inches."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 10 inches to centimeters (using 1 inch = 2.54 cm).", "25.4", ["Multiply 10 by 2.54 cm/in.", "10 * 2.54 = 25.4 cm."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 2.5 hours to minutes (using 1 hour = 60 minutes).", "150", ["Multiply 2.5 hours by 60 minutes per hour.", "2.5 * 60 = 150 minutes."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("Convert 100 °C (boiling point of water) to degrees Fahrenheit using F = (9/5)C + 32.", "212", ["Compute (9/5)(100) = 180.", "Add 32: 180 + 32 = 212 °F."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _mc("A sack of flour weighs 50 kilograms (kg). Using 1 kg = 2.2 pounds (lb), what is its weight in pounds?", ["22 lb", "75 lb", "100 lb", "110 lb"], "110 lb", ["Multiply 50 kg by 2.2 lb/kg.", "50 * 2.2 = 110 lb."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
                 ],
             },
             {
@@ -199,11 +199,11 @@ TOPIC_EXPANSION_BLUEPRINTS = [
                     "Drop the units and divide by 2",
                 ],
                 "problems": [
-                    _txt("DepEd Module 2 Word Problem #1: A dressmaker has 3 meters of fabric and uses 120 centimeters for a blouse. How many centimeters of fabric remain?", "180", ["Convert 3 meters to centimeters: 3 * 100 = 300 cm.", "Subtract 120 cm from 300 cm: 300 - 120 = 180 cm."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Word Problem #2: A sari-sari store repacks a 5-kilogram sack of sugar into 250-gram packs. How many 250-gram packs can be filled?", "20", ["Convert 5 kg to grams: 5 * 1,000 = 5,000 g.", "Divide 5,000 g by 250 g per pack: 5,000 / 250 = 20 packs."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Word Problem #3: A water jug holds 4 liters of calamansi juice. How many 200-milliliter cups can it fill completely?", "20", ["Convert 4 L to milliliters: 4 * 1,000 = 4,000 mL.", "Divide 4,000 mL by 200 mL per cup: 4,000 / 200 = 20 cups."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _txt("DepEd Module 2 Word Problem #4: A runner jogs 1.5 km in the morning and 800 m in the afternoon. How many meters did the runner jog in total?", "2300", ["Convert 1.5 km to meters: 1.5 * 1,000 = 1,500 m.", "Add 800 m: 1,500 + 800 = 2,300 m."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
-                    _mc("DepEd Module 2 Word Problem #5: A recipe requires 45 minutes of baking. If the cake is placed in the oven at 2:30 PM, and cools for 0.25 hours after baking, how many total minutes does baking plus cooling take?", ["47.5 minutes", "60 minutes", "70 minutes", "75 minutes"], "60 minutes", ["Convert 0.25 hours to minutes: 0.25 * 60 = 15 minutes.", "Add 45 minutes + 15 minutes = 60 minutes."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("A dressmaker has 3 meters of fabric and uses 120 centimeters for a blouse. How many centimeters of fabric remain?", "180", ["Convert 3 meters to centimeters: 3 * 100 = 300 cm.", "Subtract 120 cm from 300 cm: 300 - 120 = 180 cm."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("A sari-sari store repacks a 5-kilogram sack of sugar into 250-gram packs. How many 250-gram packs can be filled?", "20", ["Convert 5 kg to grams: 5 * 1,000 = 5,000 g.", "Divide 5,000 g by 250 g per pack: 5,000 / 250 = 20 packs."], micro_skill_code="g7_t2_convert_metric_mass_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("A water jug holds 4 liters of calamansi juice. How many 200-milliliter cups can it fill completely?", "20", ["Convert 4 L to milliliters: 4 * 1,000 = 4,000 mL.", "Divide 4,000 mL by 200 mL per cup: 4,000 / 200 = 20 cups."], micro_skill_code="g7_t2_convert_metric_capacity_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _txt("A runner jogs 1.5 km in the morning and 800 m in the afternoon. How many meters did the runner jog in total?", "2300", ["Convert 1.5 km to meters: 1.5 * 1,000 = 1,500 m.", "Add 800 m: 1,500 + 800 = 2,300 m."], micro_skill_code="g7_t2_convert_metric_length_units", objective_code="M7-Q2-M2-CONVERSION"),
+                    _mc("A recipe requires 45 minutes of baking. If the cake is placed in the oven at 2:30 PM, and cools for 0.25 hours after baking, how many total minutes does baking plus cooling take?", ["47.5 minutes", "60 minutes", "70 minutes", "75 minutes"], "60 minutes", ["Convert 0.25 hours to minutes: 0.25 * 60 = 15 minutes.", "Add 45 minutes + 15 minutes = 60 minutes."], micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems", objective_code="M7-Q2-M2-CONVERSION"),
                 ],
             },
         ],
@@ -531,7 +531,7 @@ def _build_remaining_topic_blueprints():
                     ],
                     "problems": [
                         _txt(
-                            f"Question 1 ({short_title} — {pages_text}): Compute {q_prompt}.",
+                            f"Compute {q_prompt}.",
                             q_ans,
                             [
                                 f"Apply the rule for {short_title}.",
@@ -540,7 +540,7 @@ def _build_remaining_topic_blueprints():
                             objective_code=f"{deped_code}-S{slot_num}",
                         ),
                         _mc(
-                            f"Question 2 ({short_title}): Which value matches {q_prompt}?",
+                            f"Which value matches {q_prompt}?",
                             [q_ans, "0", "99", "-99"] if q_ans not in ("0", "99", "-99") else [q_ans, "1", "2", "3"],
                             q_ans,
                             [
@@ -550,7 +550,7 @@ def _build_remaining_topic_blueprints():
                             objective_code=f"{deped_code}-S{slot_num}",
                         ),
                         _mc(
-                            f"Question 3 ({short_title}): What is the primary learning objective of this module?",
+                            "What is the primary learning objective of this module?",
                             [
                                 obj_text,
                                 "Memorize unrelated formulas without context",
@@ -565,7 +565,7 @@ def _build_remaining_topic_blueprints():
                             objective_code=f"{deped_code}-S{slot_num}",
                         ),
                         _mc(
-                            f"Question 4 ({short_title}): How is this module's source material classified in SINAG?",
+                            "How is this module's source material classified in SINAG?",
                             [
                                 auth_label,
                                 "Unverified external blog post",
@@ -580,10 +580,10 @@ def _build_remaining_topic_blueprints():
                             objective_code=f"{deped_code}-S{slot_num}",
                         ),
                         _txt(
-                            f"Question 5 ({short_title} Verification Check): Re-enter the exact verified value for {q_prompt}.",
+                            f"Re-enter the exact verified value for {q_prompt}.",
                             q_ans,
                             [
-                                f"Use the same method from Question 1 for {q_prompt}.",
+                                f"Use the same method from the first problem for {q_prompt}.",
                                 f"The exact answer is {q_ans}.",
                             ],
                             objective_code=f"{deped_code}-S{slot_num}",
@@ -700,6 +700,8 @@ def build_expansion_starter_specs():
             slot_num = exp["slot_number"]
             pkg_id = exp["package_id"]
             mod_title = exp["module_title"]
+            clean_topic_title = mod_title.split(": ", 1)[-1].strip() if ": " in mod_title else mod_title.strip()
+            quiz_title = f"{clean_topic_title} Quiz"[:96]
             auth_label = exp["authorship_label"]
             note_md = f"""# {mod_title}
 
@@ -747,9 +749,9 @@ def build_expansion_starter_specs():
                     "poll_title": f"Concept Check ({slot_num}/5): {mod_title}"[:96],
                     "poll_question": exp["poll_question"],
                     "poll_options": list(exp["poll_options"]),
-                    "activity_title": f"Assessment Quiz ({slot_num}/5): {mod_title}"[:96],
-                    "quest_name": f"DepEd G{grade} T{term} ({slot_num}/5) Quiz: {deped_code} ({pkg_id})"[:96],
-                    "shared_quest_name": f"DepEd G{grade} T{term} ({slot_num}/5): {mod_title}"[:96],
+                    "activity_title": quiz_title,
+                    "quest_name": quiz_title,
+                    "shared_quest_name": quiz_title,
                     "problems": [
                         {
                             "text": p_step["instruction"],

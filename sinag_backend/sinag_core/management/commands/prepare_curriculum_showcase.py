@@ -58,7 +58,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 2,
         'domain': 'Data and Probability',
         'deped_code': 'MAT7-T2-DP-W7',
-        'quest_name': 'DepEd G7 T2: Frequency Distribution Tables',
+        'quest_name': 'Data Gathering & Frequency Tables Quiz',
         'problem_text': (
             'Twenty Grade 7 learners recorded the number of math practice sets completed in a week: '
             '1, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6.'
@@ -82,7 +82,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 2,
         'domain': 'Number and Algebra',
         'deped_code': 'MAT8-T2-NA-W8',
-        'quest_name': 'DepEd G8 T2: Slope and Linear Equations',
+        'quest_name': 'Linear Equations & Slope Quiz',
         'problem_text': 'A straight line on the Cartesian coordinate plane passes through the points (1, 3) and (3, 7).',
         'steps': [
             {
@@ -103,7 +103,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 3,
         'domain': 'Number and Algebra',
         'deped_code': 'MAT8-T3-NA-W2',
-        'quest_name': 'DepEd G8 T3: Solving Linear Systems',
+        'quest_name': 'Systems of Linear Equations Quiz',
         'problem_text': 'Solve the system of linear equations in two variables: x + y = 10 and x - y = 4.',
         'steps': [
             {
@@ -124,7 +124,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 1,
         'domain': 'Measurement and Geometry',
         'deped_code': 'MAT9-T1-MG-W2',
-        'quest_name': 'DepEd G9 T1: Parallel Lines and Parallelograms',
+        'quest_name': 'Parallelograms & Transversals Quiz',
         'problem_text': (
             'In parallelogram ABCD, angle A measures 65 degrees, and sides AB and DC are parallel lines cut by transversal AD.'
         ),
@@ -147,7 +147,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 2,
         'domain': 'Number and Algebra',
         'deped_code': 'MAT9-T2-NA-W9',
-        'quest_name': 'DepEd G9 T2: Solving Quadratic Equations',
+        'quest_name': 'Solving Quadratic Equations Quiz',
         'problem_text': 'Find the positive roots of the quadratic equation x^2 - 7x + 12 = 0.',
         'steps': [
             {
@@ -168,7 +168,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 3,
         'domain': 'Measurement and Geometry',
         'deped_code': 'MAT9-T3-MG-W6',
-        'quest_name': 'DepEd G9 T3: Right Triangle Trigonometric Ratios',
+        'quest_name': 'Right Triangle Trigonometric Ratios Quiz',
         'problem_text': (
             'Right triangle ABC has a right angle at C, side opposite angle A of length 6, '
             'side adjacent to angle A of length 8, and hypotenuse of length 10.'
@@ -192,7 +192,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 1,
         'domain': 'Data and Probability',
         'deped_code': 'MAT10-T1-DP-W8',
-        'quest_name': 'DepEd G10 T1: Quartiles and Interquartile Range',
+        'quest_name': 'Measures of Position Quiz',
         'problem_text': 'Consider the ordered quiz scores of 7 Grade 10 learners: 12, 15, 18, 20, 22, 25, 28.',
         'steps': [
             {
@@ -213,7 +213,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 2,
         'domain': 'Number and Algebra',
         'deped_code': 'MAT10-T2-NA-W3',
-        'quest_name': 'DepEd G10 T2: Discriminant and Radical Equations',
+        'quest_name': 'Discriminant & Radical Equations Quiz',
         'problem_text': (
             'Analyze the discriminant b^2 - 4ac of 2x^2 - 5x + 2 = 0, then solve the radical equation sqrt(x + 3) = 4.'
         ),
@@ -236,7 +236,7 @@ OFFICIAL_BOW_NEW_SKILLS = [
         'term_number': 3,
         'domain': 'Data and Probability',
         'deped_code': 'MAT10-T3-DP-W2',
-        'quest_name': 'DepEd G10 T3: Mutually Exclusive Events',
+        'quest_name': 'Mutually Exclusive & Independent Events Quiz',
         'problem_text': (
             'A fair six-sided die numbered 1 to 6 is rolled once. Let Event A be rolling a 2, '
             'and Event B be rolling an odd prime number (3 or 5).'
@@ -512,11 +512,25 @@ class Command(BaseCommand):
                 if changed:
                     skill.save(update_fields=changed)
 
-            quest, q_created = QuestLine.objects.get_or_create(
-                skill=skill,
-                name=entry['quest_name'],
-                defaults={'is_shared': True, 'xp_multiplier': 1.0},
+            quest = (
+                QuestLine.objects.filter(
+                    skill=skill,
+                    name=entry['quest_name'],
+                    is_shared=True,
+                    created_by__isnull=True,
+                    assigned_class__isnull=True,
+                )
+                .order_by('id')
+                .first()
             )
+            q_created = quest is None
+            if q_created:
+                quest = QuestLine.objects.create(
+                    skill=skill,
+                    name=entry['quest_name'],
+                    is_shared=True,
+                    xp_multiplier=1.0,
+                )
             if q_created:
                 stats['created_quests'].append(quest.name)
                 problem = Problem.objects.create(

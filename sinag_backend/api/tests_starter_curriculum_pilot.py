@@ -142,13 +142,13 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         # Verify shared library copy as well
         shared_summary = ensure_shared_deped_quests(apply=True)
         self.assertIn(
-            "DepEd G7 T2: Approximating Measurement and Converting Units",
+            "Approximating Measurement & Converting Units Quiz",
             shared_summary["created"],
         )
         shared_quest = QuestLine.objects.get(
             skill=unit_skill,
             is_shared=True,
-            name="DepEd G7 T2: Approximating Measurement and Converting Units",
+            name="Approximating Measurement & Converting Units Quiz",
         )
         self.assertEqual(shared_quest.problems.count(), 5)
 

@@ -222,12 +222,12 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
             "Alternate interior angles",
             "Vertical angles",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Angles & Parallel Lines",
-        "quest_name": "DepEd G7 T1 Quiz: Angles & Parallel Lines",
-        "shared_quest_name": "DepEd G7 T1: Angles & Parallel Lines",
+        "activity_title": "Angles & Parallel Lines Quiz",
+        "quest_name": "Angles & Parallel Lines Quiz",
+        "shared_quest_name": "Angles & Parallel Lines Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q3 Module 3: What do you call a line that intersects two or more coplanar lines at different points?",
+                "text": "What do you call a line that intersects two or more coplanar lines at different points?",
                 "steps": [
                     _mc_step(
                         "Choose the correct geometric term.",
@@ -241,7 +241,7 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 3: When two parallel lines are cut by a transversal, same-side interior angles are always ______.",
+                "text": "When two parallel lines are cut by a transversal, same-side interior angles are always ______.",
                 "steps": [
                     _mc_step(
                         "Select the relationship between same-side interior angles.",
@@ -255,7 +255,7 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 2: If angle MAT measures 35 degrees and angle HAE measures 55 degrees, which term accurately describes these two angles?",
+                "text": "If angle MAT measures 35 degrees and angle HAE measures 55 degrees, which term accurately describes these two angles?",
                 "steps": [
                     _mc_step(
                         "Add the two angle measures (35 + 55) and classify the pair.",
@@ -269,7 +269,7 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 3: Parallel lines m and n are cut by transversal q. Angle 6 and Angle 4 are alternate exterior angles. If angle 6 measures 105 degrees, what is the measure of angle 4?",
+                "text": "Parallel lines m and n are cut by transversal q. Angle 6 and Angle 4 are alternate exterior angles. If angle 6 measures 105 degrees, what is the measure of angle 4?",
                 "steps": [
                     _mc_step(
                         "Use the Alternate Exterior Angles Theorem to find m(angle 4).",
@@ -283,7 +283,7 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 3 Worked Activity: Parallel lines y and z are cut by transversal x. Angle a measures 108 degrees. Angle b forms a linear pair with angle a, and angle e is the corresponding angle to angle a.",
+                "text": "Parallel lines y and z are cut by transversal x. Angle a measures 108 degrees. Angle b forms a linear pair with angle a, and angle e is the corresponding angle to angle a.",
                 "steps": [
                     _text_step(
                         "Step 1: Since angle a and angle b form a linear pair (sum = 180 degrees), find the measure of angle b in degrees (enter number only).",
@@ -377,12 +377,12 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
             "Find the LCD of 4 and 8 before multiplying numerators",
             "Flip both fractions to 4/7 and 8/7 and add them",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Operations on Fractions",
-        "quest_name": "DepEd G7 T1 Quiz: Operations on Fractions",
-        "shared_quest_name": "DepEd G7 T1: Operations on Fractions",
+        "activity_title": "Operations on Fractions Quiz",
+        "quest_name": "Operations on Fractions Quiz",
+        "shared_quest_name": "Operations on Fractions Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q1 Module 6 Assessment #1: What is the sum of 1/3 and 1/4?",
+                "text": "What is the sum of 1/3 and 1/4?",
                 "steps": [
                     _mc_step(
                         "Find the LCD of 3 and 4, rewrite both fractions, and add.",
@@ -396,7 +396,7 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 6 Assessment #4: What is the difference between 5/3 and 1/2?",
+                "text": "What is the difference between 5/3 and 1/2?",
                 "steps": [
                     _mc_step(
                         "Subtract 1/2 from 5/3 using their LCD.",
@@ -410,7 +410,7 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 6 Assessment #11: What is the product of 2/3 and 2/7?",
+                "text": "What is the product of 2/3 and 2/7?",
                 "steps": [
                     _mc_step(
                         "Multiply numerator by numerator and denominator by denominator.",
@@ -424,7 +424,7 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 6 Assessment #12: What is the quotient when 7/4 is divided by 7/8?",
+                "text": "What is the quotient when 7/4 is divided by 7/8?",
                 "steps": [
                     _mc_step(
                         "Multiply 7/4 by the reciprocal of 7/8 and simplify.",
@@ -438,7 +438,7 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 6 Assessment #13: Janna takes 2 1/2 mL (which is 5/2 mL) of medicine 3 times a day from a 60 mL bottle.",
+                "text": "Janna takes 2 1/2 mL (which is 5/2 mL) of medicine 3 times a day from a 60 mL bottle.",
                 "steps": [
                     _text_step(
                         "Step 1: Multiply 3 by 5/2 to find how many mL of medicine Janna takes in 1 full day (enter as a fraction like 15/2 or decimal 7.5).",
@@ -607,15 +607,12 @@ Before starting the 5-question assessment, complete the **Formative Check-In Pol
             "Ballpen estimate: 15 mm (Module 1); Exact conversion: 1.25 m = 0.0125 cm (Module 2)",
             "Ballpen estimate: 15 km (Module 1); Exact conversion: 1.25 m = 1250 cm (Module 2)",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Approximating Measurement & Converting Units",
-        "quest_name": "DepEd G7 T2 Quiz: Approximating Measurement & Converting Units",
-        "shared_quest_name": "DepEd G7 T2: Approximating Measurement and Converting Units",
+        "activity_title": "Approximating Measurement & Converting Units Quiz",
+        "quest_name": "Approximating Measurement & Converting Units Quiz",
+        "shared_quest_name": "Approximating Measurement & Converting Units Quiz",
         "problems": [
             {
-                "text": (
-                    "DepEd SLM Q2 Module 1 (Approximating Measurement, p. 9) — Objective A (Unit Choice & Estimation): "
-                    "Which metric measurement is the most reasonable estimate for the height of a standard classroom door?"
-                ),
+                "text": "Which metric measurement is the most reasonable estimate for the height of a standard classroom door?",
                 "difficulty_tier": "easy",
                 "family_id": "g7-m7-q2-m1-door-height-estimate",
                 "steps": [
@@ -641,7 +638,6 @@ Before starting the 5-question assessment, complete the **Formative Check-In Pol
             },
             {
                 "text": (
-                    "DepEd SLM Q2 Module 1 (Approximating Measurement, p. 12) — Objective A (Unit Choice & Estimation): "
                     "A nurse prepares a single vitamin C tablet for a Grade 7 learner. Which metric measurement is the "
                     "most reasonable estimate for the mass of one tablet?"
                 ),
@@ -669,10 +665,7 @@ Before starting the 5-question assessment, complete the **Formative Check-In Pol
                 ],
             },
             {
-                "text": (
-                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, p. 11) — Objective B (Exact Conversion): "
-                    "A wooden study table measures 1.25 meters in length. Place 1.25 m on the centimeter (cm) number line."
-                ),
+                "text": "A wooden study table measures 1.25 meters in length. Place 1.25 m on the centimeter (cm) number line.",
                 "difficulty_tier": "medium",
                 "family_id": "g7-m7-q2-m2-meters-to-cm",
                 "visual_widget_config": {
@@ -722,10 +715,7 @@ Before starting the 5-question assessment, complete the **Formative Check-In Pol
                 ],
             },
             {
-                "text": (
-                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, p. 15) — Objective B (Capacity Word Problem): "
-                    "A 2.5-liter pitcher of calamansi juice is poured equally into 250-mL glasses. How many glasses can be completely filled?"
-                ),
+                "text": "A 2.5-liter pitcher of calamansi juice is poured equally into 250-mL glasses. How many glasses can be completely filled?",
                 "difficulty_tier": "medium",
                 "family_id": "g7-m7-q2-m2-liters-to-ml-glasses",
                 "steps": [
@@ -750,10 +740,7 @@ Before starting the 5-question assessment, complete the **Formative Check-In Pol
                 ],
             },
             {
-                "text": (
-                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, pp. 14-18) — Objective B (Multi-Step Conversion): "
-                    "A vendor packs 3.5 kilograms of ripe mangoes into gram-sized bags and uses a 5-foot bamboo pole to support the stall canopy."
-                ),
+                "text": "A vendor packs 3.5 kilograms of ripe mangoes into gram-sized bags and uses a 5-foot bamboo pole to support the stall canopy.",
                 "difficulty_tier": "hard",
                 "family_id": "g7-m7-q2-m2-mass-and-customary-length",
                 "steps": [
@@ -875,12 +862,12 @@ From this organized table, we can immediately answer key questions:
             "Interview Method",
             "Questionnaire Method",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Data Gathering & Frequency Tables",
-        "quest_name": "DepEd G7 T2 Quiz: Data Gathering & Frequency Tables",
-        "shared_quest_name": "DepEd G7 T2: Frequency Distribution Tables",
+        "activity_title": "Data Gathering & Frequency Tables Quiz",
+        "quest_name": "Data Gathering & Frequency Tables Quiz",
+        "shared_quest_name": "Data Gathering & Frequency Tables Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q4 Module 2 Assessment #1: What do we call a table that lists numerical data (or intervals) together with the number of occurrences of each data value?",
+                "text": "What do we call a table that lists numerical data (or intervals) together with the number of occurrences of each data value?",
                 "steps": [
                     _mc_step(
                         "Choose the correct statistical term.",
@@ -894,7 +881,7 @@ From this organized table, we can immediately answer key questions:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 2 Assessment #2: Nick stood outside a movie theater and asked many patrons directly if the movie they saw was good. Which data collection method was used?",
+                "text": "Nick stood outside a movie theater and asked many patrons directly if the movie they saw was good. Which data collection method was used?",
                 "steps": [
                     _mc_step(
                         "Identify the data collection method.",
@@ -908,7 +895,7 @@ From this organized table, we can immediately answer key questions:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 2 Assessment #3: Shiena gave each member of her class a random cookie—some from Recipe A and some from Recipe B—and recorded who asked for a second cookie. Which method of data collection did she apply?",
+                "text": "Shiena gave each member of her class a random cookie—some from Recipe A and some from Recipe B—and recorded who asked for a second cookie. Which method of data collection did she apply?",
                 "steps": [
                     _mc_step(
                         "Select the method where a researcher applies treatments (Recipe A vs. Recipe B) to compare outcomes.",
@@ -922,7 +909,7 @@ From this organized table, we can immediately answer key questions:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 2 Assessment #8: Marks obtained by 20 students in a 25-point Math test are: 21, 23, 19, 17, 12, 15, 15, 17, 17, 19, 23, 23, 21, 23, 25, 25, 21, 19, 19, 19. How many students got a mark of 25?",
+                "text": "Marks obtained by 20 students in a 25-point Math test are: 21, 23, 19, 17, 12, 15, 15, 17, 17, 19, 23, 23, 21, 23, 25, 25, 21, 19, 19, 19. How many students got a mark of 25?",
                 "steps": [
                     _mc_step(
                         "Count the frequency of the score 25 in the list.",
@@ -936,7 +923,7 @@ From this organized table, we can immediately answer key questions:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 2 Assessment #13-#15: On a Grade 7 Math examination taken by 35 learners, the lowest score recorded is 20 and the highest score recorded is 45.",
+                "text": "On a Grade 7 Math examination taken by 35 learners, the lowest score recorded is 20 and the highest score recorded is 45.",
                 "steps": [
                     _text_step(
                         "Step 1: Compute the range of the examination scores (Highest value minus Lowest value).",
@@ -1034,12 +1021,12 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
             "Divide 6x by 6 and leave -4 unchanged",
             "Subtract 6 from 20 to get x - 4 = 14",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Solving Linear Equations",
-        "quest_name": "DepEd G7 T3 Quiz: Solving Linear Equations",
-        "shared_quest_name": "DepEd G7 T3: Solving Linear Equations",
+        "activity_title": "Solving Linear Equations Quiz",
+        "quest_name": "Solving Linear Equations Quiz",
+        "shared_quest_name": "Solving Linear Equations Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q2 Module 9 Assessment #1: What is the value of x that makes the equation 4x - 8 = 12 true?",
+                "text": "What is the value of x that makes the equation 4x - 8 = 12 true?",
                 "steps": [
                     _mc_step(
                         "Isolate x using the Addition and Multiplication Properties of Equality.",
@@ -1053,7 +1040,7 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
                 ],
             },
             {
-                "text": "DepEd SLM Q2 Module 9 Assessment #3: Which of the following values satisfies the equation 12x - 14 = 10?",
+                "text": "Which of the following values satisfies the equation 12x - 14 = 10?",
                 "steps": [
                     _mc_step(
                         "Solve 12x - 14 = 10 for x.",
@@ -1067,7 +1054,7 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
                 ],
             },
             {
-                "text": "DepEd SLM Q2 Module 9 Assessment #11: Ana weighs 3 kg more than her sister Nina, and their combined weight is 105 kg. What is the weight of Nina?",
+                "text": "Ana weighs 3 kg more than her sister Nina, and their combined weight is 105 kg. What is the weight of Nina?",
                 "steps": [
                     _mc_step(
                         "Set up n + (n + 3) = 105 and solve for Nina's weight n.",
@@ -1081,7 +1068,7 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
                 ],
             },
             {
-                "text": "DepEd SLM Q2 Module 9 Assessment #12: The side lengths of a triangle are consecutive integers. If the perimeter of the triangle is 108 cm, what is the length of the longest side?",
+                "text": "The side lengths of a triangle are consecutive integers. If the perimeter of the triangle is 108 cm, what is the length of the longest side?",
                 "steps": [
                     _mc_step(
                         "Solve x + (x + 1) + (x + 2) = 108 and find the longest side x + 2.",
@@ -1095,7 +1082,7 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
                 ],
             },
             {
-                "text": "DepEd SLM Q2 Module 9 Worked Practice: Isolate x step by step in the linear equation 6x - 4 = 20.",
+                "text": "Isolate x step by step in the linear equation 6x - 4 = 20.",
                 "steps": [
                     _text_step(
                         "Step 1: Add 4 to both sides of 6x - 4 = 20. What number is now on the right-hand side (equal to 6x)?",
@@ -1196,12 +1183,12 @@ $$x^2 + bx + c = (x + p)(x + q)$$
             "Its middle coefficient 20 is an even number",
             "A perfect square trinomial must have four terms",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Factoring Quadratic Trinomials",
-        "quest_name": "DepEd G8 T1 Quiz: Factoring Quadratic Trinomials",
-        "shared_quest_name": "DepEd G8 T1: Factoring Quadratic Trinomials",
+        "activity_title": "Factoring Quadratic Trinomials Quiz",
+        "quest_name": "Factoring Quadratic Trinomials Quiz",
+        "shared_quest_name": "Factoring Quadratic Trinomials Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q1 Module 1B Assessment #4: Which of the following expressions is a perfect square trinomial?",
+                "text": "Which of the following expressions is a perfect square trinomial?",
                 "steps": [
                     _mc_step(
                         "Check that the first and last terms are positive perfect squares and the middle term is 2ab.",
@@ -1215,7 +1202,7 @@ $$x^2 + bx + c = (x + p)(x + q)$$
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 1B Assessment #7: Which of the following is equal to the perfect square trinomial x^2 - 6xy + 9y^2?",
+                "text": "Which of the following is equal to the perfect square trinomial x^2 - 6xy + 9y^2?",
                 "steps": [
                     _mc_step(
                         "Use a^2 - 2ab + b^2 = (a - b)^2.",
@@ -1229,7 +1216,7 @@ $$x^2 + bx + c = (x + p)(x + q)$$
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 1B Assessment #12: What is the complete factored form of x^2 - 4x - 96?",
+                "text": "What is the complete factored form of x^2 - 4x - 96?",
                 "steps": [
                     _mc_step(
                         "Find two integers whose product is -96 and whose sum is -4.",
@@ -1243,7 +1230,7 @@ $$x^2 + bx + c = (x + p)(x + q)$$
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 1B Assessment #15: A rectangular garden has an area of (6x^2 + x - 2) square meters. If its length is represented by (3x + 2) meters, which binomial represents its width?",
+                "text": "A rectangular garden has an area of (6x^2 + x - 2) square meters. If its length is represented by (3x + 2) meters, which binomial represents its width?",
                 "steps": [
                     _mc_step(
                         "Factor 6x^2 + x - 2 as (3x + 2)(width).",
@@ -1257,7 +1244,7 @@ $$x^2 + bx + c = (x + p)(x + q)$$
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 1B Activity 1 ('Missing You!'): Find the missing positive integer coefficients that complete each trinomial factorization.",
+                "text": "Find the missing positive integer coefficients that complete each trinomial factorization.",
                 "steps": [
                     _text_step(
                         "Step 1: In b^2 + 6b + 8 = (b + 2)(b + k), enter the positive integer k.",
@@ -1357,12 +1344,12 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
             "Positive 1, because both y-coordinates are equal",
             "Negative 8, because -5 - 3 = -8",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Linear Equations & Slope",
-        "quest_name": "DepEd G8 T2 Quiz: Linear Equations & Slope",
-        "shared_quest_name": "DepEd G8 T2: Slope and Linear Equations",
+        "activity_title": "Linear Equations & Slope Quiz",
+        "quest_name": "Linear Equations & Slope Quiz",
+        "shared_quest_name": "Linear Equations & Slope Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q1 Module 7 Assessment #2: Which of the following linear equations in two variables is written in standard form Ax + By = C?",
+                "text": "Which of the following linear equations in two variables is written in standard form Ax + By = C?",
                 "steps": [
                     _mc_step(
                         "Identify the equation matching Ax + By = C.",
@@ -1376,7 +1363,7 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 7 Assessment #7: In the equation 2x + 3y = 7, when y = 1, what is the corresponding value of x?",
+                "text": "In the equation 2x + 3y = 7, when y = 1, what is the corresponding value of x?",
                 "steps": [
                     _mc_step(
                         "Substitute y = 1 into 2x + 3y = 7 and solve for x.",
@@ -1390,7 +1377,7 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 8 Assessment #1: Which formula is used to find the slope m of a linear equation given in standard form Ax + By = C (where B != 0)?",
+                "text": "Which formula is used to find the slope m of a linear equation given in standard form Ax + By = C (where B != 0)?",
                 "steps": [
                     _mc_step(
                         "Solve Ax + By = C for y to see the coefficient of x.",
@@ -1404,7 +1391,7 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 8 Assessment #9: Determine the slope of the line 3x - 4y = 24.",
+                "text": "Determine the slope of the line 3x - 4y = 24.",
                 "steps": [
                     _mc_step(
                         "Apply m = -A / B using A = 3 and B = -4.",
@@ -1418,7 +1405,7 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 8 Worked Practice: A straight line y = 2x + 1 passes through the points (1, 3) and (5, 11).",
+                "text": "A straight line y = 2x + 1 passes through the points (1, 3) and (5, 11).",
                 "visual_widget_config": {
                     "schema_version": 1,
                     "mode": "cartesian",
@@ -1541,12 +1528,12 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
             "Elimination only works when both right-hand sides are positive",
             "Substitution cannot be used when coefficients are 1",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Systems of Linear Equations",
-        "quest_name": "DepEd G8 T3 Quiz: Systems of Linear Equations",
-        "shared_quest_name": "DepEd G8 T3: Solving Linear Systems",
+        "activity_title": "Systems of Linear Equations Quiz",
+        "quest_name": "Systems of Linear Equations Quiz",
+        "shared_quest_name": "Systems of Linear Equations Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q1 Module 16 Assessment #2: Which algebraic method is most direct to solve the system y = 3x - 2 and 2x + y = 8?",
+                "text": "Which algebraic method is most direct to solve the system y = 3x - 2 and 2x + y = 8?",
                 "steps": [
                     _mc_step(
                         "Notice that the first equation is already solved for y in terms of x.",
@@ -1560,7 +1547,7 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 16 Assessment #3: Which of the following systems of linear equations can best be solved immediately using elimination by addition?",
+                "text": "Which of the following systems of linear equations can best be solved immediately using elimination by addition?",
                 "steps": [
                     _mc_step(
                         "Look for a pair of equations where one variable has opposite coefficients (+1 and -1).",
@@ -1579,7 +1566,7 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 16 Assessment #4: The system y = 2x - 9 and x + 3y = 8 is solved by substitution. After substituting y into the second equation, which equation is obtained?",
+                "text": "The system y = 2x - 9 and x + 3y = 8 is solved by substitution. After substituting y into the second equation, which equation is obtained?",
                 "steps": [
                     _mc_step(
                         "Replace y in x + 3y = 8 with the entire binomial (2x - 9).",
@@ -1593,7 +1580,7 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 16 ('Chocolate Desires'): White chocolate costs Php 20 per bar and dark chocolate costs Php 25 per bar. Janine bought 15 bars of chocolate for Php 340 (x + y = 15 and 20x + 25y = 340). How many bars of dark chocolate (y) did she buy?",
+                "text": "White chocolate costs Php 20 per bar and dark chocolate costs Php 25 per bar. Janine bought 15 bars of chocolate for Php 340 (x + y = 15 and 20x + 25y = 340). How many bars of dark chocolate (y) did she buy?",
                 "steps": [
                     _mc_step(
                         "Substitute x = 15 - y into 20x + 25y = 340 and solve for y.",
@@ -1607,7 +1594,7 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 16 Activity 7: Solve the system of linear equations x = 2y + 4 and x + 3y = 19 using substitution.",
+                "text": "Solve the system of linear equations x = 2y + 4 and x + 3y = 19 using substitution.",
                 "steps": [
                     _text_step(
                         "Step 1: Substitute x = 2y + 4 into x + 3y = 19 to get (2y + 4) + 3y = 19, and find the value of y.",
@@ -1696,12 +1683,12 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
             "They are always perpendicular (meet at 90 degrees)",
             "They always bisect every interior corner angle into 45 degrees",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Parallelograms & Transversals",
-        "quest_name": "DepEd G9 T1 Quiz: Parallelograms & Transversals",
-        "shared_quest_name": "DepEd G9 T1: Parallel Lines and Parallelograms",
+        "activity_title": "Parallelograms & Transversals Quiz",
+        "quest_name": "Parallelograms & Transversals Quiz",
+        "shared_quest_name": "Parallelograms & Transversals Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q3 Module 1 Assessment #2: Which statement proves that quadrilateral EFGH (with vertices in order E-F-G-H and diagonals EG and FH) is a parallelogram?",
+                "text": "Which statement proves that quadrilateral EFGH (with vertices in order E-F-G-H and diagonals EG and FH) is a parallelogram?",
                 "steps": [
                     _mc_step(
                         "Choose the valid parallelogram diagonal theorem.",
@@ -1720,7 +1707,7 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 1 Assessment #3: In quadrilateral EFGH (vertices ordered E-F-G-H), given m(angle HEF) = 100 degrees, what must m(angle FGH) be to prove that EFGH is a parallelogram?",
+                "text": "In quadrilateral EFGH (vertices ordered E-F-G-H), given m(angle HEF) = 100 degrees, what must m(angle FGH) be to prove that EFGH is a parallelogram?",
                 "steps": [
                     _mc_step(
                         "Notice that angle HEF (at E) and angle FGH (at G) are opposite angles.",
@@ -1734,7 +1721,7 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 1 Assessment #6: Which pair of side congruences guarantees that quadrilateral EFGH (vertices ordered E-F-G-H) is a parallelogram?",
+                "text": "Which pair of side congruences guarantees that quadrilateral EFGH (vertices ordered E-F-G-H) is a parallelogram?",
                 "steps": [
                     _mc_step(
                         "Identify the option stating that both pairs of OPPOSITE sides are congruent.",
@@ -1753,7 +1740,7 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 1 Problem-Based Worksheet #4: Which of the following is NOT always a property of every parallelogram?",
+                "text": "Which of the following is NOT always a property of every parallelogram?",
                 "steps": [
                     _mc_step(
                         "Identify the statement that holds only for rectangles/squares rather than all parallelograms.",
@@ -1772,7 +1759,7 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 1 Assessment #9: In parallelogram EFGH (vertices ordered E-F-G-H), m(angle HEF) = 100 degrees, and diagonals EG and FH bisect each other at point M.",
+                "text": "In parallelogram EFGH (vertices ordered E-F-G-H), m(angle HEF) = 100 degrees, and diagonals EG and FH bisect each other at point M.",
                 "steps": [
                     _text_step(
                         "Step 1: Consecutive angles HEF and EFG are supplementary. Find m(angle EFG) in degrees (enter number only).",
@@ -1871,12 +1858,12 @@ By the end of this lesson, you will be able to:
             "Take the square root of -36 on the right-hand side",
             "Divide 6x^2 by -30x",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Solving Quadratic Equations",
-        "quest_name": "DepEd G9 T2 Quiz: Solving Quadratic Equations",
-        "shared_quest_name": "DepEd G9 T2: Solving Quadratic Equations",
+        "activity_title": "Solving Quadratic Equations Quiz",
+        "quest_name": "Solving Quadratic Equations Quiz",
+        "shared_quest_name": "Solving Quadratic Equations Quiz",
         "problems": [
             {
-                "text": "DepEd Grade 9 Q1 Module 3 Assessment #1: For any real numbers a and b, the statement 'if ab = 0, then either a = 0 or b = 0' is called the ______.",
+                "text": "For any real numbers a and b, the statement 'if ab = 0, then either a = 0 or b = 0' is called the ______.",
                 "steps": [
                     _mc_step(
                         "Identify the algebraic property that justifies setting each factor equal to zero.",
@@ -1895,7 +1882,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd Grade 9 Q1 Module 3 Assessment #3: What is the factored form of the polynomial on the left side of x^2 + 10x + 25 = 0?",
+                "text": "What is the factored form of the polynomial on the left side of x^2 + 10x + 25 = 0?",
                 "steps": [
                     _mc_step(
                         "Factor the perfect square trinomial x^2 + 10x + 25.",
@@ -1909,7 +1896,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd Grade 9 Q1 Module 3 Assessment #6: What is the solution set of the quadratic equation 6x^2 - 30x = -36?",
+                "text": "What is the solution set of the quadratic equation 6x^2 - 30x = -36?",
                 "steps": [
                     _mc_step(
                         "Rewrite as 6x^2 - 30x + 36 = 0, divide by 6, and factor.",
@@ -1923,7 +1910,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd Grade 9 Q1 Module 3 Assessment #10: A rectangle has a length of 5 inches more than its width, and its area is 24 square inches. What are the dimensions of the rectangle?",
+                "text": "A rectangle has a length of 5 inches more than its width, and its area is 24 square inches. What are the dimensions of the rectangle?",
                 "steps": [
                     _mc_step(
                         "Solve w(w + 5) = 24 for positive width w and length w + 5.",
@@ -1942,7 +1929,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd Grade 9 Q1 Module 3 Worked Example 2: Solve x^2 - 3x = 18 by rewriting it as x^2 - 3x - 18 = 0 and factoring into (x + 3)(x - 6) = 0.",
+                "text": "Solve x^2 - 3x = 18 by rewriting it as x^2 - 3x - 18 = 0 and factoring into (x + 3)(x - 6) = 0.",
                 "steps": [
                     _text_step(
                         "Step 1: Equate the first factor (x + 3) to zero and enter the negative root.",
@@ -2033,12 +2020,12 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
             "Cosine (cos = Adjacent / Hypotenuse)",
             "Pythagorean sum (a^2 + b^2)",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Trigonometric Ratios (SOH-CAH-TOA)",
-        "quest_name": "DepEd G9 T3 Quiz: Trigonometric Ratios",
-        "shared_quest_name": "DepEd G9 T3: Right Triangle Trigonometric Ratios",
+        "activity_title": "Right Triangle Trigonometric Ratios Quiz",
+        "quest_name": "Right Triangle Trigonometric Ratios Quiz",
+        "shared_quest_name": "Right Triangle Trigonometric Ratios Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q4 Module 1 Assessment #1: When two side lengths of a right triangle are given, which formula is used to find the length of the missing third side?",
+                "text": "When two side lengths of a right triangle are given, which formula is used to find the length of the missing third side?",
                 "steps": [
                     _mc_step(
                         "Choose the theorem relating the legs and hypotenuse of a right triangle.",
@@ -2052,7 +2039,7 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 1 Worked Example 2: In right triangle ABC with right angle at C, the leg opposite angle A is 12, the leg adjacent to angle A is 5, and the hypotenuse is 13. What is sin(A)?",
+                "text": "In right triangle ABC with right angle at C, the leg opposite angle A is 12, the leg adjacent to angle A is 5, and the hypotenuse is 13. What is sin(A)?",
                 "steps": [
                     _mc_step(
                         "Use SOH: sin(A) = Opposite / Hypotenuse.",
@@ -2066,7 +2053,7 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 1 Worked Example 1: In right triangle ABC with right angle at C, the leg opposite angle A is 9, the leg adjacent to angle A is 40, and the hypotenuse is 41. What is cos(A)?",
+                "text": "In right triangle ABC with right angle at C, the leg opposite angle A is 9, the leg adjacent to angle A is 40, and the hypotenuse is 41. What is cos(A)?",
                 "steps": [
                     _mc_step(
                         "Use CAH: cos(A) = Adjacent / Hypotenuse.",
@@ -2080,7 +2067,7 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 1 Additional Activities #1: In right triangle ABC where C = 90 degrees, the side opposite marked angle A is 3, the side adjacent to angle A is 4, and the hypotenuse is 5. Identify the opposite and adjacent sides relative to angle A and find tan(A) = 0.75.",
+                "text": "In right triangle ABC where C = 90 degrees, the side opposite marked angle A is 3, the side adjacent to angle A is 4, and the hypotenuse is 5. Identify the opposite and adjacent sides relative to angle A and find tan(A) = 0.75.",
                 "difficulty_tier": "medium",
                 "family_id": "MAT9-T3-MG-W6-F4",
                 "visual_widget_config": {
@@ -2118,7 +2105,7 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 1 Additional Activities #2: In right triangle BCA with right angle at C, acute angle theta at vertex A has opposite leg BC = 8 and hypotenuse AB = 17.",
+                "text": "In right triangle BCA with right angle at C, acute angle theta at vertex A has opposite leg BC = 8 and hypotenuse AB = 17.",
                 "steps": [
                     _text_step(
                         "Step 1: Use the Pythagorean Theorem (17^2 = 8^2 + AC^2) to find the length of the adjacent leg AC.",
@@ -2214,12 +2201,12 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
             "Remove duplicate numbers from the dataset",
             "Subtract the mean from each observation",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Measures of Position",
-        "quest_name": "DepEd G10 T1 Quiz: Measures of Position",
-        "shared_quest_name": "DepEd G10 T1: Quartiles and Interquartile Range",
+        "activity_title": "Measures of Position Quiz",
+        "quest_name": "Measures of Position Quiz",
+        "shared_quest_name": "Measures of Position Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q4 Module 33 Assessment #1: Which measure of position divides an ordered data set or distribution into one hundred equal parts?",
+                "text": "Which measure of position divides an ordered data set or distribution into one hundred equal parts?",
                 "steps": [
                     _mc_step(
                         "Choose the measure corresponding to 100 equal parts.",
@@ -2233,7 +2220,7 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 33 Assessment #2: The second quartile (Q2) of an ordered data set is always equal to the ______.",
+                "text": "The second quartile (Q2) of an ordered data set is always equal to the ______.",
                 "steps": [
                     _mc_step(
                         "Match 2/4 of the distribution to the equivalent decile or percentile.",
@@ -2252,7 +2239,7 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 33 Assessment #4: Using the Mendenhall and Sincich Method on the 10 scores {9, 11, 8, 9, 9, 14, 6, 5, 3, 16}, what is the first quartile (Q1)?",
+                "text": "Using the Mendenhall and Sincich Method on the 10 scores {9, 11, 8, 9, 9, 14, 6, 5, 3, 16}, what is the first quartile (Q1)?",
                 "steps": [
                     _mc_step(
                         "Order the 10 scores (3, 5, 6, 8, 9, 9, 9, 11, 14, 16) and locate L = (1/4)(10 + 1) = 2.75 (round up to 3rd position).",
@@ -2266,7 +2253,7 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 33 Assessment #15: In the National Career Assessment Examination (NCAE), Esmeralda's score in the Mathematics Ability Test is at the 99th percentile rank. What does this mean?",
+                "text": "In the National Career Assessment Examination (NCAE), Esmeralda's score in the Mathematics Ability Test is at the 99th percentile rank. What does this mean?",
                 "steps": [
                     _mc_step(
                         "Interpret the meaning of the 99th percentile rank.",
@@ -2285,7 +2272,7 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 33 Worked Activity (n = 11): Consider the 11 ordered data values: 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9 and the five-number summary box plot [Min = 1, Q1 = 2, Median (Q2) = 5, Q3 = 7, Max = 9].",
+                "text": "Consider the 11 ordered data values: 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9 and the five-number summary box plot [Min = 1, Q1 = 2, Median (Q2) = 5, Q3 = 7, Max = 9].",
                 "difficulty_tier": "medium",
                 "family_id": "MAT10-T1-DP-W8-F5",
                 "visual_widget_config": {
@@ -2402,12 +2389,12 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
             "Divide -2 by 5 to get x = -2/5",
             "There are infinitely many real solutions",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Discriminant & Radical Equations",
-        "quest_name": "DepEd G10 T2 Quiz: Discriminant & Radical Equations",
-        "shared_quest_name": "DepEd G10 T2: Discriminant and Radical Equations",
+        "activity_title": "Discriminant & Radical Equations Quiz",
+        "quest_name": "Discriminant & Radical Equations Quiz",
+        "shared_quest_name": "Discriminant & Radical Equations Quiz",
         "problems": [
             {
-                "text": "DepEd Module 6 Assessment #1: What is the discriminant D = b^2 - 4ac of the quadratic equation x^2 + 2x + 5 = 0?",
+                "text": "What is the discriminant D = b^2 - 4ac of the quadratic equation x^2 + 2x + 5 = 0?",
                 "steps": [
                     _mc_step(
                         "Evaluate b^2 - 4ac using a = 1, b = 2, and c = 5.",
@@ -2421,7 +2408,7 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
                 ],
             },
             {
-                "text": "DepEd Module 6 Assessment #6: Given the quadratic equation 4x^2 + 9x - 13 = 0, what is the nature of its roots?",
+                "text": "Given the quadratic equation 4x^2 + 9x - 13 = 0, what is the nature of its roots?",
                 "steps": [
                     _mc_step(
                         "Compute D = 9^2 - 4(4)(-13) = 81 + 208 = 289 = 17^2 and classify the roots.",
@@ -2440,7 +2427,7 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
                 ],
             },
             {
-                "text": "DepEd SLM Module 9 Assessment #6: Solve and check the radical equation 2*sqrt(x - 3) = 12.",
+                "text": "Solve and check the radical equation 2*sqrt(x - 3) = 12.",
                 "steps": [
                     _mc_step(
                         "Divide both sides by 2, square both sides, and solve for x.",
@@ -2454,7 +2441,7 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
                 ],
             },
             {
-                "text": "DepEd SLM Module 9 Assessment #7: Solve and check the radical equation sqrt(5x + 4) + 6 = 4.",
+                "text": "Solve and check the radical equation sqrt(5x + 4) + 6 = 4.",
                 "steps": [
                     _mc_step(
                         "Isolate sqrt(5x + 4) on the left side and check whether a real root exists.",
@@ -2468,7 +2455,7 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
                 ],
             },
             {
-                "text": "DepEd Module 6 & Module 9 Worked Practice: First evaluate the discriminant of 5x^2 - 3x = 2, then solve the radical equation sqrt(5a + 1) + 2 = 6.",
+                "text": "First evaluate the discriminant of 5x^2 - 3x = 2, then solve the radical equation sqrt(5a + 1) + 2 = 6.",
                 "steps": [
                     _text_step(
                         "Step 1: Rewrite 5x^2 - 3x = 2 in standard form 5x^2 - 3x - 2 = 0 and compute D = (-3)^2 - 4(5)(-2).",
@@ -2563,12 +2550,12 @@ By the end of this lesson, you will be able to:
             "Mutually exclusive events with P(A and B) = P(A) + P(B)",
             "Impossible events with probability zero",
         ],
-        "activity_title": "DepEd SLM Assessment Quiz: Mutually Exclusive & Independent Events",
-        "quest_name": "DepEd G10 T3 Quiz: Mutually Exclusive & Independent Events",
-        "shared_quest_name": "DepEd G10 T3: Mutually Exclusive Events",
+        "activity_title": "Mutually Exclusive & Independent Events Quiz",
+        "quest_name": "Mutually Exclusive & Independent Events Quiz",
+        "shared_quest_name": "Mutually Exclusive & Independent Events Quiz",
         "problems": [
             {
-                "text": "DepEd SLM Q3 Module 30 Assessment #2: Which of the following pairs of events are mutually exclusive when rolling a fair six-sided die once?",
+                "text": "Which of the following pairs of events are mutually exclusive when rolling a fair six-sided die once?",
                 "steps": [
                     _mc_step(
                         "Find the pair of outcome sets that have NO numbers in common.",
@@ -2587,7 +2574,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 30 Assessment #5: Hermie rolled a fair six-sided die once. What is the probability that a 4 or a prime number turns up?",
+                "text": "Hermie rolled a fair six-sided die once. What is the probability that a 4 or a prime number turns up?",
                 "steps": [
                     _mc_step(
                         "List the prime numbers on a die {2, 3, 5}, combine with {4}, and divide by 6.",
@@ -2601,7 +2588,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 30 Assessment #10: A bag contains 8 black pens, 7 red pens, and 5 blue pens. Kyra draws one pen at random. What is the probability that the pen is either red or blue?",
+                "text": "A bag contains 8 black pens, 7 red pens, and 5 blue pens. Kyra draws one pen at random. What is the probability that the pen is either red or blue?",
                 "steps": [
                     _mc_step(
                         "Compute (7 + 5) / (8 + 7 + 5) and simplify.",
@@ -2615,7 +2602,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 31 Assessment #9: Find the probability of getting a Tail and a prime number when tossing a fair coin once and rolling a fair six-sided die once.",
+                "text": "Find the probability of getting a Tail and a prime number when tossing a fair coin once and rolling a fair six-sided die once.",
                 "steps": [
                     _mc_step(
                         "Multiply P(Tail) = 1/2 by P(prime on die) = 3/6.",
@@ -2629,7 +2616,7 @@ By the end of this lesson, you will be able to:
                 ],
             },
             {
-                "text": "DepEd SLM Q3 Module 31 Activity 5 #3: A bag contains 5 green marbles and 3 red marbles (8 marbles total). One marble is picked at random, and then a fair coin is tossed once.",
+                "text": "A bag contains 5 green marbles and 3 red marbles (8 marbles total). One marble is picked at random, and then a fair coin is tossed once.",
                 "steps": [
                     _text_step(
                         "Step 1: What is the probability P(Green) of picking a green marble from the bag? Express in simplest fraction form.",
@@ -2798,24 +2785,32 @@ def _starter_item_hash(item_type, title, payload_or_problems):
             "options": list(payload_or_problems.get("options") or []),
         }
     elif item_type == "activity":
+        problems_list = [
+            {
+                "text": (p.get("text") or "").strip(),
+                "visual_mode": (p.get("visual_widget_config") or {}).get("mode", ""),
+                "steps": [
+                    {
+                        "instruction": (s.get("instruction") or "").strip(),
+                        "step_type": s.get("step_type") or "text_input",
+                        "expected_display": (s.get("expected_display") or "").strip(),
+                    }
+                    for s in p.get("steps", [])
+                ],
+            }
+            for p in (payload_or_problems or [])
+        ]
+        problems_list.sort(
+            key=lambda p: (
+                p["text"],
+                p["visual_mode"],
+                json.dumps(p["steps"], sort_keys=True, separators=(",", ":")),
+            )
+        )
         canonical = {
             "type": "activity",
             "title": (title or "").strip(),
-            "problems": [
-                {
-                    "text": (p.get("text") or "").strip(),
-                    "visual_mode": (p.get("visual_widget_config") or {}).get("mode", ""),
-                    "steps": [
-                        {
-                            "instruction": (s.get("instruction") or "").strip(),
-                            "step_type": s.get("step_type") or "text_input",
-                            "expected_display": (s.get("expected_display") or "").strip(),
-                        }
-                        for s in p.get("steps", [])
-                    ],
-                }
-                for p in (payload_or_problems or [])
-            ],
+            "problems": problems_list,
         }
     else:
         canonical = {"type": item_type, "title": title}
@@ -2823,14 +2818,24 @@ def _starter_item_hash(item_type, title, payload_or_problems):
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
+def _ordered_quest_problems(quest):
+    """Return quest problems sorted deterministically in memory (reusing prefetch caches)."""
+    return sorted(quest.problems.all(), key=lambda p: str(p.id))
+
+
+def _ordered_problem_steps(prob):
+    """Return problem steps sorted deterministically in memory (reusing prefetch caches)."""
+    return sorted(prob.steps.all(), key=lambda st: (st.step_order or 0, str(st.id)))
+
+
 def _current_quest_hash(title, quest):
     """Compute the canonical content hash of an existing database QuestLine for edit detection."""
     if quest is None:
         return ""
     problems_data = []
-    for prob in quest.problems.order_by("id"):
+    for prob in _ordered_quest_problems(quest):
         steps_data = []
-        for st in prob.steps.order_by("step_order", "id"):
+        for st in _ordered_problem_steps(prob):
             steps_data.append(
                 {
                     "instruction": (st.instruction or "").strip(),
@@ -2924,9 +2929,12 @@ def _populate_quest_problems(quest, skill, problems_spec):
     micro_by_code = {ms.code: ms for ms in MicroSkill.objects.filter(skill=skill)}
 
     quest.problems.all().delete()
+    problems_to_create = []
+    steps_to_create = []
+    hints_to_create = []
     for prob_spec in problems_spec:
         widget_cfg = prob_spec.get("visual_widget_config") or {}
-        problem = Problem.objects.create(
+        problem = Problem(
             quest=quest,
             text=prob_spec["text"],
             is_generated=False,
@@ -2938,10 +2946,11 @@ def _populate_quest_problems(quest, skill, problems_spec):
             visual_widget_config=widget_cfg,
             widget_schema_version=prob_spec.get("widget_schema_version", 1 if widget_cfg else 0),
         )
+        problems_to_create.append(problem)
         for step_idx, step_spec in enumerate(prob_spec["steps"], start=1):
             ms_code = step_spec.get("micro_skill_code")
             micro_obj = micro_by_code.get(ms_code) if ms_code else None
-            step = ScaffoldedStep.objects.create(
+            step = ScaffoldedStep(
                 problem=problem,
                 skill=skill,
                 micro_skill=micro_obj,
@@ -2956,13 +2965,206 @@ def _populate_quest_problems(quest, skill, problems_spec):
                 assessment_metadata=dict(step_spec.get("assessment_metadata") or {}),
                 xp_reward=step_spec.get("xp_reward", 10),
             )
+            steps_to_create.append(step)
             for hint_idx, hint_text in enumerate(step_spec.get("hints", []), start=1):
-                Hint.objects.create(
-                    step=step,
-                    hint_text=hint_text,
-                    hint_order=hint_idx,
-                    xp_cost=2 if hint_idx == 1 else 3,
+                hints_to_create.append(
+                    Hint(
+                        step=step,
+                        hint_text=hint_text,
+                        hint_order=hint_idx,
+                        xp_cost=2 if hint_idx == 1 else 3,
+                    )
                 )
+    if problems_to_create:
+        Problem.objects.bulk_create(problems_to_create)
+    if steps_to_create:
+        ScaffoldedStep.objects.bulk_create(steps_to_create)
+    if hints_to_create:
+        Hint.objects.bulk_create(hints_to_create)
+
+
+def _problem_step_signature(prob):
+    return tuple(
+        (st.step_type or "text_input", (st.expected_display or "").strip())
+        for st in _ordered_problem_steps(prob)
+    )
+
+
+def _spec_step_signature(prob_spec):
+    return tuple(
+        (s.get("step_type") or "text_input", (s.get("expected_display") or "").strip())
+        for s in prob_spec.get("steps", [])
+    )
+
+
+def _problem_matches_spec_or_legacy(prob, prob_spec):
+    if _problem_step_signature(prob) != _spec_step_signature(prob_spec):
+        return False
+    prob_text = (prob.text or "").strip()
+    spec_text = (prob_spec.get("text") or "").strip()
+    if not spec_text or not (prob_text == spec_text or prob_text.endswith(": " + spec_text)):
+        return False
+    existing_steps = _ordered_problem_steps(prob)
+    spec_steps = prob_spec.get("steps") or []
+    if len(existing_steps) != len(spec_steps):
+        return False
+    for step, step_spec in zip(existing_steps, spec_steps):
+        st_inst = (step.instruction or "").strip()
+        sp_inst = (step_spec.get("instruction") or "").strip()
+        if not (st_inst == sp_inst or st_inst.endswith(": " + sp_inst)):
+            return False
+    return True
+
+
+def _quest_probs_match_spec_or_legacy(quest, spec):
+    """Return True if all problems/steps in `quest` match `spec['problems']` (current or legacy)."""
+    if quest is None:
+        return False
+    existing_probs = _ordered_quest_problems(quest)
+    spec_probs = spec.get("problems") or []
+    if len(existing_probs) != len(spec_probs):
+        return False
+    unmatched = list(spec_probs)
+    for prob in existing_probs:
+        match_idx = next(
+            (i for i, sp in enumerate(unmatched) if _problem_matches_spec_or_legacy(prob, sp)),
+            None,
+        )
+        if match_idx is None:
+            return False
+        unmatched.pop(match_idx)
+    return True
+
+
+def _is_pre_widget_legacy_starter_quest(quest, spec):
+    """Return True if a quest matches a legacy pre-widget starter copy (4 of 5 problems match spec)."""
+    if quest is None:
+        return False
+    existing_probs = _ordered_quest_problems(quest)
+    spec_probs = spec.get("problems", [])
+    if len(existing_probs) != 5 or len(spec_probs) != 5:
+        return False
+    spec_texts = {(ps.get("text") or "").strip() for ps in spec_probs}
+    for prob in existing_probs:
+        text = (prob.text or "").strip()
+        if not ((text.startswith("DepEd ") and ": " in text) or text in spec_texts):
+            return False
+    unmatched = list(spec_probs)
+    matched = 0
+    for prob in existing_probs:
+        match_idx = next(
+            (idx for idx, ps in enumerate(unmatched) if _problem_matches_spec_or_legacy(prob, ps)),
+            None,
+        )
+        if match_idx is not None:
+            unmatched.pop(match_idx)
+            matched += 1
+    return matched >= 4
+
+
+def _is_unedited_legacy_starter_quest(activity_item, quest, spec):
+    """Return True if an existing starter activity/quest matches the current or legacy starter spec."""
+    if quest is None:
+        return False
+    title = (activity_item.title or "").strip()
+    if not (
+        title == spec["activity_title"]
+        or title.startswith("DepEd SLM Assessment Quiz:")
+        or title.startswith("Assessment Quiz (")
+    ):
+        return False
+    return _quest_probs_match_spec_or_legacy(quest, spec) or _is_pre_widget_legacy_starter_quest(quest, spec)
+
+
+def _collect_matched_quest_text_updates(quest, problems_spec):
+    """Match problems in memory and return `(ok, probs_to_update, steps_to_update)`."""
+    existing_probs = _ordered_quest_problems(quest)
+    if len(existing_probs) != len(problems_spec):
+        return False, [], []
+    unmatched_specs = list(problems_spec)
+    matched_pairs = []
+    for prob in existing_probs:
+        prob_sig = _problem_step_signature(prob)
+        prob_text = (prob.text or "").strip()
+        # 1. Prefer step signature + text match, then step signature alone, then text suffix match
+        match_idx = next(
+            (
+                i
+                for i, sp in enumerate(unmatched_specs)
+                if _spec_step_signature(sp) == prob_sig
+                and (
+                    prob_text == (sp.get("text") or "").strip()
+                    or prob_text.endswith(": " + (sp.get("text") or "").strip())
+                )
+            ),
+            None,
+        )
+        if match_idx is None:
+            match_idx = next(
+                (i for i, sp in enumerate(unmatched_specs) if _spec_step_signature(sp) == prob_sig),
+                None,
+            )
+        if match_idx is None:
+            match_idx = next(
+                (
+                    i
+                    for i, sp in enumerate(unmatched_specs)
+                    if prob_text == (sp.get("text") or "").strip()
+                    or prob_text.endswith(": " + (sp.get("text") or "").strip())
+                ),
+                None,
+            )
+        if match_idx is None:
+            return False, [], []
+        matched_pairs.append((prob, unmatched_specs.pop(match_idx)))
+
+    probs_to_update = []
+    steps_to_update = []
+    for prob, prob_spec in matched_pairs:
+        if prob.text != prob_spec["text"]:
+            prob.text = prob_spec["text"]
+            probs_to_update.append(prob)
+        existing_steps = _ordered_problem_steps(prob)
+        if len(existing_steps) == len(prob_spec["steps"]):
+            for step, step_spec in zip(existing_steps, prob_spec["steps"]):
+                if step.instruction != step_spec["instruction"]:
+                    step.instruction = step_spec["instruction"]
+                    steps_to_update.append(step)
+    return True, probs_to_update, steps_to_update
+
+
+def _sync_existing_quest_texts_in_place(quest, problems_spec):
+    """Update Problem.text and ScaffoldedStep.instruction in-place without recreating IDs."""
+    ok, probs_to_update, steps_to_update = _collect_matched_quest_text_updates(quest, problems_spec)
+    if not ok:
+        return False
+    if probs_to_update:
+        Problem.objects.bulk_update(probs_to_update, ["text"], batch_size=100)
+    if steps_to_update:
+        ScaffoldedStep.objects.bulk_update(steps_to_update, ["instruction"], batch_size=100)
+    return bool(probs_to_update or steps_to_update)
+
+
+def _clean_unlinked_legacy_quest_for_spec(quest, spec, *, apply=True):
+    """Rename and sync an unlinked legacy QuestLine matching `spec` without colliding with Slots 2-5."""
+    new_name = spec["shared_quest_name"] if quest.is_shared else spec["quest_name"]
+    changed = False
+    if quest.name != new_name:
+        if apply:
+            quest.name = new_name
+            quest.save(update_fields=["name"])
+        changed = True
+    if not _quest_has_history(quest):
+        expected_hash = _starter_item_hash("activity", new_name, spec["problems"])
+        cur_hash = _current_quest_hash(new_name, quest)
+        if quest.problems.count() >= len(spec["problems"]) and cur_hash != expected_hash:
+            if apply:
+                _sync_existing_quest_texts_in_place(quest, spec["problems"])
+            changed = True
+    elif quest.problems.count() >= len(spec["problems"]):
+        if apply and _sync_existing_quest_texts_in_place(quest, spec["problems"]):
+            changed = True
+    return changed
 
 
 def ensure_shared_deped_quests(*, apply=True):
@@ -2978,11 +3180,29 @@ def ensure_shared_deped_quests(*, apply=True):
         "preserved": [],
         "unshared_empty": [],
     }
+    expansion_by_deped = {}
+    for exp_spec in DEPED_EXPANSION_STARTER_MODULES:
+        expansion_by_deped.setdefault(exp_spec["deped_code"], []).append(exp_spec)
 
     for spec in DEPED_STARTER_MODULES:
         skill = _resolve_skill_for_spec(spec, apply=apply)
         if skill is None:
             continue
+
+        # Clean up any leftover unlinked (lesson_items__isnull=True) legacy-named quests on this skill
+        for extra_q in QuestLine.objects.filter(
+            skill=skill,
+            lesson_items__isnull=True,
+        ).filter(
+            Q(name__startswith="DepEd G") | Q(name__startswith="Assessment Quiz (")
+        ):
+            matched_spec = spec
+            for exp_spec in expansion_by_deped.get(spec["deped_code"], []):
+                slot_tag = f"({exp_spec['slot_number']}/5)"
+                if exp_spec["package_id"] in extra_q.name or slot_tag in extra_q.name:
+                    matched_spec = exp_spec
+                    break
+            _clean_unlinked_legacy_quest_for_spec(extra_q, matched_spec, apply=apply)
 
         shared_candidates = list(
             QuestLine.objects.filter(
@@ -3011,15 +3231,44 @@ def ensure_shared_deped_quests(*, apply=True):
             (q for q in active_candidates if q.name == spec["shared_quest_name"]),
             None,
         )
+        if target_quest is None:
+            target_quest = next(
+                (q for q in active_candidates if q.problems.count() >= len(spec["problems"])),
+                None,
+            )
 
         if target_quest is not None:
             prob_count = target_quest.problems.count()
-            if prob_count >= len(spec["problems"]) or _quest_has_history(target_quest):
-                summary["preserved"].append(target_quest.name)
-            else:
-                summary["upgraded"].append(target_quest.name)
+            renamed = target_quest.name != spec["shared_quest_name"]
+            if renamed and apply:
+                target_quest.name = spec["shared_quest_name"]
+                target_quest.save(update_fields=["name"])
+            expected_hash = _starter_item_hash(
+                "activity", spec["shared_quest_name"], spec["problems"]
+            )
+            current_hash = _current_quest_hash(spec["shared_quest_name"], target_quest)
+            has_hist = _quest_has_history(target_quest)
+            if has_hist:
+                if prob_count >= len(spec["problems"]):
+                    texts_updated = False
+                    if apply:
+                        texts_updated = _sync_existing_quest_texts_in_place(
+                            target_quest, spec["problems"]
+                        )
+                    if renamed or texts_updated:
+                        summary["upgraded"].append(spec["shared_quest_name"])
+                    else:
+                        summary["preserved"].append(target_quest.name)
+                else:
+                    summary["preserved"].append(target_quest.name)
+            elif prob_count < len(spec["problems"]) or current_hash != expected_hash:
+                summary["upgraded"].append(spec["shared_quest_name"])
                 if apply:
                     _populate_quest_problems(target_quest, skill, spec["problems"])
+            elif renamed:
+                summary["upgraded"].append(spec["shared_quest_name"])
+            else:
+                summary["preserved"].append(target_quest.name)
             continue
 
         # No shared quest with spec["shared_quest_name"] yet: create one cleanly
@@ -3381,12 +3630,16 @@ def provision_starter_modules_for_class(
                 )
                 rec_hash = rec_meta.get("starter_content_hash")
                 cur_q_hash = _current_quest_hash(activity_item.title, quest) if quest is not None else ""
-                teacher_edited_quest = quest is not None and (
-                    (rec_hash is not None and cur_q_hash != rec_hash)
-                    or (
-                        rec_hash is None
-                        and quest.problems.count() >= len(spec["problems"])
-                        and cur_q_hash != activity_spec_hash
+                teacher_edited_quest = (
+                    quest is not None
+                    and not _is_unedited_legacy_starter_quest(activity_item, quest, spec)
+                    and (
+                        (rec_hash is not None and cur_q_hash != rec_hash)
+                        or (
+                            rec_hash is None
+                            and quest.problems.count() >= len(spec["problems"])
+                            and cur_q_hash != activity_spec_hash
+                        )
                     )
                 )
                 need_dedicated_quest = (
@@ -3398,6 +3651,26 @@ def provision_starter_modules_for_class(
                 )
                 if quest is not None and _quest_has_history(quest):
                     summary["preserved_student_history"].append(quest.name)
+                    if upgrade_existing and not teacher_edited_quest and not need_dedicated_quest:
+                        hist_changed = False
+                        if quest.name != spec["quest_name"]:
+                            quest.name = spec["quest_name"]
+                            quest.save(update_fields=["name"])
+                            hist_changed = True
+                        if _sync_existing_quest_texts_in_place(quest, spec["problems"]):
+                            hist_changed = True
+                        act_updates = []
+                        if activity_item.title != spec["activity_title"]:
+                            activity_item.title = spec["activity_title"]
+                            act_updates.append("title")
+                            hist_changed = True
+                        if activity_item.generation_metadata != activity_gen_meta:
+                            activity_item.generation_metadata = activity_gen_meta
+                            act_updates.append("generation_metadata")
+                        if act_updates:
+                            activity_item.save(update_fields=act_updates)
+                        if hist_changed:
+                            package_was_upgraded = True
                 elif teacher_edited_quest:
                     summary["preserved_teacher_edits"].append(activity_item.title)
                 elif need_dedicated_quest:
@@ -3411,17 +3684,37 @@ def provision_starter_modules_for_class(
                     _populate_quest_problems(quest, skill, spec["problems"])
                     summary["quests_populated"] += 1
                     activity_item.quest = quest
+                    activity_item.title = spec["activity_title"]
                     activity_item.generation_metadata = activity_gen_meta
-                    activity_item.save(update_fields=["quest", "generation_metadata"])
+                    activity_item.save(update_fields=["quest", "title", "generation_metadata"])
                     package_was_upgraded = True
                 elif quest is not None and (
-                    quest.problems.count() < len(spec["problems"])
-                    or (upgrade_existing and cur_q_hash != activity_spec_hash)
+                    len(_ordered_quest_problems(quest)) < len(spec["problems"])
+                    or (
+                        upgrade_existing
+                        and (
+                            cur_q_hash != activity_spec_hash
+                            or quest.name != spec["quest_name"]
+                            or activity_item.title != spec["activity_title"]
+                        )
+                    )
                 ):
-                    _populate_quest_problems(quest, skill, spec["problems"])
-                    summary["quests_populated"] += 1
+                    if quest.name != spec["quest_name"]:
+                        quest.name = spec["quest_name"]
+                        quest.save(update_fields=["name"])
+                    prob_count = len(_ordered_quest_problems(quest))
+                    if prob_count < len(spec["problems"]) or cur_q_hash != activity_spec_hash:
+                        if prob_count == len(spec["problems"]):
+                            _sync_existing_quest_texts_in_place(quest, spec["problems"])
+                        if (
+                            prob_count != len(spec["problems"])
+                            or _current_quest_hash(spec["activity_title"], quest) != activity_spec_hash
+                        ):
+                            _populate_quest_problems(quest, skill, spec["problems"])
+                            summary["quests_populated"] += 1
+                    activity_item.title = spec["activity_title"]
                     activity_item.generation_metadata = activity_gen_meta
-                    activity_item.save(update_fields=["generation_metadata"])
+                    activity_item.save(update_fields=["title", "generation_metadata"])
                     package_was_upgraded = True
                 elif activity_item.generation_metadata != activity_gen_meta:
                     activity_item.generation_metadata = activity_gen_meta
@@ -3464,3 +3757,162 @@ def upgrade_starter_packages_for_class(
         include_five_module_expansion=include_five_module_expansion,
         apply=apply,
     )
+
+
+def _resolve_spec_for_activity_bulk(item, quest, specs_by_pkg, specs_by_code_order, slot1_by_code, exp_by_code):
+    """Resolve the DepEd starter/expansion spec for an activity LessonItem without extra DB queries."""
+    meta = item.generation_metadata if isinstance(item.generation_metadata, dict) else {}
+    content = item.content if isinstance(item.content, dict) else {}
+    pkg_id = meta.get("starter_package_id") or content.get("package_id")
+    if pkg_id and pkg_id in specs_by_pkg:
+        return specs_by_pkg[pkg_id]
+    module = getattr(item, "module", None)
+    skill = getattr(module, "skill", None)
+    code = getattr(skill, "deped_code", None)
+    if not code:
+        return None
+    if module is not None and (code, module.order) in specs_by_code_order:
+        return specs_by_code_order[(code, module.order)]
+    combined_title = f"{item.title or ''} {getattr(quest, 'name', '') or ''}"
+    for exp_spec in exp_by_code.get(code, []):
+        if exp_spec["package_id"] in combined_title or f"({exp_spec['slot_number']}/5)" in combined_title:
+            return exp_spec
+    if not any(f"({n}/5)" in combined_title for n in (2, 3, 4, 5)):
+        return slot1_by_code.get(code)
+    return None
+
+
+def fast_bulk_sync_starter_quiz_titles_and_texts(*, apply=True):
+    """Sync all unedited starter quiz titles and problem/step texts using bulk SQL operations.
+
+    Reduces remote database round-trips from ~6,000 sequential queries down to ~8 queries
+    while preserving any teacher-edited quizzes and Core Pool released content.
+    """
+    from sinag_core.models import released_problem_ids
+
+    all_specs = list(DEPED_STARTER_MODULES) + list(DEPED_EXPANSION_STARTER_MODULES)
+    specs_by_pkg = {s["package_id"]: s for s in all_specs}
+    specs_by_code_order = {(s["deped_code"], s["module_order"]): s for s in all_specs}
+    slot1_by_code = {s["deped_code"]: s for s in DEPED_STARTER_MODULES}
+    exp_by_code = {}
+    for exp_spec in DEPED_EXPANSION_STARTER_MODULES:
+        exp_by_code.setdefault(exp_spec["deped_code"], []).append(exp_spec)
+
+    released_ids = released_problem_ids()
+    activities = list(LessonItem.objects.filter(type="activity").select_related("module__skill"))
+    linked_quest_ids = set(
+        LessonItem.objects.filter(quest__isnull=False).values_list("quest_id", flat=True)
+    )
+    all_quests = {
+        q.id: q
+        for q in QuestLine.objects.select_related("skill").prefetch_related("problems__steps").all()
+    }
+
+    items_by_id = {}
+    quests_by_id = {}
+    probs_by_id = {}
+    steps_by_id = {}
+
+    repopulate_by_id = {}
+
+    def _queue_quest_text_updates(quest, spec):
+        ok, p_ups, s_ups = _collect_matched_quest_text_updates(quest, spec["problems"])
+        if ok:
+            for prob in p_ups:
+                if str(prob.pk) not in released_ids:
+                    probs_by_id[prob.pk] = prob
+            for step in s_ups:
+                if str(step.problem_id) not in released_ids:
+                    steps_by_id[step.pk] = step
+            return
+        if not _is_pre_widget_legacy_starter_quest(quest, spec):
+            return
+        probs = _ordered_quest_problems(quest)
+        has_released = any(str(prob.pk) in released_ids for prob in probs)
+        if not has_released and not _quest_has_history(quest):
+            repopulate_by_id[quest.pk] = (quest, spec)
+            return
+        for prob in probs:
+            text = (prob.text or "").strip()
+            if text.startswith("DepEd ") and ": " in text and str(prob.pk) not in released_ids:
+                prob.text = text.split(": ", 1)[1].strip()
+                probs_by_id[prob.pk] = prob
+
+    for item in activities:
+        quest = all_quests.get(item.quest_id)
+        if quest is None or getattr(quest, "content_origin", "") == "core_pool":
+            continue
+        spec = _resolve_spec_for_activity_bulk(
+            item, quest, specs_by_pkg, specs_by_code_order, slot1_by_code, exp_by_code
+        )
+        if spec is None:
+            continue
+        if not _is_unedited_legacy_starter_quest(item, quest, spec):
+            continue
+
+        activity_spec_hash = _starter_item_hash("activity", spec["activity_title"], spec["problems"])
+        activity_gen_meta = _build_generation_metadata(spec, "activity", activity_spec_hash)
+        if item.title != spec["activity_title"] or item.generation_metadata != activity_gen_meta:
+            item.title = spec["activity_title"]
+            item.generation_metadata = activity_gen_meta
+            items_by_id[item.pk] = item
+        if quest.name != spec["quest_name"]:
+            quest.name = spec["quest_name"]
+            quests_by_id[quest.pk] = quest
+        _queue_quest_text_updates(quest, spec)
+
+    for q_id, quest in all_quests.items():
+        if q_id in linked_quest_ids or getattr(quest, "content_origin", "") == "core_pool":
+            continue
+        code = getattr(getattr(quest, "skill", None), "deped_code", None)
+        if not code or code not in slot1_by_code:
+            continue
+        spec = slot1_by_code[code]
+        q_name = quest.name or ""
+        for exp_spec in exp_by_code.get(code, []):
+            if exp_spec["package_id"] in q_name or f"({exp_spec['slot_number']}/5)" in q_name:
+                spec = exp_spec
+                break
+        target_name = spec["shared_quest_name"] if quest.is_shared else spec["quest_name"]
+        is_known_name = q_name == target_name or q_name.startswith(
+            ("DepEd G", "Assessment Quiz (", "DepEd SLM")
+        )
+        if not (
+            (is_known_name or (quest.is_shared and quest.created_by_id is None))
+            and (_quest_probs_match_spec_or_legacy(quest, spec) or _is_pre_widget_legacy_starter_quest(quest, spec))
+        ):
+            continue
+        if quest.name != target_name:
+            quest.name = target_name
+            quests_by_id[quest.pk] = quest
+        _queue_quest_text_updates(quest, spec)
+
+    items_to_update = list(items_by_id.values())
+    quests_to_update = list(quests_by_id.values())
+    probs_to_update = list(probs_by_id.values())
+    steps_to_update = list(steps_by_id.values())
+    quests_to_repopulate = list(repopulate_by_id.values())
+
+    if apply and (items_to_update or quests_to_update or probs_to_update or steps_to_update or quests_to_repopulate):
+        with transaction.atomic():
+            if items_to_update:
+                LessonItem.objects.bulk_update(
+                    items_to_update, ["title", "generation_metadata"], batch_size=100
+                )
+            if quests_to_update:
+                QuestLine.objects.bulk_update(quests_to_update, ["name"], batch_size=100)
+            for q_obj, q_spec in quests_to_repopulate:
+                _populate_quest_problems(q_obj, q_obj.skill, q_spec["problems"])
+            if probs_to_update:
+                Problem.objects.bulk_update(probs_to_update, ["text"], batch_size=100)
+            if steps_to_update:
+                ScaffoldedStep.objects.bulk_update(steps_to_update, ["instruction"], batch_size=100)
+
+    return {
+        "apply": apply,
+        "items_updated": len(items_to_update),
+        "quests_updated": len(quests_to_update),
+        "problems_updated": len(probs_to_update),
+        "steps_updated": len(steps_to_update),
+        "quests_repopulated": len(quests_to_repopulate),
+    }

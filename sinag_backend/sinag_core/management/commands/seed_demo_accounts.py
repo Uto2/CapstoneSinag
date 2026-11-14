@@ -6,6 +6,7 @@ from django.db import transaction
 
 from sinag_core.deped_starter_modules import (
     ensure_grade7_measurement_pilot_skill,
+    ensure_shared_deped_quests,
     upgrade_starter_packages_for_class,
 )
 from sinag_core.models import Class, Enrollment, LessonModule, School, SinagUser
@@ -52,8 +53,10 @@ class Command(BaseCommand):
         )
 
         if options.get('seed_pilot_curriculum'):
-            call_command('prepare_curriculum_showcase', '--seed-official-bow', '--apply', verbosity=0)
             ensure_grade7_measurement_pilot_skill(apply=True)
+            ensure_shared_deped_quests(apply=True)
+            call_command('prepare_curriculum_showcase', '--seed-official-bow', '--apply', verbosity=0)
+            ensure_shared_deped_quests(apply=True)
             teacher = accounts['edu-990001']
             student = accounts['LRN-999999998795']
             if teacher.assigned_grade_levels != [7, 8, 9, 10]:

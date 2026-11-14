@@ -1,0 +1,140 @@
+.school-form {
+  display: grid;
+  gap: 24px;
+  text-align: left;
+}
+.school-form-section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.school-form-section + .school-form-section {
+  padding-top: 22px;
+  border-top: 1px solid var(--border, #334155);
+}
+.school-form-section legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, var(--text-primary, #e2e8f0));
+}
+.school-form-section > .school-form-grid,
+.school-form-section > legend + * {
+  clear: both;
+}
+.school-form-grid, .school-location-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  align-items: start;
+  min-width: 0;
+}
+.school-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.school-field-wide, .school-location-fields, .school-location-notice {
+  grid-column: 1 / -1;
+}
+.school-location-fields-compact { grid-template-columns: minmax(0, 1fr); }
+.school-field .school-field-label {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--text-secondary, #cbd5e1);
+}
+.school-field input, .school-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  font: inherit;
+  font-size: 14px;
+}
+.school-form .school-field-help, .school-location-fields .school-field-help {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 400;
+  color: var(--text-muted, #94a3b8);
+}
+.school-form .school-password-help {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 12px;
+}
+.school-password-help ul {
+  padding-left: 18px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary, #cbd5e1);
+}
+.school-form .school-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.school-checkbox input { width: 16px; height: 16px; margin: 0; }
+.school-import-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 20px;
+  align-items: start;
+}
+.school-import-layout > * { min-width: 0; }
+.auth-password-field { margin-bottom: 16px; }
+.auth-password-input { position: relative; min-width: 0; }
+.auth-password-input input.form-input { padding-right: 66px; margin: 0; }
+.auth-password-input .auth-password-toggle {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  right: 1px;
+  min-width: 58px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12px;
+  font-weight: 600;
+}
+.auth-password-toggle:focus-visible { outline: 2px solid var(--blue, #f59e0b); outline-offset: -4px; }
+.auth-password-guidance {
+  border: 1px solid var(--border, #334155);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.auth-password-guidance summary { cursor: pointer; font-weight: 600; }
+.auth-password-guidance ul { margin: 10px 0 0; padding-left: 18px; }
+.auth-password-guidance p { margin: 8px 0 0; font-size: 12px; }
+@media (max-width: 600px) {
+  .school-form-grid, .school-location-fields, .school-import-layout { grid-template-columns: minmax(0, 1fr); }
+  .school-form { gap: 20px; }
+}
+
+.password-strength-bar { display: flex; gap: 4px; margin: 10px 0; }
+.password-strength-bar > span { flex: 1; height: 6px; border-radius: 3px; background: var(--border, #d8cbbb); }
+.password-strength-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.password-strength-checks > span { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 8px; border: 1px solid var(--border, #cbbca5); font-size: 11px; }
+.password-strength-checks > .present { color: #28714f; background: #e2eedf; border-color: #b0cfb5; }

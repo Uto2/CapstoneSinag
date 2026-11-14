@@ -7,18 +7,15 @@ import { studentReads } from '../../lib/serverReads';
 export type { Classroom };
 
 export default function DashboardScreen() {
-  const { teacher, logout } = useAuth();
+  const { teacher } = useAuth();
   return (
     <TeacherDashboardScreen
+      host="combined"
       api={api}
       readGet={readGet}
       readsCache={studentReads}
       teacher={teacher}
-      logout={logout}
       classRoutePrefix="/teacher/class"
-      profileRoute="/teacher/profile"
-      reviewQueueRoute="/teacher/review-queue"
-      loginRedirectRoute="/sign-in"
     />
   );
 }

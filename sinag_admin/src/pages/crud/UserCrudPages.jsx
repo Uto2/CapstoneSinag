@@ -1,3 +1,4 @@
+import WebPasswordField from '../../../../sinag_shared/WebPasswordField';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -439,16 +440,9 @@ export function EditUserPage() {
             )}
 
             <div className="form-group">
-              <label className="form-label">Set Temporary Password (Optional)</label>
-              <input
-                className="form-input"
-                type="password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Leave blank to keep existing password"
-                minLength={8}
-              />
+              <WebPasswordField label="Temporary password (optional)" name="new_password" autoComplete="new-password"
+                required={false} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
+                placeholder="Leave blank to keep the current password" minLength={8} />
               <div className="form-hint">
                 Setting a temporary password marks the account as Pending until the user signs in and chooses a new password.
               </div>

@@ -10,7 +10,8 @@ from django.utils import timezone
 from django.db.models import Q
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
+from django.template.loader import render_to_string
 from django.conf import settings
 from django.db import transaction
 from rest_framework.views import APIView
@@ -143,17 +144,41 @@ def generate_temporary_password(last_name):
 def email_credentials(user, temporary_password):
     if not user.email:
         return False
-    send_mail(
-        subject='Your SINAG temporary credentials',
-        message=(
-            f'Hello {user.first_name},\n\n'
-            f'Username: {user.username}\n'
-            f'Temporary password: {temporary_password}\n\n'
-            'You will be required to create a new private password when you first sign in.'
-        ),
+    school_name = user.school.name if getattr(user, 'school', None) else 'SINAG Partner School'
+    from api.email_branding import attach_brand_logo, get_logo_src
+    portal_url = getattr(settings, 'ADMIN_WEB_URL', '').rstrip('/')
+    logo_url = get_logo_src()
+    context = {
+        'first_name': (user.first_name or user.username or '').strip(),
+        'full_name': (user.get_full_name() or user.username or '').strip(),
+        'username': user.username,
+        'teacher_id_number': getattr(user, 'teacher_id_number', '') or '',
+        'temporary_password': temporary_password,
+        'school_name': school_name,
+        'intended_role': 'Teacher',
+        'portal_url': portal_url,
+        'logo_url': logo_url,
+    }
+    message = EmailMultiAlternatives(
+        subject='Welcome to SINAG: Activate Your Teacher Account',
+        body=render_to_string('admin_engine/email/teacher_welcome.txt', context),
         from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
+        to=[user.email],
+    )
+    message.attach_alternative(render_to_string('admin_engine/email/teacher_welcome.html', context), 'text/html')
+    attach_brand_logo(message)
+    message.send(fail_silently=False)
+    return True
+
+
+
+
+
+
+    if False: (
+
+
+
     )
     return True
 
@@ -184,7 +209,7 @@ def validate_account(data):
         raise ValueError('Email already belongs to an account.')
     if role == 'student':
         if not re.fullmatch(r'[0-9]{12}', lrn):
-            raise ValueError('LRN must contain exactly 12 digits.')
+            raise ValueError('LRN must contain exactly 12 digits. Format the spreadsheet column as Text and re-enter the LRN from the original roster. Scientific notation and rounded values cannot be imported.')
         if SinagUser.objects.filter(Q(student_id_number=lrn) | Q(username__iexact=f'LRN-{lrn}')).exists():
             raise ValueError('LRN already belongs to an account.')
     return dict(role=role, first_name=first, last_name=last, email=email, lrn=lrn)
@@ -232,18 +257,25 @@ class CreateUserView(APIView):
 class BulkCreateUserView(APIView):
     permission_classes = [IsAdmin]
 
+    def get(self, request):
+        from django.http import HttpResponse
+        from .roster import roster_template
+        if not admin_school(request):
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
+        response = HttpResponse(roster_template(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = 'attachment; filename="sinag_student_template.xlsx"'
+        return response
+
     def post(self, request):
         school = admin_school(request)
         uploaded = request.FILES.get('file')
         if not school:
             return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
         if not uploaded or uploaded.size > 2 * 1024 * 1024:
-            return Response({'error': 'Upload a CSV file no larger than 2 MB.'}, status=400)
+            return Response({'error': 'Upload an Excel or CSV file no larger than 2 MB.'}, status=400)
         try:
-            reader = csv.DictReader(io.StringIO(uploaded.read().decode('utf-8-sig')), strict=True)
-            if reader.fieldnames != ['lrn', 'first_name', 'last_name', 'email']:
-                raise ValueError('Headers must be: lrn,first_name,last_name,email')
-            rows = list(reader)
+            from .roster import read_roster
+            rows = read_roster(uploaded)
             if not rows or len(rows) > 1000:
                 raise ValueError('The file must contain between 1 and 1000 students.')
             with transaction.atomic():

@@ -12,6 +12,7 @@ export default function TeacherTieredPool({
   skillId,
   moduleId,
   onReview,
+  onVisualModeInvalidated,
 }: {
   api: TeacherApi;
   ownerId: string;
@@ -19,6 +20,7 @@ export default function TeacherTieredPool({
   skillId: string | null;
   moduleId?: string;
   onReview: () => void;
+  onVisualModeInvalidated?: (invalidatedMode: string, message: string) => void;
 }) {
   const [options, setOptions] = useState<any>(null);
   const [mode, setMode] = useState('none');
@@ -28,18 +30,38 @@ export default function TeacherTieredPool({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [showMicroSkills, setShowMicroSkills] = useState(false);
+  const [showAllModes, setShowAllModes] = useState(false);
 
   const generation = useRef(0);
   const request = useRef<{ key: string; id: string } | null>(null);
+  const scopeRef = useRef('');
+  const modeRef = useRef('none');
+
+  const updateMode = (nextMode: string) => {
+    modeRef.current = nextMode;
+    setMode(nextMode);
+  };
 
   useEffect(() => {
     const ticket = ++generation.current;
+    const nextScope = `${ownerId}:${classId}`;
+    const scopeChanged = scopeRef.current !== nextScope;
+    scopeRef.current = nextScope;
+
+    const priorMode = scopeChanged ? 'none' : modeRef.current;
+    if (scopeChanged) {
+      updateMode('none');
+      setCount(3);
+      setFocus('');
+    }
     setOptions(null);
     setJob(null);
     setError('');
     setNotice('');
-    setMode('none');
     setBusy(false);
+    setShowMicroSkills(false);
+    setShowAllModes(false);
     request.current = null;
     if (!skillId) return;
     api
@@ -47,6 +69,15 @@ export default function TeacherTieredPool({
       .then(({ data }) => {
         if (generation.current === ticket) {
           setOptions(data);
+          const mappedModes: string[] = Array.isArray(data.visual_modes) ? data.visual_modes : [];
+          const acceptedModes = mappedModes.length > 0 ? ['none', 'auto', ...mappedModes] : ['none'];
+          if (priorMode !== 'none' && !acceptedModes.includes(priorMode)) {
+            const label = priorMode === 'auto' ? 'Choose from mapped modes' : priorMode.replaceAll('_', ' ');
+            const resetMsg = `Visual mode was reset to Plain text / MCQ because "${label}" is not supported for the newly selected topic.`;
+            updateMode('none');
+            setNotice(resetMsg);
+            onVisualModeInvalidated?.(priorMode, resetMsg);
+          }
           setJob(
             data.jobs?.find((j: any) => ['queued', 'running'].includes(j.status)) ||
               data.jobs?.[0] ||
@@ -157,6 +188,17 @@ export default function TeacherTieredPool({
     }
   };
   const pending = busy || ['queued', 'running'].includes(job?.status);
+  const mappedVisualModes: string[] = Array.isArray(options?.visual_modes) ? options.visual_modes : [];
+  const acceptedModes = mappedVisualModes.length > 0 ? ['none', 'auto', ...mappedVisualModes] : ['none'];
+  const suggestedMode = mappedVisualModes[0] || 'none';
+  const suggestedModeLabel =
+    suggestedMode === 'none'
+      ? 'Plain text / MCQ (only mode accepted for this topic)'
+      : `${suggestedMode.replaceAll('_', ' ')} (or "Choose from mapped modes")`;
+  const visibleModes =
+    mappedVisualModes.length <= 2 || showAllModes
+      ? acceptedModes
+      : Array.from(new Set(['none', 'auto', suggestedMode, mode].filter((m) => acceptedModes.includes(m))));
 
   return (
     <View style={styles.container}>
@@ -177,7 +219,7 @@ export default function TeacherTieredPool({
         <View style={styles.selectPromptCard}>
           <Text style={styles.selectPromptTitle}>Step 1: Select a curriculum skill above</Text>
           <Text style={styles.selectPromptSub}>
-            Tap any DepEd curriculum topic in the list to unlock pool size, visual modes, and AI generation.
+            Choose a DepEd curriculum topic in Step 2 above to configure pool size, visual modes, and AI generation.
           </Text>
         </View>
       ) : !options && !error ? (
@@ -189,19 +231,35 @@ export default function TeacherTieredPool({
 
       {options && (
         <View style={styles.configCard}>
-          {/* Mapped Micro-Skills Summary */}
+          {/* Mapped Micro-Skills Summary with Expandable Details */}
           <View style={styles.microSkillBox}>
-            <Text style={styles.sectionLabel}>
-              MAPPED DEPED MICRO-SKILLS ({options.micro_skills.length})
-            </Text>
-            <Text style={styles.microSkillCount}>
-              Active micro-skills: {options.micro_skills.length}
-            </Text>
-            {options.micro_skills.length > 0 && (
+            <View style={styles.microSkillHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionLabel}>
+                  MAPPED DEPED MICRO-SKILLS ({options.micro_skills.length})
+                </Text>
+                <Text style={styles.microSkillCount}>
+                  Active micro-skills: {options.micro_skills.length}
+                </Text>
+              </View>
+              {options.micro_skills.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setShowMicroSkills((prev) => !prev)}
+                  style={styles.expandDetailsBtn}
+                >
+                  <Text style={styles.expandDetailsBtnText}>
+                    {showMicroSkills ? 'Hide details' : 'Show details'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            {showMicroSkills && options.micro_skills.length > 0 && (
               <View style={styles.chipWrap}>
                 {options.micro_skills.map((ms: any, idx: number) => (
                   <View key={ms.code || idx} style={styles.microSkillPill}>
                     <Text style={styles.microSkillPillText}>
+                      {ms.code ? `${ms.code} · ` : ''}
                       {ms.name || ms.code || `Micro-skill ${idx + 1}`}
                     </Text>
                   </View>
@@ -251,12 +309,32 @@ export default function TeacherTieredPool({
 
           {/* Step B: Visual Mode */}
           <View style={styles.stepSection}>
-            <Text style={styles.sectionLabel}>STEP B · VISUAL MATH MODE</Text>
+            <View style={styles.microSkillHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionLabel}>STEP B · VISUAL MATH MODE</Text>
+                <Text style={styles.suggestedModeText}>
+                  Suggested mode: {suggestedModeLabel}
+                </Text>
+              </View>
+              {mappedVisualModes.length > 2 && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setShowAllModes((prev) => !prev)}
+                  style={styles.expandDetailsBtn}
+                >
+                  <Text style={styles.expandDetailsBtnText}>
+                    {showAllModes
+                      ? 'Fewer modes'
+                      : `All modes (${acceptedModes.length})`}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <Text style={styles.helperText}>
-              Choose whether students solve with standard text/MCQ or interactive visual math diagrams:
+              Only modes accepted by the backend for this topic are offered:
             </Text>
             <View style={styles.chipWrap}>
-              {['none', 'auto', ...(options.visual_modes || [])].map((m: string) => {
+              {visibleModes.map((m: string) => {
                 const selected = mode === m;
                 const label =
                   m === 'none'
@@ -270,7 +348,7 @@ export default function TeacherTieredPool({
                     disabled={pending}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
-                    onPress={() => setMode(m)}
+                    onPress={() => updateMode(m)}
                     style={[
                       styles.modeChoiceBtn,
                       selected && styles.choiceBtnSelected,
@@ -512,7 +590,26 @@ const styles = {
     backgroundColor: '#FFF8ED',
     borderWidth: 1,
     borderColor: '#EAD7B7',
-    gap: 6,
+    gap: 8,
+  },
+  microSkillHeaderRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: 8,
+  },
+  expandDetailsBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFFDF8',
+    borderWidth: 1,
+    borderColor: '#D8C3A5',
+  },
+  expandDetailsBtnText: {
+    fontSize: 11,
+    fontWeight: '800' as const,
+    color: '#7A304A',
   },
   sectionLabel: {
     fontSize: 11,
@@ -524,6 +621,13 @@ const styles = {
     fontSize: 12,
     fontWeight: '800' as const,
     color: teacherColors.ink || '#2B1B22',
+    marginTop: 2,
+  },
+  suggestedModeText: {
+    fontSize: 12,
+    fontWeight: '700' as const,
+    color: '#542E43',
+    marginTop: 2,
   },
   chipWrap: {
     flexDirection: 'row' as const,

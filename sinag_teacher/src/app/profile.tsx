@@ -7,6 +7,7 @@ export default function ProfileScreen() {
   const { teacher, logout, updateTeacher } = useAuth();
   return (
     <TeacherProfileScreen
+      host="standalone"
       api={api}
       teacher={teacher}
       logout={logout}

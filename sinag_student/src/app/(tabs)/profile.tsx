@@ -1,9 +1,14 @@
+import { colors } from '../../../../sinag_shared/ui/tokens';
+import { ProfileAlert as Alert } from '../../../../sinag_shared/mobileUI';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useRef, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
+  Modal,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,25 +17,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAuth } from '../../context/AuthContext';
-import api, { readGet } from '../../lib/api';
-import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
+import AchievementBadge from '../../components/AchievementBadge';
 import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
-import {
-  AppHeader,
-  Card,
-  ChunkyButton,
-  Screen,
-  StatTile,
-  colors,
-  radius,
-  shadows,
-  space,
-  typography,
-} from '../../../../sinag_shared/ui';
+import { useAuth } from '../../context/AuthContext';
+import api from '../../lib/api';
 
 type Profile = {
   username: string;
@@ -38,60 +29,61 @@ type Profile = {
   last_name: string;
   avatar_id: number;
   level: number;
-  current_xp?: number;
-  currency_coins?: number;
-  login_streak?: number;
   profile_bio: string;
   profile_banner: string;
 };
+type Inventory = { id: string; is_equipped: boolean; item: { asset_key: string; name: string } };
+type Badge = { id: string; achievement: { badge_name: string; description: string } };
 
-type Inventory = {
-  id: string;
-  is_equipped: boolean;
-  item: { asset_key: string; name: string };
-};
-
-type Badge = {
-  id: string;
-  achievement: { badge_name: string; description: string };
-};
+const inventoryRows = (data: Inventory[] | { results?: Inventory[] }) =>
+  Array.isArray(data) ? data : data.results || [];
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const router = useRouter();
-
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [focused, setFocused] = useState(false);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [badges, setBadges] = useState<Badge[]>([]);
   const [badgesError, setBadgesError] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null);
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [selectedBanner, setSelectedBanner] = useState('midnight');
+  const [joinCode, setJoinCode] = useState('');
+  const [joiningClass, setJoiningClass] = useState(false);
   const profileRevision = useRef(0);
 
-  useReadRefresh(
+  useFocusEffect(
     useCallback(() => {
+      setFocused(true);
       let active = true;
       const revision = profileRevision.current;
-
-      readGet<Profile>('/auth/profile/')
+      setRefreshing(true);
+      const profileRequest = api
+        .get<Profile>('/auth/profile/')
         .then(({ data }) => {
           if (active && revision === profileRevision.current) {
             setProfile(data);
             setBio(data.profile_bio || '');
+            setProfileError(false);
           }
         })
-        .catch(() => {});
-
-      readGet<Inventory[] | { results: Inventory[] }>('/inventory/')
+        .catch(() => {
+          if (active) setProfileError(true);
+        });
+      const inventoryRequest = api
+        .get<Inventory[] | { results: Inventory[] }>('/inventory/')
         .then(({ data }) => {
-          if (active) setInventory(Array.isArray(data) ? data : data.results || []);
+          if (active) setInventory(inventoryRows(data));
         })
         .catch(() => {});
-
-      readGet<Badge[] | { results: Badge[] }>('/my-achievements/')
+      const badgesRequest = api
+        .get<Badge[] | { results: Badge[] }>('/my-achievements/')
         .then(({ data }) => {
           if (active) {
             setBadges(Array.isArray(data) ? data : data.results || []);
@@ -101,11 +93,14 @@ export default function ProfileScreen() {
         .catch(() => {
           if (active) setBadgesError(true);
         });
-
+      Promise.allSettled([profileRequest, inventoryRequest, badgesRequest]).then(() => {
+        if (active) setRefreshing(false);
+      });
       return () => {
         active = false;
+        setFocused(false);
       };
-    }, []),
+    }, [refreshKey]),
   );
 
   const saveProfile = async (changes: Partial<Profile>) => {
@@ -132,17 +127,18 @@ export default function ProfileScreen() {
       const expected = entry ? entry.item.asset_key.replace('profile-banner-', '') : 'midnight';
       const { data } = await api.patch<Profile>('/auth/profile/', { profile_banner: expected });
       const savedBanner = data.profile_banner;
-      if (savedBanner !== expected) {
+      if (savedBanner !== expected)
         throw new Error('Banner update was not saved. Please try again.');
-      }
       setProfile((current) => (current ? { ...current, profile_banner: savedBanner } : current));
       setEditor(null);
     } catch (error: any) {
       const detail =
         error.response?.data?.error ||
         error.response?.data?.detail ||
-        error.response?.data?.profile_banner?.[0];
-      setBannerError(detail || error.message || 'Could not apply banner. Please try again.');
+        error.response?.data?.profile_banner?.[0] ||
+        error.message ||
+        'Could not apply banner. Please try again.';
+      setBannerError(detail);
     } finally {
       setSaving(false);
     }
@@ -158,23 +154,45 @@ export default function ProfileScreen() {
       );
       setEditor(null);
     } catch (error: any) {
-      const detail = error.response?.data?.detail || error.response?.data?.error || error.message;
-      Alert.alert('Could not equip frame', detail || 'Please try again.');
+      Alert.alert('Could not equip frame', error.response?.data?.error || 'Please try again.');
     } finally {
       setSaving(false);
     }
   };
 
+  const handleJoinClass = async () => {
+    const cleanCode = joinCode.trim().toUpperCase();
+    if (!cleanCode) return;
+    setJoiningClass(true);
+    try {
+      await api.post('/classes/join/', { invite_code: cleanCode });
+      Alert.alert('Class Joined', 'You have successfully joined the class!');
+      setJoinCode('');
+      setRefreshKey((k) => k + 1);
+    } catch (err: any) {
+      Alert.alert('Could not join class', err.response?.data?.error || 'Check the invite code.');
+    } finally {
+      setJoiningClass(false);
+    }
+  };
+
+  // ── Derived Values ──
   const frames = inventory.filter((entry) => frameKeys.includes(entry.item.asset_key));
   const equipped = frames.find((entry) => entry.is_equipped)?.item.asset_key || null;
   const ownedBanners = inventory.filter((entry) => bannerKeys.includes(entry.item.asset_key));
   const bannerKey = `profile-banner-${profile?.profile_banner || 'midnight'}`;
+  const name =
+    [profile?.first_name || user?.first_name, profile?.last_name || user?.last_name]
+      .filter(Boolean)
+      .join(' ') || 'Student';
 
   const saveSelectedBanner = () => {
     const entry =
       selectedBanner === 'midnight'
         ? null
-        : ownedBanners.find((item) => item.item.asset_key === `profile-banner-${selectedBanner}`);
+        : ownedBanners.find(
+            (item) => item.item.asset_key === `profile-banner-${selectedBanner}`,
+          );
     if (selectedBanner !== 'midnight' && !entry) {
       setBannerError('Buy this banner in the Shop first.');
       return;
@@ -182,661 +200,829 @@ export default function ProfileScreen() {
     applyBanner(entry || null);
   };
 
-  const name =
-    [profile?.first_name || user?.first_name, profile?.last_name || user?.last_name]
-      .filter(Boolean)
-      .join(' ') || 'Student';
-
-  const handleLogoutConfirm = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out of SINAG?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          router.replace('/sign-in');
-        },
-      },
-    ]);
-  };
-
   return (
-    <Screen hasBottomTabs>
-      <AppHeader title="My Profile" subtitle="Your learner identity & achievements" />
-
-      {/* Main Profile Card */}
-      <Card variant="elevated" style={styles.profileCard}>
-        {/* Banner with Edit Overlay */}
-        <View style={styles.bannerContainer}>
-          <ProfileBannerImage assetKey={bannerKey} style={styles.bannerImage} />
-          <TouchableOpacity
-            style={styles.bannerEditBtn}
-            onPress={() => {
-              setSelectedBanner(profile?.profile_banner || 'midnight');
-              setBannerError('');
-              setEditor('banner');
-            }}
-            accessibilityLabel="Change profile banner"
-          >
-            <Feather name="image" size={16} color={colors.surfaceWhite} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Identity & Avatar Section */}
-        <View style={styles.identityContent}>
-          <TouchableOpacity
-            style={styles.avatarTouchTarget}
-            activeOpacity={0.9}
-            onPress={() => router.push('/avatar-creator')}
-            accessibilityLabel="Change avatar"
-          >
-            <AvatarWithBorder
-              avatarId={profile?.avatar_id || 0}
-              borderAssetKey={equipped}
-              name={name}
-              size={96}
+    <View style={styles.background}>
+      {focused && <StatusBar style="dark" />}
+      <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => setRefreshKey((key) => key + 1)}
             />
-            <View style={styles.avatarEditPill}>
-              <Feather name="edit-2" size={13} color={colors.surfaceWhite} />
-            </View>
-          </TouchableOpacity>
-
-          <Text numberOfLines={1} style={styles.profileName}>
-            {name}
-          </Text>
-          <Text numberOfLines={1} style={styles.profileHandle}>
-            @{profile?.username || user?.username || 'student'} · Level {profile?.level || 1}
-          </Text>
-
-          {/* Stats strip */}
-          <View style={styles.statsRow}>
-            <StatTile
-              compact
-              materialIconName="bolt"
-              accentColor={colors.gold}
-              value={(profile?.current_xp ?? 0).toLocaleString()}
-              label="XP"
-            />
-            <StatTile
-              compact
-              materialIconName="local-fire-department"
-              accentColor={colors.action}
-              value={`${profile?.login_streak ?? 0}d`}
-              label="Streak"
-            />
-            <StatTile
-              compact
-              materialIconName="workspace-premium"
-              accentColor={colors.brand}
-              value={badges.length}
-              label="Badges"
-            />
-          </View>
-
-          {/* Action buttons row */}
-          <View style={styles.actionsGrid}>
-            <ChunkyButton
-              title="Edit Avatar"
-              variant="surface"
-              size="sm"
-              icon="smile"
-              onPress={() => router.push('/avatar-creator')}
-              style={styles.gridBtn}
-            />
-            <ChunkyButton
-              title="Frames"
-              variant="surface"
-              size="sm"
-              icon="square"
-              onPress={() => setEditor('frame')}
-              style={styles.gridBtn}
-            />
-            <ChunkyButton
-              title="Edit Bio"
-              variant="surface"
-              size="sm"
-              icon="edit"
-              onPress={() => {
-                setBio(profile?.profile_bio || '');
-                setEditor('profile');
-              }}
-              style={styles.gridBtn}
-            />
-          </View>
-        </View>
-      </Card>
-
-      {/* About Me Section */}
-      <View style={styles.sectionWrap}>
-        <Text style={styles.sectionTitle}>About Me</Text>
-        <Card style={styles.bioCard}>
-          <Text style={profile?.profile_bio ? styles.bioText : styles.bioPlaceholder}>
-            {profile?.profile_bio || 'Add a little about yourself by tapping "Edit Bio" above!'}
-          </Text>
-        </Card>
-      </View>
-
-      {/* Badges Collection Section */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.badgesHeaderRow}>
-          <Text style={styles.sectionTitle}>Your Badge Collection</Text>
-          <View style={styles.badgeCountBadge}>
-            <Text style={styles.badgeCountText}>{badges.length}</Text>
-          </View>
-        </View>
-
-        <Card style={styles.badgesCard}>
-          {badgesError ? (
-            <Text style={styles.emptyText}>Could not load badges.</Text>
-          ) : badges.length === 0 ? (
-            <View style={styles.emptyBadgesBox}>
-              <MaterialIcons name="workspace-premium" size={36} color={colors.gold} />
-              <Text style={styles.emptyBadgesText}>
-                Complete quests and modules to earn your first badge!
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.badgesGrid}>
-              {badges.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.badgeItem}
-                  onPress={() =>
-                    Alert.alert(item.achievement.badge_name, item.achievement.description)
-                  }
-                >
-                  <View style={styles.badgeIconCircle}>
-                    <MaterialIcons name="workspace-premium" size={26} color={colors.gold} />
-                  </View>
-                  <Text numberOfLines={2} style={styles.badgeItemName}>
-                    {item.achievement.badge_name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </Card>
-      </View>
-
-      {/* Account Settings & Logout */}
-      <View style={styles.sectionWrap}>
-        <Text style={styles.sectionTitle}>Account & Session</Text>
-        <Card style={styles.accountCard}>
-          <ChunkyButton
-            title="Log Out of SINAG"
-            variant="ghost"
-            size="md"
-            icon="log-out"
-            fullWidth
-            onPress={handleLogoutConfirm}
-          />
-        </Card>
-      </View>
-
-      {/* ── Editor Modal (Bio / Banner / Frame) ── */}
-      <Modal
-        visible={editor !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setEditor(null)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          }
         >
-          <SafeAreaView edges={['bottom', 'left', 'right']} style={{ width: '100%' }}>
-            <View style={styles.modalSheet}>
-              <View style={styles.modalSheetHeader}>
-                <Text style={styles.modalSheetTitle}>
-                  {editor === 'banner'
-                    ? 'Choose Banner'
-                    : editor === 'frame'
-                    ? 'Choose Avatar Frame'
-                    : 'Edit Profile Bio'}
-                </Text>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Close editor"
-                  style={styles.modalCloseBtn}
-                  onPress={() => setEditor(null)}
-                >
-                  <Feather name="x" size={20} color={colors.ink} />
-                </TouchableOpacity>
-              </View>
+          <View style={styles.pageHeader}>
+            <View>
+              <Text style={styles.eyebrow}>YOUR LEARNING JOURNEY</Text>
+              <Text style={styles.pageTitle}>Profile</Text>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.logoutIcon}
+              onPress={async () => {
+                await logout();
+                router.replace('/sign-in');
+              }}
+              accessibilityLabel="Log out"
+            >
+              <MaterialCommunityIcons name="logout-variant" size={22} color="#7A304A" />
+            </TouchableOpacity>
+          </View>
 
-              {/* Bio Editor */}
-              {editor === 'profile' && (
-                <View style={styles.bioEditorBox}>
-                  <TextInput
-                    style={styles.bioInput}
-                    value={bio}
-                    onChangeText={setBio}
-                    maxLength={160}
-                    multiline
-                    placeholder="Tell your classmates and teachers a bit about yourself..."
-                    placeholderTextColor={colors.muted}
-                  />
-                  <Text style={styles.charLimitText}>{bio.length}/160</Text>
-                  <ChunkyButton
-                    title="Save Bio"
-                    variant="primary"
-                    fullWidth
-                    loading={saving}
-                    disabled={saving}
-                    onPress={() => saveProfile({ profile_bio: bio.trim() })}
-                    style={{ marginTop: space.sm }}
+          <View style={styles.profileCard}>
+            <View style={styles.banner}>
+              <ProfileBannerImage assetKey={bannerKey} style={styles.bannerImage} />
+              <View style={styles.bannerTint} />
+              <TouchableOpacity
+                style={styles.bannerEdit}
+                onPress={() => {
+                  setSelectedBanner(profile?.profile_banner || 'midnight');
+                  setBannerError('');
+                  setEditor('banner');
+                }}
+              >
+                <MaterialCommunityIcons name="image-edit-outline" size={19} color="#FFF" />
+                <Text style={styles.bannerEditText}>Banner</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.identity}>
+              <TouchableOpacity
+                style={styles.avatar}
+                activeOpacity={0.85}
+                onPress={() => router.push('/avatar-creator')}
+              >
+                <View style={styles.avatarHalo}>
+                  <AvatarWithBorder
+                    avatarId={profile?.avatar_id || 0}
+                    borderAssetKey={equipped}
+                    name={name}
+                    size={94}
                   />
                 </View>
-              )}
+                <View style={styles.avatarEdit}>
+                  <MaterialCommunityIcons name="pencil" size={16} color="#FFF" />
+                </View>
+              </TouchableOpacity>
+              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.handle}>
+                @{profile?.username || user?.username || 'student'}
+              </Text>
+              <View style={styles.statsRow}>
+                <Stat
+                  icon="shield-star"
+                  color="#E49A24"
+                  value={profile?.level || 1}
+                  label="LEVEL"
+                />
+                <View style={styles.statDivider} />
+                <Stat
+                  icon="medal"
+                  color="#0099FF"
+                  value={badges.length}
+                  label="BADGES"
+                />
+                <View style={styles.statDivider} />
+                <Stat
+                  icon="image-frame"
+                  color="#7A4FB5"
+                  value={frames.length}
+                  label="FRAMES"
+                />
+              </View>
+              <View style={styles.actionRow}>
+                <Action
+                  icon="account-edit"
+                  label="Avatar"
+                  tint="#EAF6FF"
+                  color="#0077C8"
+                  onPress={() => router.push('/avatar-creator')}
+                />
+                <Action
+                  icon="image-frame"
+                  label="Frame"
+                  tint="#FFF3D8"
+                  color="#C77A10"
+                  onPress={() => setEditor('frame')}
+                />
+                <Action
+                  icon="notebook-edit-outline"
+                  label="Bio"
+                  tint="#F4EAFB"
+                  color="#8454A5"
+                  onPress={() => {
+                    setBio(profile?.profile_bio || '');
+                    setEditor('profile');
+                  }}
+                />
+              </View>
+            </View>
+          </View>
 
-              {/* Banner Picker */}
-              {editor === 'banner' && (
-                <ScrollView nestedScrollEnabled style={styles.pickerScroll}>
+          {profileError && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setRefreshKey((key) => key + 1)}
+            >
+              <Empty
+                icon="cloud-off-outline"
+                title="Could not connect to your profile"
+                detail="Check your connection. Tap to retry."
+              />
+            </TouchableOpacity>
+          )}
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeading}>
+              <View style={styles.sectionIcon}>
+                <MaterialCommunityIcons name="book-open-page-variant" size={21} color="#9A4260" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>ABOUT ME</Text>
+                <Text style={styles.title}>My quest story</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setBio(profile?.profile_bio || '');
+                  setEditor('profile');
+                }}
+              >
+                <MaterialCommunityIcons name="notebook-edit-outline" size={21} color="#A66A7E" />
+              </TouchableOpacity>
+            </View>
+            <Text style={profile?.profile_bio ? styles.body : styles.placeholder}>
+              {profile?.profile_bio || 'Tell your fellow explorers a little about yourself.'}
+            </Text>
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeading}>
+              <View style={[styles.sectionIcon, { backgroundColor: '#EBF5FF' }]}>
+                <MaterialCommunityIcons name="google-classroom" size={22} color="#0077C8" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>CLASS SECTION</Text>
+                <Text style={styles.title}>Join Another Class</Text>
+              </View>
+            </View>
+            <View style={styles.joinRow}>
+              <TextInput
+                style={styles.joinInput}
+                placeholder="6-char Code (e.g. XJ92K1)"
+                placeholderTextColor="#A98D83"
+                value={joinCode}
+                onChangeText={setJoinCode}
+                autoCapitalize="characters"
+                maxLength={6}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.joinBtn,
+                  (!joinCode.trim() || joiningClass) && styles.disabled,
+                ]}
+                disabled={!joinCode.trim() || joiningClass}
+                onPress={handleJoinClass}
+              >
+                <Text style={styles.joinBtnText}>
+                  {joiningClass ? 'Joining...' : 'Join Class'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.heading}>
+              <View style={styles.sectionHeading}>
+                <View style={[styles.sectionIcon, { backgroundColor: '#FFF2D2' }]}>
+                  <MaterialCommunityIcons name="trophy-award" size={22} color="#CF8519" />
+                </View>
+                <View>
+                  <Text style={styles.label}>ACHIEVEMENTS</Text>
+                  <Text style={styles.title}>Badge collection</Text>
+                </View>
+              </View>
+              <View style={styles.count}>
+                <Text style={styles.countNumber}>{badges.length}</Text>
+                <Text style={styles.countLabel}>EARNED</Text>
+              </View>
+            </View>
+            {badgesError ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={refreshing}
+                onPress={() => setRefreshKey((key) => key + 1)}
+              >
+                <Empty
+                  icon="cloud-off-outline"
+                  title="Could not load badges"
+                  detail={refreshing ? 'Retrying...' : 'Check your connection. Tap to retry.'}
+                />
+              </TouchableOpacity>
+            ) : badges.length === 0 ? (
+              <Empty
+                icon="medal-outline"
+                title="Your collection starts here"
+                detail="Complete quests to earn your first badge."
+              />
+            ) : (
+              <View style={styles.grid}>
+                {badges.map((item) => (
                   <TouchableOpacity
-                    style={[
-                      styles.bannerPickerItem,
-                      { backgroundColor: '#6E4A35' },
-                      selectedBanner === 'midnight' && styles.bannerPickerItemSelected,
-                    ]}
-                    onPress={() => {
-                      setSelectedBanner('midnight');
-                      setBannerError('');
-                    }}
+                    key={item.id}
+                    style={styles.badge}
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      Alert.alert(item.achievement.badge_name, item.achievement.description)
+                    }
                   >
-                    <Text style={styles.bannerPickerItemText}>Solid Color (Default)</Text>
-                    {selectedBanner === 'midnight' && (
-                      <Feather name="check" size={20} color={colors.surfaceWhite} />
+                    <View style={styles.badgeGlow}>
+                      <AchievementBadge name={item.achievement.badge_name} size={76} />
+                    </View>
+                    <Text style={styles.badgeName} numberOfLines={2}>
+                      {item.achievement.badge_name}
+                    </Text>
+                    <Text style={styles.badgeHint}>Tap to view</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        </ScrollView>
+        <EditorModal
+          editor={editor}
+          close={() => setEditor(null)}
+          bio={bio}
+          setBio={setBio}
+          saving={saving}
+          saveProfile={saveProfile}
+          selectedBanner={selectedBanner}
+          setSelectedBanner={setSelectedBanner}
+          profile={profile}
+          ownedBanners={ownedBanners}
+          bannerError={bannerError}
+          setBannerError={setBannerError}
+          saveSelectedBanner={saveSelectedBanner}
+          frames={frames}
+          equipFrame={equipFrame}
+        />
+      </SafeAreaView>
+    </View>
+  );
+}
+
+function Stat({
+  icon,
+  color,
+  value,
+  label,
+}: {
+  icon: any;
+  color: string;
+  value: number;
+  label: string;
+}) {
+  return (
+    <View style={styles.statItem}>
+      <MaterialCommunityIcons name={icon} size={22} color={color} />
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function Action({
+  icon,
+  label,
+  tint,
+  color,
+  onPress,
+}: {
+  icon: any;
+  label: string;
+  tint: string;
+  color: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity style={styles.actionButton} onPress={onPress}>
+      <View style={[styles.actionIcon, { backgroundColor: tint }]}>
+        <MaterialCommunityIcons name={icon} size={21} color={color} />
+      </View>
+      <Text style={styles.actionText}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Empty({ icon, title, detail }: { icon: any; title: string; detail: string }) {
+  return (
+    <View style={styles.empty}>
+      <MaterialCommunityIcons name={icon} size={38} color="#D39B42" />
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.placeholder}>{detail}</Text>
+    </View>
+  );
+}
+
+function EditorModal(props: any) {
+  const {
+    editor,
+    close,
+    bio,
+    setBio,
+    saving,
+    saveProfile,
+    selectedBanner,
+    setSelectedBanner,
+    profile,
+    ownedBanners,
+    bannerError,
+    setBannerError,
+    saveSelectedBanner,
+    frames,
+    equipFrame,
+  } = props;
+  return (
+    <Modal visible={editor !== null} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.shade}
+      >
+        <View style={styles.sheet}>
+          <View style={styles.heading}>
+            <Text style={styles.title}>
+              {editor === 'banner'
+                ? 'Choose banner'
+                : editor === 'frame'
+                ? 'Choose frame'
+                : 'Edit profile'}
+            </Text>
+            <TouchableOpacity style={styles.closeButton} onPress={close}>
+              <MaterialCommunityIcons name="close" size={22} color="#684758" />
+            </TouchableOpacity>
+          </View>
+          {editor === 'profile' && (
+            <>
+              <Text style={styles.label}>BIO</Text>
+              <TextInput
+                style={styles.input}
+                value={bio}
+                onChangeText={setBio}
+                maxLength={160}
+                multiline
+                placeholder="Tell your story"
+                placeholderTextColor="#A98D83"
+              />
+              <Text style={styles.limit}>{bio.length}/160</Text>
+              <TouchableOpacity
+                style={styles.save}
+                onPress={() => saveProfile({ profile_bio: bio.trim() })}
+                disabled={saving}
+              >
+                <Text style={styles.buttonText}>{saving ? 'Saving...' : 'Save profile'}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {editor === 'banner' && (
+            <>
+              <ScrollView style={styles.frameList}>
+                <TouchableOpacity
+                  disabled={saving}
+                  style={[
+                    styles.bannerOption,
+                    { backgroundColor: '#85435B' },
+                    selectedBanner === 'midnight' && styles.selected,
+                    saving && styles.disabled,
+                  ]}
+                  onPress={() => {
+                    setSelectedBanner('midnight');
+                    setBannerError('');
+                  }}
+                >
+                  <OptionCopy
+                    title="Solid color"
+                    status={
+                      profile?.profile_banner === 'midnight' ? 'In use' : 'Default banner'
+                    }
+                  />
+                  {selectedBanner === 'midnight' && (
+                    <MaterialCommunityIcons
+                      name="check-decagram"
+                      size={25}
+                      color="#FFF5D6"
+                      style={styles.optionCheck}
+                    />
+                  )}
+                </TouchableOpacity>
+                {bannerKeys.map((key) => {
+                  const owned = ownedBanners.find(
+                    (entry: Inventory) => entry.item.asset_key === key,
+                  );
+                  const value = key.replace('profile-banner-', '');
+                  const selected = selectedBanner === value;
+                  return (
+                    <TouchableOpacity
+                      disabled={saving}
+                      key={key}
+                      style={[
+                        styles.bannerOption,
+                        selected && styles.selected,
+                        saving && styles.disabled,
+                      ]}
+                      onPress={() => {
+                        if (owned) {
+                          setSelectedBanner(value);
+                          setBannerError('');
+                        } else Alert.alert('Banner locked', 'Buy this banner in the Shop first.');
+                      }}
+                    >
+                      <ProfileBannerImage assetKey={key} style={styles.optionImage} />
+                      <OptionCopy
+                        title={
+                          owned?.item.name ||
+                          value.replace(/^./, (first: string) => first.toUpperCase()) + ' Banner'
+                        }
+                        status={
+                          profile?.profile_banner === value
+                            ? 'In use'
+                            : owned
+                            ? 'Owned'
+                            : 'Buy in Shop'
+                        }
+                      />
+                      {selected && (
+                        <MaterialCommunityIcons
+                          name="check-decagram"
+                          size={25}
+                          color="#FFF5D6"
+                          style={styles.optionCheck}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              {bannerError ? <Text style={styles.bannerError}>{bannerError}</Text> : null}
+              <TouchableOpacity
+                style={[styles.save, saving && styles.disabled]}
+                onPress={saveSelectedBanner}
+                disabled={saving}
+              >
+                <Text style={styles.buttonText}>{saving ? 'Saving banner...' : 'Save banner'}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {editor === 'frame' && (
+            <ScrollView style={styles.frameList}>
+              {frames.length === 0 ? (
+                <Text style={styles.placeholder}>No frames yet. Find one in the Shop.</Text>
+              ) : (
+                frames.map((entry: Inventory) => (
+                  <TouchableOpacity
+                    disabled={saving}
+                    key={entry.id}
+                    style={[
+                      styles.frameOption,
+                      entry.is_equipped && styles.selected,
+                      saving && styles.disabled,
+                    ]}
+                    onPress={() => equipFrame(entry)}
+                  >
+                    <AvatarBorderPreview borderAssetKey={entry.item.asset_key} size={52} />
+                    <Text style={[styles.frameName, { flex: 1 }]}>{entry.item.name}</Text>
+                    {entry.is_equipped && (
+                      <MaterialCommunityIcons
+                        name="check-decagram"
+                        size={23}
+                        color="#D69324"
+                      />
                     )}
                   </TouchableOpacity>
-
-                  {bannerKeys.map((key) => {
-                    const owned = ownedBanners.find((entry) => entry.item.asset_key === key);
-                    const value = key.replace('profile-banner-', '');
-                    const isSelected = selectedBanner === value;
-
-                    return (
-                      <TouchableOpacity
-                        key={key}
-                        style={[
-                          styles.bannerPickerItem,
-                          isSelected && styles.bannerPickerItemSelected,
-                        ]}
-                        onPress={() => {
-                          if (owned) {
-                            setSelectedBanner(value);
-                            setBannerError('');
-                          } else {
-                            Alert.alert('Banner Locked', 'Purchase this banner in the Shop first.');
-                          }
-                        }}
-                      >
-                        <ProfileBannerImage assetKey={key} style={StyleSheet.absoluteFill} />
-                        <View style={styles.bannerPickerOverlay}>
-                          <Text style={styles.bannerPickerItemText}>
-                            {owned?.item.name || `${value} Banner`}
-                          </Text>
-                          <Text style={styles.bannerPickerItemSub}>
-                            {profile?.profile_banner === value
-                              ? 'Active'
-                              : owned
-                              ? 'Owned'
-                              : 'Locked'}
-                          </Text>
-                        </View>
-                        {isSelected && (
-                          <Feather name="check" size={20} color={colors.surfaceWhite} />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-
-                  {Boolean(bannerError) && (
-                    <Text style={styles.pickerErrorText}>{bannerError}</Text>
-                  )}
-
-                  <ChunkyButton
-                    title="Save Banner"
-                    variant="primary"
-                    fullWidth
-                    loading={saving}
-                    disabled={saving}
-                    onPress={saveSelectedBanner}
-                    style={{ marginTop: space.sm, marginBottom: space.md }}
-                  />
-                </ScrollView>
+                ))
               )}
+            </ScrollView>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
 
-              {/* Frame Picker */}
-              {editor === 'frame' && (
-                <ScrollView nestedScrollEnabled style={styles.pickerScroll}>
-                  {frames.length === 0 ? (
-                    <Text style={styles.emptyText}>No avatar frames owned yet. Find one in the Shop!</Text>
-                  ) : (
-                    frames.map((entry) => (
-                      <TouchableOpacity
-                        key={entry.id}
-                        style={[
-                          styles.framePickerItem,
-                          entry.is_equipped && styles.framePickerItemSelected,
-                        ]}
-                        onPress={() => equipFrame(entry)}
-                        disabled={saving}
-                      >
-                        <AvatarBorderPreview borderAssetKey={entry.item.asset_key} size={50} />
-                        <Text style={styles.framePickerItemName}>{entry.item.name}</Text>
-                        {entry.is_equipped && (
-                          <Feather name="check-circle" size={20} color={colors.gold} />
-                        )}
-                      </TouchableOpacity>
-                    ))
-                  )}
-                </ScrollView>
-              )}
-            </View>
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </Modal>
-    </Screen>
+function OptionCopy({ title, status }: { title: string; status: string }) {
+  return (
+    <View pointerEvents="none" style={styles.optionOverlay}>
+      <Text style={styles.buttonText}>{title}</Text>
+      <Text style={styles.optionStatus}>{status}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  profileCard: {
-    padding: 0,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    marginTop: space.xs,
-  },
-  bannerContainer: {
-    height: 140,
-    backgroundColor: '#6E4A35',
-    overflow: 'hidden',
-  },
-  bannerImage: {
+  background: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1, backgroundColor: 'transparent' },
+  content: {
     width: '100%',
-    height: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 24,
   },
-  bannerEditBtn: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  identityContent: {
-    paddingHorizontal: space.md,
-    paddingBottom: space.md,
-    alignItems: 'center',
-  },
-  avatarTouchTarget: {
-    marginTop: -48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarEditPill: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.surfaceWhite,
-  },
-  profileName: {
-    ...typography.title,
-    fontSize: 22,
-    color: colors.ink,
-    marginTop: space.xs,
-    textAlign: 'center',
-  },
-  profileHandle: {
-    ...typography.caption,
-    fontSize: 13,
-    color: colors.inkSecondary,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: space.xs,
-    marginVertical: space.sm,
-    width: '100%',
-  },
-  actionsGrid: {
-    flexDirection: 'row',
-    gap: space.xs,
-    width: '100%',
-    marginTop: space.xs,
-  },
-  gridBtn: {
-    flex: 1,
-  },
-  sectionWrap: {
-    marginTop: space.md,
-  },
-  sectionTitle: {
-    ...typography.heading,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: space.xs,
-  },
-  bioCard: {
-    padding: space.md,
-    backgroundColor: colors.surface,
-  },
-  bioText: {
-    ...typography.body,
-    fontSize: 14,
-    color: colors.ink,
-    lineHeight: 22,
-  },
-  bioPlaceholder: {
-    ...typography.body,
-    fontSize: 14,
-    color: colors.muted,
-    fontStyle: 'italic',
-  },
-  badgesHeaderRow: {
+  pageHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: space.xs,
+    paddingHorizontal: 0,
+    marginBottom: 16,
   },
-  badgeCountBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-    backgroundColor: colors.goldSoft,
+  eyebrow: { color: '#795333', fontSize: 10, fontWeight: '900', letterSpacing: 1.6 },
+  pageTitle: { color: '#512238', fontSize: 29, fontWeight: '900' },
+  logoutIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 15,
+    backgroundColor: '#FFF8E8',
     borderWidth: 1,
-    borderColor: colors.goldLight,
-  },
-  badgeCountText: {
-    ...typography.caption,
-    fontWeight: '800',
-    color: colors.goldShade,
-    ...typography.tabular,
-  },
-  badgesCard: {
-    padding: space.sm,
-    backgroundColor: colors.surface,
-  },
-  emptyBadgesBox: {
-    paddingVertical: space.lg,
+    borderColor: '#F5D9B7',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.xs,
+    elevation: 2,
   },
-  emptyBadgesText: {
-    ...typography.bodySm,
-    color: colors.muted,
-    textAlign: 'center',
+  profileCard: {
+    borderRadius: 27,
+    backgroundColor: '#FFFDF7',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E8CAA0',
+    shadowColor: '#140C12',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 5,
   },
-  emptyText: {
-    ...typography.caption,
-    color: colors.muted,
-  },
-  badgesGrid: {
+  banner: { height: 120, overflow: 'hidden', backgroundColor: '#85435B' },
+  bannerImage: { width: '100%', height: '100%' },
+  bannerTint: { position: 'absolute', inset: 0, backgroundColor: 'rgba(64,28,53,0.12)' },
+  bannerEdit: {
+    position: 'absolute',
+    right: 13,
+    top: 12,
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 12,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.xs,
+    gap: 5,
+    backgroundColor: 'rgba(47,24,39,0.78)',
+    alignItems: 'center',
   },
-  badgeItem: {
-    width: '31%',
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: space.xs,
+  bannerEditText: { color: '#FFF', fontSize: 11, fontWeight: '800' },
+  identity: { paddingHorizontal: 17, paddingBottom: 18, alignItems: 'center' },
+  avatar: { marginTop: -55, width: 124, height: 124, alignItems: 'center', justifyContent: 'center' },
+  avatarHalo: {
+    width: 116,
+    height: 116,
+    borderRadius: 58,
+    backgroundColor: '#FFF8E7',
+    borderWidth: 5,
+    borderColor: '#FFF',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 100,
+    elevation: 5,
   },
-  badgeIconCircle: {
+  avatarEdit: {
+    position: 'absolute',
+    right: 7,
+    bottom: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#0099FF',
+    borderWidth: 2,
+    borderColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 3,
+  },
+  name: {
+    color: '#522C4C',
+    fontSize: 23,
+    fontWeight: '900',
+    marginTop: 3,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+  },
+  handle: { color: '#9B7D7D', fontSize: 13, fontWeight: '600' },
+  statsRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF7E7',
+    borderRadius: 18,
+    paddingVertical: 12,
+    marginTop: 15,
+    borderWidth: 1,
+    borderColor: '#F5E2C2',
+  },
+  statItem: { flex: 1, alignItems: 'center', gap: 1 },
+  statValue: { color: '#593848', fontSize: 16, fontWeight: '900' },
+  statLabel: { color: '#8D695A', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 },
+  statDivider: { width: 1, height: 35, backgroundColor: '#EEDAB9' },
+  actionRow: { flexDirection: 'row', gap: 9, marginTop: 13, alignSelf: 'stretch' },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 48,
+    paddingVertical: 7,
+    borderRadius: 14,
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#EEDFD0',
+  },
+  actionIcon: { width: 29, height: 29, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: '#684758', fontSize: 12, fontWeight: '800' },
+  section: {
+    marginTop: 13,
+    padding: 16,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,253,247,0.96)',
+    borderWidth: 1,
+    borderColor: '#E8CAA0',
+    shadowColor: '#140C12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  sectionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#F8E7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: { color: '#92586A', fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
+  title: { color: '#593848', fontSize: 18, fontWeight: '900', marginTop: 2, flexShrink: 1 },
+  body: { color: '#674C56', fontSize: 14, lineHeight: 21, marginTop: 13 },
+  placeholder: { color: '#826E68', fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: 'center' },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  count: {
+    minWidth: 54,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 13,
+    alignItems: 'center',
+    backgroundColor: '#FFF1D2',
+    borderWidth: 1,
+    borderColor: '#F1D49A',
+  },
+  countNumber: { color: '#B56B14', fontSize: 16, fontWeight: '900' },
+  countLabel: { color: '#B98B51', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
+  empty: {
+    minHeight: 112,
+    borderRadius: 17,
+    backgroundColor: '#FFF8EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#F2E2C8',
+  },
+  emptyTitle: { color: '#684758', fontSize: 14, fontWeight: '900', marginTop: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  badge: {
+    width: '48%',
+    minHeight: 144,
+    borderRadius: 17,
+    backgroundColor: '#FFF9EC',
+    borderWidth: 1,
+    borderColor: '#F0DFC3',
+    alignItems: 'center',
+    paddingHorizontal: 5,
+    paddingVertical: 9,
+  },
+  badgeGlow: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: '#FFF3D5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeName: {
+    color: '#614252',
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    marginTop: 5,
+    fontWeight: '900',
+  },
+  badgeHint: { color: '#8B7165', fontSize: 10, marginTop: 2 },
+  joinRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  joinInput: {
+    flex: 1,
+    minHeight: 46,
+    backgroundColor: '#FFF7E7',
+    borderWidth: 1,
+    borderColor: '#EDD9B9',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    color: '#593848',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  joinBtn: {
+    minHeight: 46,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: '#7A304A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  joinBtnText: { color: '#FFF', fontSize: 13, fontWeight: '800' },
+  shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#351A2899' },
+  sheet: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    backgroundColor: '#FFFDF7',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 22,
+    paddingBottom: 36,
+    maxHeight: '78%',
+  },
+  closeButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.goldSoft,
-    borderWidth: 1,
-    borderColor: colors.goldLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  badgeItemName: {
-    ...typography.caption,
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  accountCard: {
-    padding: space.md,
-    backgroundColor: colors.surface,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(61, 34, 48, 0.55)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
-    borderWidth: 1.5,
-    borderTopWidth: 2,
-    borderColor: colors.lineStrong,
-    padding: space.lg,
-    maxHeight: '80%',
-    ...shadows.lg,
-  },
-  modalSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: space.md,
-  },
-  modalSheetTitle: {
-    ...typography.title,
-    fontSize: 18,
-    color: colors.ink,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceWhite,
+    borderRadius: 12,
+    backgroundColor: '#F8E9E9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bioEditorBox: {
-    gap: space.xs,
-  },
-  bioInput: {
+  input: {
     minHeight: 100,
-    backgroundColor: colors.surfaceWhite,
-    borderWidth: 1.5,
-    borderColor: colors.lineStrong,
-    borderRadius: radius.md,
-    padding: space.sm,
-    ...typography.body,
-    fontSize: 15,
-    color: colors.ink,
+    borderRadius: 14,
+    padding: 13,
+    color: '#593848',
+    backgroundColor: '#FFF7E7',
+    borderWidth: 1,
+    borderColor: '#EDD9B9',
     textAlignVertical: 'top',
+    marginTop: 8,
   },
-  charLimitText: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: 'right',
+  limit: { color: '#A98D83', textAlign: 'right', marginTop: 5, fontSize: 11 },
+  save: {
+    backgroundColor: '#784055',
+    borderRadius: 15,
+    padding: 15,
+    alignItems: 'center',
+    marginTop: 18,
   },
-  pickerScroll: {
-    maxHeight: 360,
-  },
-  bannerPickerItem: {
-    height: 70,
-    borderRadius: radius.md,
-    marginBottom: space.xs + 2,
+  buttonText: { color: '#FFF', fontSize: 13, fontWeight: '800' },
+  frameList: { flexShrink: 1, maxHeight: 350 },
+  bannerOption: {
+    height: 86,
+    borderRadius: 14,
+    marginBottom: 10,
     overflow: 'hidden',
     justifyContent: 'center',
-    paddingHorizontal: space.md,
+    paddingHorizontal: 14,
+  },
+  optionImage: { position: 'absolute', width: '100%', height: '100%' },
+  optionOverlay: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#3B2036CC',
+  },
+  optionStatus: { color: '#F2D69B', fontSize: 11 },
+  optionCheck: { position: 'absolute', right: 14, top: 30 },
+  bannerError: { color: '#B52727', fontSize: 13, marginTop: 10 },
+  selected: { borderWidth: 2, borderColor: '#E5A83B' },
+  disabled: { opacity: 0.55 },
+  frameOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
+    gap: 12,
+    borderRadius: 13,
+    padding: 9,
+    marginBottom: 8,
+    backgroundColor: '#FFF7E7',
+    borderWidth: 1,
+    borderColor: '#EEDCC0',
   },
-  bannerPickerItemSelected: {
-    borderColor: colors.gold,
-  },
-  bannerPickerOverlay: {
-    flex: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.xs,
-    backgroundColor: 'rgba(27, 32, 43, 0.75)',
-    alignSelf: 'center',
-  },
-  bannerPickerItemText: {
-    ...typography.label,
-    fontSize: 13,
-    color: colors.surfaceWhite,
-  },
-  bannerPickerItemSub: {
-    ...typography.caption,
-    fontSize: 10,
-    color: colors.goldLight,
-  },
-  pickerErrorText: {
-    ...typography.caption,
-    color: colors.danger,
-    marginTop: space.xs,
-  },
-  framePickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: colors.surfaceWhite,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    padding: space.sm,
-    marginBottom: space.xs + 2,
-  },
-  framePickerItemSelected: {
-    borderColor: colors.gold,
-    backgroundColor: colors.goldSoft,
-  },
-  framePickerItemName: {
-    flex: 1,
-    ...typography.label,
-    fontSize: 14,
-    color: colors.ink,
-  },
+  frameName: { color: '#684758', fontSize: 13, fontWeight: '800' },
 });

@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../lib/api';
+import PasswordGuidance from '../../../sinag_shared/PasswordGuidance';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -63,8 +64,8 @@ export default function ForgotPasswordScreen() {
       setMessage({ text: 'Please enter the complete 6-digit code.', type: 'error' });
       return;
     }
-    if (newPassword.length < 6) {
-      setMessage({ text: 'Password must be at least 6 characters.', type: 'error' });
+    if (!newPassword) {
+      setMessage({ text: 'Enter a new password.', type: 'error' });
       return;
     }
 
@@ -234,11 +235,15 @@ export default function ForgotPasswordScreen() {
                       />
                     </View>
 
-                    <View style={[styles.inputContainer, styles.passwordContainer]}>
+                    <Text style={{ color: '#64384B', fontSize: 13, fontWeight: '600', marginTop: 16 }}>New password</Text>
+                    <View style={[styles.inputContainer, { marginTop: 6 }]}>
                       <MaterialIcons name="lock-outline" size={22} color="#7A304A" />
                       <TextInput
                         style={styles.input}
                         placeholder="New Password"
+                        accessibilityLabel="New password"
+                        autoCorrect={false}
+                        autoComplete="new-password"
                         placeholderTextColor="#A78272"
                         value={newPassword}
                         onChangeText={(val) => {
@@ -262,14 +267,15 @@ export default function ForgotPasswordScreen() {
                       </TouchableOpacity>
                     </View>
 
+                    <PasswordGuidance api={api} password={newPassword} confirmation="" loadPolicy={false} />
                     <TouchableOpacity
                       style={[
                         styles.glowingBtn,
-                        (isLoading || otp.trim().length < 6 || newPassword.length < 6) &&
+                        (isLoading || otp.trim().length < 6 || !newPassword) &&
                           styles.glowingBtnDisabled,
                       ]}
                       onPress={handleConfirmReset}
-                      disabled={isLoading || otp.trim().length < 6 || newPassword.length < 6}
+                      disabled={isLoading || otp.trim().length < 6 || !newPassword}
                     >
                       {isLoading ? (
                         <ActivityIndicator color="#FFFFFF" size="small" />
@@ -406,7 +412,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 4,
   },
-  eyeButton: { padding: 8 },
+  eyeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',

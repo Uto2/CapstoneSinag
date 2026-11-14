@@ -1,3 +1,4 @@
+import WebPasswordField from '../../../sinag_shared/WebPasswordField';
 import Turnstile, { turnstileEnabled } from '../components/Turnstile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -5,9 +6,6 @@ import { jwtDecode } from 'jwt-decode';
 import { motion } from 'motion/react';
 import {
   User,
-  Key,
-  Eye,
-  EyeOff,
   AlertTriangle,
   Lock,
   ArrowLeft,
@@ -23,7 +21,6 @@ import FloatingHeroSinagEmblem from '../components/FloatingHeroSinagEmblem';
 export default function LoginPage() {
   const [adminId, setAdminId] = useState('');
   const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -290,69 +287,10 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label className="form-label" htmlFor="admin-password" style={{ marginBottom: 0, fontWeight: 600 }}>
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => navigate('/forgot-password')}
-                  style={{
-                    color: 'var(--accent-cyan)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                  }}
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div style={{ position: 'relative' }}>
-                <Key
-                  size={16}
-                  style={{
-                    position: 'absolute',
-                    left: 14,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--accent-cyan)',
-                  }}
-                />
-                <input
-                  id="admin-password"
-                  className="form-input"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                  style={{
-                    paddingLeft: 42,
-                    paddingRight: 42,
-                    paddingTop: 11,
-                    paddingBottom: 11,
-                    background: 'var(--bg-darker)',
-                    border: '1px solid var(--border)',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw((p) => !p)}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
-                  style={{
-                    position: 'absolute',
-                    right: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+            <WebPasswordField label="Password" id="admin-password" value={password}
+              onChange={(event) => setPassword(event.target.value)} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/forgot-password')}>Forgot password?</button>
             </div>
 
             {error && (

@@ -18,7 +18,7 @@ export default function TermStrip({
     <View style={styles.area}>
       <View style={styles.headerRow}>
         <MaterialIcons name="wb-sunny" size={13} color="#B45309" />
-        <Text style={styles.label}>TRIMESTER PATH</Text>
+        <Text style={styles.label}>TERM PATH</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {[null, 1, 2, 3].map(term => {
@@ -32,8 +32,8 @@ export default function TermStrip({
               accessibilityState={{ selected: active }}
               accessibilityLabel={
                 term
-                  ? `Trimester ${term}. ${release ? (release.is_locked ? 'Locked' : 'Released') : 'Release unavailable'}`
-                  : 'All trimesters'
+                  ? `Term ${term}. ${release ? (release.is_locked ? 'Locked' : 'Released') : 'Release unavailable'}`
+                  : 'All terms'
               }
               onPress={() => onSelect(term)}
               style={[
@@ -51,7 +51,7 @@ export default function TermStrip({
                   />
                 </View>
                 <Text style={[styles.title, active && styles.white]}>
-                  {term ? `Trimester ${term}` : 'All Terms'}
+                  {term ? `Term ${term}` : 'All Terms'}
                 </Text>
               </View>
               <Text style={[styles.detail, active && styles.detailActive]}>

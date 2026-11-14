@@ -85,6 +85,10 @@ api.interceptors.response.use(
     if (error.response?.status !== 401 || !original || original._retry || isLoginRequest) {
       return Promise.reject(error);
     }
+    if (!original._sessionRefresh) {
+      if (original.headers?.Authorization) await clearTeacherSession();
+      return Promise.reject(error);
+    }
 
     original._retry = true;
     try {
@@ -97,7 +101,7 @@ api.interceptors.response.use(
       if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
         await clearTeacherSession();
       }
-      return Promise.reject(error);
+      return Promise.reject(refreshError);
     }
   },
 );

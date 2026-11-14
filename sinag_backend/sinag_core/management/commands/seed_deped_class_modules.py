@@ -13,6 +13,7 @@ import string
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from sinag_core.deped_starter_modules import (
+    ensure_grade7_measurement_pilot_skill,
     ensure_shared_deped_quests,
     provision_starter_modules_for_class,
 )
@@ -62,6 +63,16 @@ class Command(BaseCommand):
             help="Also provision DepEd starter modules non-destructively for other active classes.",
         )
         parser.add_argument(
+            "--upgrade-existing",
+            action="store_true",
+            help="Safely upgrade unedited starter packages in existing classes while preserving teacher edits and history.",
+        )
+        parser.add_argument(
+            "--include-measurement-pilot",
+            action="store_true",
+            help="Ensure the Grade 7 Measurement pilot skill (MAT7-T2-MG-W3) and its micro-skills are seeded before provisioning.",
+        )
+        parser.add_argument(
             "--json",
             action="store_true",
             help="Emit machine-readable JSON summary.",
@@ -71,6 +82,8 @@ class Command(BaseCommand):
         apply = bool(options["apply"])
         showcase_username = (options["showcase_teacher"] or "").strip()
         all_active = bool(options["all_active_classes"])
+        upgrade_existing = bool(options["upgrade_existing"])
+        include_measurement_pilot = bool(options["include_measurement_pilot"])
         as_json = bool(options["json"])
 
         report = {
@@ -82,6 +95,8 @@ class Command(BaseCommand):
         }
 
         def _execute():
+            if include_measurement_pilot:
+                report["measurement_pilot_skill"] = ensure_grade7_measurement_pilot_skill(apply=apply)
             report["shared_quests"] = ensure_shared_deped_quests(apply=apply)
             processed_class_ids = set()
 
@@ -126,6 +141,8 @@ class Command(BaseCommand):
                             cls_summary = provision_starter_modules_for_class(
                                 classroom,
                                 clean_empty_placeholders=True,
+                                upgrade_existing=upgrade_existing,
+                                include_measurement_pilot=include_measurement_pilot,
                                 apply=apply,
                             )
                             cls_summary["created_class"] = False
@@ -148,6 +165,8 @@ class Command(BaseCommand):
                             cls_summary = provision_starter_modules_for_class(
                                 classroom,
                                 clean_empty_placeholders=True,
+                                upgrade_existing=upgrade_existing,
+                                include_measurement_pilot=include_measurement_pilot,
                                 apply=True,
                             )
                             cls_summary["created_class"] = True
@@ -183,6 +202,8 @@ class Command(BaseCommand):
                     cls_summary = provision_starter_modules_for_class(
                         classroom,
                         clean_empty_placeholders=False,
+                        upgrade_existing=upgrade_existing,
+                        include_measurement_pilot=include_measurement_pilot,
                         apply=apply,
                     )
                     report["other_classes"].append(cls_summary)

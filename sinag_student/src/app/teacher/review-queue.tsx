@@ -3,5 +3,5 @@ import api from '../../lib/api';
 import TeacherReviewQueue from '../../../../sinag_shared/TeacherReviewQueue';
 
 export default function ReviewQueueScreen() {
-  return <TeacherReviewQueue api={api} classRoute="/teacher/class/[classId]" remediationRoute="/teacher/remediation" />;
+  return <TeacherReviewQueue host="combined" api={api} classRoute="/teacher/class/[classId]" remediationRoute="/teacher/remediation" />;
 }

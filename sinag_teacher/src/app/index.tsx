@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import { loginErrorMessage } from '../../../sinag_shared/loginError';
 
 export default function TeacherLoginScreen() {
   const [username, setUsername] = useState('');
@@ -41,7 +42,7 @@ export default function TeacherLoginScreen() {
       router.replace(signedInTeacher.is_first_login ? '/change-password' : '/dashboard');
     } catch (error: unknown) {
       const message = axios.isAxiosError(error)
-        ? error.response?.data?.detail || 'Invalid username or password.'
+        ? loginErrorMessage(error.response?.status)
         : error instanceof Error ? error.message : 'Unable to sign in right now.';
       Alert.alert('Login failed', message);
     } finally {
@@ -71,6 +72,7 @@ export default function TeacherLoginScreen() {
             <Text style={styles.title}>Welcome Back, Teacher!</Text>
             <Text style={styles.subtitle}>Sign in to guide your learners' math journey.</Text>
 
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 12 }}>Teacher ID, username or email</Text>
             <View style={styles.inputRow}>
               <MaterialIcons name="person-outline" size={22} color="#707884" />
               <TextInput
@@ -78,17 +80,20 @@ export default function TeacherLoginScreen() {
                 autoComplete="username"
                 onChangeText={setUsername}
                 onSubmitEditing={() => undefined}
-                placeholder="Username"
+                placeholder="Teacher ID, username or email"
                 placeholderTextColor="#9AA4B2"
                 style={styles.input}
                 value={username}
               />
             </View>
 
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 12 }}>Password</Text>
             <View style={styles.inputRow}>
               <MaterialIcons name="lock-outline" size={22} color="#707884" />
               <TextInput
                 autoComplete="password"
+                autoCapitalize="none"
+                autoCorrect={false}
                 onChangeText={setPassword}
                 onSubmitEditing={handleLogin}
                 placeholder="Password"

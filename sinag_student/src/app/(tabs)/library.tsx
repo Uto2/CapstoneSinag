@@ -158,7 +158,7 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
         <View style={styles.cardBody}>
           <View style={styles.cardTopMeta}>
             {module.term_number ? (
-              <Text style={styles.termTag}>TRIMESTER {module.term_number}</Text>
+              <Text style={styles.termTag}>TERM {module.term_number}</Text>
             ) : null}
           </View>
           <Text style={[styles.cardTitle, { color: '#6E5A4F' }]} numberOfLines={2}>
@@ -271,6 +271,7 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
 // ── Screen ────────────────────────────────────────────────────────────────────
 export default function LibraryScreen() {
   const router = useRouter();
+  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(() => new Set());
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'modules' | 'homework' | 'remedial'>('modules');
   const [searchQuery, setSearchQuery] = useState('');
@@ -383,11 +384,12 @@ export default function LibraryScreen() {
   const total = library?.modules.length ?? 0;
   const completed = library?.modules.filter(m => m.is_complete).length ?? 0;
 
-  // Filtered modules by trimester + search query, grouped by skill topic
+  // Filtered modules by term + search query, grouped by skill topic
   const filteredModules = useMemo(() => {
     const list = library?.modules ?? [];
     const q = searchQuery.trim().toLowerCase();
     return list.filter(mod => {
+      if (selectedTerm === null && library?.terms?.some(term => term.term_number === mod.term_number && term.is_locked)) return false;
       if (selectedTerm !== null && mod.term_number !== selectedTerm) return false;
       if (!q) return true;
       return (
@@ -396,18 +398,20 @@ export default function LibraryScreen() {
         (mod.description && mod.description.toLowerCase().includes(q))
       );
     });
-  }, [library?.modules, selectedTerm, searchQuery]);
+  }, [library?.modules, library?.terms, selectedTerm, searchQuery]);
 
   const groupedBySkill = useMemo(() => {
-    const groups = new Map<string, { skillName: string; termNumber?: number; modules: LessonModule[] }>();
+    const groups = new Map<string, { key: string; skillName: string; termNumber?: number; modules: LessonModule[] }>();
     for (const mod of filteredModules) {
-      const key = mod.skill_name || 'General Topic';
+      const name = mod.skill_name || 'General Topic';
+      const key = String(mod.term_number ?? 0) + ':' + name;
       const existing = groups.get(key);
       if (existing) {
         existing.modules.push(mod);
       } else {
         groups.set(key, {
-          skillName: key,
+          key,
+          skillName: name,
           termNumber: mod.term_number,
           modules: [mod],
         });
@@ -647,9 +651,16 @@ export default function LibraryScreen() {
                 <View style={styles.groupsContainer}>
                   {groupedBySkill.map(group => {
                     const doneInGroup = group.modules.filter(m => m.is_complete).length;
+                    const expanded = expandedTopics.has(group.key) || !!searchQuery.trim();
                     return (
-                      <View key={group.skillName} style={styles.skillGroup}>
-                        <View style={styles.skillGroupHeader}>
+                      <View key={group.key} style={styles.skillGroup}>
+                        <TouchableOpacity style={styles.skillGroupHeader} accessibilityRole="button"
+                          accessibilityLabel={group.skillName} accessibilityState={{ expanded }}
+                          onPress={() => setExpandedTopics(current => {
+                            const next = new Set(current);
+                            if (next.has(group.key)) next.delete(group.key); else next.add(group.key);
+                            return next;
+                          })}>
                           <View style={styles.skillGroupIcon}>
                             <MaterialIcons name="auto-stories" size={15} color="#7A304A" />
                           </View>
@@ -658,7 +669,7 @@ export default function LibraryScreen() {
                               {group.skillName}
                             </Text>
                             {group.termNumber ? (
-                              <Text style={styles.skillGroupSub}>Trimester {group.termNumber}</Text>
+                              <Text style={styles.skillGroupSub}>Term {group.termNumber}</Text>
                             ) : null}
                           </View>
                           <View style={styles.skillGroupPill}>
@@ -666,9 +677,10 @@ export default function LibraryScreen() {
                               {doneInGroup}/{group.modules.length} done
                             </Text>
                           </View>
-                        </View>
+                          <MaterialIcons name={expanded ? "expand-less" : "expand-more"} size={22} color="#7A304A" />
+                        </TouchableOpacity>
 
-                        <View style={styles.moduleList}>
+                        {expanded && <View style={styles.moduleList}>
                           {group.modules.map(mod => (
                             <ModuleCard
                               key={mod.id}
@@ -681,7 +693,7 @@ export default function LibraryScreen() {
                               }
                             />
                           ))}
-                        </View>
+                        </View>}
                       </View>
                     );
                   })}

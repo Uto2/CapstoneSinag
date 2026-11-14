@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from unittest.mock import patch
 from django.core import mail
@@ -40,6 +41,32 @@ class ProvisioningTests(APITestCase):
         self.client.force_authenticate(teacher)
         self.assertEqual(self.client.post(reverse('admin-create-user'), self.student).status_code, 403)
 
+    def test_pending_teacher_identifier_password_and_activation(self):
+        teacher = SinagUser.objects.create_user(
+            username='edu-012345', teacher_id_number='012345', role='teacher',
+            school=self.school, email='teacher@example.com', password='Temporary!4812',
+            is_first_login=True, account_status=SinagUser.STATUS_PENDING,
+        )
+        self.client.force_authenticate(None)
+        for identifier in ('012345', 'EDU-012345', 'teacher@example.com'):
+            response = self.client.post(reverse('token_obtain_pair'), {
+                'username': identifier, 'password': 'Temporary!4812',
+            })
+            self.assertEqual(response.status_code, 200, response.data)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + response.data['access'])
+        rejected = self.client.post('/api/v1/auth/change-password/', {'new_password': '123'})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertTrue(rejected.data['new_password'])
+        teacher.refresh_from_db()
+        self.assertTrue(teacher.is_first_login)
+        self.assertEqual(self.client.post('/api/v1/auth/change-password/', {
+            'new_password': 'PrivateTeacher!9812', 'confirm_password': 'PrivateTeacher!9812',
+        }).status_code, 200)
+        self.client.credentials()
+        for password, expected in [('Temporary!4812', 401), ('PrivateTeacher!9812', 200)]:
+            response = self.client.post(reverse('token_obtain_pair'), {'username': '012345', 'password': password})
+            self.assertEqual(response.status_code, expected)
+
     def upload(self, content, preview=False):
         return self.client.post(reverse('admin-bulk-create-user'), {
             'file': SimpleUploadedFile('students.csv', content.encode('utf-8-sig'), content_type='text/csv'),
@@ -79,7 +106,7 @@ class ProvisioningTests(APITestCase):
         self.assertEqual(self.client.get(reverse('classes-list')).status_code, 200)
 
 
-@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', ADMIN_WEB_URL='https://admin.example.com')
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', ADMIN_WEB_URL='https://admin.example.com', TURNSTILE_ENABLED=False)
 class InvitationTests(APITestCase):
     def setUp(self):
         self.staff = SinagUser.objects.create_superuser(username='staff', password='StaffPass!123', role='admin')
@@ -102,6 +129,15 @@ class InvitationTests(APITestCase):
         html = message.alternatives[0].content
         self.assertIn('Create Admin Account', html)
         self.assertIn('https://admin.example.com/accept-invitation#token=' + token, html)
+        self.assertIn('&lt;School &amp; Learning&gt;', html)
+        self.assertNotIn('<School & Learning>', html)
+        self.assertIn('School Administrator', html)
+        self.assertIn('48 hours', html)
+        self.assertNotIn('canva-cdn.email', html)
+        self.assertNotIn('min-width:600px', html)
+        self.assertNotIn('Privacy Policy', html)
+        preheader = html.split('</div>')[0]
+        self.assertNotIn(token, preheader)
 
     def test_single_use_invite_fixed_identity_and_login(self):
         token = self.invite()
@@ -110,7 +146,7 @@ class InvitationTests(APITestCase):
         self.client.force_authenticate(None)
         url = reverse('admin-invite-accept')
         self.assertEqual(self.client.post(url, {'token': token, 'preview': True}, format='json').data['email'], 'official@example.com')
-        details = dict(token=token, school_code='NEW', region='VII', password='ChosenAdmin!3851', confirm_password='ChosenAdmin!3851', email='attacker@example.com', is_superuser=True)
+        details = dict(token=token, school_code='301234', region='VII', division='Local test division', password='ChosenAdmin!3851', confirm_password='ChosenAdmin!3851', email='attacker@example.com', is_superuser=True)
         response = self.client.post(url, details, format='json')
         self.assertEqual(response.status_code, 201)
         self.assertIn('access', response.data)
@@ -121,7 +157,7 @@ class InvitationTests(APITestCase):
         user = SinagUser.objects.get(email='official@example.com')
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_first_login)
-        self.assertEqual(user.school.school_code, 'NEW')
+        self.assertEqual(user.school.school_code, '301234')
         self.assertEqual(self.client.post(url, details, format='json').status_code, 400)
         self.assertEqual(self.client.post(reverse('token_obtain_pair'), {'username': user.email, 'password': details['password']}).status_code, 200)
 
@@ -165,6 +201,7 @@ class InvitationTests(APITestCase):
         self.assertEqual(schools.data[0]['school_code'], 'ALP')
 
 
+@override_settings(TURNSTILE_ENABLED=False)
 class SeparateAdminLoginTests(APITestCase):
     def setUp(self):
         self.password = 'PortalPassword!8239'
@@ -207,3 +244,176 @@ class MissingEmailConfigurationTests(APITestCase):
         self.assertIn('EMAIL_HOST_USER', response.data['error'])
         self.assertFalse(AdminInvitation.objects.exists())
         self.assertFalse(School.objects.exists())
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', ADMIN_WEB_URL='https://admin.example.com')
+class UnifiedEmailFlowsTests(APITestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.school = School.objects.create(
+            name='Rizal National Science & Mathematics High School <Region VII>',
+            school_code='RNS',
+            region='VII',
+        )
+        self.admin = SinagUser.objects.create_user(
+            username='schooladmin-rns',
+            email='admin@rns.example.com',
+            role='admin',
+            school=self.school,
+            is_first_login=False,
+        )
+
+    def test_teacher_welcome_email_html_plain_text_and_credential_hygiene(self):
+        self.client.force_authenticate(self.admin)
+        payload = {
+            'role': 'teacher',
+            'first_name': 'Maria',
+            'last_name': 'Santos',
+            'email': 'maria.santos@example.com',
+        }
+        response = self.client.post(reverse('admin-create-user'), payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data['credentials_delivered'])
+        self.assertNotIn('temporary_password', response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        message = mail.outbox[-1]
+        self.assertEqual(message.to, ['maria.santos@example.com'])
+        self.assertEqual(message.alternatives[0].mimetype, 'text/html')
+        html = message.alternatives[0].content
+
+        username = response.data['username']
+        self.assertTrue(username.startswith('edu-'))
+        temp_password = message.body.split('Temporary password: ')[1].splitlines()[0].strip()
+        teacher = SinagUser.objects.get(username=username)
+        self.assertTrue(teacher.check_password(temp_password))
+        self.assertTrue(teacher.is_first_login)
+
+        self.client.force_authenticate(None)
+        login = self.client.post(reverse('token_obtain_pair'), {
+            'username': username, 'password': temp_password,
+        })
+        self.assertEqual(login.status_code, 200, login.data)
+
+        self.client.force_authenticate(self.admin)
+
+        # Credentials must never leak into subject or preheader preview text
+        self.assertNotIn(username, message.subject)
+        self.assertNotIn(temp_password, message.subject)
+        preheader = html.split('</div>')[0]
+        self.assertNotIn(username, preheader)
+        self.assertNotIn(temp_password, preheader)
+
+        # Body and HTML must show identifier, temporary password, escaped school name, and first-login instructions
+        self.assertIn(username, message.body)
+        self.assertIn(username, html)
+        self.assertIn(temp_password, html)
+        self.assertIn('First-Login Flow', html)
+        self.assertIn('create a new private password', html)
+        self.assertIn('Rizal National Science &amp; Mathematics High School &lt;Region VII&gt;', html)
+        self.assertNotIn('min-width:600px', html)
+        self.assertIn('SINAG sun-and-book logo', html)
+        self.assertIn('cid:sinag-yellow-book-logo', html)
+        self.assertEqual(len(message.attachments), 1)
+
+        # SMTP failure rolls back teacher account creation cleanly
+        with patch('admin_engine.views.EmailMultiAlternatives.send', side_effect=RuntimeError('smtp down')):
+            failed = self.client.post(reverse('admin-create-user'), {
+                'role': 'teacher',
+                'first_name': 'Juan',
+                'last_name': 'Luna',
+                'email': 'juan.luna@example.com',
+            }, format='json')
+        self.assertEqual(failed.status_code, 502)
+        self.assertFalse(SinagUser.objects.filter(email='juan.luna@example.com').exists())
+
+    def test_password_reset_email_single_copyable_code_expiry_and_single_use(self):
+        teacher = SinagUser.objects.create_user(
+            username='edu-112233',
+            email='reset.teacher@example.com',
+            first_name='Carlo',
+            last_name='Mendoza',
+            role='teacher',
+            school=self.school,
+            is_first_login=False,
+        )
+        teacher.set_password('OldTeacherPass!123')
+        teacher.save()
+
+        reset_res = self.client.post('/api/v1/auth/request-password-reset/', {
+            'email': 'reset.teacher@example.com',
+            'role': 'mobile',
+        }, format='json')
+        self.assertEqual(reset_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        message = mail.outbox[-1]
+        self.assertEqual(message.alternatives[0].mimetype, 'text/html')
+        html = message.alternatives[0].content
+
+        # Extract the 6-digit OTP from plain text body
+        match = re.search(r'\b(\d{6})\b', message.body)
+        self.assertIsNotNone(match)
+        otp_code = match.group(1)
+
+        # OTP must not appear in subject or preheader
+        self.assertNotIn(otp_code, message.subject)
+        preheader = html.split('</div>')[0]
+        self.assertNotIn(otp_code, preheader)
+
+        # HTML must render the 6-digit OTP as one contiguous copyable string (not split across 6 <td> cells)
+        self.assertIn(f'>{otp_code}</div>', html)
+        self.assertNotIn('width="16%"', html)
+        self.assertIn('15 minutes', message.body)
+        self.assertIn('15 minutes', html)
+        self.assertIn('SINAG Password Reset screen', message.body)
+        self.assertIn('SINAG Password Reset screen', html)
+        self.assertIn('cid:sinag-yellow-book-logo', html)
+        self.assertEqual(len(message.attachments), 1)
+
+        # Single-use confirmation flow
+        confirm_res = self.client.post('/api/v1/auth/confirm-password-reset/', {
+            'email': 'reset.teacher@example.com',
+            'role': 'mobile',
+            'otp': otp_code,
+            'new_password': 'NewTeacherPass!456',
+        }, format='json')
+        self.assertEqual(confirm_res.status_code, 200)
+        teacher.refresh_from_db()
+        self.assertTrue(teacher.check_password('NewTeacherPass!456'))
+
+        # Re-using the same OTP must fail
+        reuse_res = self.client.post('/api/v1/auth/confirm-password-reset/', {
+            'email': 'reset.teacher@example.com',
+            'role': 'mobile',
+            'otp': otp_code,
+            'new_password': 'AnotherTeacherPass!789',
+        }, format='json')
+        self.assertEqual(reuse_res.status_code, 400)
+
+        # Expired OTP must fail
+        from sinag_core.models import PasswordResetOTP
+        self.client.post('/api/v1/auth/request-password-reset/', {
+            'email': 'reset.teacher@example.com',
+            'role': 'mobile',
+        }, format='json')
+        expired_otp = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+        PasswordResetOTP.objects.filter(user=teacher, is_used=False).update(
+            expires_at=timezone.now() - timedelta(minutes=1)
+        )
+        expired_res = self.client.post('/api/v1/auth/confirm-password-reset/', {
+            'email': 'reset.teacher@example.com',
+            'role': 'mobile',
+            'otp': expired_otp,
+            'new_password': 'ExpiredAttemptPass!789',
+        }, format='json')
+        self.assertEqual(expired_res.status_code, 400)
+
+        # SMTP failure on password reset returns 500 cleanly
+        with patch('django.core.mail.EmailMultiAlternatives.send', side_effect=RuntimeError('smtp error')):
+            smtp_fail_res = self.client.post('/api/v1/auth/request-password-reset/', {
+                'email': 'reset.teacher@example.com',
+                'role': 'mobile',
+            }, format='json')
+        self.assertEqual(smtp_fail_res.status_code, 500)

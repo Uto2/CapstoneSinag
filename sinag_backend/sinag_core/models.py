@@ -16,6 +16,7 @@ class School(models.Model):
     name = models.CharField(max_length=150, db_column='School_Name')
     school_code = models.CharField(max_length=10, unique=True, db_column='School_Code')
     region = models.CharField(max_length=100, db_column='School_Region')
+    division = models.CharField(max_length=150, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True, db_column='School_CreatedAt')
 
     def __str__(self):
@@ -856,7 +857,26 @@ class TelemetryLog(models.Model):
         return f"{self.endpoint_name} - {self.latency_ms}ms ({self.token_count} tokens)"
 
 
+class SchoolApplication(models.Model):
+    id = models.CharField(max_length=64, primary_key=True, default=uuid.uuid4)
+    school_name = models.CharField(max_length=150)
+    school_code = models.CharField(max_length=10)
+    region = models.CharField(max_length=100)
+    division = models.CharField(max_length=150, blank=True)
+    contact_first_name = models.CharField(max_length=150, blank=True)
+    contact_last_name = models.CharField(max_length=150, blank=True)
+    contact_name = models.CharField(max_length=301, blank=True)
+    contact_role = models.CharField(max_length=80)
+    email = models.EmailField(unique=True)
+    location_requires_review = models.BooleanField(default=False)
+    status = models.CharField(max_length=24, default='pending_review')
+    created_at = models.DateTimeField(default=timezone.now)
+    legacy_data = models.JSONField(default=dict, blank=True)
+
+
 class AdminInvitation(models.Model):
+    application = models.ForeignKey(SchoolApplication, null=True, blank=True, on_delete=models.PROTECT)
+    approved_details = models.JSONField(default=dict, blank=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
     school_name = models.CharField(max_length=150)
     email = models.EmailField()

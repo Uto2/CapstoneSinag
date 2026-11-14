@@ -1,8 +1,10 @@
+import WebPasswordField, { PasswordRequirements } from '../../../sinag_shared/WebPasswordField';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { School, Mail, ShieldCheck, AlertCircle } from 'lucide-react';
 import api from '../api';
 import logo from '../assets/logo-symbol.svg';
+import SchoolLocationFields from '../../../sinag_shared/SchoolLocationFields';
 
 export default function AcceptInvitationPage() {
   const [token] = useState(
@@ -11,12 +13,18 @@ export default function AcceptInvitationPage() {
   const [invitation, setInvitation] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [location, setLocation] = useState({ region: '', division: '' });
   const navigate = useNavigate();
 
   useEffect(() => {
     api
       .post('/api/v1/admin/invitations/accept/', { token, preview: true })
-      .then(({ data }) => setInvitation(data))
+      .then(({ data }) => {
+        setInvitation(data);
+        setLocation({ region: data.region || '', division: data.division || '' });
+      })
       .catch((err) =>
         setError(err.response?.data?.error || 'Unable to verify invitation link.')
       );
@@ -24,6 +32,10 @@ export default function AcceptInvitationPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (password !== confirmation) {
+      setError('Enter the same password in both fields.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -54,7 +66,7 @@ export default function AcceptInvitationPage() {
         background: 'var(--bg-base)',
       }}
     >
-      <main className="section-card" style={{ maxWidth: 480, width: '100%', margin: 0, padding: 32 }}>
+      <main className="section-card" style={{ maxWidth: 560, width: '100%', margin: 0, padding: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
           <img className="sinag-brand-image"
             src={logo}
@@ -103,31 +115,29 @@ export default function AcceptInvitationPage() {
               </div>
             </div>
 
-            <form onSubmit={submit}>
-              {[
-                ['school_code', 'DepEd School Code (max 10 chars)', 'e.g. 301234'],
-                ['region', 'Region', 'e.g. Region VII - Central Visayas'],
-                ['password', 'Create Password', '••••••••••••'],
-                ['confirm_password', 'Confirm Password', '••••••••••••'],
-              ].map(([name, label, placeholder]) => (
-                <div className="form-group" key={name}>
-                  <label className="form-label" htmlFor={name}>
-                    {label}
-                  </label>
-                  <input
-                    className="form-input"
-                    id={name}
-                    name={name}
-                    placeholder={placeholder}
-                    type={name.includes('password') ? 'password' : 'text'}
-                    autoComplete={name.includes('password') ? 'new-password' : 'off'}
-                    maxLength={
-                      name === 'school_code' ? 10 : name === 'region' ? 100 : undefined
-                    }
-                    required
-                  />
+            <form className="school-form" onSubmit={submit}>
+              <fieldset className="school-form-section">
+                <legend>School details</legend>
+                <div className="school-form-grid">
+                  <div className="school-field school-field-wide">
+                    <label className="school-field-label" htmlFor="school_code">DepEd School ID</label>
+                    <input className="form-input" id="school_code" name="school_code" defaultValue={invitation.school_code || ''}
+                      readOnly={Boolean(invitation.school_code)} required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
+                      aria-describedby="school-code-help" placeholder="e.g. 301234" />
+                    <small className="school-field-help" id="school-code-help">Your school’s permanent six-digit identifier, found on official school records.</small>
+                  </div>
+                  <SchoolLocationFields {...location} onChange={setLocation} readOnly={Boolean(invitation.school_code)} />
+                  {invitation.school_code && <p className="school-field-help school-field-wide">Contact App Admin if these approved details need correction.</p>}
                 </div>
-              ))}
+              </fieldset>
+              <fieldset className="school-form-section">
+                <legend>Secure your account</legend>
+                <WebPasswordField label="New password" name="password" value={password} autoComplete="new-password"
+                  onChange={(event) => setPassword(event.target.value)} placeholder="Create a private password" />
+                <WebPasswordField label="Confirm password" name="confirm_password" value={confirmation} autoComplete="new-password"
+                  onChange={(event) => setConfirmation(event.target.value)} placeholder="Re-enter your password" />
+                <PasswordRequirements requirements={invitation.password_requirements} password={password} confirmation={confirmation} />
+              </fieldset>
 
               {error && (
                 <div className="alert-banner error" role="alert">

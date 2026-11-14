@@ -1,3 +1,5 @@
+import MathEngineView from './visual/MathEngineView';
+import { validWidget, type WidgetConfig } from './visual/bridge';
 import { FormSheet, learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,6 +10,7 @@ import {
 } from 'react-native';
 import type { TeacherClassroom as Classroom, TeacherApi } from './teacherApi';
 import TeacherTieredPool from './TeacherTieredPool';
+import { CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
 import TeacherInsights from './TeacherInsights';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
 import { workspaceTab, type WorkspaceTab } from './teacherWorkspace';
@@ -76,6 +79,7 @@ export default function TeacherClassWorkspace({
   const [availableQuests, setAvailableQuests] = useState<EducationalQuest[]>([]);
   const [questsLoading, setQuestsLoading] = useState(false);
   const [pendingReviewCount, setPendingReviewCount] = useState(0);
+  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(() => new Set());
   const [termFilter, setTermFilter] = useState<'all' | 1 | 2 | 3>('all');
 
   // Multi-Question AI Quiz Generator State
@@ -89,6 +93,9 @@ export default function TeacherClassWorkspace({
   const [quizFocus, setQuizFocus] = useState('');
   const [tieredDraft,setTieredDraft]=useState(false);
   const [generating, setGenerating] = useState(false);
+  const [topicChangeNotice, setTopicChangeNotice] = useState('');
+  const [questSearch, setQuestSearch] = useState('');
+  const [expandedQuestIds, setExpandedQuestIds] = useState<string[]>([]);
 
   // Student Profile
   const [viewingStudent, setViewingStudent] = useState<any>(null);
@@ -111,7 +118,7 @@ export default function TeacherClassWorkspace({
     return terms.map((term) => {
       const locked = !classroom || classroom[`term${term}_locked`];
       return { key: String(term), term, locked, data: locked ? [] : classSkills.filter((skill) => skill.term_number === term) };
-    });
+    }).filter(section => termFilter !== 'all' || !section.locked);
   }, [classroom, classSkills, termFilter]);
 
   const modulesBySkill = useMemo(() => {
@@ -167,6 +174,9 @@ export default function TeacherClassWorkspace({
   const [activityTitle, setActivityTitle] = useState('');
   const [activityQuestId, setActivityQuestId] = useState('');
   const [savingActivity, setSavingActivity] = useState(false);
+  const [previewingActivityItem, setPreviewingActivityItem] = useState<any | null>(null);
+  const [previewingQuest, setPreviewingQuest] = useState<any | null>(null);
+  const [loadingActivityPreview, setLoadingActivityPreview] = useState(false);
 
   // Formative Poll Creator / Editor
   const [showPollCreator, setShowPollCreator] = useState(false);
@@ -193,7 +203,42 @@ export default function TeacherClassWorkspace({
 
   useEffect(() => {
     setClassroom(null); setRoster([]); setClassSkills([]); setClassModules([]); setLoading(true);
+    setSkills([]); setSelectedSkill(null); setQuizTargetModule(null); setTopicChangeNotice('');
+    setQuizFocus(''); setTieredDraft(false); setShowGenerateModal(false);
+    setQuestSearch(''); setExpandedQuestIds([]);
   }, [classId, viewerId]);
+
+  const skillChoiceOptions = useMemo<ChoiceOption[]>(() => {
+    const source = skills.length > 0 ? skills : classSkills;
+    const filtered = classroom?.grade_level
+      ? source.filter((s: any) => !s.grade_level || Number(s.grade_level) === Number(classroom.grade_level))
+      : source;
+    return [...filtered]
+      .sort((a: any, b: any) => (a.term_number || 1) - (b.term_number || 1) || String(a.name).localeCompare(String(b.name)))
+      .map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        group: `Term ${item.term_number || 1}`,
+        subtitle: `Grade ${classroom?.grade_level ?? ''} · Term ${item.term_number || 1}`,
+      }));
+  }, [skills, classSkills, classroom?.grade_level]);
+
+  const filteredAvailableQuests = useMemo(() => {
+    const q = questSearch.trim().toLowerCase();
+    if (!q) return availableQuests;
+    return availableQuests.filter((quest) =>
+      `${quest.name} ${quest.skill_name}`.toLowerCase().includes(q),
+    );
+  }, [availableQuests, questSearch]);
+
+  const activityQuestOptions = useMemo<ChoiceOption[]>(() => {
+    return availableQuests.map((quest) => ({
+      id: quest.id,
+      name: quest.name,
+      group: quest.skill_name || 'Curriculum Quest',
+      subtitle: `${quest.skill_name} · ${quest.problems.length} ${quest.problems.length === 1 ? 'problem' : 'problems'}`,
+    }));
+  }, [availableQuests]);
 
   const refreshReviewSummary = useCallback(() => {
     api.get('/teacher/review-queue/summary/')
@@ -491,6 +536,20 @@ export default function TeacherClassWorkspace({
         : ['', ''];
       setPollOptions(rawOpts.length >= 2 ? rawOpts : ['', '']);
       setShowPollCreator(true);
+      return;
+    }
+    if (item.type === 'activity' && item.quest) {
+      setPreviewingActivityItem(item);
+      setPreviewingQuest(null);
+      setLoadingActivityPreview(true);
+      api
+        .get(`/quests/${item.quest}/`)
+        .then((res) => setPreviewingQuest(res.data))
+        .catch((err) => {
+          Alert.alert('Could not load activity preview', formatTeacherError(err, 'Unable to load activity questions.'));
+          setPreviewingActivityItem(null);
+        })
+        .finally(() => setLoadingActivityPreview(false));
     }
   };
 
@@ -811,6 +870,7 @@ export default function TeacherClassWorkspace({
     const mod = classModules.find((m) => m.id === moduleId);
     setQuizTargetModule(mod ? { id: mod.id, title: mod.title } : null);
     setSelectedSkill(mod ? mod.skill : null);
+    setTopicChangeNotice('');
     setTieredDraft(false);
     setQuizQuestionCount(3);
     setQuizFormat('mixed');
@@ -823,13 +883,16 @@ export default function TeacherClassWorkspace({
 
   const openGenerateModal = () => {
     if (!classId) return;
-    setQuizTargetModule(null);
-    setSelectedSkill(null);
-    setTieredDraft(false);
-    setQuizQuestionCount(3);
-    setQuizFormat('mixed');
-    setQuizDifficulty('average');
-    setQuizFocus('');
+    if (quizTargetModule) {
+      setQuizTargetModule(null);
+      setSelectedSkill(null);
+      setTieredDraft(false);
+      setQuizQuestionCount(3);
+      setQuizFormat('mixed');
+      setQuizDifficulty('average');
+      setQuizFocus('');
+      setTopicChangeNotice('');
+    }
     setGenerating(false);
     setShowGenerateModal(true);
     void ensureSkillsLoaded();
@@ -855,6 +918,11 @@ export default function TeacherClassWorkspace({
         focus_context: quizFocus.trim() || undefined,
       });
       setShowGenerateModal(false);
+      setTopicChangeNotice('');
+      if (!quizTargetModule) {
+        setSelectedSkill(null);
+        setQuizFocus('');
+      }
       refreshReviewSummary();
       const destinationNote = quizTargetModule
         ? `Once you approve it in the AI Review Queue, it will publish directly inside "${quizTargetModule.title}".`
@@ -892,6 +960,31 @@ export default function TeacherClassWorkspace({
       if(calculatorScope.current===ticket)setClassroom(response.data);
     } catch { if(calculatorScope.current===ticket)Alert.alert('Could not update calculator policy','Please try again.'); }
     finally { if(calculatorScope.current===ticket)setSavingCalculator(false); }
+  };
+
+  const [loadingFiveModuleExpansion, setLoadingFiveModuleExpansion] = useState(false);
+  const handleProvisionFiveModuleExpansion = async () => {
+    if (!classroom || loadingFiveModuleExpansion) return;
+    setLoadingFiveModuleExpansion(true);
+    try {
+      const res = await api.post(`/classes/${classId}/starter-packages/`, {
+        apply: true,
+        include_measurement_pilot: true,
+        include_five_module_expansion: true,
+      });
+      await loadWorkspace(true);
+      const createdCount = res.data?.class_upgrade?.modules_created?.length ?? 0;
+      Alert.alert(
+        '5/5 DepEd Curriculum Ready',
+        createdCount > 0
+          ? `Added ${createdCount} DepEd expansion module(s). All topics in this grade now have 5/5 modules.`
+          : 'All 5/5 DepEd modules for this grade are already loaded in this class.'
+      );
+    } catch (error: any) {
+      Alert.alert('Could not load 5/5 modules', formatTeacherError(error, 'Please try again.'));
+    } finally {
+      setLoadingFiveModuleExpansion(false);
+    }
   };
 
   const toggleTerm = async (termNumber: 1 | 2 | 3) => {
@@ -1139,6 +1232,7 @@ export default function TeacherClassWorkspace({
       {/* ================= TAB 2: CONTENT (CURRICULUM & AI CO-PILOT) ================= */}
       {activeTab === 'curriculum' && (!sectionPending || classSkills.length > 0) && !sectionError && (
         <SectionList
+          extraData={expandedTopics}
           sections={curriculumSections}
           keyExtractor={(skill) => skill.id}
           contentContainerStyle={styles.workspaceContent}
@@ -1183,10 +1277,29 @@ export default function TeacherClassWorkspace({
                   </View>
                   <MaterialIcons name="chevron-right" size={20} color={teacherColors.inkSubtle} />
                 </Pressable>
+
+                <Pressable
+                  disabled={loadingFiveModuleExpansion}
+                  onPress={handleProvisionFiveModuleExpansion}
+                  style={styles.studioQuickCard}
+                >
+                  <View style={styles.studioQuickIcon}>
+                    <MaterialIcons name="library-books" size={20} color={teacherColors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.studioQuickTitle}>
+                      {loadingFiveModuleExpansion ? 'Loading 5/5 DepEd Modules…' : 'Load 5/5 DepEd Curriculum Modules'}
+                    </Text>
+                    <Text style={styles.studioQuickSub}>
+                      Populate all 5 slots per topic (SLM notes, polls & 5-problem quizzes)
+                    </Text>
+                  </View>
+                  <MaterialIcons name="add-circle-outline" size={20} color={teacherColors.primary} />
+                </Pressable>
               </View>
 
               <View style={{paddingVertical:12,gap:8}}><Text style={styles.studioQuickTitle}>In-app assessment calculator</Text><Text style={styles.studioQuickSub}>Off by default. Offline permission expires after five minutes without a policy refresh. This does not prevent external calculator use.</Text><Pressable accessibilityRole="switch" accessibilityState={{checked:!!classroom.calculator_enabled,disabled:savingCalculator}} disabled={savingCalculator} onPress={toggleCalculator} style={styles.termFilterPill}><Text style={styles.termFilterPillText}>{savingCalculator?'Saving…':classroom.calculator_enabled?'Enabled — tap to disable':'Disabled — tap to enable'}</Text></Pressable></View>
-              {/* Trimester Filter Pills */}
+              {/* Term Filter Pills */}
               <View style={styles.termFilterRow}>
                 {([
                   { id: 'all', label: 'All Terms' },
@@ -1222,7 +1335,7 @@ export default function TeacherClassWorkspace({
                   </View>
                   <View style={styles.termCopy}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={styles.termTitle}>Trimester {term}</Text>
+                      <Text style={styles.termTitle}>Term {term}</Text>
                       <StudioBadge
                         label={locked ? 'LOCKED' : 'OPEN'}
                         tone={locked ? 'warning' : 'success'}
@@ -1243,6 +1356,7 @@ export default function TeacherClassWorkspace({
           }}
           renderItem={({ item: skill }) => {
             const modules = modulesBySkill.get(skill.id) ?? [];
+            const expanded = expandedTopics.has(skill.id);
             return (
               <View style={styles.skillCard}>
                 {/* Skill Header */}
@@ -1250,15 +1364,25 @@ export default function TeacherClassWorkspace({
                   <View style={styles.skillPinWrap}>
                     <MaterialIcons name="school" size={16} color={teacherColors.primary} />
                   </View>
-                  <Text style={styles.skillCardTitle}>{skill.name}</Text>
-                  <Pressable onPress={() => openCreateModule(skill.id)} style={styles.newModuleBtn}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={skill.name}
+                    accessibilityState={{ expanded }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}
+                    onPress={() => setExpandedTopics(current => {
+                      const next = new Set(current);
+                      if (next.has(skill.id)) next.delete(skill.id); else next.add(skill.id);
+                      return next;
+                    })}>
+                    <Text style={styles.skillCardTitle}>{skill.name}</Text>
+                    <Text style={{ color: teacherColors.inkSubtle, fontSize: 12 }}>{modules.length}</Text>
+                    <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={teacherColors.primary} />
+                  </Pressable>
+                  <Pressable onPress={() => { setExpandedTopics(current => new Set(current).add(skill.id)); openCreateModule(skill.id); }} style={styles.newModuleBtn}>
                     <MaterialIcons name="add" size={15} color={teacherColors.primary} />
                     <Text style={styles.newModuleBtnText}>MODULE</Text>
                   </Pressable>
                 </View>
 
                 {/* Modules inside Skill */}
-                <View style={styles.moduleListWrap}>
+                {expanded && <View style={styles.moduleListWrap}>
                   {modules.map((mod) => (
                     <View key={mod.id} style={styles.moduleSubCard}>
                       <View style={styles.moduleHeaderRow}>
@@ -1290,7 +1414,12 @@ export default function TeacherClassWorkspace({
 
                       {/* Module Items */}
                       {mod.items?.map((item: any) => {
-                        const canOpen = item.type === 'note' || item.type === 'ai_lesson' || item.type === 'poll' || item.type === 'resource';
+                        const canOpen =
+                          item.type === 'note' ||
+                          item.type === 'ai_lesson' ||
+                          item.type === 'poll' ||
+                          item.type === 'resource' ||
+                          (item.type === 'activity' && Boolean(item.quest));
                         const isAI = item.type === 'ai_lesson' || item.ai_generated;
                         return (
                           <View key={item.id} style={styles.lessonItemRow}>
@@ -1405,7 +1534,7 @@ export default function TeacherClassWorkspace({
                       No modules yet. Tap + MODULE above to start organizing lessons or AI drafts.
                     </Text>
                   )}
-                </View>
+                </View>}
               </View>
             );
           }}
@@ -1476,8 +1605,32 @@ export default function TeacherClassWorkspace({
 
                 {quest.progress && quest.progress.length > 0 && (
                   <View style={styles.submissionDrawer}>
-                    <Text style={styles.submissionHeaderLabel}>STUDENT SUBMISSIONS</Text>
-                    {quest.progress.map((p: any) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() =>
+                        setExpandedQuestIds((prev) =>
+                          prev.includes(quest.id)
+                            ? prev.filter((id) => id !== quest.id)
+                            : [...prev, quest.id],
+                        )
+                      }
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                    >
+                      <Text style={[styles.submissionHeaderLabel, { marginBottom: 0 }]}>
+                        STUDENT SUBMISSIONS ({quest.progress.length})
+                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.primary }}>
+                          {expandedQuestIds.includes(quest.id) ? 'Hide details' : 'Show details'}
+                        </Text>
+                        <MaterialIcons
+                          name={expandedQuestIds.includes(quest.id) ? 'expand-less' : 'expand-more'}
+                          size={18}
+                          color={teacherColors.primary}
+                        />
+                      </View>
+                    </Pressable>
+                    {expandedQuestIds.includes(quest.id) && quest.progress.map((p: any) => (
                       <View key={p.id} style={styles.submissionRow}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <MaterialIcons
@@ -1522,12 +1675,29 @@ export default function TeacherClassWorkspace({
           })}
 
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.questSectionTitle, { marginTop: 0, marginBottom: 0 }]}>QUEST LIBRARY</Text>
+            <Text style={[styles.questSectionTitle, { marginTop: 0, marginBottom: 0 }]}>QUEST LIBRARY ({availableQuests.length})</Text>
             <Pressable onPress={openGenerateModal} style={styles.generateButton}>
               <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
               <Text style={styles.generateButtonText}>AI QUIZ GENERATOR</Text>
             </Pressable>
           </View>
+          {availableQuests.length > 0 && (
+            <View style={[styles.rosterSearchRow, { marginTop: 0, marginBottom: 12 }]}>
+              <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
+              <TextInput
+                value={questSearch}
+                onChangeText={setQuestSearch}
+                placeholder="Filter quest library by title or curriculum topic..."
+                placeholderTextColor={teacherColors.inkSubtle}
+                style={styles.rosterSearchInput}
+              />
+              {questSearch.length > 0 && (
+                <Pressable onPress={() => setQuestSearch('')}>
+                  <MaterialIcons name="close" size={17} color={teacherColors.inkSubtle} />
+                </Pressable>
+              )}
+            </View>
+          )}
           {!availableQuests.length && !questsLoading && (
             <View style={styles.smallEmpty}>
               <Text style={styles.smallEmptyTitle}>No grade-level quests available</Text>
@@ -1536,7 +1706,15 @@ export default function TeacherClassWorkspace({
               </Text>
             </View>
           )}
-          {availableQuests.map((quest) => (
+          {availableQuests.length > 0 && !filteredAvailableQuests.length && !questsLoading && (
+            <View style={styles.smallEmpty}>
+              <Text style={styles.smallEmptyTitle}>No matching quests</Text>
+              <Text style={styles.smallEmptyText}>
+                No quests in the library matched "{questSearch.trim()}".
+              </Text>
+            </View>
+          )}
+          {filteredAvailableQuests.map((quest) => (
             <Pressable
               key={quest.id}
               onPress={() => assignQuest(quest)}
@@ -2296,46 +2474,25 @@ export default function TeacherClassWorkspace({
                 onChangeText={setActivityTitle}
                 style={styles.modalUnderlineInput}
               />
-              <Text style={styles.configLabel}>SELECT AVAILABLE QUEST:</Text>
-              {questsLoading ? (
-                <ActivityIndicator style={{ paddingVertical: 24 }} color={teacherColors.primary} />
-              ) : (
-                <ScrollView style={{ maxHeight: 230, borderWidth: 1, borderColor: teacherColors.border, borderRadius: 12 }}>
-                  {availableQuests.map((quest) => (
-                    <Pressable
-                      key={quest.id}
-                      onPress={() => {
-                        setActivityQuestId(quest.id);
-                        if (!activityTitle.trim()) setActivityTitle(`Activity: ${quest.name}`);
-                      }}
-                      style={{
-                        padding: 12,
-                        borderBottomWidth: 1,
-                        borderColor: teacherColors.borderSubtle,
-                        backgroundColor: activityQuestId === quest.id ? teacherColors.primarySoft : teacherColors.surface,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '800',
-                          color: activityQuestId === quest.id ? teacherColors.primary : teacherColors.ink,
-                        }}
-                      >
-                        {quest.name}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: teacherColors.inkMuted, marginTop: 2 }}>
-                        {quest.skill_name} · {quest.problems.length} {quest.problems.length === 1 ? 'problem' : 'problems'}
-                      </Text>
-                    </Pressable>
-                  ))}
-                  {availableQuests.length === 0 && (
-                    <Text style={{ padding: 18, fontSize: 12, color: teacherColors.inkSubtle, fontStyle: 'italic', textAlign: 'center' }}>
-                      No available Grade {classroom.grade_level} quests yet. Use “AI-Generated Quiz” to draft one!
-                    </Text>
-                  )}
-                </ScrollView>
-              )}
+              <CompactChoiceField
+                label="SELECT AVAILABLE QUEST"
+                value={activityQuestId}
+                options={activityQuestOptions}
+                loading={questsLoading}
+                placeholder="Choose an approved quiz or starter quest…"
+                sheetTitle="Select Quest for Module"
+                sheetSubtitle={`Grade ${classroom.grade_level} approved quizzes & starter activities`}
+                searchPlaceholder="Search quests by title or topic…"
+                emptyTitle="No available quests yet"
+                emptyMessage={`No available Grade ${classroom.grade_level} quests yet. Use "AI-Generated Quiz" to draft one!`}
+                onChange={(id) => {
+                  setActivityQuestId(id);
+                  const picked = availableQuests.find((q) => q.id === id);
+                  if (picked && !activityTitle.trim()) {
+                    setActivityTitle(`Activity: ${picked.name}`);
+                  }
+                }}
+              />
             </View>
 
             <Pressable
@@ -2486,46 +2643,33 @@ export default function TeacherClassWorkspace({
                 })}
               </View>
 
-              {!quizTargetModule && (
-                <View style={{ marginBottom: 14 }}>
-                  <Text style={styles.configLabel}>STEP 2 · SELECT DEPED CURRICULUM SKILL (TOPIC)</Text>
-                  {skills.length === 0 ? (
-                    <ActivityIndicator style={{ paddingVertical: 20 }} color={teacherColors.primary} />
-                  ) : (
-                    skills.map((item) => {
-                      const checked = selectedSkill === item.id;
-                      return (
-                        <Pressable
-                          key={item.id}
-                          onPress={() => setSelectedSkill(item.id)}
-                          style={[
-                            styles.pickRow,
-                            checked && {
-                              backgroundColor: teacherColors.primarySoft,
-                              borderRadius: 12,
-                              paddingHorizontal: 10,
-                            },
-                          ]}
-                        >
-                          <MaterialIcons
-                            name={checked ? 'radio-button-checked' : 'radio-button-unchecked'}
-                            size={22}
-                            color={checked ? teacherColors.primary : teacherColors.inkSubtle}
-                          />
-                          <View style={styles.studentCopy}>
-                            <Text style={[styles.studentName, checked && { color: teacherColors.primary, fontWeight: '800' }]}>
-                              {item.name}
-                            </Text>
-                            <Text style={styles.studentMeta}>Trimester {item.term_number}</Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })
-                  )}
-                </View>
-              )}
+              <View style={{ marginBottom: 14 }}>
+                <CompactChoiceField
+                  label="STEP 2 · DEPED CURRICULUM SKILL (TOPIC)"
+                  value={selectedSkill}
+                  options={skillChoiceOptions}
+                  loading={skillChoiceOptions.length === 0 && !quizTargetModule}
+                  disabled={generating}
+                  locked={Boolean(quizTargetModule)}
+                  lockedNote={
+                    quizTargetModule
+                      ? `Bound to module "${quizTargetModule.title}"`
+                      : undefined
+                  }
+                  placeholder={`Choose a Grade ${classroom.grade_level} curriculum topic…`}
+                  actionLabel={selectedSkill ? 'Change' : 'Choose topic'}
+                  sheetTitle={`Select Grade ${classroom.grade_level} Curriculum Topic`}
+                  sheetSubtitle="Grouped by term. Cancelling keeps your current selection and draft settings intact."
+                  searchPlaceholder={`Search Grade ${classroom.grade_level} topics…`}
+                  notice={topicChangeNotice}
+                  onChange={(nextId) => {
+                    setTopicChangeNotice('');
+                    setSelectedSkill(nextId);
+                  }}
+                />
+              </View>
 
-              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}:${selectedSkill}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onReview={()=>{setShowGenerateModal(false);refreshReviewSummary();if(reviewQueueRoute)router.push(reviewQueueRoute as any);}}/>}
+              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onVisualModeInvalidated={(_mode, msg)=>setTopicChangeNotice(msg)} onReview={()=>{setShowGenerateModal(false);refreshReviewSummary();if(reviewQueueRoute)router.push(reviewQueueRoute as any);}}/>}
               {!tieredDraft&&<>
               <Text style={styles.configLabel}>NUMBER OF QUESTIONS</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
@@ -2691,6 +2835,149 @@ export default function TeacherClassWorkspace({
                 )}
               </ScrollView>
             ) : null}
+          </View>
+        </SheetBackdrop>
+      </Modal>
+
+      {/* Teacher Activity Preview Modal (including Visual Math Engine Preview) */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={Boolean(previewingActivityItem)}
+        onRequestClose={() => {
+          setPreviewingActivityItem(null);
+          setPreviewingQuest(null);
+        }}
+      >
+        <SheetBackdrop style={styles.overlay}>
+          <View style={[styles.sheet, { height: '88%' }]}>
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.sheetTitle}>{previewingActivityItem?.title || 'Activity Preview'}</Text>
+                <Text style={styles.sheetSubtitle}>
+                  {previewingQuest?.name || 'Teacher Preview · Problems, Visual Widgets & Expected Answers'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  setPreviewingActivityItem(null);
+                  setPreviewingQuest(null);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Close activity preview"
+                style={styles.closeBtn}
+              >
+                <MaterialIcons name="close" size={23} color={teacherColors.inkMuted} />
+              </Pressable>
+            </View>
+
+            {loadingActivityPreview ? (
+              <ActivityIndicator size="large" color={teacherColors.primary} style={{ flex: 1 }} />
+            ) : previewingQuest?.problems?.length ? (
+              <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+                {previewingQuest.problems.map((prob: any, pIdx: number) => {
+                  const hasVisualWidget = validWidget(prob.visual_widget_config);
+                  return (
+                    <View
+                      key={prob.id || pIdx}
+                      style={{
+                        backgroundColor: teacherColors.surfaceSubtle,
+                        borderRadius: 16,
+                        padding: 14,
+                        marginBottom: 14,
+                        borderWidth: 1,
+                        borderColor: teacherColors.border,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '900', color: teacherColors.primary, letterSpacing: 0.5 }}>
+                          QUESTION {pIdx + 1} OF {previewingQuest.problems.length}
+                        </Text>
+                        {hasVisualWidget && (
+                          <StudioBadge
+                            label={`VISUAL · ${String(prob.visual_widget_config.mode || '').toUpperCase()}`}
+                            tone="primary"
+                          />
+                        )}
+                      </View>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: teacherColors.ink, lineHeight: 20, marginBottom: 10 }}>
+                        {prob.text}
+                      </Text>
+                      {hasVisualWidget && (
+                        <View style={{ marginBottom: 10 }}>
+                          <MathEngineView
+                            stepKey={`preview:${prob.id || pIdx}`}
+                            config={{ ...(prob.visual_widget_config as WidgetConfig), readonly: true }}
+                          />
+                        </View>
+                      )}
+                      {(prob.steps || []).map((st: any, sIdx: number) => (
+                        <View
+                          key={st.id || sIdx}
+                          style={{
+                            backgroundColor: '#FFFFFF',
+                            borderRadius: 12,
+                            padding: 10,
+                            marginTop: 6,
+                            borderWidth: 1,
+                            borderColor: teacherColors.border,
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '900', color: teacherColors.inkMuted }}>
+                              STEP {sIdx + 1} ·{' '}
+                              {st.step_type === 'multiple_choice'
+                                ? 'MULTIPLE CHOICE'
+                                : st.step_type === 'widget'
+                                  ? 'VISUAL WIDGET'
+                                  : 'TEXT / MATH INPUT'}
+                            </Text>
+                            {Boolean(st.expected_display) && (
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.success }}>
+                                Expected: {st.expected_display}
+                              </Text>
+                            )}
+                          </View>
+                          <Text style={{ fontSize: 13, color: teacherColors.ink, lineHeight: 18 }}>{st.instruction}</Text>
+                          {Array.isArray(st.options) && st.options.length > 0 && (
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                              {st.options.map((opt: string, oIdx: number) => (
+                                <View
+                                  key={oIdx}
+                                  style={{
+                                    paddingHorizontal: 8,
+                                    paddingVertical: 4,
+                                    borderRadius: 8,
+                                    backgroundColor:
+                                      opt === st.expected_display ? '#DCFCE7' : teacherColors.surfaceSubtle,
+                                    borderWidth: 1,
+                                    borderColor: opt === st.expected_display ? '#86EFAC' : teacherColors.border,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: opt === st.expected_display ? '800' : '600',
+                                      color: opt === st.expected_display ? '#166534' : teacherColors.ink,
+                                    }}
+                                  >
+                                    {opt}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            ) : (
+              <Text style={{ color: teacherColors.inkSubtle, fontStyle: 'italic', marginTop: 14 }}>
+                No questions found in this activity.
+              </Text>
+            )}
           </View>
         </SheetBackdrop>
       </Modal>

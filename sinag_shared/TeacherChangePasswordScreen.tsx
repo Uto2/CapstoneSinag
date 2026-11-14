@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import type { TeacherApi } from './teacherApi';
+import PasswordGuidance from './PasswordGuidance';
 import { teacherCardShadow, teacherColors } from './teacherTheme';
 
 type PasswordFieldProps = {
@@ -30,6 +31,7 @@ function PasswordField({ label, value, onChangeText, visible, onToggle }: Passwo
       <View style={styles.inputRow}>
         <MaterialIcons name="lock-outline" size={20} color={teacherColors.inkSubtle} />
         <TextInput
+          accessibilityLabel={label}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry={!visible}
@@ -39,7 +41,8 @@ function PasswordField({ label, value, onChangeText, visible, onToggle }: Passwo
           placeholder="••••••••"
           placeholderTextColor={teacherColors.inkSubtle}
         />
-        <Pressable hitSlop={10} onPress={onToggle}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={onToggle}>
           <MaterialIcons name={visible ? 'visibility-off' : 'visibility'} size={20} color={teacherColors.inkSubtle} />
         </Pressable>
       </View>
@@ -94,10 +97,11 @@ export default function TeacherChangePasswordScreen({
       const data = error?.response?.data ?? null;
       const message =
         data?.current_password?.[0] ??
-        data?.new_password?.[0] ??
+        data?.new_password?.join('\n') ??
         data?.confirm_password?.[0] ??
         data?.non_field_errors?.[0] ??
-        'Your password could not be changed.';
+        data?.error ?? data?.detail ??
+        (error.response ? 'Your password could not be changed.' : 'Cannot connect. Check your connection and try again.');
       Alert.alert('Could not change password', message);
     } finally {
       setSaving(false);
@@ -128,12 +132,12 @@ export default function TeacherChangePasswordScreen({
           </View>
           <Text style={styles.title}>Create a new password</Text>
           <Text style={styles.subtitle}>
-            Use at least eight characters and avoid personal information or commonly used passwords.
+            Choose a long passphrase and follow the requirements below.
           </Text>
 
           <View style={styles.card}>
             <PasswordField
-              label="Current password"
+              label={isFirstLogin ? 'Temporary password' : 'Current password'}
               value={currentPassword}
               onChangeText={setCurrentPassword}
               visible={visibleField === 'current'}
@@ -153,6 +157,7 @@ export default function TeacherChangePasswordScreen({
               visible={visibleField === 'confirm'}
               onToggle={() => setVisibleField((v) => (v === 'confirm' ? null : 'confirm'))}
             />
+            <PasswordGuidance api={api} password={newPassword} confirmation={confirmPassword} />
             <Pressable
               disabled={saving}
               onPress={submit}

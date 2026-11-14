@@ -8,6 +8,7 @@ import AdminForgotPasswordPage from './pages/AdminForgotPasswordPage';
 import { ViewUserPage, EditUserPage, ArchiveUserPage } from './pages/crud/UserCrudPages';
 import { ViewProblemPage, EditProblemPage, DeleteProblemPage } from './pages/crud/ProblemCrudPages';
 import { clearAdminSession, hasAdminSession } from './api';
+import PageErrorBoundary from './components/PageErrorBoundary';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ManageUsersPage = lazy(() => import('./pages/ManageUsersPage'));
@@ -30,6 +31,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Toaster position="top-right" toastOptions={{ style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' } }} />
+      <PageErrorBoundary>
       <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading...</div>}>
         <Routes>
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
@@ -59,6 +61,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </PageErrorBoundary>
     </BrowserRouter>
   );
 }

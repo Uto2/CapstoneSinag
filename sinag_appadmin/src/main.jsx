@@ -1,3 +1,6 @@
+import WebPasswordField from '../../sinag_shared/WebPasswordField';
+import SchoolLocationFields from '../../sinag_shared/SchoolLocationFields';
+import '../../sinag_shared/schoolForms.css';
 import Turnstile, { turnstileEnabled } from './components/Turnstile';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -855,7 +858,9 @@ function App() {
     school_name: '',
     school_code: '',
     region: '',
-    contact_name: '',
+    contact_first_name: '',
+    contact_last_name: '',
+    division: '',
     contact_role: 'School Principal / Head',
     email: '',
   });
@@ -964,7 +969,9 @@ function App() {
         school_name: '',
         school_code: '',
         region: '',
-        contact_name: '',
+        contact_first_name: '',
+    contact_last_name: '',
+    division: '',
         contact_role: 'School Principal / Head',
         email: '',
       });
@@ -1034,9 +1041,14 @@ function App() {
     setError('');
     setMessage('');
     try {
+      await apiFetch('/api/v1/admin/invitations/applications/', {
+        method: 'PATCH',
+        body: JSON.stringify({ id: app.id, school_code: app.school_code, region: app.region, division: app.division }),
+      });
       const data = await apiFetch('/api/v1/admin/invitations/', {
         method: 'POST',
         body: JSON.stringify({
+          application_id: app.id,
           school_name: app.school_name,
           email: app.email,
           email_confirmed: true,
@@ -1958,102 +1970,58 @@ function App() {
                       </div>
                     </motion.div>
                   ) : (
-                    <form onSubmit={handleSchoolApplicationSubmit}>
-                      <label>
-                        Official School Name
-                        <input
-                          required
-                          type="text"
-                          maxLength={150}
-                          placeholder="e.g. Cebu City National Science High School"
-                          value={applyForm.school_name}
-                          onChange={(e) =>
-                            setApplyForm({ ...applyForm, school_name: e.target.value })
-                          }
-                        />
-                      </label>
-
-                      <div className="form-row-2">
-                        <label>
-                          DepEd School ID / Code
-                          <input
-                            required
-                            type="text"
-                            maxLength={10}
-                            placeholder="e.g. 303123"
-                            value={applyForm.school_code}
-                            onChange={(e) =>
-                              setApplyForm({ ...applyForm, school_code: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          DepEd Region / Division
-                          <input
-                            required
-                            type="text"
-                            maxLength={100}
-                            placeholder="e.g. Region VII - Cebu City"
-                            value={applyForm.region}
-                            onChange={(e) => setApplyForm({ ...applyForm, region: e.target.value })}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="form-row-2">
-                        <label>
-                          Representative Full Name
-                          <input
-                            required
-                            type="text"
-                            maxLength={120}
-                            placeholder="e.g. Dr. Maria Santos"
-                            value={applyForm.contact_name}
-                            onChange={(e) =>
-                              setApplyForm({ ...applyForm, contact_name: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          Official Designation
-                          <select
-                            value={applyForm.contact_role}
-                            onChange={(e) =>
-                              setApplyForm({ ...applyForm, contact_role: e.target.value })
-                            }
-                          >
-                            <option value="School Principal / Head">School Principal / Head</option>
-                            <option value="Math Department Head">Math Department Head</option>
-                            <option value="School ICT Coordinator">School ICT Coordinator</option>
-                            <option value="Division / District Representative">
-                              Division / District Representative
-                            </option>
-                          </select>
-                        </label>
-                      </div>
-
-                      <label>
-                        Official School / DepEd Email Address
-                        <input
-                          required
-                          type="email"
-                          placeholder="303123@deped.gov.ph or principal@school.edu.ph"
-                          value={applyForm.email}
-                          onChange={(e) => setApplyForm({ ...applyForm, email: e.target.value })}
-                        />
-                      </label>
-
-                      {applyError && (
-                        <p className="error" role="alert">
-                          {applyError}
-                        </p>
-                      )}
-
+                    <form className="school-form" onSubmit={handleSchoolApplicationSubmit}>
+                      <fieldset className="school-form-section">
+                        <legend>School details</legend>
+                        <div className="school-form-grid">
+                          <div className="school-field">
+                            <label className="school-field-label" htmlFor="apply-school-name">Official School Name</label>
+                            <input id="apply-school-name" required maxLength={150} placeholder="e.g. Cebu City National Science High School"
+                              value={applyForm.school_name} onChange={(event) => setApplyForm({ ...applyForm, school_name: event.target.value })} />
+                          </div>
+                          <div className="school-field">
+                            <label className="school-field-label" htmlFor="apply-school-id">DepEd School ID</label>
+                            <input id="apply-school-id" required maxLength={6} pattern="[0-9]{6}" inputMode="numeric" aria-describedby="apply-school-id-help"
+                              placeholder="e.g. 303123" value={applyForm.school_code}
+                              onChange={(event) => setApplyForm({ ...applyForm, school_code: event.target.value })} />
+                            <small className="school-field-help" id="apply-school-id-help">The six-digit identifier on your official school records.</small>
+                          </div>
+                          <SchoolLocationFields region={applyForm.region} division={applyForm.division}
+                            onChange={(location) => setApplyForm((form) => ({ ...form, ...location }))} />
+                        </div>
+                      </fieldset>
+                      <fieldset className="school-form-section">
+                        <legend>School representative</legend>
+                        <div className="school-form-grid">
+                          <div className="school-field">
+                            <label className="school-field-label" htmlFor="apply-first-name">First Name</label>
+                            <input id="apply-first-name" required maxLength={150} autoComplete="given-name" placeholder="e.g. Maria"
+                              value={applyForm.contact_first_name} onChange={(event) => setApplyForm({ ...applyForm, contact_first_name: event.target.value })} />
+                          </div>
+                          <div className="school-field">
+                            <label className="school-field-label" htmlFor="apply-last-name">Last Name</label>
+                            <input id="apply-last-name" required maxLength={150} autoComplete="family-name" placeholder="e.g. Santos"
+                              value={applyForm.contact_last_name} onChange={(event) => setApplyForm({ ...applyForm, contact_last_name: event.target.value })} />
+                          </div>
+                          <div className="school-field school-field-wide">
+                            <label className="school-field-label" htmlFor="apply-designation">Official Designation</label>
+                            <select id="apply-designation" value={applyForm.contact_role} onChange={(event) => setApplyForm({ ...applyForm, contact_role: event.target.value })}>
+                              <option>School Principal / Head</option>
+                              <option>Math Department Head</option>
+                              <option>School ICT Coordinator</option>
+                              <option>Division / District Representative</option>
+                            </select>
+                          </div>
+                          <div className="school-field school-field-wide">
+                            <label className="school-field-label" htmlFor="apply-email">Official School / DepEd Email Address</label>
+                            <input id="apply-email" required type="email" autoComplete="email" placeholder="principal@school.edu.ph"
+                              value={applyForm.email} onChange={(event) => setApplyForm({ ...applyForm, email: event.target.value })} />
+                          </div>
+                        </div>
+                      </fieldset>
+                      {applyError && <p className="error" role="alert">{applyError}</p>}
                       <button className="btn-full" type="submit" disabled={busy}>
-                        <Send size={15} />
-                        {busy
-                          ? 'Submitting Application...'
-                          : 'Submit School Onboarding Application'}
+                        <Send size={15} />{busy ? 'Submitting Application...' : 'Submit School Onboarding Application'}
                       </button>
                     </form>
                   )}
@@ -2115,16 +2083,7 @@ function App() {
                         placeholder="appadmin"
                       />
                     </label>
-                    <label>
-                      Password
-                      <input
-                        name="password"
-                        required
-                        type="password"
-                        autoComplete="current-password"
-                        placeholder="••••••••••••"
-                      />
-                    </label>
+                    <WebPasswordField label="Password" name="password" autoComplete="current-password" />
                     {error && (
                       <p className="error" role="alert">
                         {error}
@@ -2305,7 +2264,7 @@ function App() {
                             DepEd ID: {app.school_code}
                           </div>
                         </td>
-                        <td>{app.region}</td>
+                        <td>{app.region}<br />{app.division}{app.location_requires_review && <div>Typed location — review required</div>}</td>
                         <td>
                           <div style={{ color: 'var(--text)' }}>{app.contact_name}</div>
                           <div className="kpi-sub">{app.contact_role}</div>
@@ -2664,13 +2623,21 @@ function App() {
                     <h4>
                       <Building2 size={14} /> Institution &amp; Region
                     </h4>
-                    <p>
+                    <div>
                       <strong>{selectedAppModal.school_name}</strong>
                       <br />
-                      Region: {selectedAppModal.region}
+                      Region: {selectedAppModal.region}<br />Division: {selectedAppModal.division || "Needs review"}{selectedAppModal.location_requires_review && <p>Verify this typed location before approving.</p>}
+                      {selectedAppModal.status !== 'onboarded' && <div className="school-form" style={{ marginTop: 16 }}>
+                        <div className="school-field">
+                          <label className="school-field-label" htmlFor="review-school-code">DepEd School ID</label>
+                          <input id="review-school-code" value={selectedAppModal.school_code} maxLength={6} onChange={(event) => setSelectedAppModal({ ...selectedAppModal, school_code: event.target.value })} />
+                        </div>
+                        <SchoolLocationFields compact region={selectedAppModal.region} division={selectedAppModal.division || ''}
+                          onChange={(location) => setSelectedAppModal({ ...selectedAppModal, ...location })} />
+                      </div>}
                       <br />
                       DepEd Code: <span className="mono">{selectedAppModal.school_code}</span>
-                    </p>
+                    </div>
                   </div>
                   <div className="modal-spec-card">
                     <h4>

@@ -84,7 +84,12 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         while Class.objects.filter(invite_code=code).exists():
             code = generate_invite_code()
         classroom = serializer.save(teacher=self.request.user, invite_code=code)
-        provision_starter_modules_for_class(classroom)
+        include_full_curriculum = Skill.objects.filter(deped_code='MAT7-T2-MG-W2').exists()
+        provision_starter_modules_for_class(
+            classroom,
+            include_measurement_pilot=include_full_curriculum,
+            include_five_module_expansion=include_full_curriculum,
+        )
 
     def _teacher_class(self, request, pk):
         return get_object_or_404(Class, id=pk, teacher=request.user)
@@ -267,7 +272,15 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='skills')
     def skills(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        skills = Skill.objects.filter(grade_level=classroom.grade_level).order_by('term_number', 'name')
+        skills = Skill.objects.filter(grade_level=classroom.grade_level)
+        if skills.filter(deped_code__isnull=False).exclude(deped_code='').exists():
+            skills = skills.filter(
+                (Q(deped_code__isnull=False) & ~Q(deped_code=''))
+                | Q(modules__class_ref=classroom)
+                | Q(parent_skill__isnull=False)
+                | Q(sub_skills__isnull=False)
+            ).distinct()
+        skills = skills.order_by('term_number', 'name')
         data = [{'id': str(s.id), 'name': s.name, 'term_number': s.term_number, 'grade_level': s.grade_level} for s in skills]
         return Response(data)
 
@@ -277,6 +290,71 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         modules = LessonModule.objects.filter(class_ref=classroom).prefetch_related('items')
         serializer = LessonModuleSerializer(modules, many=True)
         return Response(serializer.data)
+
+    @action(detail=True, methods=['get', 'post'], url_path='starter-packages')
+    def starter_packages(self, request, pk=None):
+        classroom = self._teacher_class(request, pk)
+        from sinag_core.curriculum_inventory import (
+            STARTER_CURRICULUM_INVENTORY,
+            get_topic_coverage_for_grade,
+        )
+        from sinag_core.deped_starter_modules import (
+            ensure_shared_deped_quests,
+            upgrade_starter_packages_for_class,
+        )
+
+        grade_inventory = [
+            dict(entry)
+            for entry in STARTER_CURRICULUM_INVENTORY
+            if entry['sinag_grade'] == classroom.grade_level
+        ]
+        coverage_sheet = get_topic_coverage_for_grade(classroom.grade_level)
+        if request.method == 'GET':
+            include_expansion_q = str(
+                request.query_params.get('include_five_module_expansion', 'false')
+            ).lower() in ('1', 'true', 'yes')
+            preview = upgrade_starter_packages_for_class(
+                classroom,
+                include_measurement_pilot=(classroom.grade_level == 7),
+                include_five_module_expansion=include_expansion_q,
+                apply=False,
+            )
+            return Response({
+                'class_id': str(classroom.id),
+                'grade_level': classroom.grade_level,
+                'inventory': grade_inventory,
+                'coverage_sheet': coverage_sheet,
+                'preview': preview,
+            })
+
+        apply_changes = bool(request.data.get('apply', False))
+        package_ids = request.data.get('package_ids')
+        if package_ids is not None and not isinstance(package_ids, list):
+            return Response(
+                {'error': 'package_ids must be a list of package IDs or omitted.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        include_pilot = bool(
+            request.data.get('include_measurement_pilot', classroom.grade_level == 7)
+        )
+        include_expansion = bool(
+            request.data.get('include_five_module_expansion', False)
+        )
+        result = upgrade_starter_packages_for_class(
+            classroom,
+            package_ids=package_ids,
+            include_measurement_pilot=include_pilot,
+            include_five_module_expansion=include_expansion,
+            apply=apply_changes,
+        )
+        shared_result = ensure_shared_deped_quests(apply=apply_changes)
+        return Response({
+            'mode': 'apply' if apply_changes else 'dry_run',
+            'class_upgrade': result,
+            'shared_quests': shared_result,
+            'inventory': grade_inventory,
+            'coverage_sheet': coverage_sheet,
+        })
 
     @action(detail=True, methods=['get'])
     def analytics(self, request, pk=None):

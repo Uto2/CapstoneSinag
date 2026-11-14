@@ -56,6 +56,7 @@ class RoleAwarePasswordResetTests(APITestCase):
         self.assertTrue(PasswordResetOTP.objects.filter(user=self.admin).exists())
 
 
+@override_settings(TURNSTILE_ENABLED=False)
 class RememberedLoginTests(APITestCase):
     def test_remembered_device_has_no_inactivity_expiry_and_logout_revokes_it(self):
         accounts = (

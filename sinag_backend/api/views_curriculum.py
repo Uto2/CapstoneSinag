@@ -789,14 +789,34 @@ class MyLessonModulesView(APIView):
             from .module_summaries import module_summary
             result.append(module_summary(mod, completed_item_ids, availability))
 
+        grade_skills_qs = Skill.objects.filter(grade_level=classroom.grade_level)
+        if grade_skills_qs.filter(deped_code__isnull=False).exclude(deped_code='').exists():
+            grade_skills_qs = grade_skills_qs.filter(
+                (Q(deped_code__isnull=False) & ~Q(deped_code=''))
+                | Q(modules__class_ref=classroom)
+                | Q(parent_skill__isnull=False)
+                | Q(sub_skills__isnull=False)
+            ).distinct()
         grade_skills = list(
-            Skill.objects
-            .filter(grade_level=classroom.grade_level)
-            .order_by('term_number', 'deped_code', 'name')
+            grade_skills_qs.order_by('term_number', 'deped_code', 'name')
         )
         prereq_map = {}
         for s_id, req_id in availability_context.edges:
             prereq_map.setdefault(str(s_id), []).append(str(req_id))
+
+        skill_lookup = {str(s.pk): s for s in grade_skills}
+        extra_skill_ids = {
+            ref_id
+            for sk in grade_skills
+            for ref_id in (
+                prereq_map.get(str(sk.pk), [])
+                + ([str(sk.parent_skill_id)] if sk.parent_skill_id else [])
+            )
+            if ref_id not in skill_lookup
+        }
+        if extra_skill_ids:
+            for extra_sk in Skill.objects.filter(pk__in=extra_skill_ids):
+                skill_lookup[str(extra_sk.pk)] = extra_sk
 
         skills_tree = []
         for sk in grade_skills:
@@ -805,6 +825,36 @@ class MyLessonModulesView(APIView):
             term_locked = bool(getattr(classroom, f'term{sk.term_number}_locked', False))
             is_locked = term_locked or not prereq_state['available']
             lock_reason = 'term_locked' if term_locked else prereq_state['code']
+            req_ids = prereq_map.get(sk_id, [])
+            required_skills_detail = []
+            for req_id in req_ids:
+                req_sk = skill_lookup.get(req_id)
+                if req_sk is not None:
+                    required_skills_detail.append({
+                        'id': req_id,
+                        'name': req_sk.name,
+                        'term_number': req_sk.term_number,
+                        'grade_level': req_sk.grade_level,
+                        'deped_code': req_sk.deped_code or '',
+                        'is_mastered': req_id in availability_context.mastered,
+                        'relationship': 'required_prerequisite',
+                        'enforced_by_server': True,
+                    })
+            parent_id = str(sk.parent_skill_id) if sk.parent_skill_id else None
+            parent_sk = skill_lookup.get(parent_id) if parent_id else None
+            parent_skill_detail = (
+                {
+                    'id': parent_id,
+                    'name': parent_sk.name,
+                    'term_number': parent_sk.term_number,
+                    'grade_level': parent_sk.grade_level,
+                    'deped_code': parent_sk.deped_code or '',
+                    'relationship': 'required_prerequisite' if parent_id in req_ids else 'topic_grouping',
+                    'enforced_by_server': parent_id in req_ids,
+                }
+                if parent_sk is not None
+                else None
+            )
             skills_tree.append({
                 'id': sk_id,
                 'name': sk.name,
@@ -812,8 +862,10 @@ class MyLessonModulesView(APIView):
                 'deped_code': sk.deped_code or '',
                 'term_number': sk.term_number,
                 'grade_level': sk.grade_level,
-                'parent_skill_id': str(sk.parent_skill_id) if sk.parent_skill_id else None,
-                'required_skill_ids': prereq_map.get(sk_id, []),
+                'parent_skill_id': parent_id,
+                'parent_skill_detail': parent_skill_detail,
+                'required_skill_ids': req_ids,
+                'required_skills_detail': required_skills_detail,
                 'mastery_p': round(availability_context.mastery_scores[sk_id], 4) if sk_id in availability_context.mastery_scores else None,
                 'mastery_status': ('not_assessed' if sk_id not in availability_context.mastery_scores
                     else 'mastered' if sk_id in availability_context.mastered else 'learning'),

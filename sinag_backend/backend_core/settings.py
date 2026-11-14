@@ -109,34 +109,80 @@ WSGI_APPLICATION = 'backend_core.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+import socket
+
+
+def _can_resolve_host(host: str | None, port: str | int) -> bool:
+    if not host:
+        return False
+    try:
+        socket.getaddrinfo(host, int(port))
+        return True
+    except OSError:
+        return False
+
+
+def _can_connect_tcp(host: str, port: str | int, timeout: float = 1.5) -> bool:
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
 
 USE_CLOUD_DB = os.getenv('USE_CLOUD_DB', 'False') == 'True'
+_supabase_host = os.getenv('SUPABASE_DB_HOST')
+_supabase_port = os.getenv('SUPABASE_DB_PORT', '5432')
+_local_pg_host = os.getenv('DB_HOST', 'localhost')
+_local_pg_port = os.getenv('DB_PORT', '5432')
 
-if USE_CLOUD_DB:
+if USE_CLOUD_DB and (not DEBUG or _can_resolve_host(_supabase_host, _supabase_port)):
+    if DEBUG:
+        print(f"[SINAG DB] Using Supabase Cloud ({_supabase_host}:{_supabase_port}).")
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.getenv('SUPABASE_DB_NAME', 'postgres'),
             'USER': os.getenv('SUPABASE_DB_USER'),
             'PASSWORD': os.getenv('SUPABASE_DB_PASSWORD'),
-            'HOST': os.getenv('SUPABASE_DB_HOST'),
-            'PORT': os.getenv('SUPABASE_DB_PORT', '5432'),
+            'HOST': _supabase_host,
+            'PORT': _supabase_port,
             'CONN_MAX_AGE': int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
             'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {'sslmode': os.getenv('SINAG_DB_SSLMODE', 'prefer' if DEBUG else 'require'), 'connect_timeout': 10},
         }
     }
-else:
+elif not DEBUG or _can_connect_tcp(_local_pg_host, _local_pg_port):
+    if USE_CLOUD_DB and DEBUG:
+        print(
+            f"[SINAG DB] Cloud host '{_supabase_host}' could not be resolved "
+            f"(Supabase paused or offline). Falling back to local PostgreSQL ({_local_pg_host}:{_local_pg_port})."
+        )
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.getenv('DB_NAME', 'sinag_db'),
             'USER': os.getenv('DB_USER', 'postgres'),
             'PASSWORD': os.getenv('DB_PASSWORD'),
-            'HOST': os.getenv('DB_HOST', 'localhost'),
-            'PORT': os.getenv('DB_PORT', '5432'),
+            'HOST': _local_pg_host,
+            'PORT': _local_pg_port,
             'CONN_MAX_AGE': int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
             'CONN_HEALTH_CHECKS': True,
+        }
+    }
+else:
+    _sqlite_fallback = BASE_DIR / 'dist' / 'local-preview.sqlite3'
+    if not _sqlite_fallback.parent.exists():
+        _sqlite_fallback = BASE_DIR / 'db.sqlite3'
+    print(
+        f"[SINAG DB] Cloud host '{_supabase_host}' and local PostgreSQL ({_local_pg_host}:{_local_pg_port}) "
+        f"are unreachable. Falling back to local SQLite ({_sqlite_fallback.name})."
+    )
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': _sqlite_fallback,
+            'OPTIONS': {'timeout': 30},
         }
     }
 

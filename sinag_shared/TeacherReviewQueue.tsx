@@ -12,7 +12,9 @@ import { latexToReadable } from './latexToReadable';
 import type { TeacherApi } from './teacherApi';
 import SinagDiagram from './TeacherDiagram';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
+import { MobileChoiceSheet, type ChoiceOption } from './MobileChoiceSheet';
 import { teacherCardShadow, teacherColors } from './teacherTheme';
+import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 type Step = {
@@ -167,6 +169,20 @@ function getStepDisplay(step: Step): string {
   if (step.answer_latex) return latexToReadable(step.answer_latex);
   if (step.answer_plain) return step.answer_plain;
   if (step.expected_display) return step.expected_display;
+  if (step.answer_spec && step.answer_spec.expected !== undefined) {
+    const exp = step.answer_spec.expected;
+    if (typeof exp === 'string' || typeof exp === 'number') return String(exp);
+    if (exp && typeof exp === 'object') {
+      if (typeof exp.value === 'number') return String(exp.value);
+      if (Array.isArray(exp.point) && exp.point.length === 2) {
+        return `(${exp.point[0]}, ${exp.point[1]})`;
+      }
+      if (typeof exp.ratio === 'string' && typeof exp.value === 'number') {
+        return `${exp.ratio} = ${exp.opposite}/${exp.adjacent} (${exp.value})`;
+      }
+      return JSON.stringify(exp);
+    }
+  }
   return '—';
 }
 
@@ -180,10 +196,12 @@ function AnswerChip({ step }: { step: Step }) {
 }
 
 export default function TeacherReviewQueue({
+  host,
   api,
   classRoute,
   remediationRoute,
 }: {
+  host: TeacherHost;
   api: TeacherApi;
   classRoute: string;
   remediationRoute: string;
@@ -213,6 +231,8 @@ export default function TeacherReviewQueue({
   const [refiningQuiz, setRefiningQuiz] = useState(false);
   const [quizModalError, setQuizModalError] = useState('');
   const [quizModalNotice, setQuizModalNotice] = useState('');
+  const [showPoolCatalogue, setShowPoolCatalogue] = useState(false);
+  const [microSkillPickerTarget, setMicroSkillPickerTarget] = useState<{ pIdx: number; sIdx: number } | null>(null);
 
   // Module Lesson Co-Pilot Studio Modal
   const [activeLesson, setActiveLesson] = useState<ModuleLessonItem | null>(null);
@@ -293,6 +313,8 @@ export default function TeacherReviewQueue({
     setQuizModalError('');
     setQuizModalNotice('');
     setQuizPrompt('');
+    setShowPoolCatalogue(false);
+    setMicroSkillPickerTarget(null);
     setEditState(buildEditState(item.template?.content_payload));
     setEditingItem(item);
   };
@@ -726,9 +748,23 @@ export default function TeacherReviewQueue({
 
             {problems.map((prob, pIdx) => (
               <View key={pIdx} style={styles.problemCard}>
-                {problems.length > 1 && (
-                  <Text style={styles.problemIndexLabel}>PROBLEM {pIdx + 1} OF {problems.length}</Text>
-                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
+                  {problems.length > 1 ? (
+                    <Text style={[styles.problemIndexLabel, { marginBottom: 0 }]}>PROBLEM {pIdx + 1} OF {problems.length}</Text>
+                  ) : (
+                    <Text style={[styles.problemIndexLabel, { marginBottom: 0 }]}>PROBLEM 1</Text>
+                  )}
+                  {(meta?.tiered_pool || prob.difficulty_tier) ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={styles.countPill}>
+                        <Text style={styles.countPillText}>Tier: {(prob.difficulty_tier || 'unset').toUpperCase()}</Text>
+                      </View>
+                      {prob.family_id ? (
+                        <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '700' }}>Family {prob.family_id}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
                 {validWidget(prob.visual_widget_config) && <Pressable accessibilityRole="button" onPress={() => setVisualPreview({config: prob.visual_widget_config!, key: `${item.id}:${pIdx}`})}><Text style={styles.moduleLinkText}>Preview visual activity</Text></Pressable>}
                 {prob.problem_text ? <Text style={styles.problemText}>{prob.problem_text}</Text> : null}
                 {prob.diagram_type && prob.diagram_type !== 'none' && (
@@ -740,16 +776,53 @@ export default function TeacherReviewQueue({
                     <Text style={styles.stepsLabel}>STEPS & EXPECTED ANSWERS</Text>
                     {prob.steps.map((step: Step, idx: number) => {
                       const stepHints = normalizeHints(step.hints);
+                      const activeMicroSkills = meta?.micro_skills || [];
+                      const stepCode = (step.micro_skill_code || '').trim();
+                      const matchedSkill = activeMicroSkills.find((m) => m.code === stepCode);
+                      const isMissingTag = Boolean(meta?.tiered_pool) && !stepCode;
+                      const isInvalidTag = Boolean(meta?.tiered_pool) && Boolean(stepCode) && activeMicroSkills.length > 0 && !matchedSkill;
                       return (
                         <View key={idx} style={styles.stepRow}>
                           <View style={styles.stepBadge}>
                             <Text style={styles.stepBadgeText}>{idx + 1}</Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
                               <Text style={styles.stepTypeTag}>
-                                {step.step_type === 'multiple_choice' ? 'MULTIPLE CHOICE' : 'TEXT / MATH INPUT'}
+                                {step.step_type === 'multiple_choice'
+                                  ? 'MULTIPLE CHOICE'
+                                  : step.step_type === 'widget'
+                                  ? 'VISUAL WIDGET'
+                                  : 'TEXT / MATH INPUT'}
                               </Text>
+                              {meta?.tiered_pool ? (
+                                <View
+                                  style={{
+                                    paddingHorizontal: 8,
+                                    paddingVertical: 2,
+                                    borderRadius: 999,
+                                    backgroundColor: isMissingTag || isInvalidTag ? '#FEF2F2' : '#EEF6F1',
+                                    borderWidth: 1,
+                                    borderColor: isMissingTag || isInvalidTag ? '#FECACA' : '#BBF7D0',
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: '800',
+                                      color: isMissingTag || isInvalidTag ? '#B91C1C' : '#166534',
+                                    }}
+                                  >
+                                    {isMissingTag
+                                      ? 'Missing micro-skill tag'
+                                      : isInvalidTag
+                                        ? `Invalid tag: ${stepCode}`
+                                        : matchedSkill
+                                          ? `${matchedSkill.code} · ${matchedSkill.name}`
+                                          : stepCode}
+                                  </Text>
+                                </View>
+                              ) : null}
                             </View>
                             {step.instruction ? <Text style={styles.stepInstruction}>{step.instruction}</Text> : null}
                             {step.step_type === 'multiple_choice' && Array.isArray(step.options) && step.options.length > 0 && (
@@ -911,7 +984,7 @@ export default function TeacherReviewQueue({
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard' as any))} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(teacherTabRoute(host, 'today')))} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
           <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -1124,6 +1197,39 @@ export default function TeacherReviewQueue({
                 placeholderTextColor="#9AA4B2"
               />
 
+              {editingItem?.template?.generation_metadata?.tiered_pool && (
+                <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 12, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: teacherColors.ink }}>
+                      Adaptive tiered pool · {editingItem.template.generation_metadata.micro_skills?.length || 0} active micro-skills
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setShowPoolCatalogue((v) => !v)}
+                      style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#EEF6F1', borderWidth: 1, borderColor: '#BBF7D0' }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#166534' }}>
+                        {showPoolCatalogue ? 'Hide catalogue' : 'Show catalogue'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  {showPoolCatalogue && (
+                    <Text style={{ fontSize: 12, color: teacherColors.inkSecondary, lineHeight: 18 }}>
+                      Active micro-skills: {editingItem.template.generation_metadata.micro_skills?.map((m) => `${m.code}: ${m.name}`).join('; ')}
+                    </Text>
+                  )}
+                  {(editingItem.template.content_payload.warnings?.length || 0) > 0 && (
+                    <View style={{ gap: 2, marginTop: 2 }}>
+                      {editingItem.template.content_payload.warnings?.map((w, i) => (
+                        <Text key={i} style={{ fontSize: 12, color: '#B45309', fontWeight: '700' }}>
+                          Problem {w.problem}: {w.code.replaceAll('_', ' ')}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              )}
+
               {editState?.problems.map((prob, pIdx) => (
                 <View key={pIdx} style={styles.problemEditorBox}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -1146,9 +1252,110 @@ export default function TeacherReviewQueue({
                     placeholderTextColor="#9AA4B2"
                   />
 
-                  {editingItem?.template?.generation_metadata?.tiered_pool&&<View style={{gap:8,padding:8}}><Text>Adaptive pool: {prob.difficulty_tier} • family {prob.family_id}</Text><TextInput accessibilityLabel="Problem tier" value={prob.difficulty_tier||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,difficulty_tier:v}:p)}:prev)}/><TextInput accessibilityLabel="Problem family ID" value={prob.family_id||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,family_id:v}:p)}:prev)}/><Text>Active micro-skills: {editingItem.template.generation_metadata.micro_skills?.map(m=>`${m.code}: ${m.name}`).join('; ')}</Text>{editingItem.template.content_payload.warnings?.map((w,i)=><Text key={i}>Problem {w.problem}: {w.code.replaceAll('_',' ')}</Text>)}</View>}
+                  {editingItem?.template?.generation_metadata?.tiered_pool && (
+                    <View style={{ gap: 8, padding: 10, backgroundColor: '#F8FAFC', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: teacherColors.ink }}>
+                          Adaptive pool: {prob.difficulty_tier || 'unset'} • family {prob.family_id || 'unset'}
+                        </Text>
+                        <View style={{ flexDirection: 'row', gap: 4 }}>
+                          {(['easy', 'medium', 'hard'] as const).map((tierVal) => {
+                            const activeTier = (prob.difficulty_tier || '').toLowerCase() === tierVal;
+                            return (
+                              <Pressable
+                                key={tierVal}
+                                onPress={() =>
+                                  setEditState((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          problems: prev.problems.map((p, i) =>
+                                            i === pIdx ? { ...p, difficulty_tier: tierVal } : p,
+                                          ),
+                                        }
+                                      : prev,
+                                  )
+                                }
+                                style={{
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 4,
+                                  borderRadius: 999,
+                                  backgroundColor: activeTier ? teacherColors.primary : '#FFF',
+                                  borderWidth: 1,
+                                  borderColor: activeTier ? teacherColors.primary : '#CBD5E1',
+                                }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: activeTier ? '#FFF' : teacherColors.inkSecondary }}>
+                                  {tierVal.toUpperCase()}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.smallLabel}>Tier</Text>
+                          <TextInput
+                            accessibilityLabel="Problem tier"
+                            style={[styles.textInput, { backgroundColor: '#FFF', paddingVertical: 8 }]}
+                            value={prob.difficulty_tier || ''}
+                            onChangeText={(v) =>
+                              setEditState((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      problems: prev.problems.map((p, i) =>
+                                        i === pIdx ? { ...p, difficulty_tier: v } : p,
+                                      ),
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.smallLabel}>Family ID</Text>
+                          <TextInput
+                            accessibilityLabel="Problem family ID"
+                            style={[styles.textInput, { backgroundColor: '#FFF', paddingVertical: 8 }]}
+                            value={prob.family_id || ''}
+                            onChangeText={(v) =>
+                              setEditState((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      problems: prev.problems.map((p, i) =>
+                                        i === pIdx ? { ...p, family_id: v } : p,
+                                      ),
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </View>
+                      </View>
+                      {editingItem.template.content_payload.warnings
+                        ?.filter((w) => w.problem === pIdx + 1)
+                        .map((w, i) => (
+                          <Text key={i} style={{ fontSize: 12, color: '#B45309', fontWeight: '700' }}>
+                            Problem {w.problem}: {w.code.replaceAll('_', ' ')}
+                          </Text>
+                        ))}
+                    </View>
+                  )}
                   {(prob.visual_widget_config||editingItem?.template?.generation_metadata?.tiered_pool)&&<View style={{gap:8}}><Text>Public visual configuration (JSON). Keep private answers in the step answer fields.</Text><TextInput accessibilityLabel="Visual widget configuration JSON" multiline value={prob.visual_config_json||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,visual_config_json:v}:p)}:prev)} style={styles.textInput}/><Pressable onPress={()=>{try{const config=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(config))throw Error('Invalid visual configuration');setVisualPreview({config,key:`edit:${editingItem?.id}:${pIdx}`});}catch{setQuizModalError('Fix the visual configuration JSON before previewing.');}}}><Text>Preview edited visual</Text></Pressable></View>}
-                  {prob.steps.map((step, sIdx) => (
+                  {prob.steps.map((step, sIdx) => {
+                    const activeMicroSkills = editingItem?.template?.generation_metadata?.micro_skills || [];
+                    const codeTrimmed = (step.micro_skill_code || '').trim();
+                    const matchedMicroSkill = activeMicroSkills.find((m) => m.code === codeTrimmed);
+                    const isTagMissing = Boolean(editingItem?.template?.generation_metadata?.tiered_pool) && !codeTrimmed;
+                    const isTagInvalid =
+                      Boolean(editingItem?.template?.generation_metadata?.tiered_pool) &&
+                      Boolean(codeTrimmed) &&
+                      activeMicroSkills.length > 0 &&
+                      !matchedMicroSkill;
+                    return (
                     <View key={sIdx} style={styles.stepFormCard}>
                       <View style={styles.stepFormHeader}>
                         <View style={styles.stepBadge}>
@@ -1162,7 +1369,77 @@ export default function TeacherReviewQueue({
                         )}
                       </View>
 
-                      {editingItem?.template?.generation_metadata?.tiered_pool&&<View><Text>{step.presentation==='direct'?'Independent direct step':'Scaffold step'}</Text><TextInput accessibilityLabel="Step micro-skill code" value={step.micro_skill_code||''} onChangeText={v=>updateStepField(pIdx,sIdx,prev=>({...prev,micro_skill_code:v}))}/><Pressable onPress={()=>updateStepField(pIdx,sIdx,prev=>({...prev,presentation:prev.presentation==='direct'?'scaffold':'direct'}))}><Text>Switch direct / scaffold</Text></Pressable></View>}
+                      {editingItem?.template?.generation_metadata?.tiered_pool && (
+                        <View
+                          style={{
+                            gap: 8,
+                            padding: 10,
+                            borderRadius: 10,
+                            marginBottom: 10,
+                            backgroundColor: isTagMissing || isTagInvalid ? '#FEF2F2' : '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: isTagMissing || isTagInvalid ? '#FECACA' : '#E2E8F0',
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.inkSecondary }}>
+                                {step.presentation === 'direct' ? 'Independent direct step' : 'Scaffold step'} · Tier {(prob.difficulty_tier || 'unset').toUpperCase()}
+                              </Text>
+                              <Text
+                                style={{
+                                  fontSize: 13,
+                                  fontWeight: '800',
+                                  color: isTagMissing || isTagInvalid ? '#B91C1C' : teacherColors.ink,
+                                  marginTop: 2,
+                                }}
+                              >
+                                {isTagMissing
+                                  ? 'Missing micro-skill tag — choose an active tag'
+                                  : isTagInvalid
+                                    ? `Invalid micro-skill tag (${codeTrimmed}) — choose an active tag`
+                                    : matchedMicroSkill
+                                      ? `${matchedMicroSkill.code} · ${matchedMicroSkill.name}`
+                                      : codeTrimmed}
+                              </Text>
+                            </View>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => setMicroSkillPickerTarget({ pIdx, sIdx })}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: isTagMissing || isTagInvalid ? '#B91C1C' : teacherColors.primary,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFF' }}>
+                                {codeTrimmed ? 'Change tag' : 'Choose micro-skill'}
+                              </Text>
+                            </Pressable>
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <TextInput
+                              accessibilityLabel="Step micro-skill code"
+                              style={[styles.textInput, { flex: 1, backgroundColor: '#FFF', paddingVertical: 6 }]}
+                              value={step.micro_skill_code || ''}
+                              placeholder="Micro-skill code"
+                              onChangeText={(v) => updateStepField(pIdx, sIdx, (prev) => ({ ...prev, micro_skill_code: v }))}
+                            />
+                            <Pressable
+                              onPress={() =>
+                                updateStepField(pIdx, sIdx, (prev) => ({
+                                  ...prev,
+                                  presentation: prev.presentation === 'direct' ? 'scaffold' : 'direct',
+                                }))
+                              }
+                              style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#CBD5E1' }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.ink }}>Switch direct / scaffold</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      )}
                       {step.step_type==='widget'&&<TextInput accessibilityLabel="Private answer grader kind" value={step.answer_spec?.kind||''} onChangeText={v=>updateStepField(pIdx,sIdx,prev=>({...prev,answer_spec:{...prev.answer_spec,expected:prev.answer_spec?.expected??'',kind:v}}))}/>}
                       {step.step_type!=='widget'&&prob.visual_config_json&&<Pressable onPress={()=>{try{const c=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(c))throw Error();updateStepField(pIdx,sIdx,prev=>({...prev,step_type:'widget',answer_plain:'',answer_spec:{kind:c.response_kind||'expression',expected:''}}));}catch{setQuizModalError('Validate the visual configuration first.');}}}><Text>Use visual widget (enter its private expected answer)</Text></Pressable>}
                       {/* Answer Type Toggle */}
@@ -1279,7 +1556,8 @@ export default function TeacherReviewQueue({
                         placeholderTextColor="#9AA4B2"
                       />
                     </View>
-                  ))}
+                    );
+                  })}
 
                   <Pressable onPress={() => addStep(pIdx)} style={styles.secondaryAddBtn}>
                     <MaterialIcons name="add" size={16} color="#874723" />
@@ -1490,18 +1768,44 @@ export default function TeacherReviewQueue({
         </View></SheetBackdrop>
       </Modal>
 
+      <MobileChoiceSheet
+        visible={Boolean(microSkillPickerTarget)}
+        title="Choose Active Micro-Skill Tag"
+        subtitle={
+          microSkillPickerTarget
+            ? `Problem ${microSkillPickerTarget.pIdx + 1}, Step ${microSkillPickerTarget.sIdx + 1}`
+            : 'Select a micro-skill from the active topic catalogue'
+        }
+        selectedId={
+          microSkillPickerTarget
+            ? editState?.problems[microSkillPickerTarget.pIdx]?.steps[microSkillPickerTarget.sIdx]?.micro_skill_code || ''
+            : ''
+        }
+        options={(editingItem?.template?.generation_metadata?.micro_skills || []).map(
+          (m): ChoiceOption => ({
+            id: m.code,
+            name: `${m.code} — ${m.name}`,
+            subtitle: m.description,
+          }),
+        )}
+        onSelect={(code) => {
+          if (microSkillPickerTarget) {
+            updateStepField(microSkillPickerTarget.pIdx, microSkillPickerTarget.sIdx, (prev) => ({
+              ...prev,
+              micro_skill_code: code,
+            }));
+          }
+          setMicroSkillPickerTarget(null);
+        }}
+        onCancel={() => setMicroSkillPickerTarget(null)}
+        searchPlaceholder="Search micro-skill code or description..."
+        emptyMessage="No active micro-skills match your search."
+      />
+
       <TeacherBottomNav
         activeTab="review"
         pendingReviewCount={pendingCounts.quizzes + pendingCounts.lessons}
-        onSelectTab={(nextTab) => {
-          if (nextTab === 'today') {
-            router.replace({ pathname: '/dashboard', params: { tab: 'today' } } as any);
-          } else if (nextTab === 'classes') {
-            router.replace({ pathname: '/dashboard', params: { tab: 'classes' } } as any);
-          } else if (nextTab === 'profile') {
-            router.replace('/profile' as any);
-          }
-        }}
+        host={host}
       />
     </SafeAreaView>
   );

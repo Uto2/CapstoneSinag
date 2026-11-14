@@ -1,0 +1,20 @@
+{% autoescape off %}Welcome to SINAG
+
+Hello {{ first_name }},
+
+Your administrator at {{ school_name|default:"your school" }} has created your SINAG {{ intended_role|default:"Teacher" }} account.
+
+Account Details:
+School: {{ school_name|default:"SINAG Partner School" }}
+Role: {{ intended_role|default:"Teacher" }}
+Username (Sign-In Identifier): {{ username }}
+Temporary password: {{ temporary_password }}
+
+Required Next Action (First-Login Flow):
+1. Open the SINAG mobile app and choose Teacher Sign In.
+2. Enter your Username ({{ username }}) and Temporary password above.
+3. You will be required to create a new private password when you first sign in before accessing your classes.
+
+For your security, do not share your temporary password.
+
+© {% now "Y" %} SINAG. All rights reserved.{% endautoescape %}

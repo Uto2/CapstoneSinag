@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppAlert as Alert, MobileScreen as SafeAreaView } from './mobileUI';
 import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
+import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 type Profile = {
@@ -26,6 +27,7 @@ type Profile = {
 };
 
 type Props = {
+  host: TeacherHost;
   api: {
     get: <T = any>(url: string, config?: any) => Promise<{ data: T }>;
     patch: <T = any>(url: string, data?: any, config?: any) => Promise<{ data: T }>;
@@ -48,6 +50,7 @@ type Props = {
 };
 
 export default function TeacherProfileScreen({
+  host,
   api,
   teacher,
   logout,
@@ -90,16 +93,9 @@ export default function TeacherProfileScreen({
             });
           }
         })
-        .catch(async (error: any) => {
+        .catch((error: any) => {
           if (!active || isLoggingOut.current) return;
-          if (error?.response?.status === 401) {
-            if (!isLoggingOut.current) {
-              await logout();
-              Alert.alert('Session expired', 'Please log in again.', [
-                { text: 'OK', onPress: () => router.replace(loginRedirectRoute as any) },
-              ]);
-            }
-          } else if (!isLoggingOut.current) {
+          if (error?.response?.status !== 401) {
             Alert.alert(
               'Could not load profile',
               'Make sure the backend is running, then try again.'
@@ -112,7 +108,7 @@ export default function TeacherProfileScreen({
       return () => {
         active = false;
       };
-    }, [api, loginRedirectRoute, logout, router, teacher, updateTeacher])
+    }, [api, teacher, updateTeacher])
   );
 
   const save = async () => {
@@ -180,7 +176,7 @@ export default function TeacherProfileScreen({
         <View style={styles.header}>
           <Pressable
             accessibilityLabel="Back to dashboard"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/dashboard' as any))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(teacherTabRoute(host, 'today')))}
             style={styles.iconButton}
           >
             <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
@@ -369,15 +365,7 @@ export default function TeacherProfileScreen({
 
       <TeacherBottomNav
         activeTab="profile"
-        onSelectTab={(nextTab) => {
-          if (nextTab === 'today') {
-            router.replace({ pathname: '/dashboard', params: { tab: 'today' } } as any);
-          } else if (nextTab === 'classes') {
-            router.replace({ pathname: '/dashboard', params: { tab: 'classes' } } as any);
-          } else if (nextTab === 'review') {
-            router.replace('/review-queue' as any);
-          }
-        }}
+        host={host}
       />
     </SafeAreaView>
   );

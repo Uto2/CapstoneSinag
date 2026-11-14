@@ -26,7 +26,8 @@
       "grade": 7,
       "topic": "Unit conversions",
       "modes": [
-        "math_input"
+        "math_input",
+        "number_line"
       ]
     },
     {
@@ -207,7 +208,8 @@
       "topic": "Linear equations & inequalities in 1 variable",
       "modes": [
         "math_input",
-        "number_line"
+        "number_line",
+        "cartesian"
       ]
     },
     {

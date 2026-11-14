@@ -16,6 +16,7 @@ import { studentReads } from '../../lib/serverReads';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { homeLearning, type HomeModule } from '../../lib/homeLearning';
 import AvatarWithBorder, { frameKeys } from '../../components/AvatarWithBorder';
+import AchievementBadge from '../../components/AchievementBadge';
 import {
   Card,
   ChunkyButton,
@@ -103,8 +104,14 @@ export default function HomeDashboardScreen() {
 
   const loadData = useCallback(async (force = false) => {
     if (force) setRefreshing(true);
+    if (user?.has_class === false) {
+      setLibrary(null);
+      setLibraryStatus('ready');
+      setHomework([]);
+      setRemediations([]);
+    }
     const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
-    if (cached) {
+    if (cached && user?.has_class !== false) {
       setLibrary(cached.data);
       setLibraryStatus('ready');
     }
@@ -114,9 +121,9 @@ export default function HomeDashboardScreen() {
         readGet<ProfileData>('/auth/profile/', { force }).catch(() => null),
         readGet<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/', { force }).catch(() => null),
         readGet<Achievement[] | { results: Achievement[] }>('/my-achievements/', { force }).catch(() => null),
-        readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force }).catch(() => null),
-        readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force }).catch(() => null),
-        readGet<any[]>('/remediations/', { force }).catch(() => null),
+        user?.has_class === false ? null : readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force }).catch(() => null),
+        user?.has_class === false ? null : readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force }).catch(() => null),
+        user?.has_class === false ? null : readGet<any[]>('/remediations/', { force }).catch(() => null),
       ]);
 
       if (profRes) setProfile(profRes.data);
@@ -147,7 +154,7 @@ export default function HomeDashboardScreen() {
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [user?.user_id, user?.has_class]);
 
   useReadRefresh(
     useCallback(() => {
@@ -211,7 +218,7 @@ export default function HomeDashboardScreen() {
             Kumusta, {displayName}!
           </Text>
           <Text numberOfLines={1} style={styles.greetingSub}>
-            {`Grade ${gradeLevel} · ${className}`}
+            {user?.has_class === false ? 'Your learning journey starts here' : `Grade ${gradeLevel} · ${className}`}
           </Text>
         </View>
 
@@ -230,6 +237,17 @@ export default function HomeDashboardScreen() {
       </View>
 
       {/* 2. Compact 3-item Stats Strip */}
+      {user?.has_class === false && <View style={{ marginBottom: 20, backgroundColor: '#FFF8E9', borderWidth: 1, borderColor: '#E8D5AE', borderRadius: 20, padding: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <MaterialIcons name="school" size={24} color="#7A304A" />
+          <Text style={{ color: '#57142B', fontSize: 18, fontWeight: '700' }}>Connect to your classroom</Text>
+        </View>
+        <Text style={{ color: '#72584E', fontSize: 14, lineHeight: 21, marginBottom: 16 }}>Have your class code ready? Join to see your teacher’s lessons and assignments.</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/join-class')}
+          style={{ minHeight: 44, borderRadius: 12, backgroundColor: '#7A304A', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Join a class</Text>
+        </TouchableOpacity>
+      </View>}
       <View style={styles.statsStrip}>
         <StatTile
           compact
@@ -252,6 +270,71 @@ export default function HomeDashboardScreen() {
           value={achievements.length}
           label="Badges"
         />
+      </View>
+
+      {/* 2.2 Quick Explore & Practice Grid */}
+      <View style={styles.sectionWrap}>
+        <View style={styles.quickGrid}>
+          <TouchableOpacity
+            style={styles.quickCard}
+            onPress={() => router.push('/(tabs)/library' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Study Library"
+          >
+            <View style={[styles.quickIcon, { backgroundColor: '#FFF0DC' }]}>
+              <MaterialIcons name="menu-book" size={20} color="#D97706" />
+            </View>
+            <View style={styles.quickTextBox}>
+              <Text numberOfLines={1} style={styles.quickTitle}>Library</Text>
+              <Text numberOfLines={1} style={styles.quickSub}>Modules & Offline</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickCard}
+            onPress={() => router.push('/(tabs)/skill-tree' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Skill Tree"
+          >
+            <View style={[styles.quickIcon, { backgroundColor: '#F3EBFA' }]}>
+              <MaterialIcons name="account-tree" size={20} color="#7E22CE" />
+            </View>
+            <View style={styles.quickTextBox}>
+              <Text numberOfLines={1} style={styles.quickTitle}>Skill Tree</Text>
+              <Text numberOfLines={1} style={styles.quickSub}>RPG Mastery Map</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickCard}
+            onPress={() => router.push('/(tabs)/leaderboard' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Class Leaderboard"
+          >
+            <View style={[styles.quickIcon, { backgroundColor: '#E5F6EE' }]}>
+              <MaterialIcons name="leaderboard" size={20} color="#059669" />
+            </View>
+            <View style={styles.quickTextBox}>
+              <Text numberOfLines={1} style={styles.quickTitle}>Ranks</Text>
+              <Text numberOfLines={1} style={styles.quickSub}>Standings & Medals</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickCard}
+            onPress={() => router.push('/(tabs)/shop' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Rewards Shop"
+          >
+            <View style={[styles.quickIcon, { backgroundColor: '#FFF4DD' }]}>
+              <MaterialIcons name="storefront" size={20} color="#B45309" />
+            </View>
+            <View style={styles.quickTextBox}>
+              <Text numberOfLines={1} style={styles.quickTitle}>Shop</Text>
+              <Text numberOfLines={1} style={styles.quickSub}>Frames & Avatars</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 2.5 Teacher Remedial Alert Card */}
@@ -529,8 +612,8 @@ export default function HomeDashboardScreen() {
                   idx < Math.min(achievements.length, 3) - 1 && styles.badgeRowBorder,
                 ]}
               >
-                <View style={styles.badgeCircle}>
-                  <MaterialIcons name="emoji-events" size={22} color={colors.gold} />
+                <View style={[styles.badgeCircle, { backgroundColor: 'transparent', borderWidth: 0 }]}>
+                  <AchievementBadge name={item.achievement.badge_name} size={36} />
                 </View>
                 <View style={styles.badgeTextBox}>
                   <Text numberOfLines={1} style={styles.badgeName}>
@@ -844,5 +927,46 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     paddingHorizontal: space.md,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  quickCard: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderBottomWidth: 3,
+    borderBottomColor: colors.lineStrong,
+    gap: 8,
+  },
+  quickIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickTextBox: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickTitle: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  quickSub: {
+    ...typography.caption,
+    fontSize: 10.5,
+    color: colors.inkSecondary,
+    marginTop: 1,
   },
 });

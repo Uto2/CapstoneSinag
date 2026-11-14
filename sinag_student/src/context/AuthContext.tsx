@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       let activeToken = token;
-      if (!isTokenValid(token)) {
+      if (refresh) {
         try {
           activeToken = await refreshAccessToken();
         } catch {

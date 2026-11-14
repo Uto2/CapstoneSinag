@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../lib/api';
+import PasswordGuidance from '../../../sinag_shared/PasswordGuidance';
 import { useAuth } from '../context/AuthContext';
 
 export default function ForcePasswordChangeScreen() {
@@ -43,15 +44,11 @@ export default function ForcePasswordChangeScreen() {
       setMessage({ text: "Passwords don't match!", type: 'error' });
       return;
     }
-    if (password.length < 6) {
-      setMessage({ text: 'Password must be at least 6 characters.', type: 'error' });
-      return;
-    }
 
     setIsLoading(true);
     try {
-      await api.post('/auth/change-password/', { new_password: password });
-      setMessage({ text: 'Password successfully updated! Logging you in...', type: 'success' });
+      await api.post('/auth/change-password/', { new_password: password, confirm_password: confirmPassword });
+      setMessage({ text: 'Password updated. Please sign in with your new password.', type: 'success' });
 
       // Navigate strictly to the root layout FIRST before clearing state
       setTimeout(async () => {
@@ -60,8 +57,11 @@ export default function ForcePasswordChangeScreen() {
         // Then manually push them to the login screen
         router.replace('/sign-in');
       }, 1500);
-    } catch {
-      setMessage({ text: 'Failed to update password. Please try again.', type: 'error' });
+    } catch (error: any) {
+      const data = error.response?.data;
+      const reasons = data?.new_password || data?.confirm_password || data?.current_password;
+      const text = Array.isArray(reasons) ? reasons.join('\n') : data?.error || data?.detail;
+      setMessage({ text: text || (error.response ? 'Unable to change password. Please try again.' : 'Cannot connect. Check your connection and try again.'), type: 'error' });
     } finally {
       setIsLoading(false);
     }
@@ -94,17 +94,21 @@ export default function ForcePasswordChangeScreen() {
               />
               <View style={styles.glassPanel}>
                 <View style={styles.heading}>
-                  <Text style={styles.title}>Welcome to SINAG!</Text>
+                  <Text style={styles.title}>Secure your account</Text>
                   <Text style={styles.subtitle}>
-                    Please secure your account with a new password.
+                    Create a private password to finish setting up your account.
                   </Text>
                 </View>
 
+                <Text style={styles.fieldLabel}>New password</Text>
                 <View style={styles.inputContainer}>
                   <MaterialIcons name="lock-outline" size={22} color="#7A304A" />
                   <TextInput
                     style={styles.input}
-                    placeholder="New Password"
+                    placeholder="Enter a new password"
+                    accessibilityLabel="New password"
+                    autoCorrect={false}
+                    autoComplete="new-password"
                     placeholderTextColor="#A78272"
                     value={password}
                     onChangeText={(value) => {
@@ -128,11 +132,15 @@ export default function ForcePasswordChangeScreen() {
                   </TouchableOpacity>
                 </View>
 
-                <View style={[styles.inputContainer, styles.passwordContainer]}>
+                <Text style={[styles.fieldLabel, { marginTop: 16 }]}>Confirm password</Text>
+                <View style={styles.inputContainer}>
                   <MaterialIcons name="verified-user" size={22} color="#7A304A" />
                   <TextInput
                     style={styles.input}
-                    placeholder="Confirm New Password"
+                    placeholder="Re-enter your password"
+                    accessibilityLabel="Confirm password"
+                    autoCorrect={false}
+                    autoComplete="new-password"
                     placeholderTextColor="#A78272"
                     value={confirmPassword}
                     onChangeText={(value) => {
@@ -158,6 +166,7 @@ export default function ForcePasswordChangeScreen() {
                   </TouchableOpacity>
                 </View>
 
+                <PasswordGuidance api={api} password={password} confirmation={confirmPassword} />
                 {!!message.text && (
                   <View
                     style={[
@@ -195,7 +204,7 @@ export default function ForcePasswordChangeScreen() {
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
                     <>
-                      <Text style={styles.loginButtonText}>UPDATE SECURITY</Text>
+                      <Text style={styles.loginButtonText}>Save new password</Text>
                       <MaterialIcons name="arrow-forward" size={18} color="#FFFFFF" />
                     </>
                   )}
@@ -253,7 +262,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 207, 130, 0.16)',
   },
   main: { width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center' },
-  logo: { width: 170, height: 145, marginBottom: 18 },
+  logo: { width: 116, height: 100, marginBottom: 16 },
   glassPanel: {
     width: '100%',
     padding: 24,
@@ -268,6 +277,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   heading: { alignItems: 'center', marginBottom: 24 },
+  fieldLabel: { color: '#64384B', fontSize: 13, fontWeight: '600', marginBottom: 6 },
   title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
   subtitle: { color: '#72584E', fontSize: 15, textAlign: 'center' },
   inputContainer: {
@@ -275,15 +285,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    borderRadius: 26,
+    borderRadius: 14,
     backgroundColor: '#FFF5DC',
     borderColor: '#E9B83F',
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 0,
   },
   passwordContainer: { marginTop: 16 },
   input: { flex: 1, minHeight: 49, marginLeft: 12, color: '#3F3435', fontSize: 16 },
-  eyeButton: { padding: 8 },
+  eyeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',

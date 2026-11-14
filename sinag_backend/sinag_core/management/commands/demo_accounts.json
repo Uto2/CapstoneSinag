@@ -8,7 +8,7 @@
     {
       "username": "appadmin",
       "email": "appadmin@example.com",
-      "password": "pbkdf2_sha256$1500000$qfvwNqBA6A3HxNiAOy2Oo2$/o8VspJOn9OK29GGzk/aJDcFcHwcA45cVYErxtMcHL8=",
+      "password": "pbkdf2_sha256$1500000$dLduTI1rC5RpcBy5qYeXcN$99nOQ5yhC9Vyi0hQIRxvav8Kuqag9fA66M4Q9p0PoIo=",
       "role": "admin",
       "is_staff": true,
       "is_superuser": true,
@@ -21,7 +21,7 @@
     {
       "username": "demo_schooladmin",
       "email": "schooladmin.demo@example.com",
-      "password": "pbkdf2_sha256$1500000$K6fg2TH3cW6MQhan9i2ntS$VueRwRPAnyruDs9CoVv+Lut23HMQAj6N7DseFYQvar4=",
+      "password": "pbkdf2_sha256$1500000$l6ewrIxOSwgCKMnYw4Vmbf$jAscBHid9fa33d9KVCACnyxlztSSN43OnF7THufeEZs=",
       "role": "admin",
       "is_staff": false,
       "is_superuser": false,
@@ -34,7 +34,7 @@
     {
       "username": "LRN-999999998795",
       "email": "student.demo@example.com",
-      "password": "pbkdf2_sha256$1500000$ebjjopjJBczN0q5z7ht936$ONgtJl0OGdamDqZyN9qgnsQaSn5MmDI4TKgkY+YHuac=",
+      "password": "pbkdf2_sha256$1500000$1qdHJJeiBUrZMo2iaWOhK8$W6nBGrubzCWtVNMHNESO7CHDuJUcUBzscsnd8xXfSDk=",
       "role": "student",
       "is_staff": false,
       "is_superuser": false,
@@ -47,7 +47,7 @@
     {
       "username": "edu-990001",
       "email": "teacher.demo@example.com",
-      "password": "pbkdf2_sha256$1500000$EN783P6qXn5pkv25mdZd1Q$1BuLOyeylkgkAik2uMP9eG8kIQ5BFNKiW+aAOD3sjO8=",
+      "password": "pbkdf2_sha256$1500000$Lr2eNTigY92FEkpnsRvx1Q$5Q08yWgQZ3zMUMXCIIR+tVpVWhvabhwt9SjMBw1uJT0=",
       "role": "teacher",
       "is_staff": false,
       "is_superuser": false,

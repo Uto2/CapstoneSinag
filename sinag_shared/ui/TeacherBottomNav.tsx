@@ -11,19 +11,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { colors, radius, shadows, space, typography } from './tokens';
 
-export type TeacherTabKey = 'today' | 'classes' | 'review' | 'profile';
+import { useRouter } from 'expo-router';
+import { teacherTabRoute, type TeacherHost, type TeacherTabKey } from '../teacherNavigation';
 
 export interface TeacherBottomNavProps {
   activeTab: TeacherTabKey;
-  onSelectTab: (tab: TeacherTabKey) => void;
+  host: TeacherHost;
+  onDashboardTab?: (tab: 'today' | 'classes') => void;
   pendingReviewCount?: number;
 }
 
 export function TeacherBottomNav({
   activeTab,
-  onSelectTab,
+  host,
+  onDashboardTab,
   pendingReviewCount = 0,
 }: TeacherBottomNavProps) {
+  const router = useRouter();
+  const onSelectTab = (tab: TeacherTabKey) => {
+    if (tab === activeTab) return;
+    if (onDashboardTab && (tab === 'today' || tab === 'classes')) onDashboardTab(tab);
+    else router.replace(teacherTabRoute(host, tab));
+  };
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const bottomInset = Math.max(insets.bottom, 8);

@@ -32,6 +32,7 @@ import {
   teacherCardShadow,
   teacherColors,
 } from './teacherTheme';
+import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
 export type Classroom = {
@@ -55,6 +56,7 @@ type TeacherIdentity = {
 } | null;
 
 type Props = {
+  host: TeacherHost;
   api: {
     get: (url: string, config?: any) => Promise<{ data: any }>;
     post: (url: string, data?: any, config?: any) => Promise<{ data: any }>;
@@ -64,23 +66,16 @@ type Props = {
     peek: <T = any>(url: string) => { data: T } | undefined;
   };
   teacher: TeacherIdentity;
-  logout: () => Promise<void>;
   classRoutePrefix: string;
-  profileRoute: string;
-  reviewQueueRoute: string;
-  loginRedirectRoute: string;
 };
 
 export default function TeacherDashboardScreen({
+  host,
   api,
   readGet,
   readsCache,
   teacher,
-  logout,
   classRoutePrefix,
-  profileRoute,
-  reviewQueueRoute,
-  loginRedirectRoute,
 }: Props) {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
@@ -131,12 +126,7 @@ export default function TeacherDashboardScreen({
       } catch (error: any) {
         if (request !== sequence.current) return;
         if ([401, 403, 404].includes(error.response?.status)) setClasses([]);
-        if (error.response?.status === 401) {
-          await logout();
-          Alert.alert('Session expired', 'Please log in again.', [
-            { text: 'OK', onPress: () => router.replace(loginRedirectRoute as any) },
-          ]);
-        } else {
+        if (error.response?.status !== 401) {
           Alert.alert(
             'Could not load classes',
             error.response?.data?.detail ?? 'Check that the SINAG backend is running.'
@@ -149,7 +139,7 @@ export default function TeacherDashboardScreen({
         }
       }
     },
-    [api, loginRedirectRoute, logout, readGet, readsCache, router]
+    [api, readGet, readsCache]
   );
 
   useReadRefresh(
@@ -250,7 +240,7 @@ export default function TeacherDashboardScreen({
         <View style={styles.topRightActions}>
           <Pressable
             accessibilityLabel="Open AI review queue"
-            onPress={() => router.replace(reviewQueueRoute as any)}
+            onPress={() => router.replace(teacherTabRoute(host, 'review'))}
             style={({ pressed }) => [
               styles.reviewIconBtn,
               pendingReviews > 0 && styles.reviewIconBtnActive,
@@ -271,7 +261,7 @@ export default function TeacherDashboardScreen({
 
           <Pressable
             accessibilityLabel="Edit profile"
-            onPress={() => router.replace(profileRoute as any)}
+            onPress={() => router.replace(teacherTabRoute(host, 'profile'))}
             style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
           >
             <View style={styles.avatar}>
@@ -286,7 +276,7 @@ export default function TeacherDashboardScreen({
       <TeacherStruggleAlerts
         api={api}
         viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''}
-        onReview={() => router.replace(reviewQueueRoute as any)}
+        onReview={() => router.replace(teacherTabRoute(host, 'review'))}
       />
 
       {dashboardTab === 'today' && (
@@ -315,7 +305,7 @@ export default function TeacherDashboardScreen({
                 </Pressable>
 
                 <Pressable
-                  onPress={() => router.replace(reviewQueueRoute as any)}
+                  onPress={() => router.replace(teacherTabRoute(host, 'review'))}
                   style={({ pressed }) => [
                     styles.aiQueueHeroBtn,
                     pendingReviews > 0 && styles.aiQueueHeroBtnPending,
@@ -371,7 +361,7 @@ export default function TeacherDashboardScreen({
               subtitle={pendingReviews > 0 ? 'Needs approval' : 'All reviewed'}
               icon="auto-awesome"
               tone={pendingReviews > 0 ? 'ai' : 'neutral'}
-              onPress={() => router.replace(reviewQueueRoute as any)}
+              onPress={() => router.replace(teacherTabRoute(host, 'review'))}
             />
           </View>
         </>
@@ -751,15 +741,8 @@ export default function TeacherDashboardScreen({
       <TeacherBottomNav
         activeTab={dashboardTab}
         pendingReviewCount={pendingReviews}
-        onSelectTab={(nextTab) => {
-          if (nextTab === 'today' || nextTab === 'classes') {
-            setDashboardTab(nextTab);
-          } else if (nextTab === 'review') {
-            router.replace(reviewQueueRoute as any);
-          } else if (nextTab === 'profile') {
-            router.replace(profileRoute as any);
-          }
-        }}
+        host={host}
+        onDashboardTab={setDashboardTab}
       />
     </SafeAreaView>
   );

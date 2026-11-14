@@ -1,6 +1,7 @@
+import WebPasswordField, { PasswordRequirements } from '../../../sinag_shared/WebPasswordField';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Key, Hash, AlertTriangle, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Mail, Hash, AlertTriangle, CheckCircle, ArrowLeft } from 'lucide-react';
 import api from '../api';
 import logo from '../assets/logo-symbol.svg';
 
@@ -199,33 +200,9 @@ export default function AdminForgotPasswordPage() {
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="reset-new-password">
-                New Password
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Key
-                  size={16}
-                  style={{
-                    position: 'absolute',
-                    left: 13,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted)',
-                  }}
-                />
-                <input
-                  id="reset-new-password"
-                  className="form-input"
-                  type="password"
-                  placeholder="••••••••••••"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  style={{ paddingLeft: 38 }}
-                />
-              </div>
-            </div>
+            <WebPasswordField label="New password" id="reset-new-password" name="new_password" autoComplete="new-password"
+              value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Create a private password" />
+            <PasswordRequirements password={newPassword} />
 
             {error && (
               <div className="alert-banner error" role="alert">
@@ -237,7 +214,7 @@ export default function AdminForgotPasswordPage() {
             <button
               type="submit"
               className="btn btn-primary btn-full"
-              disabled={loading || otp.length < 6 || newPassword.length < 6}
+              disabled={loading || otp.length < 6 || !newPassword}
               style={{ padding: '11px 16px', marginTop: 6 }}
             >
               {loading ? 'Updating Password...' : 'Reset Password'}

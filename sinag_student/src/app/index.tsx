@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import * as SecureStore from '../lib/authStorage';
 import api from '../lib/api';
+import { loginErrorMessage } from '../../../sinag_shared/loginError';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginScreen() {
@@ -27,7 +28,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password) {
-      setLoginError('Enter your Student ID and password to continue.');
+      setLoginError('Enter your sign-in identifier and password to continue.');
       return;
     }
 
@@ -48,10 +49,7 @@ export default function LoginScreen() {
       await login(access, refresh);
       // The root layout opens the Student or Teacher area from the token role.
     } catch (error: any) {
-      const status = error.response?.status;
-      setLoginError(status === 400 || status === 401
-        ? 'That Student ID or password doesn’t match. Please try again.'
-        : 'Unable to sign in right now. Check your connection and try again.');
+      setLoginError(loginErrorMessage(error.response?.status));
     } finally {
       setIsLoading(false);
     }
@@ -73,14 +71,16 @@ export default function LoginScreen() {
                   <Text style={styles.subtitle}>Sign in to continue your learning journey.</Text>
                 </View>
 
+                <Text style={styles.fieldLabel}>Sign-in identifier</Text>
                 <View style={styles.inputContainer}>
                   <MaterialIcons name="badge" size={22} color="#7A304A" />
-                  <TextInput style={styles.input} placeholder="Student ID" placeholderTextColor="#A78272" value={identifier}
+                  <TextInput style={styles.input} accessibilityLabel="Sign-in identifier" placeholder="ID, username or email" placeholderTextColor="#A78272" value={identifier}
                     onChangeText={(value) => { setIdentifier(value); setLoginError(''); }} autoCapitalize="none" keyboardType="default" autoComplete="username" />
                 </View>
-                <View style={[styles.inputContainer, styles.passwordContainer]}>
+                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Password</Text>
+                <View style={styles.inputContainer}>
                   <MaterialIcons name="lock-outline" size={22} color="#7A304A" />
-                  <TextInput style={styles.input} placeholder="Password" placeholderTextColor="#A78272" secureTextEntry={!showPassword} value={password}
+                  <TextInput style={styles.input} accessibilityLabel="Password" autoComplete="current-password" placeholder="Password" autoCapitalize="none" autoCorrect={false} placeholderTextColor="#A78272" secureTextEntry={!showPassword} value={password}
                     onChangeText={(value) => { setPassword(value); setLoginError(''); }} />
                   <TouchableOpacity accessibilityLabel={showPassword ? "Hide password" : "Show password"} accessibilityRole="button" onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
                     <MaterialIcons name={showPassword ? 'visibility-off' : 'visibility'} size={22} color="#7A304A" />
@@ -132,6 +132,7 @@ const styles = StyleSheet.create({
   inputContainer: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFF5DC', borderColor: '#E9B83F', borderWidth: 1, marginTop: 8 },
   passwordContainer: { marginTop: 16 },
   input: { flex: 1, minHeight: 49, marginLeft: 12, color: '#3F3435', fontSize: 16 },
+  fieldLabel: { color: '#64384B', fontSize: 13, fontWeight: '600', marginTop: 4 },
   eyeButton: { padding: 8 },
   errorMessage: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14, backgroundColor: '#FFF0DC', borderColor: '#E8B77D', borderWidth: 1 },
   errorText: { flex: 1, color: '#82341F', fontSize: 13, lineHeight: 18, fontWeight: '600' },

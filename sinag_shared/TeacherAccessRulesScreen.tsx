@@ -11,6 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppAlert as Alert, MobileScreen } from './mobileUI';
+import { CompactChoiceField } from './MobileChoiceSheet';
 import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
 
 type Choice = { id: string; name: string };
@@ -66,73 +67,29 @@ function Select({
   choices,
   onChange,
   placeholder = 'Select…',
+  contextBanner,
+  searchPlaceholder,
 }: {
   label: string;
   value: string;
   choices: Choice[];
   onChange: (id: string) => void;
   placeholder?: string;
+  contextBanner?: string;
+  searchPlaceholder?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const selected = choices.find((c) => c.id === value);
-
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <Pressable
-        style={[styles.select, open && styles.selectOpen]}
-        onPress={() => setOpen(!open)}
-        accessibilityRole="button"
-      >
-        <Text
-          style={[styles.selectText, !selected && { color: teacherColors.inkMuted }]}
-          numberOfLines={1}
-        >
-          {selected?.name || placeholder}
-        </Text>
-        <MaterialIcons
-          name={open ? 'expand-less' : 'expand-more'}
-          size={20}
-          color={teacherColors.inkSecondary}
-        />
-      </Pressable>
-      {open && (
-        <View style={styles.optionsDropdown}>
-          {choices.length === 0 ? (
-            <Text style={styles.emptySelectNote}>No options available.</Text>
-          ) : (
-            choices.map((choice) => {
-              const isSelected = choice.id === value;
-              return (
-                <Pressable
-                  key={choice.id}
-                  style={[styles.optionRow, isSelected && styles.optionRowSelected]}
-                  onPress={() => {
-                    onChange(choice.id);
-                    setOpen(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.optionRowText,
-                      isSelected && styles.optionRowTextSelected,
-                    ]}
-                  >
-                    {choice.name}
-                  </Text>
-                  {isSelected && (
-                    <MaterialIcons
-                      name="check-circle"
-                      size={17}
-                      color={teacherColors.primary}
-                    />
-                  )}
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-      )}
+      <CompactChoiceField
+        label={label}
+        value={value}
+        options={choices.map((c) => ({ id: c.id, name: c.name }))}
+        onChange={onChange}
+        placeholder={placeholder}
+        sheetTitle={label}
+        contextBanner={contextBanner}
+        searchPlaceholder={searchPlaceholder || `Search ${label.toLowerCase()}…`}
+      />
     </View>
   );
 }
@@ -162,6 +119,8 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
   const [targetSkill, setTargetSkill] = useState('');
   const [requiredSkill, setRequiredSkill] = useState('');
   const [studentId, setStudentId] = useState('');
+  const [selectedModuleId, setSelectedModuleId] = useState('');
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
   const [targetId, setTargetId] = useState('');
   const [targetType, setTargetType] = useState<'module' | 'assignment'>('module');
   const [reason, setReason] = useState('');
@@ -171,6 +130,10 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
   const [placementRun, setPlacementRun] = useState('');
   const [coverageReviewed, setCoverageReviewed] = useState(false);
   const [placementStatus, setPlacementStatus] = useState('Select a student to see recent assessments.');
+
+  const targetSkillName = skills.find((s) => s.id === targetSkill)?.name || '';
+  const requiredSkillName = skills.find((s) => s.id === requiredSkill)?.name || '';
+  const proposedPrerequisiteBanner = `Proposed rule: ${targetSkillName || 'Select target skill'} requires 95% BKT mastery in ${requiredSkillName || 'Select prerequisite skill'}`;
 
   useEffect(() => {
     let active = true;
@@ -295,7 +258,6 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
         gates: selectedGates,
         expires_at: new Date(Date.now() + hours * 3600000).toISOString(),
       });
-      setReason('');
       await load();
       Alert.alert(
         'Access granted',
@@ -405,8 +367,14 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
               label="Target skill"
               value={targetSkill}
               choices={skills}
-              onChange={setTargetSkill}
+              onChange={(nextId) => {
+                setTargetSkill(nextId);
+                if (nextId === requiredSkill) {
+                  setRequiredSkill('');
+                }
+              }}
               placeholder="Choose skill to gate…"
+              contextBanner={proposedPrerequisiteBanner}
             />
             <Select
               label="Required skill"
@@ -414,7 +382,32 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
               choices={skills.filter((s) => s.id !== targetSkill)}
               onChange={setRequiredSkill}
               placeholder="Choose required prerequisite skill…"
+              contextBanner={proposedPrerequisiteBanner}
             />
+
+            <View
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderRadius: 12,
+                padding: 12,
+                borderWidth: 1,
+                borderColor: targetSkill && requiredSkill ? '#BBF7D0' : '#E2E8F0',
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.inkSecondary, textTransform: 'uppercase' }}>
+                Proposed prerequisite rule (both ends)
+              </Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: teacherColors.ink, lineHeight: 19 }}>
+                <Text style={{ fontWeight: '800', color: teacherColors.ink }}>
+                  {targetSkillName || 'Select target skill'}
+                </Text>{' '}
+                requires 95% BKT mastery in{' '}
+                <Text style={{ fontWeight: '800', color: teacherColors.primary }}>
+                  {requiredSkillName || 'Select required prerequisite skill'}
+                </Text>
+              </Text>
+            </View>
 
             <Pressable
               style={[
@@ -466,7 +459,7 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
                     style={[styles.segmentChip, active && styles.segmentChipActive]}
                     onPress={() => {
                       setTargetType(type);
-                      setTargetId('');
+                      setTargetId(type === 'module' ? selectedModuleId : selectedAssignmentId);
                     }}
                   >
                     <MaterialIcons
@@ -491,7 +484,14 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
               label="Target"
               value={targetId}
               choices={targetType === 'module' ? modules : assignments}
-              onChange={setTargetId}
+              onChange={(nextId) => {
+                setTargetId(nextId);
+                if (targetType === 'module') {
+                  setSelectedModuleId(nextId);
+                } else {
+                  setSelectedAssignmentId(nextId);
+                }
+              }}
               placeholder={
                 targetType === 'module' ? 'Select curriculum module…' : 'Select homework quest…'
               }

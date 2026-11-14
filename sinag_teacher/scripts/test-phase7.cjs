@@ -19,6 +19,16 @@ async function main() {
   assert.equal(storage.get('teacher_refresh_token'), 'session-two');
   const fresh = await request({ url: '/classes/two/analytics/', headers: {} });
   assert.equal(fresh._sessionRefresh, 'session-two');
+  axios.isAxiosError = e => !!e.response;
+  const offline = new Error('Network unavailable');
+  axios.post = async () => { throw offline; };
+  await assert.rejects(() => failure({config: fresh, response: {status: 401}}), e => e === offline);
+  assert.equal(storage.get('teacher_refresh_token'), 'session-two');
+  const denied = Object.assign(new Error('Refresh expired'), {response: {status: 401}});
+  axios.post = async () => { throw denied; };
+  const afterReconnect = await request({url: '/auth/profile/', headers: {}});
+  await assert.rejects(() => failure({config: afterReconnect, response: {status: 401}}), e => e === denied);
+  assert.equal(storage.has('teacher_refresh_token'), false);
   console.log('Phase 7 teacher API checks passed: late responses and retries cannot cross accounts.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

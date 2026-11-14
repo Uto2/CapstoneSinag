@@ -13,7 +13,7 @@ import {
   Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Defs, LinearGradient, Stop, Rect, Ellipse, G } from 'react-native-svg';
 import StudentScreen from '../../components/StudentScreen';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -44,6 +44,17 @@ type LessonModule = {
   is_complete: boolean;
 };
 
+type SkillRelationDetail = {
+  id: string;
+  name: string;
+  term_number: number;
+  grade_level: number;
+  deped_code?: string;
+  is_mastered?: boolean;
+  relationship?: 'required_prerequisite' | 'topic_grouping';
+  enforced_by_server?: boolean;
+};
+
 type SkillNodeData = {
   id: string;
   name: string;
@@ -52,7 +63,9 @@ type SkillNodeData = {
   term_number: number;
   grade_level: number;
   parent_skill_id: string | null;
+  parent_skill_detail?: SkillRelationDetail | null;
   required_skill_ids: string[];
+  required_skills_detail?: SkillRelationDetail[];
   mastery_p: number | null;
   mastery_status?: MasteryStatus;
   is_mastered: boolean;
@@ -76,6 +89,7 @@ type EnrichedSkillNode = SkillNodeData & {
   progressRatio: number;
   stars: 0 | 1 | 2 | 3;
   prereqNames: string[];
+  parentGroupName: string | null;
 };
 
 const MASTERY_GOAL = 0.95;
@@ -170,81 +184,90 @@ function buildBranchingTiers(nodes: EnrichedSkillNode[]): EnrichedSkillNode[][] 
   return tiers;
 }
 
-/**
- * SVG curved constellation connectors between Tier R and Tier R+1
- */
-function BranchingConnectorSvg({
-  fromTier,
-  toTier,
-}: {
-  fromTier: EnrichedSkillNode[];
-  toTier: EnrichedSkillNode[];
+/** Original vector island artwork stays sharp on narrow Android screens. */
+function LearningIsland({ locked, mastered }: { locked: boolean; mastered: boolean }) {
+  return <Svg pointerEvents="none" accessible={false} width="100%" height={112} viewBox="0 0 200 112">
+    <Ellipse cx={100} cy={101} rx={65} ry={8} fill="#4C8494" opacity={0.12} />
+    <Path d="M15 48 L39 85 L78 96 L100 108 L126 91 L166 83 L186 48 Z" fill={locked ? '#9A9DA1' : '#A97B54'} />
+    <Path d="M39 61 L78 96 L69 64 M100 66 L100 108 L126 63 M151 61 L166 83 L175 56" fill={locked ? '#7D858D' : '#795640'} />
+    <Path d="M15 48 Q18 26 54 23 Q77 9 106 20 Q147 11 173 32 L186 48 Q169 73 100 74 Q40 74 15 48" fill={locked ? '#C1CDBA' : '#79AE6B'} stroke={locked ? '#96A58C' : '#4D8154'} strokeWidth={2} />
+    <Path d="M22 43 Q45 20 79 27 Q124 15 171 38 Q144 27 112 35 Q63 27 22 43" fill={locked ? '#D9DECF' : '#B7D990'} />
+    <Ellipse cx={100} cy={48} rx={43} ry={16} fill={mastered ? '#FFE4A1' : '#E7D2A0'} stroke="#BB955C" strokeWidth={2} />
+    <Path d="M98 49 Q126 62 125 72" fill="none" stroke="#FAEBC9" strokeWidth={9} />
+    {[32,159].map((x,i) => <G key={x}><Path d={`M${x} 44 L${x} 24`} stroke="#795640" strokeWidth={4}/><Path d={`M${x-12} 31 L${x} ${i ? 9 : 5} L${x+12} 31 Z`} fill={locked ? '#8EAA98' : '#477C60'}/><Path d={`M${x-9} 23 L${x} ${i ? 9 : 5} L${x+9} 23 Z`} fill={locked ? '#B4C6B5' : '#77B180'}/></G>)}
+    <Path d="M143 42 L143 13" stroke="#896139" strokeWidth={3}/>
+    <Path d="M144 13 L164 17 L144 26 Z" fill={mastered ? '#F8BE3F' : locked ? '#B0A9AD' : '#8D4260'} />
+    <Path d="M49 59 L53 51 L57 59 Z M151 60 L155 53 L159 60 Z" fill="#F7DA83" />
+  </Svg>;
+}
+
+/** Measured anchors keep links attached at every screen width and font scale. */
+function SkillMap({ tiers, recommendedId, onSelect }: {
+  tiers: EnrichedSkillNode[][]; recommendedId: string | null | undefined;
+  onSelect: (node: EnrichedSkillNode) => void;
 }) {
-  const fromCount = fromTier.length;
-  const toCount = toTier.length;
-  const anyFromMastered = fromTier.some(n => n.is_mastered || (n.totalModules > 0 && n.completedModules === n.totalModules));
-  const anyToUnlocked = toTier.some(n => !n.is_locked);
-
-  const strokeColor = anyFromMastered ? '#E2A437' : anyToUnlocked ? '#7A304A' : '#D6CFC2';
-  const glowColor = anyFromMastered ? 'rgba(242, 189, 80, 0.35)' : anyToUnlocked ? 'rgba(122, 48, 74, 0.16)' : 'transparent';
-  const dashArray = anyFromMastered ? undefined : '5 5';
-
-  // ViewBox 320 x 54: Left lane center = 82, Center lane = 160, Right lane center = 238
-  const paths: string[] = [];
-  if (fromCount === 1 && toCount === 2) {
-    paths.push('M 160 2 C 160 26, 82 26, 82 52');
-    paths.push('M 160 2 C 160 26, 238 26, 238 52');
-  } else if (fromCount === 2 && toCount === 1) {
-    paths.push('M 82 2 C 82 28, 160 28, 160 52');
-    paths.push('M 238 2 C 238 28, 160 28, 160 52');
-  } else if (fromCount === 2 && toCount === 2) {
-    paths.push('M 82 2 L 82 52');
-    paths.push('M 238 2 L 238 52');
-    // Check if there is a cross prerequisite between lanes
-    const leftToRight = toTier[1]?.required_skill_ids.includes(fromTier[0]?.id);
-    const rightToLeft = toTier[0]?.required_skill_ids.includes(fromTier[1]?.id);
-    if (leftToRight) paths.push('M 82 4 C 82 28, 238 28, 238 50');
-    if (rightToLeft) paths.push('M 238 4 C 238 28, 82 28, 82 50');
-  } else {
-    paths.push('M 160 2 L 160 52');
-  }
-
-  return (
-    <View style={styles.connectorWrap} pointerEvents="none" accessible={false}>
-      <Svg width="100%" height={54} viewBox="0 0 320 54">
-        {glowColor !== 'transparent' &&
-          paths.map((d, idx) => (
-            <Path
-              key={`glow-${idx}`}
-              d={d}
-              stroke={glowColor}
-              strokeWidth={8}
-              fill="none"
-              strokeLinecap="round"
-            />
-          ))}
-        {paths.map((d, idx) => (
-          <Path
-            key={`line-${idx}`}
-            d={d}
-            stroke={strokeColor}
-            strokeWidth={3}
-            strokeDasharray={dashArray}
-            fill="none"
-            strokeLinecap="round"
-          />
-        ))}
-        <Circle
-          cx={160}
-          cy={27}
-          r={5}
-          fill={anyFromMastered ? '#F59E0B' : anyToUnlocked ? '#7A304A' : '#D6CFC2'}
-          stroke="#FFFDF8"
-          strokeWidth={2}
-        />
-      </Svg>
+  const [width, setWidth] = useState(0);
+  const [rows, setRows] = useState<Record<number, { y: number; height: number }>>({});
+  const [boxes, setBoxes] = useState<Record<string, { x: number; y: number; width: number; height: number }>>({});
+  const flat = tiers.flat();
+  const locations = new Map(flat.map(node => {
+    const rowIndex = tiers.findIndex(tier => tier.some(item => item.id === node.id));
+    const box = boxes[node.id], row = rows[rowIndex];
+    return [node.id, box && row ? { x: box.x + box.width / 2, top: row.y + box.y, bottom: row.y + box.y + box.height } : null];
+  }));
+  const height = Math.max(180, ...Object.values(rows).map(row => row.y + row.height + 32));
+  return <View style={styles.mapFrame}>
+    <View style={styles.mapBanner}>
+      <MaterialIcons name="wb-sunny" size={26} color="#F6CA60" />
+      <View style={{ flex: 1 }}><Text style={styles.mapHeading}>Islands of discovery</Text>
+        <Text style={styles.mapCaption}>One skill, one island. Build your learning journey.</Text></View>
     </View>
-  );
+    <View style={styles.mapCanvas} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      <Svg pointerEvents="none" accessible={false} width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs><LinearGradient id="mapPaper" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#D9EEF0" /><Stop offset="1" stopColor="#F9EAC7" /></LinearGradient></Defs>
+        <Rect width={width} height={height} fill="url(#mapPaper)" />
+        {[0,1,2,3,4].map(i => <Path key={i} d={`M ${width/2} 0 L ${width*(i/4)} ${height}`} stroke="#D8AA53" strokeWidth={1} opacity={0.14} />)}
+        {Array.from({ length: Math.ceil(height / 100) }, (_, i) => <Circle key={i} cx={i%2 ? width-12 : 12} cy={45+i*100} r={3} fill="#C48B39" opacity={0.45} />)}
+        {Array.from({ length: Math.ceil(height / 240) }, (_, i) => <G key={`cloud-${i}`} opacity={0.55} transform={`translate(${i % 2 ? width-65 : 8},${100+i*240})`}><Ellipse cx={25} cy={14} rx={27} ry={9} fill="#FFFFFF"/><Circle cx={18} cy={7} r={11} fill="#FFFFFF"/><Circle cx={33} cy={9} r={8} fill="#FFFFFF"/></G>)}
+        {flat.flatMap(target => {
+          const reqSet = new Set(target.required_skill_ids);
+          const allLinks = [...new Set([...target.required_skill_ids, ...(target.parent_skill_id ? [target.parent_skill_id] : [])])];
+          return allLinks.map(parentId => {
+            const from = locations.get(parentId), to = locations.get(target.id);
+            if (!from || !to || parentId === target.id || to.top <= from.top) return null;
+            const isRequiredPrereq = reqSet.has(parentId);
+            const source = flat.find(node => node.id === parentId);
+            const middle = (from.bottom + to.top) / 2;
+            // Route long edges down a side lane, outside intervening cards.
+            const long = to.top - from.bottom > 100;
+            const lane = from.x <= width/2 ? 8 : width-8;
+            const d = long ? `M ${from.x} ${from.bottom} C ${from.x} ${from.bottom+20}, ${lane} ${from.bottom+20}, ${lane} ${from.bottom+32} L ${lane} ${to.top-24} Q ${lane} ${to.top-12}, ${to.x} ${to.top}` : `M ${from.x} ${from.bottom} C ${from.x} ${middle}, ${to.x} ${middle}, ${to.x} ${to.top}`;
+            if (!isRequiredPrereq) {
+              return (
+                <Path
+                  key={`group-${parentId}-${target.id}`}
+                  d={d}
+                  fill="none"
+                  stroke="#0D9488"
+                  strokeWidth={3}
+                  strokeDasharray="3 6"
+                  strokeLinecap="round"
+                  opacity={0.75}
+                />
+              );
+            }
+            return <React.Fragment key={`${parentId}-${target.id}`}><Path d={d} fill="none" stroke="#B8925F" strokeWidth={12}/><Path d={d} fill="none" stroke={source?.is_mastered ? '#C48B26' : '#9A6470'} strokeWidth={8} strokeDasharray={target.is_locked ? '2 7' : '3 3'} strokeLinecap="round" /></React.Fragment>;
+          });
+        })}
+      </Svg>
+      {tiers.map((tier,index) => <View key={index} onLayout={event => { const {y,height}=event.nativeEvent.layout; setRows(old => old[index]?.y===y && old[index]?.height===height ? old : {...old,[index]:{y,height}}); }} style={{ flexDirection:'row', justifyContent:'space-around', alignItems:'flex-start', marginBottom:48, paddingTop:index===0 ? 24 : 0 }}>
+        {tier.map(node => <View key={node.id} style={{width:tier.length===2 ? '44%' : '70%', alignItems:'center'}} onLayout={event => { const box=event.nativeEvent.layout; setBoxes(old => JSON.stringify(old[node.id])===JSON.stringify(box) ? old : {...old,[node.id]:box}); }}>
+          <SkillTreeNodeCard node={node} compact={false} recommended={node.id===recommendedId} onPress={() => onSelect(node)} />
+        </View>)}
+      </View>)}
+    </View>
+    <Text style={styles.mapLegend}>Wooden bridges show required prerequisites within this term; dotted teal lines show topic grouping (does not lock access). Tap a skill for its lessons and requirements.</Text>
+  </View>;
 }
 
 /**
@@ -398,6 +421,7 @@ function SkillTreeNodeCard({
         </View>
       </View>
 
+      <View style={{ width: '100%', marginTop: 4 }}><LearningIsland locked={isLocked} mastered={isMastered} /></View>
       {/* Topic Pedestal Card */}
       <View
         style={[
@@ -535,7 +559,7 @@ export default function SkillTreeScreen() {
           return [...map.values()];
         })();
 
-    const nameById = new Map(rawSkills.map(s => [s.id, s.name]));
+    const skillById = new Map(rawSkills.map(s => [s.id, s]));
 
     return rawSkills.map(rawSkill => {
       const presentation = masteryPresentation(rawSkill.mastery_p, rawSkill.mastery_status);
@@ -557,9 +581,28 @@ export default function SkillTreeScreen() {
             ? 1
             : 0;
 
-      const prereqNames = sk.required_skill_ids
-        .map(id => nameById.get(id))
-        .filter((n): n is string => Boolean(n));
+      const formatLinkedSkillLabel = (ref: { name: string; term_number?: number }) =>
+        ref.term_number && ref.term_number !== sk.term_number
+          ? `${ref.name} (Trimester ${ref.term_number})`
+          : ref.name;
+
+      const prereqNames =
+        Array.isArray(sk.required_skills_detail) && sk.required_skills_detail.length > 0
+          ? sk.required_skills_detail.map(d => formatLinkedSkillLabel(d)).filter(Boolean)
+          : sk.required_skill_ids
+              .map(id => {
+                const found = skillById.get(id);
+                return found ? formatLinkedSkillLabel(found) : null;
+              })
+              .filter((n): n is string => Boolean(n));
+
+      let parentGroupName: string | null = null;
+      if (sk.parent_skill_id && !sk.required_skill_ids.includes(sk.parent_skill_id)) {
+        const parentRef = sk.parent_skill_detail || skillById.get(sk.parent_skill_id);
+        if (parentRef) {
+          parentGroupName = formatLinkedSkillLabel(parentRef);
+        }
+      }
 
       return {
         ...sk,
@@ -569,6 +612,7 @@ export default function SkillTreeScreen() {
         progressRatio,
         stars,
         prereqNames,
+        parentGroupName,
       };
     });
   }, [library]);
@@ -780,34 +824,7 @@ export default function SkillTreeScreen() {
                       </View>
 
                       {/* Branching Tiers & SVG Constellation Connectors */}
-                      <View style={styles.treeStage}>
-                        {section.tiers.map((tier, tierIdx) => (
-                          <React.Fragment key={`tier-${section.termNumber}-${tierIdx}`}>
-                            <View
-                              style={[
-                                styles.tierRow,
-                                tier.length === 2 ? styles.tierRowDual : styles.tierRowSingle,
-                              ]}
-                            >
-                              {tier.map(skillNode => (
-                                <SkillTreeNodeCard
-                                  key={skillNode.id}
-                                  node={skillNode}
-                                  recommended={skillNode.id === recommendedSkillId}
-                                  compact={tier.length === 2}
-                                  onPress={() => setActiveSkill(skillNode)}
-                                />
-                              ))}
-                            </View>
-                            {tierIdx < section.tiers.length - 1 && (
-                              <BranchingConnectorSvg
-                                fromTier={tier}
-                                toTier={section.tiers[tierIdx + 1]}
-                              />
-                            )}
-                          </React.Fragment>
-                        ))}
-                      </View>
+                      <SkillMap tiers={section.tiers} recommendedId={recommendedSkillId} onSelect={setActiveSkill} />
                     </View>
                   );
                 })
@@ -971,7 +988,7 @@ export default function SkillTreeScreen() {
 
                   {activeSkill.prereqNames.length > 0 && (
                     <View style={styles.prereqBox}>
-                      <Text style={styles.sectionHeader}>PREREQUISITE SKILLS</Text>
+                      <Text style={styles.sectionHeader}>PREREQUISITE SKILLS (REQUIRED FOR ACCESS)</Text>
                       <View style={styles.prereqChipsRow}>
                         {activeSkill.prereqNames.map(pName => (
                           <View key={pName} style={styles.prereqChip}>
@@ -980,6 +997,25 @@ export default function SkillTreeScreen() {
                           </View>
                         ))}
                       </View>
+                    </View>
+                  )}
+
+                  {activeSkill.parentGroupName && (
+                    <View style={[styles.prereqBox, { backgroundColor: '#F0FDFA', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#CCFBF1' }]}>
+                      <Text style={[styles.sectionHeader, { color: '#0F766E', marginBottom: 4 }]}>
+                        TOPIC GROUPING / RECOMMENDED SEQUENCE
+                      </Text>
+                      <View style={styles.prereqChipsRow}>
+                        <View style={[styles.prereqChip, { backgroundColor: '#CCFBF1', borderColor: '#99F6E4' }]}>
+                          <MaterialIcons name="folder-open" size={13} color="#0F766E" />
+                          <Text style={[styles.prereqChipText, { color: '#115E59' }]}>
+                            {activeSkill.parentGroupName}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={{ fontSize: 11, color: '#0F766E', marginTop: 6, fontWeight: '600' }}>
+                        Recommended sequence — does not lock access.
+                      </Text>
                     </View>
                   )}
 
@@ -1083,6 +1119,12 @@ export default function SkillTreeScreen() {
 }
 
 const styles = StyleSheet.create({
+  mapFrame: { marginTop: 16, borderRadius: 24, borderWidth: 2, borderColor: '#C79A48', overflow: 'hidden', backgroundColor: '#F4DEB2' },
+  mapBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: '#63374A', borderBottomWidth: 3, borderBottomColor: '#DAB263' },
+  mapHeading: { color: '#FFF1CE', fontSize: 18, fontWeight: '900' },
+  mapCaption: { color: '#EED5B8', fontSize: 12, marginTop: 3 },
+  mapCanvas: { position: 'relative' },
+  mapLegend: { color: '#6B4C37', fontSize: 12, lineHeight: 18, padding: 14, backgroundColor: '#FFF2D3' },
   screen: { flex: 1, backgroundColor: '#FFF4DD' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28 },
   errorTitle: { color: '#542E43', fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 12 },
@@ -1249,7 +1291,7 @@ const styles = StyleSheet.create({
 
   // Skill Node
   nodeContainer: { alignItems: 'center' },
-  nodeContainerCenter: { width: 200 },
+  nodeContainerCenter: { width: '100%', maxWidth: 200 },
   nodeContainerBranch: { width: '47%', maxWidth: 165 },
   starCrown: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 3 },
   medallionCore: {

@@ -45,3 +45,10 @@ Thumbs.db
 *.dump
 *.backup
 /sinag_backend/admin_engine/.school_applications.json
+
+# Temporary local test runtime & browser artifacts
+/output/onboarding-pgdata/
+/output/onboarding-admin-build/
+/output/school-form-browser-*/
+/output/*.sqlite3
+/output/*.log

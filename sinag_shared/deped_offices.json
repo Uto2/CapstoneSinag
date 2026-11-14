@@ -1,0 +1,327 @@
+{
+  "source_url": "https://www.deped.gov.ph/contact-us/regional-division-offices-directory/",
+  "retrieved_on": "2026-11-14",
+  "regions": [
+    {
+      "name": "Region I (Ilocos Region)",
+      "divisions": [
+        "Ilocos Norte",
+        "Ilocos Sur",
+        "La Union",
+        "Pangasinan I",
+        "Pangasinan II",
+        "Alaminos City",
+        "Batac City",
+        "Candon City",
+        "Dagupan City",
+        "Laoag City",
+        "San Carlos City",
+        "San Fernando City",
+        "Urdaneta City",
+        "Vigan City"
+      ]
+    },
+    {
+      "name": "Region II (Cagayan Valley)",
+      "divisions": [
+        "Batanes",
+        "Cagayan Province",
+        "Isabela",
+        "Nueva Vizcaya",
+        "Quirino",
+        "Cauayan City",
+        "Ilagan City",
+        "Santiago City",
+        "Tuguegarao City"
+      ]
+    },
+    {
+      "name": "Region III (Central Luzon)",
+      "divisions": [
+        "Aurora",
+        "Bataan",
+        "Baliwag City",
+        "Bulacan",
+        "Nueva Ecija",
+        "Pampanga",
+        "Tarlac",
+        "Zambales",
+        "Angeles City",
+        "Balanga City",
+        "Cabanatuan City",
+        "Gapan City",
+        "Mabalacat City",
+        "Malolos City",
+        "Meycauayan City",
+        "Olongapo City",
+        "San Fernando City",
+        "San Jose City",
+        "San Jose del Monte",
+        "Science City of Muñoz",
+        "Tarlac City"
+      ]
+    },
+    {
+      "name": "Region IV-A (CALABARZON)",
+      "divisions": [
+        "Batangas",
+        "Cavite",
+        "Laguna",
+        "Quezon",
+        "Rizal",
+        "Antipolo City",
+        "Bacoor City",
+        "Batangas City",
+        "Biñan City",
+        "Calaca City",
+        "Cabuyao City",
+        "Calamba City",
+        "Cavite City",
+        "Dasmariñas City",
+        "Imus City",
+        "Lipa City",
+        "Lucena City",
+        "San Pablo City",
+        "Sta. Rosa City",
+        "Tanauan City",
+        "Tayabas City",
+        "General Trias City",
+        "San Pedro City",
+        "Sto. Tomas City"
+      ]
+    },
+    {
+      "name": "Region IV-B (MIMAROPA)",
+      "divisions": [
+        "Marinduque",
+        "Occidental Mindoro",
+        "Oriental Mindoro",
+        "Palawan",
+        "Romblon",
+        "Calapan City",
+        "Puerto Princesa City"
+      ]
+    },
+    {
+      "name": "Region V",
+      "divisions": [
+        "Albay",
+        "Camarines Norte",
+        "Camarines Sur",
+        "Catanduanes",
+        "Masbate",
+        "Sorsogon",
+        "Iriga City",
+        "Legazpi City",
+        "Ligao City",
+        "Masbate City",
+        "Naga City",
+        "Sorsogon City",
+        "Tabaco City"
+      ]
+    },
+    {
+      "name": "Region VI",
+      "divisions": [
+        "Aklan",
+        "Antique",
+        "Capiz",
+        "Guimaras",
+        "Iloilo",
+        "Iloilo City",
+        "Passi City",
+        "Roxas City"
+      ]
+    },
+    {
+      "name": "NEGROS ISLAND REGION",
+      "divisions": [
+        "Negros Occidental",
+        "Negros Oriental",
+        "Siquijor",
+        "Bacolod City",
+        "Bago City",
+        "Bais City",
+        "Bayawan City",
+        "Cadiz City",
+        "Canlaon City",
+        "Dumaguete City",
+        "Escalante City",
+        "Guihulngan City",
+        "Himamaylan City",
+        "Kabankalan City",
+        "La Carlota City",
+        "Sagay City",
+        "San Carlos City",
+        "Silay City",
+        "Sipalay City",
+        "Talisay City",
+        "Victorias City",
+        "Tanjay City"
+      ]
+    },
+    {
+      "name": "Region VII",
+      "divisions": [
+        "Bohol",
+        "Cebu",
+        "Bogo City",
+        "Carcar City",
+        "Cebu City",
+        "Danao City",
+        "Lapu-Lapu City",
+        "Mandaue City",
+        "Naga City",
+        "Tagbilaran City",
+        "Talisay City",
+        "Toledo City"
+      ]
+    },
+    {
+      "name": "Region VIII",
+      "divisions": [
+        "Biliran",
+        "Eastern Samar",
+        "Leyte",
+        "Northern Samar",
+        "Samar (Western)",
+        "Southern Leyte",
+        "Baybay City",
+        "Borongan City",
+        "Calbayog City",
+        "Catbalogan City",
+        "Maasin City",
+        "Ormoc City",
+        "Tacloban City"
+      ]
+    },
+    {
+      "name": "Region IX",
+      "divisions": [
+        "Sulu",
+        "Zamboanga del Norte",
+        "Zamboanga del Sur",
+        "Zamboanga Sibugay",
+        "Dapitan City",
+        "Dipolog City",
+        "Isabela City",
+        "Pagadian City",
+        "Zamboanga City"
+      ]
+    },
+    {
+      "name": "Region X",
+      "divisions": [
+        "Bukidnon",
+        "Camiguin",
+        ". Lanao del Norte",
+        "Misamis Occidental",
+        "Misamis Oriental",
+        "Cagayan de Oro City",
+        "El Salvador City",
+        "Gingoog City",
+        "Iligan City",
+        "Malaybalay City",
+        "Oroquieta City",
+        "Ozamis City",
+        "Tangub City",
+        "Valencia City"
+      ]
+    },
+    {
+      "name": "Region XI",
+      "divisions": [
+        "Davao de Oro",
+        "Davao del Norte",
+        "Davao del Sur",
+        "Davao Occidental",
+        "Davao Oriental",
+        "Davao City",
+        "Digos City",
+        "Mati City",
+        "Panabo City",
+        "Samal City",
+        "Tagum City"
+      ]
+    },
+    {
+      "name": "Region XII",
+      "divisions": [
+        "Cotabato",
+        "Sarangani",
+        "South Cotabato",
+        "Sultan Kudarat",
+        "General Santos City",
+        "Kidapawan City",
+        "Koronadal City",
+        "Tacurong City"
+      ]
+    },
+    {
+      "name": "Region XIII (CARAGA Administrative Region)",
+      "divisions": [
+        "Agusan del Norte",
+        "Agusan del Sur",
+        "Dinagat Islands",
+        "Surigao del Norte",
+        "Surigao del Sur",
+        "Bayugan City",
+        "Bislig City",
+        "Butuan City",
+        "Cabadbaran City",
+        "Siargao",
+        "Surigao City",
+        "Tandag City"
+      ]
+    },
+    {
+      "name": "Cordillera Administrative Region (CAR)",
+      "divisions": [
+        "Abra",
+        "Apayao",
+        "Benguet",
+        "Ifugao",
+        "Kalinga",
+        "Mt. Province",
+        "Baguio City",
+        "Tabuk City"
+      ]
+    },
+    {
+      "name": "National Capital Region (NCR)",
+      "divisions": [
+        "Caloocan City",
+        "Las Piñas City",
+        "Makati City",
+        "Malabon City",
+        "Mandaluyong City",
+        "Manila",
+        "Marikina City",
+        "Muntinlupa City",
+        "Navotas City",
+        "Parañaque City",
+        "Pasay City",
+        "Pasig City",
+        "Quezon City",
+        "San Juan City",
+        "Taguig City - Pateros",
+        "Valenzuela City"
+      ]
+    },
+    {
+      "name": "Bangsamoro Autonomous Region in Muslim Mindanao",
+      "divisions": [
+        "Lanao del Sur I",
+        "Lanao del Sur II",
+        "Maguindanao I",
+        "Maguindanao II",
+        "Sulu",
+        "Tawi-Tawi",
+        "Basilan",
+        "Marawi City",
+        "Lamitan City",
+        "Cotabato City"
+      ]
+    }
+  ]
+}

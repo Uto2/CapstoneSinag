@@ -12,7 +12,8 @@ from django.utils import timezone
 from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from sinag_core.models import AdminInvitation, School, SinagUser
+from sinag_core.models import AdminInvitation, School, SinagUser, SchoolApplication
+from .school_locations import validate_school_location
 from api.serializers import SinagTokenObtainPairSerializer
 from api.device_sessions import create_device_session
 
@@ -80,27 +81,56 @@ class InviteAdminView(APIView):
             if data.get('email_confirmed') is not True:
                 raise ValueError('Confirm the official school email before sending an invitation.')
             with transaction.atomic():
+                application = None
+                approved_details = {'location_schema': 2}
+                if data.get('application_id'):
+                    application = SchoolApplication.objects.select_for_update().get(pk=data['application_id'])
+                    if application.status in ('dismissed', 'onboarded'):
+                        raise ValueError('This application is already closed.')
+                    if application.school_name != name or application.email != email:
+                        raise ValueError('Invitation details must match the selected application.')
+                    validate_school_location(application.school_code, application.region, application.division)
+                    approved_details.update(school_code=application.school_code, region=application.region, division=application.division)
                 if SinagUser.objects.filter(email__iexact=email).exists():
                     raise ValueError('An account already uses this email.')
                 token = secrets.token_urlsafe(32)
                 AdminInvitation.objects.filter(school_name__iexact=name, email=email, used_at=None).update(expires_at=timezone.now())
                 AdminInvitation.objects.create(school_name=name, email=email,
                     token_hash=hashlib.sha256(token.encode()).hexdigest(),
-                    expires_at=timezone.now() + timedelta(hours=48), created_by=request.user)
+                    expires_at=timezone.now() + timedelta(hours=int(getattr(settings, 'ADMIN_INVITATION_EXPIRY_HOURS', 48))), created_by=request.user,
+                    application=application, approved_details=approved_details)
+                if application:
+                    application.status = 'invited'
+                    application.save(update_fields=['status'])
                 link = settings.ADMIN_WEB_URL.rstrip('/') + '/accept-invitation#token=' + token
-                context = {'school_name': name, 'invited_email': email, 'invitation_url': link}
+                expiry_hours = int(getattr(settings, 'ADMIN_INVITATION_EXPIRY_HOURS', 48))
+                expiry_label = f"{expiry_hours} hour" if expiry_hours == 1 else f"{expiry_hours} hours"
+                from api.email_branding import attach_brand_logo, get_logo_src
+                portal_url = settings.ADMIN_WEB_URL.rstrip('/')
+                logo_url = get_logo_src()
+                context = {
+                    'school_name': name,
+                    'invited_email': email,
+                    'intended_role': 'School Administrator',
+                    'invitation_url': link,
+                    'expiry_hours': expiry_hours,
+                    'expiry_label': expiry_label,
+                    'portal_url': portal_url,
+                    'logo_url': logo_url,
+                }
                 message = EmailMultiAlternatives(
                     'You’re Invited: Set Up Your SINAG School Admin Account',
                     render_to_string('admin_engine/email/school_invitation.txt', context),
                     settings.DEFAULT_FROM_EMAIL, [email],
                 )
                 message.attach_alternative(render_to_string('admin_engine/email/school_invitation.html', context), 'text/html')
+                attach_brand_logo(message)
                 message.send(fail_silently=False)
-        except (ValidationError, ValueError) as exc:
+        except (ValidationError, ValueError, SchoolApplication.DoesNotExist) as exc:
             return Response({'error': str(exc)}, status=400)
         except Exception:
             return Response({'error': 'Invitation could not be sent. Check email configuration and retry.'}, status=502)
-        return Response({'message': 'Invitation sent to the official school email. It expires in 48 hours.'}, status=201)
+        return Response({'message': f'Invitation sent to the official school email. It expires in {expiry_label}.'}, status=201)
 
 
 class AcceptAdminInvitationView(APIView):
@@ -114,13 +144,27 @@ class AcceptAdminInvitationView(APIView):
         digest = hashlib.sha256(token.encode()).hexdigest()
         try:
             with transaction.atomic():
+                candidate = AdminInvitation.objects.filter(token_hash=digest).values('application_id').first()
+                if candidate and candidate['application_id']:
+                    SchoolApplication.objects.select_for_update().get(pk=candidate['application_id'])
                 invitation = AdminInvitation.objects.select_for_update().filter(token_hash=digest).first()
                 if not invitation or invitation.used_at or invitation.expires_at <= timezone.now():
                     return Response({'error': 'Invitation is invalid, expired, or already used. Contact your App Admin for a new invitation.'}, status=400)
                 if request.data.get('preview') is True:
-                    return Response({'school': invitation.school_name, 'email': invitation.email}, headers={'Cache-Control': 'no-store'})
+                    from django.contrib.auth.password_validation import password_validators_help_texts
+                    return Response({'school': invitation.school_name, 'email': invitation.email,
+                        'password_requirements': password_validators_help_texts(), **invitation.approved_details}, headers={'Cache-Control': 'no-store'})
                 code = str(request.data.get('school_code', '')).strip().upper()
                 region = str(request.data.get('region', '')).strip()
+                division = str(request.data.get('division', '')).strip()
+                if invitation.approved_details.get('school_code'):
+                    for field, approved in invitation.approved_details.items():
+                        if field == 'location_schema':
+                            continue
+                        if str(request.data.get(field, '')).strip() != approved:
+                            raise ValueError('School details differ from the approved application. Contact App Admin for a corrected invitation.')
+                if division or invitation.approved_details.get('location_schema') == 2:
+                    validate_school_location(code, region, division)
                 password = request.data.get('password', '')
                 if not code or len(code) > 10:
                     raise ValueError('School code is required and must be at most 10 characters.')
@@ -132,7 +176,7 @@ class AcceptAdminInvitationView(APIView):
                     raise ValueError('An account already uses the invited email.')
                 if School.objects.filter(school_code__iexact=code).exists():
                     raise ValueError('That school code is already registered.')
-                school = School.objects.create(name=invitation.school_name, school_code=code, region=region)
+                school = School.objects.create(name=invitation.school_name, school_code=code, region=region, division=division)
                 user = SinagUser(username='admin-' + secrets.token_hex(12), email=invitation.email,
                     school=school, role='admin',
                     is_first_login=False, account_status=SinagUser.STATUS_ACTIVE,
@@ -143,6 +187,8 @@ class AcceptAdminInvitationView(APIView):
                 invitation.used_at = timezone.now()
                 invitation.school = school
                 invitation.save(update_fields=['used_at', 'school'])
+                if invitation.application_id:
+                    SchoolApplication.objects.filter(pk=invitation.application_id).update(status='onboarded')
                 access = str(SinagTokenObtainPairSerializer.get_access_token(user))
                 refresh = create_device_session(user)
         except (ValidationError, ValueError) as exc:
@@ -151,29 +197,6 @@ class AcceptAdminInvitationView(APIView):
             return Response({'error': 'An account with these details already exists.'}, status=400)
         return Response({'message': 'School Admin account created.', 'access': access, 'refresh': refresh}, status=201)
 
-
-import json
-from pathlib import Path
-
-_APPLICATIONS_FILE = Path(settings.BASE_DIR) / 'admin_engine' / '.school_applications.json'
-
-
-def _load_applications():
-    try:
-        if _APPLICATIONS_FILE.exists():
-            data = json.loads(_APPLICATIONS_FILE.read_text(encoding='utf-8'))
-            if isinstance(data, list):
-                return data
-    except Exception:
-        pass
-    return []
-
-
-def _save_applications(items):
-    try:
-        _APPLICATIONS_FILE.write_text(json.dumps(items, indent=2), encoding='utf-8')
-    except Exception:
-        pass
 
 
 class SchoolApplicationView(APIView):
@@ -192,42 +215,26 @@ class SchoolApplicationView(APIView):
         return super().get_authenticators()
 
     def get(self, request):
-        apps = _load_applications()
-        invited_emails = {
-            e.lower() for e in AdminInvitation.objects.values_list('email', flat=True) if e
-        }
-        onboarded_schools = {
-            n.lower() for n in School.objects.values_list('name', flat=True) if n
-        }
-        enriched = []
-        for item in apps:
-            email_l = str(item.get('email', '')).lower()
-            school_l = str(item.get('school_name', '')).lower()
-            status = item.get('status', 'pending_review')
-            if school_l in onboarded_schools:
-                status = 'onboarded'
-            elif email_l in invited_emails and status == 'pending_review':
-                status = 'invited'
-            enriched.append({**item, 'status': status})
-        return Response(enriched)
+        apps = list(SchoolApplication.objects.exclude(status='dismissed').order_by('-created_at').values())
+        return Response(apps)
 
     def post(self, request):
         data = request.data
         school_name = str(data.get('school_name', '')).strip()
         school_code = str(data.get('school_code', '')).strip().upper()
         region = str(data.get('region', '')).strip()
-        contact_name = str(data.get('contact_name', '')).strip()
+        division = str(data.get('division', '')).strip()
+        first_name = str(data.get('contact_first_name', '')).strip()
+        last_name = str(data.get('contact_last_name', '')).strip()
+        contact_name = f'{first_name} {last_name}'.strip()
         contact_role = str(data.get('contact_role', 'School Administrator')).strip()
         email = str(data.get('email', '')).strip().lower()
         try:
             if not school_name or len(school_name) > 150:
                 raise ValueError('Official school name is required (max 150 characters).')
-            if not school_code or len(school_code) > 10:
-                raise ValueError('DepEd School ID / Code is required (max 10 characters).')
-            if not region or len(region) > 100:
-                raise ValueError('DepEd Region / Division is required.')
-            if not contact_name or len(contact_name) > 120:
-                raise ValueError('Applicant full name is required.')
+            needs_review = validate_school_location(school_code, region, division)
+            if not first_name or not last_name or len(first_name) > 150 or len(last_name) > 150:
+                raise ValueError('Representative first and last names are required (up to 150 characters each).')
             if len(email) > 254:
                 raise ValueError('Email must be at most 254 characters.')
             validate_email(email)
@@ -238,31 +245,59 @@ class SchoolApplicationView(APIView):
         except (ValidationError, ValueError) as exc:
             return Response({'error': str(exc)}, status=400)
 
-        apps = _load_applications()
-        apps = [a for a in apps if str(a.get('email', '')).lower() != email]
         entry = {
             'id': secrets.token_hex(8),
             'school_name': school_name,
             'school_code': school_code,
             'region': region,
+            'division': division,
+            'contact_first_name': first_name,
+            'contact_last_name': last_name,
             'contact_name': contact_name,
             'contact_role': contact_role[:80],
             'email': email,
             'created_at': timezone.now().isoformat(),
             'status': 'pending_review',
+            'location_requires_review': needs_review,
         }
-        apps.insert(0, entry)
-        _save_applications(apps[:100])
+        try:
+            SchoolApplication.objects.create(**entry)
+        except IntegrityError:
+            return Response({'error': 'An application already exists for this email. Contact App Admin to review or correct it.'}, status=400)
         return Response({
             'message': 'Your school onboarding application has been submitted. Our platform team will verify your DepEd school details and send a 48-hour activation link to your official email.',
             'application': entry,
         }, status=201)
 
+    def patch(self, request):
+        try:
+            with transaction.atomic():
+                application = SchoolApplication.objects.select_for_update().get(pk=request.data.get('id'))
+                if application.status in ('onboarded', 'dismissed'):
+                    raise ValueError('Closed applications cannot be edited.')
+                code = str(request.data.get('school_code', application.school_code)).strip()
+                region = str(request.data.get('region', application.region)).strip()
+                division = str(request.data.get('division', application.division)).strip()
+                manual = validate_school_location(code, region, division)
+                application.school_code, application.region, application.division = code, region, division
+                application.location_requires_review = manual
+                application.save(update_fields=['school_code', 'region', 'division', 'location_requires_review'])
+                AdminInvitation.objects.filter(application=application, used_at=None).update(expires_at=timezone.now())
+            return Response({'message': 'School details saved. Issue a fresh invitation for the updated details.'})
+        except (ValueError, SchoolApplication.DoesNotExist) as exc:
+            return Response({'error': str(exc)}, status=400)
+
     def delete(self, request):
         app_id = request.query_params.get('id') or request.data.get('id')
         if not app_id:
             return Response({'error': 'Application id is required.'}, status=400)
-        apps = _load_applications()
-        updated = [a for a in apps if str(a.get('id')) != str(app_id)]
-        _save_applications(updated)
+        with transaction.atomic():
+            application = SchoolApplication.objects.select_for_update().filter(pk=app_id).first()
+            if not application:
+                return Response({'error': 'Application not found.'}, status=404)
+            if application.status == 'onboarded':
+                return Response({'error': 'An onboarded application cannot be dismissed.'}, status=400)
+            application.status = 'dismissed'
+            application.save(update_fields=['status'])
+            AdminInvitation.objects.filter(application=application, used_at=None).update(expires_at=timezone.now())
         return Response({'message': 'Application removed.'})

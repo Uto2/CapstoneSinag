@@ -23,7 +23,7 @@ export default function JoinClassScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, updateTeacher } = useAuth();
 
   const handleJoinClass = async () => {
     const cleanCode = inviteCode.trim().toUpperCase();
@@ -40,6 +40,7 @@ export default function JoinClassScreen() {
     setIsLoading(true);
     try {
       await api.post('/classes/join/', { invite_code: cleanCode });
+      updateTeacher({ has_class: true });
       router.replace('/(tabs)' as any);
     } catch (error: any) {
       const message =
@@ -138,6 +139,14 @@ export default function JoinClassScreen() {
                   )}
                 </TouchableOpacity>
 
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => router.replace('/(tabs)' as any)}
+                  disabled={isLoading}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.cancelButtonText}>Skip for now</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.cancelButton}
                   onPress={async () => {

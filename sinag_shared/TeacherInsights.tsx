@@ -58,6 +58,7 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
     'all' | 'review' | 'mid' | 'on_track' | 'engagement'
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedSkillsByStudent, setExpandedSkillsByStudent] = useState<Record<string, boolean>>({});
   const [showDefinitions, setShowDefinitions] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -385,23 +386,38 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
                 })}
               </View>
 
-              {data.students.length > 3 && (
-                <View style={styles.searchBox}>
-                  <MaterialIcons name="search" size={18} color={teacherColors.inkMuted} />
-                  <TextInput
-                    placeholder="Filter learners by name or @username…"
-                    placeholderTextColor={teacherColors.inkMuted}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    style={styles.searchInput}
-                  />
-                  {searchQuery.length > 0 && (
-                    <Pressable onPress={() => setSearchQuery('')}>
-                      <MaterialIcons name="close" size={17} color={teacherColors.inkMuted} />
-                    </Pressable>
-                  )}
-                </View>
-              )}
+              <View style={styles.searchBox}>
+                <MaterialIcons name="search" size={18} color={teacherColors.inkMuted} />
+                <TextInput
+                  placeholder="Filter learners by name or @username…"
+                  placeholderTextColor={teacherColors.inkMuted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  style={styles.searchInput}
+                />
+                {searchQuery.length > 0 && (
+                  <Pressable onPress={() => setSearchQuery('')}>
+                    <MaterialIcons name="close" size={17} color={teacherColors.inkMuted} />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          )}
+
+          {data.students.length > 0 && filteredStudents.length === 0 && (
+            <View style={styles.emptyCard}>
+              <MaterialIcons name="search-off" size={28} color={teacherColors.inkMuted} />
+              <Text style={styles.emptyTitle}>No learners match this filter or search</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setStudentFilter('all');
+                  setSearchQuery('');
+                }}
+                style={[styles.rangePill, styles.rangePillActive, { marginTop: 8 }]}
+              >
+                <Text style={[styles.rangePillText, styles.rangePillTextActive]}>Reset filters</Text>
+              </Pressable>
             </View>
           )}
 
@@ -543,33 +559,99 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
                     </View>
 
                     {/* BKT Skill Mastery Section */}
-                    <Text style={styles.sectionHeading}>Skill evidence (BKT Mastery)</Text>
-                    {student.skill_insights.map((skill) => {
-                      const pct = numericPercent(skill.p_l);
-                      const isMastered = skill.mastery_status === 'mastered' || pct >= 95;
-                      const barTone = isMastered
-                        ? 'success'
-                        : pct >= 60
-                          ? 'warning'
-                          : 'primary';
-                      return (
-                        <View key={skill.skill_id} style={styles.skillCard}>
-                          <View style={styles.skillHeaderRow}>
-                            <Text style={styles.skillName}>{skill.skill_name}</Text>
-                            <StudioBadge
-                              label={`${probabilityText(skill.p_l)} · ${skill.mastery_status.replaceAll('_', ' ')}`}
-                              tone={isMastered ? 'success' : pct > 0 ? 'warning' : 'neutral'}
-                            />
-                          </View>
-                          <StudioProgressBar value={pct} tone={barTone} height={7} />
-                          <Text style={styles.skillSubText}>
-                            {skill.observation_count} observations · Independent:{' '}
-                            {accuracyText(skill.independent_accuracy)} · First responses:{' '}
-                            {accuracyText(skill.first_accuracy)}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <Text style={styles.sectionHeading}>Skill evidence (BKT Mastery)</Text>
+                      {student.skill_insights.length > 0 && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() =>
+                            setExpandedSkillsByStudent((prev) => ({
+                              ...prev,
+                              [student.id]: !prev[student.id],
+                            }))
+                          }
+                          style={styles.expandChip}
+                        >
+                          <Text style={styles.expandChipText}>
+                            {expandedSkillsByStudent[student.id]
+                              ? 'Hide per-skill details'
+                              : `Expand per-skill details (${student.skill_insights.length})`}
                           </Text>
+                          <MaterialIcons
+                            name={expandedSkillsByStudent[student.id] ? 'expand-less' : 'expand-more'}
+                            size={16}
+                            color={teacherColors.primary}
+                          />
+                        </Pressable>
+                      )}
+                    </View>
+                    {(() => {
+                      const masteredCount = student.skill_insights.filter(
+                        (s) => s.mastery_status === 'mastered' || numericPercent(s.p_l) >= 95,
+                      ).length;
+                      const inProgressCount = student.skill_insights.filter(
+                        (s) =>
+                          s.mastery_status !== 'mastered' &&
+                          numericPercent(s.p_l) < 95 &&
+                          (s.observation_count > 0 || numericPercent(s.p_l) > 0),
+                      ).length;
+                      const unassessedCount = Math.max(
+                        0,
+                        student.skill_insights.length - masteredCount - inProgressCount,
+                      );
+                      const showAllSkills = Boolean(expandedSkillsByStudent[student.id]);
+                      const visibleSkills = showAllSkills
+                        ? student.skill_insights
+                        : student.skill_insights
+                            .filter((s) => s.observation_count > 0 || s.mastery_status !== 'unassessed')
+                            .slice(0, 3);
+                      return (
+                        <View style={{ gap: 8 }}>
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              flexWrap: 'wrap',
+                              gap: 8,
+                              padding: 10,
+                              borderRadius: 10,
+                              backgroundColor: teacherColors.surfaceSubtle,
+                              borderWidth: 1,
+                              borderColor: teacherColors.border,
+                            }}
+                          >
+                            <StudioBadge label={`${masteredCount} Mastered`} tone="success" />
+                            <StudioBadge label={`${inProgressCount} In progress`} tone="warning" />
+                            <StudioBadge label={`${unassessedCount} Unassessed`} tone="neutral" />
+                          </View>
+                          {visibleSkills.map((skill) => {
+                            const pct = numericPercent(skill.p_l);
+                            const isMastered = skill.mastery_status === 'mastered' || pct >= 95;
+                            const barTone = isMastered
+                              ? 'success'
+                              : pct >= 60
+                                ? 'warning'
+                                : 'primary';
+                            return (
+                              <View key={skill.skill_id} style={styles.skillCard}>
+                                <View style={styles.skillHeaderRow}>
+                                  <Text style={styles.skillName}>{skill.skill_name}</Text>
+                                  <StudioBadge
+                                    label={`${probabilityText(skill.p_l)} · ${skill.mastery_status.replaceAll('_', ' ')}`}
+                                    tone={isMastered ? 'success' : pct > 0 ? 'warning' : 'neutral'}
+                                  />
+                                </View>
+                                <StudioProgressBar value={pct} tone={barTone} height={7} />
+                                <Text style={styles.skillSubText}>
+                                  {skill.observation_count} observations · Independent:{' '}
+                                  {accuracyText(skill.independent_accuracy)} · First responses:{' '}
+                                  {accuracyText(skill.first_accuracy)}
+                                </Text>
+                              </View>
+                            );
+                          })}
                         </View>
                       );
-                    })}
+                    })()}
 
                     {/* Current Assignments Section */}
                     <Text style={styles.sectionHeading}>Current assignments</Text>

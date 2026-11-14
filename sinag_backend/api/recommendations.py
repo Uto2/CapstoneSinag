@@ -3,15 +3,31 @@
 This first policy recommends modules containing real activities. It does not
 grant placement, infer diagnostic content, or enforce a new evidence threshold.
 """
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from sinag_core.curriculum_inventory import MEASUREMENT_SEQUENCE_CLASSIFICATION
 from sinag_core.models import LessonItem, LessonTemplate, LessonReviewQueue, ScaffoldedStep, Interaction, Hint, QuestAttempt, QuestAssignment
 from .views_curriculum import MyLessonModulesView
 
 POLICY = 'released-curriculum-next-action-v1'
+_SEQUENCE_GUIDANCE_BY_MICRO = {
+    step['micro_skill_code']: step
+    for step in MEASUREMENT_SEQUENCE_CLASSIFICATION.get('steps', [])
+    if step.get('micro_skill_code')
+}
+_SEQUENCE_GUIDANCE_BY_OBJECTIVE = {
+    'M7-Q2-M1-ESTIMATION': (
+        'Focus on Part 1 (Appropriate Metric Units & Approximating Measurement) '
+        'for unit choice and benchmark estimation, then attempt a fresh measurement question.'
+    ),
+    'M7-Q2-M2-CONVERSION': (
+        'Focus on Part 2 (Metric Place-Value Ladder & Unit Conversion Worked Examples), '
+        'then attempt a fresh conversion question.'
+    ),
+}
 
 
 class MyRecommendationsView(APIView):
@@ -52,10 +68,25 @@ class MyRecommendationsView(APIView):
         seen = Interaction.objects.filter(user=request.user, step_id=OuterRef('pk'))
         hinted = Hint.objects.filter(student=request.user, step_id=OuterRef('pk'))
         freshness = {}
+        skill_error_buckets = {}
         for row in ScaffoldedStep.objects.filter(problem__quest_id__in=quest_ids).annotate(
-                seen=Exists(seen), hinted=Exists(hinted)).values('id', 'problem__quest_id', 'seen', 'hinted'):
+                seen=Exists(seen),
+                hinted=Exists(hinted),
+                error_count=Count('interactions', filter=Q(interactions__user=request.user, interactions__is_correct=False)),
+        ).values(
+                'id', 'problem__quest_id', 'skill_id', 'micro_skill__code', 'assessment_metadata', 'seen', 'hinted', 'error_count'
+        ):
             key = str(row['problem__quest_id'])
             freshness[key] = freshness.get(key, True) and not row['seen'] and not row['hinted'] and str(row['id']) not in exposed
+            err_cnt = int(row['error_count'] or 0)
+            if err_cnt > 0:
+                meta = row.get('assessment_metadata') or {}
+                obj_code = meta.get('objective_code') or ''
+                obj_title = meta.get('objective_title') or ''
+                ms_code = row.get('micro_skill__code') or ''
+                bucket_key = (obj_code, ms_code, obj_title)
+                sk_buckets = skill_error_buckets.setdefault(str(row['skill_id']), {})
+                sk_buckets[bucket_key] = sk_buckets.get(bucket_key, 0) + err_cnt
         active_items = set(str(value) for value in QuestAttempt.objects.filter(student=request.user,
             class_ref_id=data['class_id'], item_id__in=[item.pk for item in available],
             state='in_progress', completed_at__isnull=True).filter(
@@ -85,9 +116,45 @@ class MyRecommendationsView(APIView):
                 action, reason = 'blocked', skill['availability']['detail']
             elif candidates:
                 reason = 'No fresh assessment or unfinished learning material is available. Ask your teacher for the next activity.'
-            rows.append({'skill_id': skill['id'], 'skill_name': skill['name'], 'action': action,
-                'reason': reason, 'module_id': target['id'] if target else None,
-                'mastery_status': skill['mastery_status'], 'policy_version': POLICY})
+
+            recommended_focus = None
+            sk_buckets = skill_error_buckets.get(skill['id']) or {}
+            repeated_buckets = [(b_key, cnt) for b_key, cnt in sk_buckets.items() if cnt >= 2]
+            if repeated_buckets:
+                (top_obj_code, top_ms_code, top_obj_title), top_cnt = max(
+                    repeated_buckets, key=lambda pair: (pair[1], bool(pair[0][0]), bool(pair[0][1]))
+                )
+                seq_step = _SEQUENCE_GUIDANCE_BY_MICRO.get(top_ms_code)
+                guidance = (
+                    (seq_step and seq_step.get('practice_focus'))
+                    or _SEQUENCE_GUIDANCE_BY_OBJECTIVE.get(top_obj_code)
+                    or 'Review the targeted subskill worked example in this module before attempting a fresh question.'
+                )
+                recommended_focus = {
+                    'step_id': seq_step['step_id'] if seq_step else (top_ms_code or top_obj_code or 'subskill_review'),
+                    'objective_code': top_obj_code or None,
+                    'objective_title': top_obj_title or (seq_step['title'] if seq_step else None),
+                    'micro_skill_code': top_ms_code or None,
+                    'error_count': top_cnt,
+                    'practice_guidance': guidance,
+                    'next_step': 'practice_then_fresh_question',
+                    'keep_earned_access': True,
+                }
+                if not skill['is_locked']:
+                    reason = f"{reason} Targeted practice focus: {guidance}"
+
+            row_payload = {
+                'skill_id': skill['id'],
+                'skill_name': skill['name'],
+                'action': action,
+                'reason': reason,
+                'module_id': target['id'] if target else None,
+                'mastery_status': skill['mastery_status'],
+                'policy_version': POLICY,
+            }
+            if recommended_focus is not None:
+                row_payload['recommended_focus'] = recommended_focus
+            rows.append(row_payload)
         # Prefer unfinished knowledge over optional reassessment of mastered skills.
         actionable = [row for row in rows if row['module_id']]
         priority = {'continue_assessment': 0, 'take_fresh_assessment': 1, 'practice_skill': 2, 'continue_module': 3}

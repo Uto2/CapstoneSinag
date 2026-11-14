@@ -5,6 +5,7 @@ import { View, Text, TextInput, Pressable, KeyboardAvoidingView, Platform, Scrol
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../lib/api';
+import PasswordGuidance from '../../../sinag_shared/PasswordGuidance';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -36,8 +37,8 @@ export default function ForgotPasswordScreen() {
 
   const handleConfirmReset = async () => {
     setMessage({ text: '', type: '' });
-    if (otp.length < 6 || newPassword.length < 6) {
-      return setMessage({ text: "Please enter a valid OTP and a password (min 6 chars).", type: 'error' });
+    if (otp.length < 6 || !newPassword) {
+      return setMessage({ text: 'Enter the complete six-digit code and a new password.', type: 'error' });
     }
     
     setIsLoading(true);
@@ -123,25 +124,32 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
 
-              <View style={[styles.inputContainer, { marginTop: 12 }]}>
+              <Text style={{ color: '#64384B', fontSize: 13, fontWeight: '600', marginTop: 16 }}>New password</Text>
+              <View style={[styles.inputContainer, { marginTop: 6 }]}>
                 <MaterialIcons name="lock" size={20} color="#707884" />
                 <TextInput 
                   style={styles.input}
                   placeholder="New Password"
+                  accessibilityLabel="New password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="new-password"
                   placeholderTextColor="#707884"
                   value={newPassword}
                   onChangeText={setNewPassword}
                   secureTextEntry={!showPassword}
                 />
-                <Pressable onPress={() => setShowPassword(!showPassword)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowPassword(!showPassword)}>
                   <MaterialIcons name={showPassword ? "visibility-off" : "visibility"} size={24} color="#707884" />
                 </Pressable>
               </View>
 
+              <PasswordGuidance api={api} password={newPassword} confirmation="" loadPolicy={false} />
               <Pressable 
-                style={[styles.button, (isLoading || otp.length < 6 || newPassword.length < 6) && styles.buttonDisabled]} 
+                style={[styles.button, (isLoading || otp.length < 6 || !newPassword) && styles.buttonDisabled]}
                 onPress={handleConfirmReset}
-                disabled={isLoading || otp.length < 6 || newPassword.length < 6}
+                disabled={isLoading || otp.length < 6 || !newPassword}
               >
                 {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>RESET PASSWORD</Text>}
               </Pressable>

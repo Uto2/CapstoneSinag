@@ -21,7 +21,15 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
             verify_turnstile(challenge)
         identifier = attrs.get(self.username_field, '').strip()
         attrs[self.username_field] = identifier
-        if identifier.isdigit():
+        if identifier.isascii() and identifier.isdigit() and len(identifier) == 6:
+            user = SinagUser.objects.filter(teacher_id_number=identifier, role='teacher').first()
+            if user:
+                attrs[self.username_field] = user.username
+        if identifier.lower().startswith('edu-'):
+            user = SinagUser.objects.filter(username__iexact=identifier, role='teacher').first()
+            if user:
+                attrs[self.username_field] = user.username
+        if identifier.isascii() and identifier.isdigit() and len(identifier) == 12:
             user = SinagUser.objects.filter(student_id_number=identifier, role='student').first()
             if user:
                 attrs[self.username_field] = user.username
@@ -145,8 +153,19 @@ class LessonItemSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get('request')
-        if request and request.user.role == 'student' and instance.type == 'activity':
-            data['content'] = {}
+        if request and request.user.role == 'student':
+            if instance.type == 'activity':
+                data['content'] = {}
+            elif isinstance(data.get('content'), dict):
+                data['content'] = {
+                    k: v for k, v in data['content'].items()
+                    if k not in ('answer_key', 'answer_key_pages')
+                }
+            if isinstance(data.get('generation_metadata'), dict):
+                data['generation_metadata'] = {
+                    k: v for k, v in data['generation_metadata'].items()
+                    if k not in ('answer_key', 'answer_key_pages')
+                }
         return data
 
     class Meta:

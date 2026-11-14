@@ -22,9 +22,21 @@ Sources:
   * DepEd Mathematics Module 6 (Nature of Roots) & CO_Q2_Mathematics9_Module 9 (Radical Equations)
   * CO_Q3_Mathematics 10_Module 30 & Module 31 (Mutually Exclusive, Independent & Dependent Events)
 """
+import hashlib
+import json
 import re
+from pathlib import Path
 from django.db import transaction
+from django.db.models import Q
 from api.grading import normalize_answer, validated_pattern
+from api.widget_schema import validate_answer_spec, validate_widget
+from sinag_core.curriculum_inventory import (
+    get_inventory_by_deped_code,
+    get_inventory_by_package_id,
+    get_topic_coverage_for_grade,
+    public_source_metadata,
+)
+from sinag_core.deped_expansion_modules import DEPED_EXPANSION_STARTER_MODULES
 from sinag_core.models import (
     Class,
     Hint,
@@ -32,6 +44,7 @@ from sinag_core.models import (
     LessonItem,
     LessonItemProgress,
     LessonModule,
+    MicroSkill,
     ModuleCompletion,
     Problem,
     QuestAssignment,
@@ -42,13 +55,22 @@ from sinag_core.models import (
 )
 
 
-def _mc_step(instruction, options, correct_option, hints, xp_reward=10):
+def _mc_step(
+    instruction,
+    options,
+    correct_option,
+    hints,
+    xp_reward=10,
+    *,
+    micro_skill_code=None,
+    assessment_metadata=None,
+):
     """Build a verified multiple-choice ScaffoldedStep spec using literal escaped grading."""
     normalized_options = [normalize_answer(opt) for opt in options]
     normalized_correct = normalize_answer(correct_option)
     if normalized_correct not in normalized_options:
         raise ValueError(f"Correct option {normalized_correct!r} not in {normalized_options!r}")
-    return {
+    step = {
         "instruction": instruction,
         "step_type": "multiple_choice",
         "options": normalized_options,
@@ -57,12 +79,25 @@ def _mc_step(instruction, options, correct_option, hints, xp_reward=10):
         "xp_reward": xp_reward,
         "hints": list(hints),
     }
+    if micro_skill_code:
+        step["micro_skill_code"] = micro_skill_code
+    if assessment_metadata:
+        step["assessment_metadata"] = dict(assessment_metadata)
+    return step
 
 
-def _text_step(instruction, exact_answer, hints, xp_reward=15):
+def _text_step(
+    instruction,
+    exact_answer,
+    hints,
+    xp_reward=15,
+    *,
+    micro_skill_code=None,
+    assessment_metadata=None,
+):
     """Build a verified numeric/fraction text-input ScaffoldedStep spec."""
     normalized = normalize_answer(exact_answer)
-    return {
+    step = {
         "instruction": instruction,
         "step_type": "text_input",
         "options": None,
@@ -71,13 +106,50 @@ def _text_step(instruction, exact_answer, hints, xp_reward=15):
         "xp_reward": xp_reward,
         "hints": list(hints),
     }
+    if micro_skill_code:
+        step["micro_skill_code"] = micro_skill_code
+    if assessment_metadata:
+        step["assessment_metadata"] = dict(assessment_metadata)
+    return step
+
+
+def _widget_step(
+    instruction,
+    answer_spec,
+    expected_display,
+    hints,
+    xp_reward=15,
+    *,
+    micro_skill_code=None,
+    assessment_metadata=None,
+    presentation="direct",
+):
+    """Build a verified visual widget ScaffoldedStep spec with deterministic grading and accessible fallback."""
+    step = {
+        "instruction": instruction,
+        "step_type": "widget",
+        "options": None,
+        "expected_regex": "__widget__",
+        "expected_display": str(expected_display).strip(),
+        "answer_spec": dict(answer_spec),
+        "presentation": presentation,
+        "xp_reward": xp_reward,
+        "hints": list(hints),
+    }
+    if micro_skill_code:
+        step["micro_skill_code"] = micro_skill_code
+    if assessment_metadata:
+        step["assessment_metadata"] = dict(assessment_metadata)
+    return step
 
 
 DEPED_STARTER_MODULES = [
     # =========================================================================
-    # GRADE 7 (4 Official DepEd 3-Term BOW Modules: Term 1 x2, Term 2 x1, Term 3 x1)
+    # GRADE 7 (4 Baseline Starters + 1 Reviewed Measurement Pilot Module)
     # =========================================================================
     {
+        "package_id": "deped-g7-t1-angles-parallel-lines",
+        "package_version": 1,
         "deped_code": "MAT7-T1-MG-W2",
         "skill_name": "Angles & Parallel Lines",
         "grade_level": 7,
@@ -234,6 +306,8 @@ Parallel lines $m \\parallel n$ are cut by transversal $q$. Suppose $\\angle 3 =
         ],
     },
     {
+        "package_id": "deped-g7-t1-fractions-rational-numbers",
+        "package_version": 1,
         "deped_code": "MAT7-T1-NA-W7",
         "skill_name": "Fractions",
         "grade_level": 7,
@@ -387,6 +461,343 @@ Find the sum $\\frac{1}{3} + \\frac{1}{4}$ and the difference $\\frac{5}{3} - \\
         ],
     },
     {
+        "package_id": "deped-g7-t2-measurement-units",
+        "package_version": 1,
+        "deped_code": "MAT7-T2-MG-W3",
+        "skill_name": "Unit conversions",
+        "match_skill_names": ["Unit conversions", "Measurement: Approximating and Converting Units"],
+        "grade_level": 7,
+        "term_number": 2,
+        "module_order": 25,
+        "slm_source": (
+            "CO_Q2_Mathematics 7_Module 1 (Approximating Measurement, pp. 4-15) & "
+            "CO_Q2_Mathematics 7_Module 2 (Solving Problems Involving Conversion of Units, pp. 4-18) — "
+            "2022 DepEd Grade 7 Quarter 2 Collection (LRMDS ID 21723)"
+        ),
+        "module_title": "Term 2 Pilot Module: Approximating Measurement & Converting Units",
+        "module_description": (
+            "Choose appropriate units and make reasonable benchmark estimates (DepEd Q2 Module 1: "
+            "Approximating Measurement), then perform exact metric and customary unit conversions "
+            "to solve real-world measurement problems (DepEd Q2 Module 2: Solving Problems Involving "
+            "Conversion of Units)."
+        ),
+        "note_title": "DepEd Lesson Guide: Approximating Measurement & Solving Unit Conversion Problems",
+        "note_markdown": """# Approximating Measurement and Solving Problems Involving Conversion of Units
+
+> **Official DepEd Reference:** Grade 7 Three-Term BOW (`MAT7-T2-MG-W3`, Term 2 PDF p. 5) — Adapted from the 2022 DepEd Grade 7 Quarter 2 Collection (*LRMDS ID 21723*): **CO_Q2_Mathematics 7_Module 1: Approximating Measurement** (pp. 4–15) and **CO_Q2_Mathematics 7_Module 2: Solving Problems Involving Conversion of Units** (pp. 4–18).
+>
+> **Provenance & Quarter Placement:** Originally published in DepEd **Quarter 2** (2022 Edition) and mapped to **SINAG Grade 7 Term 2** (`Unit conversions`). Official external source files on the DepEd LR Portal and LRMDS require an internet connection to open outside the app.
+
+## Part 1 — Cited Reading: Two Distinct Measurement Competencies
+
+DepEd Grade 7 Mathematics separates measurement into two distinct competencies so learners build physical intuition before computing exact conversions:
+
+### Objective A — Approximating Measurement (*DepEd Q2 Module 1, pp. 4–15*)
+Before converting numbers, choose the **appropriate unit** and compare against a familiar **benchmark**:
+* **Length (Metric / SI):**
+  * **Millimeter ($\\text{mm}$):** Thickness of a plastic ID card or a 5-peso coin edge.
+  * **Centimeter ($\\text{cm}$):** Width of a fingernail ($\\approx 1\\text{ cm}$); length of a new pencil ($\\approx 18\\text{ cm}$).
+  * **Meter ($\\text{m}$):** Height of a standard classroom door ($\\approx 2\\text{ m}$); length of a classroom ($\\approx 8\\text{ m}$).
+  * **Kilometer ($\\text{km}$):** Distance between two barangay halls or towns.
+* **Mass / Weight (Metric / SI):**
+  * **Milligram ($\\text{mg}$):** Mass of a medicine or vitamin tablet ($\\approx 500\\text{ mg}$).
+  * **Gram ($\\text{g}$):** Mass of a paper clip ($\\approx 1\\text{ g}$) or a small sachet of powdered milk ($\\approx 33\\text{ g}$).
+  * **Kilogram ($\\text{kg}$):** Mass of a family sack of rice ($\\approx 50\\text{ kg}$) or a Grade 7 learner ($\\approx 40\\text{ kg}$).
+* **Capacity / Volume (Metric / SI):**
+  * **Milliliter ($\\text{mL}$):** One medicine dropper ($\\approx 1\\text{ mL}$); a standard drinking glass ($\\approx 250\\text{ mL}$).
+  * **Liter ($\\text{L}$):** A family pitcher or large water bottle ($\\approx 1\\text{ L}$ to $2.5\\text{ L}$).
+
+### Objective B — Solving Problems Involving Conversion of Units (*DepEd Q2 Module 2, pp. 4–18*)
+To convert an exact measurement from one unit to another, multiply by a **unit conversion factor** equal to $1$ (or shift the decimal point in the base-$10$ metric ladder):
+
+| Measurement Quantity | Core Metric (SI) Equivalence | Common SI / Customary Equivalence |
+| :--- | :--- | :--- |
+| **Length** | $1\\text{ km} = 1000\\text{ m}$; $\\quad 1\\text{ m} = 100\\text{ cm}$; $\\quad 1\\text{ cm} = 10\\text{ mm}$ | $1\\text{ ft} = 12\\text{ in}$; $\\quad 1\\text{ yd} = 3\\text{ ft}$; $\\quad 1\\text{ in} = 2.54\\text{ cm}$ |
+| **Mass** | $1\\text{ kg} = 1000\\text{ g}$; $\\quad 1\\text{ g} = 1000\\text{ mg}$ | $1\\text{ lb} = 16\\text{ oz}$; $\\quad 1\\text{ kg} \\approx 2.2\\text{ lb}$ |
+| **Capacity** | $1\\text{ L} = 1000\\text{ mL}$ | $1\\text{ gal} \\approx 3.79\\text{ L}$ |
+
+---
+
+## Part 2 — Step-by-Step Worked Examples
+
+### Worked Example 1 (Objective A — Unit Choice & Reasonable Estimation, *Module 1 p. 9*)
+**Problem:** Which metric measurement is the most reasonable estimate for the height of a standard classroom door: $2\\text{ mm}$, $2\\text{ cm}$, $2\\text{ m}$, or $2\\text{ km}$?
+1. **Compare to physical benchmarks:** $1\\text{ mm}$ is the thickness of a coin, $1\\text{ cm}$ is the width of a fingernail, and $1\\text{ km}$ is $1000\\text{ meters}$ (a 12-minute walk).
+2. **Select the reasonable unit:** A person who is about $1.6\\text{ m}$ tall walks comfortably through a door of height **$2\\text{ m}$** ($200\\text{ cm}$).
+
+### Worked Example 2 (Objective B — Exact Metric Conversion on a Centimetre Scale, *Module 2 p. 11*)
+**Problem:** A carpenter measures a wooden shelf as $1.25\\text{ m}$ long. Express this exact length in **centimeters ($\\text{cm}$)**.
+1. **Identify the conversion factor:** $1\\text{ m} = 100\\text{ cm}$ (moving two places to the right from meters to centimeters).
+2. **Multiply so meters cancel:**
+   $$1.25\\text{ m} \\times \\frac{100\\text{ cm}}{1\\text{ m}} = 125\\text{ cm}$$
+3. **Verify:** Since centimeters are smaller than meters, the numerical value increases from $1.25$ to **$125\\text{ cm}$**.
+
+### Worked Example 3 (Objective B — Multi-Step Capacity Word Problem, *Module 2 p. 15*)
+**Problem:** A $2.5\\text{-liter}$ pitcher of calamansi juice is poured completely into $250\\text{-mL}$ glasses. How many glasses are filled?
+1. **Convert to a common unit ($\\text{mL}$):** $2.5\\text{ L} \\times 1000\\text{ mL/L} = 2500\\text{ mL}$.
+2. **Divide total capacity by glass capacity:** $2500\\text{ mL} \\div 250\\text{ mL} = \\mathbf{10\\text{ glasses}}$.
+
+---
+
+## Part 3 — Guided Practice Checklist
+Before starting the 5-question assessment, complete the **Formative Check-In Poll** next to verify:
+1. Whether a problem asks for **benchmark estimation** (*Module 1*) or **exact conversion** (*Module 2*).
+2. Whether converting from a **larger unit to a smaller unit** (e.g., $\\text{m} \\to \\text{cm}$, $\\text{kg} \\to \\text{g}$, $\\text{L} \\to \\text{mL}$) **multiplies** the numerical value.
+
+---
+
+## Part 5 — Evidence-Based Next Step Guide
+* **If you miss Objective A questions (Problems 1–2 on unit choice & benchmark estimation):** Revisit the *Objective A Benchmark Table* above and compare each unit ($\\text{mm}, \\text{cm}, \\text{m}, \\text{km}$; $\\text{mg}, \\text{g}, \\text{kg}$) against everyday classroom objects before computing conversions.
+* **If you miss Objective B questions (Problems 3–5 on exact conversion & word problems):** Write the conversion factor as a fraction with the **target unit in the numerator** and the **given unit in the denominator** so the original unit cancels cleanly.
+""",
+        "worked_examples": [
+            {
+                "objective_code": "M7-Q2-M1-ESTIMATION",
+                "title": "Benchmark Estimation of Classroom Door Height (DepEd Q2 Module 1, p. 9)",
+                "prompt": "Estimate the height of a standard classroom door using an appropriate metric unit.",
+                "steps": [
+                    "Compare candidate units against physical benchmarks: 2 mm (coin edge), 2 cm (two fingernails), 2 m (slightly taller than an adult), 2 km (highway distance).",
+                    "Conclude that 2 m (or 200 cm) is the only reasonable benchmark estimate.",
+                ],
+                "answer": "2 m",
+            },
+            {
+                "objective_code": "M7-Q2-M2-CONVERSION",
+                "title": "Exact Metric Length Conversion: 1.25 m to cm (DepEd Q2 Module 2, p. 11)",
+                "prompt": "Convert 1.25 meters to centimeters.",
+                "steps": [
+                    "Use the exact metric equivalence 1 m = 100 cm.",
+                    "Multiply 1.25 by 100 (shift the decimal point 2 places right): 1.25 * 100 = 125 cm.",
+                ],
+                "answer": "125 cm",
+            },
+        ],
+        "evidence_based_next_step": {
+            "M7-Q2-M1-ESTIMATION": {
+                "when_incorrect": (
+                    "Review DepEd Q2 Module 1 (Approximating Measurement, pp. 4-15): match physical "
+                    "benchmarks (mm/cm/m/km and mg/g/kg) before selecting an estimate."
+                ),
+                "recommended_micro_skills": [
+                    "g7_t2_convert_metric_length_units",
+                    "g7_t2_convert_metric_mass_units",
+                ],
+            },
+            "M7-Q2-M2-CONVERSION": {
+                "when_incorrect": (
+                    "Review DepEd Q2 Module 2 (Solving Problems Involving Conversion of Units, pp. 4-18): "
+                    "multiply when converting from a larger unit to a smaller unit (1 m = 100 cm, 1 kg = 1000 g, "
+                    "1 L = 1000 mL, 1 ft = 12 in) and align units before dividing in word problems."
+                ),
+                "recommended_micro_skills": [
+                    "g7_t2_convert_metric_length_units",
+                    "g7_t2_convert_metric_capacity_units",
+                    "g7_t2_convert_measures_across_si_and_customary_systems",
+                ],
+            },
+        },
+        "poll_title": "Guided Practice Check-In: Estimation vs. Exact Conversion",
+        "poll_question": (
+            "Guided Practice (DepEd Q2 Modules 1 & 2): First estimate a reasonable length for a student's "
+            "ballpen, then convert 1.25 m exactly into centimeters. Which pair is correct?"
+        ),
+        "poll_options": [
+            "Ballpen estimate: 15 cm (Module 1); Exact conversion: 1.25 m = 125 cm (Module 2)",
+            "Ballpen estimate: 15 m (Module 1); Exact conversion: 1.25 m = 12.5 cm (Module 2)",
+            "Ballpen estimate: 15 mm (Module 1); Exact conversion: 1.25 m = 0.0125 cm (Module 2)",
+            "Ballpen estimate: 15 km (Module 1); Exact conversion: 1.25 m = 1250 cm (Module 2)",
+        ],
+        "activity_title": "DepEd SLM Assessment Quiz: Approximating Measurement & Converting Units",
+        "quest_name": "DepEd G7 T2 Quiz: Approximating Measurement & Converting Units",
+        "shared_quest_name": "DepEd G7 T2: Approximating Measurement and Converting Units",
+        "problems": [
+            {
+                "text": (
+                    "DepEd SLM Q2 Module 1 (Approximating Measurement, p. 9) — Objective A (Unit Choice & Estimation): "
+                    "Which metric measurement is the most reasonable estimate for the height of a standard classroom door?"
+                ),
+                "difficulty_tier": "easy",
+                "family_id": "g7-m7-q2-m1-door-height-estimate",
+                "steps": [
+                    _mc_step(
+                        "Compare 2 mm, 2 cm, 2 m, and 2 km against everyday physical benchmarks.",
+                        ["2 mm", "2 cm", "2 m", "2 km"],
+                        "2 m",
+                        [
+                            "Recall that 1 cm is the width of a fingernail and 1 km is 1,000 meters.",
+                            "A standard classroom door is slightly taller than a person, or about 2 m (200 cm) high.",
+                        ],
+                        micro_skill_code="g7_t2_convert_metric_length_units",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M1-ESTIMATION",
+                            "objective_title": "Approximating Measurement: Unit Choice & Benchmark Estimation",
+                            "source_module": "CO_Q2_Mathematics 7_Module 1",
+                            "source_pages": "pp. 4-15",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Review length benchmarks (mm, cm, m, km) in Module 1 pp. 4-9.",
+                        },
+                    )
+                ],
+            },
+            {
+                "text": (
+                    "DepEd SLM Q2 Module 1 (Approximating Measurement, p. 12) — Objective A (Unit Choice & Estimation): "
+                    "A nurse prepares a single vitamin C tablet for a Grade 7 learner. Which metric measurement is the "
+                    "most reasonable estimate for the mass of one tablet?"
+                ),
+                "difficulty_tier": "easy",
+                "family_id": "g7-m7-q2-m1-tablet-mass-estimate",
+                "steps": [
+                    _mc_step(
+                        "Select the appropriate metric mass benchmark (mg, g, or kg) for a single medicine tablet.",
+                        ["500 mg", "500 g", "500 kg", "500 L"],
+                        "500 mg",
+                        [
+                            "500 g is half a kilogram (like a pack of butter), and 500 L is a unit of liquid capacity, not mass.",
+                            "Medicine and vitamin tablets are measured in milligrams: 500 mg (0.5 g) is the reasonable estimate.",
+                        ],
+                        micro_skill_code="g7_t2_convert_metric_mass_units",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M1-ESTIMATION",
+                            "objective_title": "Approximating Measurement: Unit Choice & Benchmark Estimation",
+                            "source_module": "CO_Q2_Mathematics 7_Module 1",
+                            "source_pages": "pp. 10-15",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Review mass benchmarks (mg, g, kg) in Module 1 pp. 10-15.",
+                        },
+                    )
+                ],
+            },
+            {
+                "text": (
+                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, p. 11) — Objective B (Exact Conversion): "
+                    "A wooden study table measures 1.25 meters in length. Place 1.25 m on the centimeter (cm) number line."
+                ),
+                "difficulty_tier": "medium",
+                "family_id": "g7-m7-q2-m2-meters-to-cm",
+                "visual_widget_config": {
+                    "schema_version": 1,
+                    "mode": "number_line",
+                    "response_kind": "point1d",
+                    "board": {
+                        "bbox": [0, 20, 200, -20],
+                        "axis": True,
+                        "grid": True,
+                        "snap_to_grid": True,
+                        "snap_size": 25,
+                    },
+                    "initial": {"value": 0},
+                    "student_tools": ["point", "drag_vertex"],
+                    "accessibility": {
+                        "alt_text": (
+                            "Centimeter number line from 0 cm to 200 cm with ticks every 25 cm. "
+                            "Place 1.25 m at 125 cm on the number line or enter 125 in the numeric input."
+                        ),
+                        "numeric_fallback": True,
+                    },
+                },
+                "steps": [
+                    _widget_step(
+                        "Use 1 m = 100 cm to convert 1.25 m to centimeters and place 125 cm on the number line (or enter 125 in the numeric control).",
+                        {
+                            "kind": "point1d",
+                            "expected": {"value": 125},
+                            "tolerance": 0.1,
+                        },
+                        "125 cm",
+                        [
+                            "Since 1 meter equals 100 centimeters, multiply 1.25 by 100.",
+                            "Shifting the decimal point 2 places to the right gives 1.25 * 100 = 125 cm.",
+                        ],
+                        micro_skill_code="g7_t2_convert_metric_length_units",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M2-CONVERSION",
+                            "objective_title": "Solving Problems Involving Conversion of Units: Exact Metric & Customary Conversion",
+                            "source_module": "CO_Q2_Mathematics 7_Module 2",
+                            "source_pages": "pp. 4-11",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Review metric length conversion (1 m = 100 cm) in Module 2 pp. 4-11.",
+                        },
+                    )
+                ],
+            },
+            {
+                "text": (
+                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, p. 15) — Objective B (Capacity Word Problem): "
+                    "A 2.5-liter pitcher of calamansi juice is poured equally into 250-mL glasses. How many glasses can be completely filled?"
+                ),
+                "difficulty_tier": "medium",
+                "family_id": "g7-m7-q2-m2-liters-to-ml-glasses",
+                "steps": [
+                    _mc_step(
+                        "Convert 2.5 L to milliliters (1 L = 1000 mL), then divide by 250 mL per glass.",
+                        ["5", "8", "10", "25"],
+                        "10",
+                        [
+                            "First convert liters to milliliters: 2.5 L * 1000 mL/L = 2500 mL.",
+                            "Divide 2500 mL by 250 mL per glass: 2500 / 250 = 10 glasses.",
+                        ],
+                        micro_skill_code="g7_t2_convert_metric_capacity_units",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M2-CONVERSION",
+                            "objective_title": "Solving Problems Involving Conversion of Units: Exact Metric & Customary Conversion",
+                            "source_module": "CO_Q2_Mathematics 7_Module 2",
+                            "source_pages": "pp. 12-16",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Convert both capacities to the same unit (mL) before dividing (Module 2 pp. 12-16).",
+                        },
+                    )
+                ],
+            },
+            {
+                "text": (
+                    "DepEd SLM Q2 Module 2 (Solving Problems Involving Conversion of Units, pp. 14-18) — Objective B (Multi-Step Conversion): "
+                    "A vendor packs 3.5 kilograms of ripe mangoes into gram-sized bags and uses a 5-foot bamboo pole to support the stall canopy."
+                ),
+                "difficulty_tier": "hard",
+                "family_id": "g7-m7-q2-m2-mass-and-customary-length",
+                "steps": [
+                    _text_step(
+                        "Step 1: Convert 3.5 kilograms (kg) of mangoes into grams (g) using 1 kg = 1000 g (enter number only).",
+                        "3500",
+                        [
+                            "There are 1000 grams in 1 kilogram.",
+                            "Multiply 3.5 by 1000: 3.5 * 1000 = 3500.",
+                        ],
+                        micro_skill_code="g7_t2_convert_metric_mass_units",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M2-CONVERSION",
+                            "objective_title": "Solving Problems Involving Conversion of Units: Exact Metric & Customary Conversion",
+                            "source_module": "CO_Q2_Mathematics 7_Module 2",
+                            "source_pages": "pp. 14-18",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Multiply kilograms by 1000 to obtain grams (Module 2 pp. 14-18).",
+                        },
+                    ),
+                    _text_step(
+                        "Step 2: Convert the 5-foot bamboo pole into inches (in) using 1 foot = 12 inches (enter number only).",
+                        "60",
+                        [
+                            "Each foot contains 12 inches.",
+                            "Multiply 5 feet by 12 inches per foot: 5 * 12 = 60.",
+                        ],
+                        micro_skill_code="g7_t2_convert_measures_across_si_and_customary_systems",
+                        assessment_metadata={
+                            "objective_code": "M7-Q2-M2-CONVERSION",
+                            "objective_title": "Solving Problems Involving Conversion of Units: Exact Metric & Customary Conversion",
+                            "source_module": "CO_Q2_Mathematics 7_Module 2",
+                            "source_pages": "pp. 14-18",
+                            "content_authorship": "sinag_authored_from_deped_slm",
+                            "next_step_on_error": "Use the customary length ratio 1 ft = 12 in (Module 2 pp. 14-18).",
+                        },
+                    ),
+                ],
+            },
+        ],
+    },
+    {
+        "package_id": "deped-g7-t2-frequency-distributions",
+        "package_version": 1,
         "deped_code": "MAT7-T2-DP-W7",
         "skill_name": "Data Collection and Frequency Distribution Tables",
         "grade_level": 7,
@@ -548,6 +959,8 @@ From this organized table, we can immediately answer key questions:
         ],
     },
     {
+        "package_id": "deped-g7-t3-isolating-variables",
+        "package_version": 1,
         "deped_code": "MAT7-T3-NA-W3",
         "skill_name": "Isolating Variables",
         "grade_level": 7,
@@ -708,6 +1121,8 @@ To solve a linear equation of the form $ax + b = c$ (where $a \\neq 0$), perform
     # GRADE 8 (3 Official DepEd 3-Term BOW Modules: Term 1, Term 2, Term 3)
     # =========================================================================
     {
+        "package_id": "deped-g8-t1-factoring-quadratics",
+        "package_version": 1,
         "deped_code": "MAT8-T1-NA-W3",
         "skill_name": "Factoring Quadratics",
         "grade_level": 8,
@@ -865,6 +1280,8 @@ $$x^2 + bx + c = (x + p)(x + q)$$
         ],
     },
     {
+        "package_id": "deped-g8-t2-linear-equations",
+        "package_version": 1,
         "deped_code": "MAT8-T2-NA-W8",
         "skill_name": "Linear Equations in One and Two Variables",
         "grade_level": 8,
@@ -1001,7 +1418,28 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                 ],
             },
             {
-                "text": "DepEd SLM Q1 Module 8 Worked Practice: A straight line passes through the points (1, 3) and (5, 11).",
+                "text": "DepEd SLM Q1 Module 8 Worked Practice: A straight line y = 2x + 1 passes through the points (1, 3) and (5, 11).",
+                "visual_widget_config": {
+                    "schema_version": 1,
+                    "mode": "cartesian",
+                    "response_kind": "point",
+                    "givens": [
+                        {
+                            "type": "function_graph",
+                            "id": "line1",
+                            "expr": "2*x+1",
+                        }
+                    ],
+                    "initial": {"point": [0, 0]},
+                    "student_tools": ["point", "drag_vertex"],
+                    "accessibility": {
+                        "alt_text": (
+                            "Cartesian coordinate plane showing the line y = 2x + 1. "
+                            "Plot the point (1, 3) on the line or enter X = 1 and Y = 3 in the numeric controls."
+                        ),
+                        "numeric_fallback": True,
+                    },
+                },
                 "steps": [
                     _text_step(
                         "Step 1: Compute the slope m of the line using m = (y2 - y1) / (x2 - x1).",
@@ -1011,12 +1449,17 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
                             "Divide rise by run: 8 / 4 = 2.",
                         ],
                     ),
-                    _text_step(
-                        "Step 2: Substitute m = 2 and the point (1, 3) into y = mx + b to find the y-intercept b.",
-                        "1",
+                    _widget_step(
+                        "Step 2: Plot the point (1, 3) on the line y = 2x + 1 (or enter X = 1, Y = 3 in the numeric controls).",
+                        {
+                            "kind": "point",
+                            "expected": {"point": [1, 3]},
+                            "tolerance": 0.1,
+                        },
+                        "(1, 3)",
                         [
-                            "Substitute x = 1, y = 3, and m = 2 into y = mx + b: 3 = 2(1) + b.",
-                            "Subtract 2 from both sides: b = 3 - 2 = 1.",
+                            "When x = 1 on y = 2x + 1, y = 2(1) + 1 = 3.",
+                            "Move Point P to coordinates (1, 3) in Quadrant I.",
                         ],
                     ),
                 ],
@@ -1024,6 +1467,8 @@ In $2x + 3y = 7$, find $x$ when $y = 1$:
         ],
     },
     {
+        "package_id": "deped-g8-t3-systems-linear-equations",
+        "package_version": 1,
         "deped_code": "MAT8-T3-NA-W2",
         "skill_name": "Systems of Linear Equations in Two Variables",
         "grade_level": 8,
@@ -1188,6 +1633,8 @@ Solve the system $x = 2y + 4$ and $x + 3y = 19$:
     # GRADE 9 (3 Official DepEd 3-Term BOW Modules: Term 1, Term 2, Term 3)
     # =========================================================================
     {
+        "package_id": "deped-g9-t1-parallelograms-transversals",
+        "package_version": 1,
         "deped_code": "MAT9-T1-MG-W2",
         "skill_name": "Parallel Lines, Transversals, and Parallelograms",
         "grade_level": 9,
@@ -1348,6 +1795,8 @@ Suppose quadrilateral $EFGH$ is a parallelogram with $m\\angle HEF = 100^\\circ$
         ],
     },
     {
+        "package_id": "deped-g9-t2-quadratic-equations",
+        "package_version": 1,
         "deped_code": "MAT9-T2-NA-W9",
         "skill_name": "Quadratic Functions and Solving Quadratic Equations",
         "grade_level": 9,
@@ -1516,6 +1965,8 @@ By the end of this lesson, you will be able to:
         ],
     },
     {
+        "package_id": "deped-g9-t3-right-triangle-trig",
+        "package_version": 1,
         "deped_code": "MAT9-T3-MG-W6",
         "skill_name": "Trigonometric Ratios of Right Triangles",
         "grade_level": 9,
@@ -1629,15 +2080,39 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 1 Additional Activities #1: In right triangle ABC where C = 90 degrees, the side opposite angle A is 4, the side adjacent to angle A is 3, and the hypotenuse is 5 (so sin(A) = 4/5). What is tan(A)?",
+                "text": "DepEd SLM Q4 Module 1 Additional Activities #1: In right triangle ABC where C = 90 degrees, the side opposite marked angle A is 3, the side adjacent to angle A is 4, and the hypotenuse is 5. Identify the opposite and adjacent sides relative to angle A and find tan(A) = 0.75.",
+                "difficulty_tier": "medium",
+                "family_id": "MAT9-T3-MG-W6-F4",
+                "visual_widget_config": {
+                    "schema_version": 1,
+                    "mode": "trig",
+                    "response_kind": "trig_ratio",
+                    "trig_scene": {"opposite": 3, "adjacent": 4, "scene": "triangle"},
+                    "initial": {"ratio": "tan", "opposite": 1, "adjacent": 1, "value": 1},
+                    "student_tools": ["drag_vertex", "special_triangle"],
+                    "accessibility": {
+                        "alt_text": "Right triangle ABC with right angle at C, marked acute angle A, opposite side BC = 3, adjacent side AC = 4, and hypotenuse AB = 5. Identify opposite = 3, adjacent = 4, and tan(A) = 0.75.",
+                        "numeric_fallback": True,
+                    },
+                },
+                "widget_schema_version": 1,
                 "steps": [
-                    _mc_step(
-                        "Use TOA: tan(A) = Opposite / Adjacent.",
-                        ["3/5", "3/4", "4/3", "5/4"],
-                        "4/3",
+                    _widget_step(
+                        "Use TOA relative to marked angle A: select ratio tan, enter Opposite = 3, Adjacent = 4, and value tan(A) = 0.75.",
+                        {
+                            "kind": "trig_ratio",
+                            "expected": {
+                                "ratio": "tan",
+                                "opposite": 3,
+                                "adjacent": 4,
+                                "value": 0.75,
+                            },
+                            "tolerance": 0.01,
+                        },
+                        "tan(A) = 3/4 = 0.75",
                         [
-                            "Tangent is Opposite divided by Adjacent (TOA).",
-                            "Opposite = 4 and Adjacent = 3, giving tan(A) = 4/3.",
+                            "Tangent is Opposite divided by Adjacent (TOA) relative to the marked acute angle A.",
+                            "Opposite = 3 and Adjacent = 4, giving tan(A) = 3/4 = 0.75.",
                         ],
                     )
                 ],
@@ -1669,6 +2144,8 @@ Suppose $\\theta$ is an acute angle in a right triangle with $\\sin \\theta = \\
     # GRADE 10 (3 Official DepEd 3-Term BOW Modules: Term 1, Term 2, Term 3)
     # =========================================================================
     {
+        "package_id": "deped-g10-t1-measures-of-position",
+        "package_version": 1,
         "deped_code": "MAT10-T1-DP-W8",
         "skill_name": "Measures of Position (Quartiles, Deciles, and Percentiles)",
         "grade_level": 10,
@@ -1808,7 +2285,28 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                 ],
             },
             {
-                "text": "DepEd SLM Q4 Module 33 Worked Activity (n = 11): Consider the 11 ordered data values: 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9.",
+                "text": "DepEd SLM Q4 Module 33 Worked Activity (n = 11): Consider the 11 ordered data values: 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9 and the five-number summary box plot [Min = 1, Q1 = 2, Median (Q2) = 5, Q3 = 7, Max = 9].",
+                "difficulty_tier": "medium",
+                "family_id": "MAT10-T1-DP-W8-F5",
+                "visual_widget_config": {
+                    "schema_version": 1,
+                    "mode": "chart",
+                    "response_kind": "value_read",
+                    "chart": {
+                        "type": "box",
+                        "labels": ["Min", "Q1", "Median (Q2)", "Q3", "Max"],
+                        "values": [1, 2, 5, 7, 9],
+                        "box": [1, 2, 5, 7, 9],
+                        "editable": False,
+                    },
+                    "initial": {"value": 5},
+                    "student_tools": [],
+                    "accessibility": {
+                        "alt_text": "Box-and-whisker chart for the 11 ordered data values 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9 showing Min = 1, Q1 = 2, Median (Q2) = 5, Q3 = 7, and Max = 9. Read the third quartile Q3 = 7.",
+                        "numeric_fallback": True,
+                    },
+                },
+                "widget_schema_version": 1,
                 "steps": [
                     _text_step(
                         "Step 1: Find the first quartile Q1 (located at position (1/4)(11 + 1) = 3rd value).",
@@ -1818,12 +2316,17 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
                             "The 3rd value in the ordered list is 2.",
                         ],
                     ),
-                    _text_step(
-                        "Step 2: Find the third quartile Q3 (located at position (3/4)(11 + 1) = 9th value).",
+                    _widget_step(
+                        "Step 2: Read the third quartile Q3 from the box-and-whisker chart (located at position (3/4)(11 + 1) = 9th value).",
+                        {
+                            "kind": "value_read",
+                            "expected": {"value": 7},
+                            "tolerance": 0.01,
+                        },
                         "7",
                         [
-                            "Count to the 9th observation in 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9.",
-                            "The 9th value in the ordered list is 7.",
+                            "Count to the 9th observation in 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9 or read the upper edge of the box (Q3).",
+                            "The 9th value in the ordered list (and the Q3 bar on the chart) is 7.",
                         ],
                     ),
                 ],
@@ -1831,6 +2334,8 @@ Given raw scores $9, 11, 8, 9, 9, 14, 6, 5, 3, 16$:
         ],
     },
     {
+        "package_id": "deped-g10-t2-discriminant-radical-equations",
+        "package_version": 1,
         "deped_code": "MAT10-T2-NA-W3",
         "skill_name": "Discriminant, Nature of Roots, and Radical Equations",
         "grade_level": 10,
@@ -1986,6 +2491,8 @@ A **radical equation** has the variable inside a radical sign (e.g., $\\sqrt{5a 
         ],
     },
     {
+        "package_id": "deped-g10-t3-probability-events",
+        "package_version": 1,
         "deped_code": "MAT10-T3-DP-W2",
         "skill_name": "Probability of Mutually Exclusive and Independent Events",
         "grade_level": 10,
@@ -2147,10 +2654,251 @@ By the end of this lesson, you will be able to:
 ]
 
 
-def starter_specs_for_grade(grade_level):
+def starter_specs_for_grade(
+    grade_level,
+    *,
+    package_ids=None,
+    include_five_module_expansion=False,
+):
     """Return official DepEd 3-Term BOW starter module specs for a grade level (7-10)."""
-    specs = [spec for spec in DEPED_STARTER_MODULES if spec["grade_level"] == grade_level]
+    pool = list(DEPED_STARTER_MODULES)
+    expansion_ids = {s["package_id"] for s in DEPED_EXPANSION_STARTER_MODULES}
+    wants_expansion = include_five_module_expansion or (
+        package_ids is not None and bool(set(package_ids) & expansion_ids)
+    )
+    if wants_expansion:
+        pool.extend(DEPED_EXPANSION_STARTER_MODULES)
+    specs = [spec for spec in pool if spec["grade_level"] == grade_level]
+    if package_ids is not None:
+        allowed = set(package_ids)
+        specs = [
+            spec
+            for spec in specs
+            if spec["package_id"] in allowed or spec["deped_code"] in allowed
+        ]
     return sorted(specs, key=lambda s: (s["term_number"], s["module_order"]))
+
+
+def ensure_grade7_measurement_pilot_skill(*, apply=True):
+    """Ensure the Grade 7 Term 2 Measurement / Unit conversions skill and its 4 micro-skills exist.
+
+    Aligns an existing `Unit conversions` skill (such as the one created from
+    `matatag_microskills.json`) with `deped_code="MAT7-T2-MG-W3"` and
+    `domain="Measurement and Geometry"` without creating duplicates.
+    """
+    skill = (
+        Skill.objects.filter(grade_level=7, deped_code="MAT7-T2-MG-W3").first()
+        or Skill.objects.filter(
+            grade_level=7,
+            name__in=["Unit conversions", "Measurement: Approximating and Converting Units"],
+        ).first()
+    )
+    created_skill = False
+    updated_skill = False
+
+    if skill is None:
+        created_skill = True
+        if apply:
+            skill = Skill.objects.create(
+                name="Unit conversions",
+                grade_level=7,
+                term_number=2,
+                domain="Measurement and Geometry",
+                deped_code="MAT7-T2-MG-W3",
+            )
+    else:
+        changed = []
+        if skill.term_number != 2:
+            skill.term_number = 2
+            changed.append("term_number")
+        if not (skill.domain or "").strip():
+            skill.domain = "Measurement and Geometry"
+            changed.append("domain")
+        if skill.deped_code != "MAT7-T2-MG-W3":
+            skill.deped_code = "MAT7-T2-MG-W3"
+            changed.append("deped_code")
+        if changed:
+            updated_skill = True
+            if apply:
+                skill.save(update_fields=changed)
+
+    microskills_seeded = []
+    fixture_path = Path(__file__).resolve().parent / "fixtures" / "matatag_microskills.json"
+    if fixture_path.exists():
+        rows = json.loads(fixture_path.read_text(encoding="utf-8")).get("micro_skills", [])
+        unit_rows = [r for r in rows if r.get("topic_key") == "g7_t2_unit_conversions"]
+        for row in unit_rows:
+            existing_ms = MicroSkill.objects.filter(code=row["code"]).first()
+            if existing_ms is None:
+                microskills_seeded.append(row["code"])
+                if apply and skill is not None:
+                    MicroSkill.objects.create(
+                        skill=skill,
+                        code=row["code"],
+                        name=row["name"],
+                        description=row.get("description", ""),
+                        deped_code=row.get("deped_code"),
+                        sort_order=row.get("sort_order", 0),
+                        is_active=row.get("is_active", True),
+                    )
+
+    return {
+        "skill_id": str(skill.id) if skill is not None else None,
+        "created_skill": created_skill,
+        "updated_skill": updated_skill,
+        "microskills_seeded": microskills_seeded,
+    }
+
+
+def _resolve_skill_for_spec(spec, *, apply=True):
+    """Resolve the database Skill for a starter spec by deped_code or explicit match_skill_names."""
+    skill = Skill.objects.filter(
+        grade_level=spec["grade_level"],
+        deped_code=spec["deped_code"],
+    ).first()
+    if skill is not None:
+        return skill
+
+    match_names = spec.get("match_skill_names") or []
+    if match_names:
+        skill = Skill.objects.filter(
+            grade_level=spec["grade_level"],
+            term_number=spec["term_number"],
+            name__in=match_names,
+        ).first()
+        if skill is not None:
+            changed = []
+            if not skill.deped_code:
+                skill.deped_code = spec["deped_code"]
+                changed.append("deped_code")
+            if not (skill.domain or "").strip():
+                skill.domain = "Measurement and Geometry"
+                changed.append("domain")
+            if changed and apply:
+                skill.save(update_fields=changed)
+            if apply and spec.get("package_id") == "deped-g7-t2-measurement-units":
+                ensure_grade7_measurement_pilot_skill(apply=True)
+            return skill
+    return None
+
+
+def _starter_item_hash(item_type, title, payload_or_problems):
+    """Compute a deterministic SHA-256 fingerprint of a starter item's core editable content."""
+    if item_type == "note":
+        canonical = {
+            "type": "note",
+            "title": (title or "").strip(),
+            "text": (payload_or_problems.get("text") or "").strip(),
+        }
+    elif item_type == "poll":
+        canonical = {
+            "type": "poll",
+            "title": (title or "").strip(),
+            "question": (payload_or_problems.get("question") or "").strip(),
+            "options": list(payload_or_problems.get("options") or []),
+        }
+    elif item_type == "activity":
+        canonical = {
+            "type": "activity",
+            "title": (title or "").strip(),
+            "problems": [
+                {
+                    "text": (p.get("text") or "").strip(),
+                    "visual_mode": (p.get("visual_widget_config") or {}).get("mode", ""),
+                    "steps": [
+                        {
+                            "instruction": (s.get("instruction") or "").strip(),
+                            "step_type": s.get("step_type") or "text_input",
+                            "expected_display": (s.get("expected_display") or "").strip(),
+                        }
+                        for s in p.get("steps", [])
+                    ],
+                }
+                for p in (payload_or_problems or [])
+            ],
+        }
+    else:
+        canonical = {"type": item_type, "title": title}
+    serialized = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _current_quest_hash(title, quest):
+    """Compute the canonical content hash of an existing database QuestLine for edit detection."""
+    if quest is None:
+        return ""
+    problems_data = []
+    for prob in quest.problems.order_by("id"):
+        steps_data = []
+        for st in prob.steps.order_by("step_order", "id"):
+            steps_data.append(
+                {
+                    "instruction": (st.instruction or "").strip(),
+                    "step_type": st.step_type or "text_input",
+                    "expected_display": (st.expected_display or "").strip(),
+                }
+            )
+        problems_data.append(
+            {
+                "text": (prob.text or "").strip(),
+                "visual_widget_config": prob.visual_widget_config or {},
+                "steps": steps_data,
+            }
+        )
+    return _starter_item_hash("activity", title, problems_data)
+
+
+def _build_note_payload(spec):
+    """Build student- and teacher-safe reading note content (without answer-key pages)."""
+    pub_meta = public_source_metadata(spec["package_id"])
+    payload = {
+        "text": spec["note_markdown"],
+        "deped_code": spec["deped_code"],
+        "slm_source": spec["slm_source"],
+        "package_id": spec["package_id"],
+        "package_version": spec["package_version"],
+        "original_quarter": pub_meta.get("original_quarter", ""),
+        "original_title": pub_meta.get("original_title", ""),
+        "original_edition": pub_meta.get("original_edition", ""),
+        "source_pages": pub_meta.get("exact_pages", ""),
+        "sinag_grade": spec["grade_level"],
+        "sinag_term": spec["term_number"],
+        "content_authorship": pub_meta.get("content_authorship", {}),
+        "cross_grade_reference": pub_meta.get("cross_grade_reference"),
+        "requires_connection": pub_meta.get("requires_connection", True),
+        "external_links": pub_meta.get("external_links", []),
+    }
+    if "learning_parts" in pub_meta:
+        payload["learning_parts"] = pub_meta["learning_parts"]
+    if "distinct_objectives" in pub_meta:
+        payload["distinct_objectives"] = pub_meta["distinct_objectives"]
+    if "worked_examples" in spec:
+        payload["worked_examples"] = list(spec["worked_examples"])
+    if "evidence_based_next_step" in spec:
+        payload["evidence_based_next_step"] = dict(spec["evidence_based_next_step"])
+    return payload
+
+
+def _build_generation_metadata(spec, item_type, content_hash):
+    """Build versioned provenance metadata for a starter LessonItem (never includes answer keys)."""
+    pub_meta = public_source_metadata(spec["package_id"])
+    return {
+        "starter_package_id": spec["package_id"],
+        "starter_package_version": spec["package_version"],
+        "starter_item_type": item_type,
+        "starter_content_hash": content_hash,
+        "deped_code": spec["deped_code"],
+        "original_quarter": pub_meta.get("original_quarter", ""),
+        "sinag_grade": spec["grade_level"],
+        "sinag_term": spec["term_number"],
+        "source_pages": pub_meta.get("exact_pages", ""),
+        "source_url": pub_meta.get("source_url", ""),
+        "portal_url": pub_meta.get("portal_url", ""),
+        "requires_connection": pub_meta.get("requires_connection", True),
+        "content_authorship": pub_meta.get("content_authorship", {}),
+        "cross_grade_reference": pub_meta.get("cross_grade_reference"),
+        "disposition": pub_meta.get("disposition", "keep"),
+    }
 
 
 def _quest_has_history(quest):
@@ -2164,27 +2912,48 @@ def _quest_has_history(quest):
 def _populate_quest_problems(quest, skill, problems_spec):
     """Replace a 0-history QuestLine's problems with the verified 5-problem DepEd SLM spec."""
     for prob_spec in problems_spec:
+        widget_cfg = prob_spec.get("visual_widget_config")
+        if widget_cfg:
+            validate_widget(widget_cfg)
         for step_spec in prob_spec["steps"]:
-            validated_pattern(step_spec["expected_regex"])
+            if step_spec.get("step_type") == "widget":
+                validate_answer_spec(step_spec.get("answer_spec"), widget_cfg)
+            if step_spec.get("expected_regex"):
+                validated_pattern(step_spec["expected_regex"])
+
+    micro_by_code = {ms.code: ms for ms in MicroSkill.objects.filter(skill=skill)}
 
     quest.problems.all().delete()
     for prob_spec in problems_spec:
+        widget_cfg = prob_spec.get("visual_widget_config") or {}
         problem = Problem.objects.create(
             quest=quest,
             text=prob_spec["text"],
             is_generated=False,
-            diagram_type="none",
+            diagram_type=prob_spec.get("diagram_type", "none"),
+            diagram_data=prob_spec.get("diagram_data"),
+            diagram_alt_text=prob_spec.get("diagram_alt_text", ""),
+            difficulty_tier=prob_spec.get("difficulty_tier", "medium"),
+            family_id=prob_spec.get("family_id", ""),
+            visual_widget_config=widget_cfg,
+            widget_schema_version=prob_spec.get("widget_schema_version", 1 if widget_cfg else 0),
         )
         for step_idx, step_spec in enumerate(prob_spec["steps"], start=1):
+            ms_code = step_spec.get("micro_skill_code")
+            micro_obj = micro_by_code.get(ms_code) if ms_code else None
             step = ScaffoldedStep.objects.create(
                 problem=problem,
                 skill=skill,
+                micro_skill=micro_obj,
                 step_order=step_idx,
                 instruction=step_spec["instruction"],
                 step_type=step_spec["step_type"],
-                options=step_spec["options"],
-                expected_regex=step_spec["expected_regex"],
-                expected_display=step_spec["expected_display"],
+                options=step_spec.get("options"),
+                expected_regex=step_spec.get("expected_regex", ""),
+                expected_display=step_spec.get("expected_display", ""),
+                answer_spec=step_spec.get("answer_spec") or {},
+                presentation=step_spec.get("presentation") or "direct",
+                assessment_metadata=dict(step_spec.get("assessment_metadata") or {}),
                 xp_reward=step_spec.get("xp_reward", 10),
             )
             for hint_idx, hint_text in enumerate(step_spec.get("hints", []), start=1):
@@ -2211,10 +2980,7 @@ def ensure_shared_deped_quests(*, apply=True):
     }
 
     for spec in DEPED_STARTER_MODULES:
-        skill = Skill.objects.filter(
-            grade_level=spec["grade_level"],
-            deped_code=spec["deped_code"],
-        ).first()
+        skill = _resolve_skill_for_spec(spec, apply=apply)
         if skill is None:
             continue
 
@@ -2271,31 +3037,111 @@ def ensure_shared_deped_quests(*, apply=True):
     return summary
 
 
+def _find_existing_starter_module(classroom, skill, spec):
+    """Locate an existing starter LessonModule by package_id, title, or starter order slot."""
+    pkg_id = spec["package_id"]
+    for mod in LessonModule.objects.filter(class_ref=classroom, skill=skill).prefetch_related("items"):
+        for item in mod.items.all():
+            meta = item.generation_metadata or {}
+            if isinstance(meta, dict) and meta.get("starter_package_id") == pkg_id:
+                return mod
+            content = item.content if isinstance(item.content, dict) else {}
+            if content.get("package_id") == pkg_id:
+                return mod
+
+    by_title = LessonModule.objects.filter(
+        class_ref=classroom,
+        skill=skill,
+        title=spec["module_title"],
+    ).first()
+    if by_title is not None:
+        return by_title
+
+    by_order = LessonModule.objects.filter(
+        class_ref=classroom,
+        skill=skill,
+        order=spec["module_order"],
+    ).first()
+    if by_order is not None and by_order.items.filter(type__in=["note", "poll", "activity"]).exists():
+        other_pkg = False
+        for item in by_order.items.all():
+            meta = item.generation_metadata or {}
+            rec_pkg = (meta.get("starter_package_id") if isinstance(meta, dict) else None) or (
+                item.content.get("package_id") if isinstance(item.content, dict) else None
+            )
+            if rec_pkg and rec_pkg != pkg_id:
+                other_pkg = True
+                break
+        if not other_pkg:
+            return by_order
+
+    return None
+
+
+def _find_existing_starter_item(module, item_type, spec_title, expected_order, package_id):
+    """Locate an existing starter LessonItem even if a teacher renamed its title."""
+    items = list(module.items.filter(type=item_type).order_by("order", "created_at"))
+    for item in items:
+        meta = item.generation_metadata or {}
+        if isinstance(meta, dict) and meta.get("starter_package_id") == package_id:
+            return item
+        content = item.content if isinstance(item.content, dict) else {}
+        if content.get("package_id") == package_id:
+            return item
+
+    for item in items:
+        if item.title == spec_title:
+            return item
+
+    for item in items:
+        if not item.ai_generated and item.order == expected_order:
+            return item
+
+    if len(items) == 1 and not items[0].ai_generated:
+        return items[0]
+
+    return None
+
+
 def provision_starter_modules_for_class(
     classroom,
     *,
     clean_empty_placeholders=False,
+    upgrade_existing=False,
+    package_ids=None,
+    include_measurement_pilot=False,
+    include_five_module_expansion=False,
     apply=True,
 ):
-    """Idempotently provision official DepEd Term 1-3 starter modules for a Class.
+    """Idempotently and non-destructively provision DepEd starter packages for a Class.
 
-    - Only provisions modules for official DepEd BOW skills (deped_code starting with
-      MAT{grade}-) that exist in the database, keeping synthetic unit-test classes untouched.
-    - Creates a class-dedicated QuestLine (is_shared=False, created_by=classroom.teacher,
-      assigned_class=classroom) for each module's activity item so require_teacher_quest_access
-      and require_quest_access succeed without cross-teacher conflicts.
-    - Never mutates or deletes any module or quest with recorded student progress or attempts.
+    Safety guarantees:
+    1. Never duplicates modules or items (matches by `starter_package_id`, title, or order slot).
+    2. Never republishes a module (`is_published=False`) or item (`status != 'published'`)
+       that a teacher hid/unpublished.
+    3. Never overwrites teacher-edited notes, polls, or custom quiz problems.
+    4. Never mutates or replaces any QuestLine with recorded student attempts or interactions.
     """
     summary = {
         "class_id": str(classroom.id),
         "class_name": classroom.name,
         "grade_level": classroom.grade_level,
+        "packages_created": [],
+        "packages_upgraded": [],
         "modules_created": [],
         "modules_updated": [],
         "items_created": 0,
         "quests_populated": 0,
+        "preserved_hidden_modules": [],
+        "preserved_hidden_items": [],
+        "preserved_teacher_edits": [],
+        "preserved_student_history": [],
         "empty_placeholders_removed": [],
+        "coverage_sheet": get_topic_coverage_for_grade(classroom.grade_level),
     }
+
+    if include_measurement_pilot and classroom.grade_level == 7:
+        ensure_grade7_measurement_pilot_skill(apply=apply)
 
     if clean_empty_placeholders:
         for existing_mod in list(classroom.modules.all()):
@@ -2312,34 +3158,45 @@ def provision_starter_modules_for_class(
             if apply:
                 existing_mod.delete()
 
-    specs = starter_specs_for_grade(classroom.grade_level)
+    specs = starter_specs_for_grade(
+        classroom.grade_level,
+        package_ids=package_ids,
+        include_five_module_expansion=include_five_module_expansion,
+    )
     if not specs:
         return summary
 
-    skills_by_code = {
-        s.deped_code: s
-        for s in Skill.objects.filter(
-            grade_level=classroom.grade_level,
-            deped_code__in=[sp["deped_code"] for sp in specs],
-        )
-    }
-    if not skills_by_code:
+    skills_by_code = {}
+    for spec in specs:
+        resolved = _resolve_skill_for_spec(spec, apply=apply)
+        if resolved is not None:
+            skills_by_code[spec["deped_code"]] = resolved
+
+    if not skills_by_code and not (include_measurement_pilot and classroom.grade_level == 7):
         return summary
 
     def _run():
         for spec in specs:
+            pkg_id = spec["package_id"]
+            pkg_version = spec["package_version"]
             skill = skills_by_code.get(spec["deped_code"])
             if skill is None:
+                if (
+                    not apply
+                    and include_measurement_pilot
+                    and pkg_id == "deped-g7-t2-measurement-units"
+                ):
+                    summary["modules_created"].append(spec["module_title"])
+                    summary["packages_created"].append(pkg_id)
+                    summary["items_created"] += 3
+                    summary["quests_populated"] += 1
                 continue
 
-            module = LessonModule.objects.filter(
-                class_ref=classroom,
-                skill=skill,
-                title=spec["module_title"],
-            ).first()
+            module = _find_existing_starter_module(classroom, skill, spec)
 
             if module is None:
                 summary["modules_created"].append(spec["module_title"])
+                summary["packages_created"].append(pkg_id)
                 if not apply:
                     summary["items_created"] += 3
                     summary["quests_populated"] += 1
@@ -2353,30 +3210,51 @@ def provision_starter_modules_for_class(
                     is_published=True,
                 )
             else:
-                changed_fields = []
                 if not module.is_published:
-                    module.is_published = True
-                    changed_fields.append("is_published")
-                if module.description != spec["module_description"]:
-                    module.description = spec["module_description"]
-                    changed_fields.append("description")
-                if module.order != spec["module_order"]:
-                    module.order = spec["module_order"]
-                    changed_fields.append("order")
-                if changed_fields:
-                    summary["modules_updated"].append(spec["module_title"])
-                    if apply:
-                        module.save(update_fields=changed_fields)
+                    summary["preserved_hidden_modules"].append(module.title)
                 if not apply:
+                    # Dry-run inspection of existing items
+                    note_item = _find_existing_starter_item(
+                        module, "note", spec["note_title"], 1, pkg_id
+                    )
+                    poll_item = _find_existing_starter_item(
+                        module, "poll", spec["poll_title"], 2, pkg_id
+                    )
+                    activity_item = _find_existing_starter_item(
+                        module, "activity", spec["activity_title"], 3, pkg_id
+                    )
+                    for existing_item in (note_item, poll_item, activity_item):
+                        if existing_item is not None and existing_item.status != "published":
+                            summary["preserved_hidden_items"].append(existing_item.title)
+                    if note_item is not None:
+                        note_payload = _build_note_payload(spec)
+                        spec_hash = _starter_item_hash("note", spec["note_title"], note_payload)
+                        rec_hash = (note_item.generation_metadata or {}).get("starter_content_hash")
+                        cur_hash = _starter_item_hash("note", note_item.title, note_item.content or {})
+                        if (rec_hash and cur_hash != rec_hash) or (not rec_hash and cur_hash != spec_hash):
+                            summary["preserved_teacher_edits"].append(note_item.title)
+                    if poll_item is not None:
+                        poll_payload = {
+                            "question": spec["poll_question"],
+                            "options": list(spec["poll_options"]),
+                        }
+                        spec_hash = _starter_item_hash("poll", spec["poll_title"], poll_payload)
+                        rec_hash = (poll_item.generation_metadata or {}).get("starter_content_hash")
+                        cur_hash = _starter_item_hash("poll", poll_item.title, poll_item.content or {})
+                        if (rec_hash and cur_hash != rec_hash) or (not rec_hash and cur_hash != spec_hash):
+                            summary["preserved_teacher_edits"].append(poll_item.title)
+                    if activity_item is not None and activity_item.quest is not None:
+                        if _quest_has_history(activity_item.quest):
+                            summary["preserved_student_history"].append(activity_item.quest.name)
                     continue
 
+            package_was_upgraded = False
+
             # 1. In-App Reading Lesson (type='note')
-            note_payload = {
-                "text": spec["note_markdown"],
-                "deped_code": spec["deped_code"],
-                "slm_source": spec["slm_source"],
-            }
-            note_item = module.items.filter(type="note", title=spec["note_title"]).first()
+            note_payload = _build_note_payload(spec)
+            note_spec_hash = _starter_item_hash("note", spec["note_title"], note_payload)
+            note_gen_meta = _build_generation_metadata(spec, "note", note_spec_hash)
+            note_item = _find_existing_starter_item(module, "note", spec["note_title"], 1, pkg_id)
             if note_item is None:
                 LessonItem.objects.create(
                     module=module,
@@ -2384,30 +3262,45 @@ def provision_starter_modules_for_class(
                     status="published",
                     title=spec["note_title"],
                     content=note_payload,
+                    generation_metadata=note_gen_meta,
                     ai_generated=False,
                     order=1,
                 )
                 summary["items_created"] += 1
             else:
-                note_updates = []
                 if note_item.status != "published":
-                    note_item.status = "published"
-                    note_updates.append("status")
-                if note_item.content != note_payload:
-                    note_item.content = note_payload
-                    note_updates.append("content")
-                if note_item.order != 1:
-                    note_item.order = 1
-                    note_updates.append("order")
-                if note_updates:
-                    note_item.save(update_fields=note_updates)
+                    summary["preserved_hidden_items"].append(note_item.title)
+                rec_meta = note_item.generation_metadata if isinstance(note_item.generation_metadata, dict) else {}
+                rec_hash = rec_meta.get("starter_content_hash")
+                cur_hash = _starter_item_hash("note", note_item.title, note_item.content or {})
+                teacher_edited_note = (
+                    (rec_hash is not None and cur_hash != rec_hash)
+                    or (rec_hash is None and cur_hash != note_spec_hash)
+                )
+                if teacher_edited_note:
+                    summary["preserved_teacher_edits"].append(note_item.title)
+                else:
+                    note_updates = []
+                    if (upgrade_existing or not rec_meta.get("starter_package_id")) and note_item.content != note_payload:
+                        note_item.content = note_payload
+                        note_updates.append("content")
+                        package_was_upgraded = True
+                    if note_item.generation_metadata != note_gen_meta:
+                        note_item.generation_metadata = note_gen_meta
+                        note_updates.append("generation_metadata")
+                    if note_updates:
+                        note_item.save(update_fields=note_updates)
 
             # 2. Formative Check-In Poll (type='poll')
             poll_payload = {
                 "question": spec["poll_question"],
                 "options": list(spec["poll_options"]),
+                "package_id": pkg_id,
+                "package_version": pkg_version,
             }
-            poll_item = module.items.filter(type="poll", title=spec["poll_title"]).first()
+            poll_spec_hash = _starter_item_hash("poll", spec["poll_title"], poll_payload)
+            poll_gen_meta = _build_generation_metadata(spec, "poll", poll_spec_hash)
+            poll_item = _find_existing_starter_item(module, "poll", spec["poll_title"], 2, pkg_id)
             if poll_item is None:
                 LessonItem.objects.create(
                     module=module,
@@ -2415,29 +3308,46 @@ def provision_starter_modules_for_class(
                     status="published",
                     title=spec["poll_title"],
                     content=poll_payload,
+                    generation_metadata=poll_gen_meta,
                     ai_generated=False,
                     order=2,
                 )
                 summary["items_created"] += 1
             else:
+                if poll_item.status != "published":
+                    summary["preserved_hidden_items"].append(poll_item.title)
                 has_poll_responses = LessonItemProgress.objects.filter(
                     item=poll_item
                 ).exclude(poll_choice__isnull=True).exists()
-                poll_updates = []
-                if poll_item.status != "published":
-                    poll_item.status = "published"
-                    poll_updates.append("status")
-                if not has_poll_responses and poll_item.content != poll_payload:
-                    poll_item.content = poll_payload
-                    poll_updates.append("content")
-                if poll_item.order != 2:
-                    poll_item.order = 2
-                    poll_updates.append("order")
-                if poll_updates:
-                    poll_item.save(update_fields=poll_updates)
+                rec_meta = poll_item.generation_metadata if isinstance(poll_item.generation_metadata, dict) else {}
+                rec_hash = rec_meta.get("starter_content_hash")
+                cur_hash = _starter_item_hash("poll", poll_item.title, poll_item.content or {})
+                teacher_edited_poll = (
+                    (rec_hash is not None and cur_hash != rec_hash)
+                    or (rec_hash is None and cur_hash != poll_spec_hash)
+                )
+                if teacher_edited_poll:
+                    summary["preserved_teacher_edits"].append(poll_item.title)
+                elif has_poll_responses:
+                    summary["preserved_student_history"].append(poll_item.title)
+                else:
+                    poll_updates = []
+                    if (upgrade_existing or not rec_meta.get("starter_package_id")) and poll_item.content != poll_payload:
+                        poll_item.content = poll_payload
+                        poll_updates.append("content")
+                        package_was_upgraded = True
+                    if poll_item.generation_metadata != poll_gen_meta:
+                        poll_item.generation_metadata = poll_gen_meta
+                        poll_updates.append("generation_metadata")
+                    if poll_updates:
+                        poll_item.save(update_fields=poll_updates)
 
             # 3. Class-Dedicated Official DepEd SLM Verified Quiz (type='activity')
-            activity_item = module.items.filter(type="activity", title=spec["activity_title"]).first()
+            activity_spec_hash = _starter_item_hash("activity", spec["activity_title"], spec["problems"])
+            activity_gen_meta = _build_generation_metadata(spec, "activity", activity_spec_hash)
+            activity_item = _find_existing_starter_item(
+                module, "activity", spec["activity_title"], 3, pkg_id
+            )
             if activity_item is None:
                 quest = QuestLine.objects.create(
                     skill=skill,
@@ -2454,13 +3364,31 @@ def provision_starter_modules_for_class(
                     status="published",
                     title=spec["activity_title"],
                     content={},
+                    generation_metadata=activity_gen_meta,
                     ai_generated=False,
                     quest=quest,
                     order=3,
                 )
                 summary["items_created"] += 1
             else:
+                if activity_item.status != "published":
+                    summary["preserved_hidden_items"].append(activity_item.title)
                 quest = activity_item.quest
+                rec_meta = (
+                    activity_item.generation_metadata
+                    if isinstance(activity_item.generation_metadata, dict)
+                    else {}
+                )
+                rec_hash = rec_meta.get("starter_content_hash")
+                cur_q_hash = _current_quest_hash(activity_item.title, quest) if quest is not None else ""
+                teacher_edited_quest = quest is not None and (
+                    (rec_hash is not None and cur_q_hash != rec_hash)
+                    or (
+                        rec_hash is None
+                        and quest.problems.count() >= len(spec["problems"])
+                        and cur_q_hash != activity_spec_hash
+                    )
+                )
                 need_dedicated_quest = (
                     quest is None
                     or quest.is_shared
@@ -2468,7 +3396,11 @@ def provision_starter_modules_for_class(
                     or quest.created_by_id != classroom.teacher_id
                     or quest.lesson_items.exclude(pk=activity_item.pk).exists()
                 )
-                if need_dedicated_quest and (quest is None or not _quest_has_history(quest)):
+                if quest is not None and _quest_has_history(quest):
+                    summary["preserved_student_history"].append(quest.name)
+                elif teacher_edited_quest:
+                    summary["preserved_teacher_edits"].append(activity_item.title)
+                elif need_dedicated_quest:
                     quest = QuestLine.objects.create(
                         skill=skill,
                         name=spec["quest_name"],
@@ -2479,16 +3411,26 @@ def provision_starter_modules_for_class(
                     _populate_quest_problems(quest, skill, spec["problems"])
                     summary["quests_populated"] += 1
                     activity_item.quest = quest
-                    activity_item.status = "published"
-                    activity_item.order = 3
-                    activity_item.save(update_fields=["quest", "status", "order"])
-                elif quest is not None and quest.problems.count() < len(spec["problems"]) and not _quest_has_history(quest):
+                    activity_item.generation_metadata = activity_gen_meta
+                    activity_item.save(update_fields=["quest", "generation_metadata"])
+                    package_was_upgraded = True
+                elif quest is not None and (
+                    quest.problems.count() < len(spec["problems"])
+                    or (upgrade_existing and cur_q_hash != activity_spec_hash)
+                ):
                     _populate_quest_problems(quest, skill, spec["problems"])
                     summary["quests_populated"] += 1
-                    if activity_item.status != "published" or activity_item.order != 3:
-                        activity_item.status = "published"
-                        activity_item.order = 3
-                        activity_item.save(update_fields=["status", "order"])
+                    activity_item.generation_metadata = activity_gen_meta
+                    activity_item.save(update_fields=["generation_metadata"])
+                    package_was_upgraded = True
+                elif activity_item.generation_metadata != activity_gen_meta:
+                    activity_item.generation_metadata = activity_gen_meta
+                    activity_item.save(update_fields=["generation_metadata"])
+
+            if package_was_upgraded and pkg_id not in summary["packages_created"]:
+                summary["packages_upgraded"].append(pkg_id)
+                if module.title not in summary["modules_updated"]:
+                    summary["modules_updated"].append(module.title)
 
     if apply:
         with transaction.atomic():
@@ -2497,3 +3439,28 @@ def provision_starter_modules_for_class(
         _run()
 
     return summary
+
+
+def upgrade_starter_packages_for_class(
+    classroom,
+    *,
+    package_ids=None,
+    include_measurement_pilot=True,
+    include_five_module_expansion=False,
+    apply=False,
+):
+    """Explicitly preview (`apply=False`) or apply (`apply=True`) starter package upgrades for a class.
+
+    Ensures the Grade 7 Measurement pilot skill (`Unit conversions`, `MAT7-T2-MG-W3`) is
+    available when upgrading a Grade 7 class, and preserves all teacher edits, hidden
+    modules/items, and student attempt history.
+    """
+    return provision_starter_modules_for_class(
+        classroom,
+        clean_empty_placeholders=False,
+        upgrade_existing=True,
+        package_ids=package_ids,
+        include_measurement_pilot=include_measurement_pilot,
+        include_five_module_expansion=include_five_module_expansion,
+        apply=apply,
+    )

@@ -1,0 +1,80 @@
+{% extends "api/email/base_email.html" %}
+
+{% block title %}Welcome to SINAG: Activate Your Teacher Account{% endblock %}
+
+{% block preheader %}Your SINAG teacher account for {{ school_name|default:"your school" }} is ready. Sign in and set your private password.{% endblock %}
+
+{% block header_subtitle %}Teacher Provisioning &middot; First-Login Setup{% endblock %}
+
+{% block content %}
+<h1 class="sinag-h1" style="margin:0 0 8px;font-size:24px;line-height:1.25;color:#042B58;font-weight:800;letter-spacing:-0.02em;text-align:center;">
+  Welcome to SINAG!
+</h1>
+<p style="margin:0 0 22px;font-size:14px;line-height:1.5;color:#64748B;text-align:center;">
+  Your educator account is ready for first-login activation.
+</p>
+
+<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#0F172A;">
+  Hello <strong>{{ first_name }}</strong>,
+</p>
+
+<p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#334155;">
+  Your administrator at <strong style="color:#0F172A;">{{ school_name|default:"your school" }}</strong> has provisioned your <strong style="color:#0F172A;">{{ intended_role|default:"Teacher" }}</strong> account on SINAG. Use the sign-in identifier and temporary password below to complete your first sign-in.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:#FFFBEB;border:1px solid #FCD34D;border-radius:16px;margin:0 0 20px;">
+  <tr>
+    <td style="padding:18px;text-align:left;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+        <tr>
+          <td style="padding:0 0 12px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#B45309;margin:0 0 4px;">
+              School &amp; Role
+            </div>
+            <div style="font-size:14px;font-weight:700;color:#042B58;word-break:break-word;overflow-wrap:anywhere;">
+              {{ school_name|default:"SINAG Partner School" }} &middot; {{ intended_role|default:"Teacher" }}
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:12px 0;border-top:1px solid #FDE68A;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#B45309;margin:0 0 6px;">
+              Sign-In Identifier (Username)
+            </div>
+            <div role="region" aria-label="Sign-in identifier {{ username }}" style="display:inline-block;padding:8px 14px;background-color:#FFFFFF;border:1.5px solid #F59E0B;border-radius:10px;color:#042B58;font-family:'JetBrains Mono','Courier New',Courier,monospace;font-size:18px;font-weight:800;letter-spacing:1px;user-select:all;-webkit-user-select:all;-moz-user-select:all;">{{ username }}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:12px 0 0;border-top:1px solid #FDE68A;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#B45309;margin:0 0 6px;">
+              Temporary Password (First Sign-In Only)
+            </div>
+            <div role="region" aria-label="Temporary password" style="display:inline-block;padding:8px 14px;background-color:#FFFFFF;border:1.5px solid #F59E0B;border-radius:10px;color:#042B58;font-family:'JetBrains Mono','Courier New',Courier,monospace;font-size:18px;font-weight:800;letter-spacing:1px;user-select:all;-webkit-user-select:all;-moz-user-select:all;">{{ temporary_password }}</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin:0;">
+  <tr>
+    <td style="padding:14px 16px;text-align:left;">
+      <div style="font-size:13px;font-weight:800;color:#042B58;margin:0 0 8px;">
+        Required Next Action (First-Login Flow)
+      </div>
+      <ol style="margin:0;padding-left:18px;font-size:14px;line-height:1.65;color:#334155;">
+        <li style="margin-bottom:6px;">Open the <strong>SINAG</strong> mobile app and select <strong>Teacher Sign In</strong>.</li>
+        <li style="margin-bottom:6px;">Sign in using your identifier (<strong>{{ username }}</strong>) and the temporary password above.</li>
+        <li style="margin-bottom:0;">When prompted on your first login, <strong>create a new private password</strong> to activate your account and access your classes.</li>
+      </ol>
+    </td>
+  </tr>
+</table>
+{% endblock %}
+
+{% block footer_note %}
+<p style="margin:0;color:#64748B;font-size:12px;line-height:1.6;text-align:center;">
+  For your security, do not share your temporary password. Once you complete your first sign-in and set a private password, the temporary password is automatically replaced.
+</p>
+{% endblock %}

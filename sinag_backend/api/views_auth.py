@@ -102,6 +102,10 @@ class ChangePasswordView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    def get(self, request):
+        from django.contrib.auth.password_validation import password_validators_help_texts
+        return Response({'requirements': password_validators_help_texts()}, headers={'Cache-Control': 'no-store'})
+
     def post(self, request):
         new_password = request.data.get('new_password')
         if not new_password:
@@ -161,17 +165,30 @@ class RequestPasswordResetView(APIView):
 
         # Save new OTP (expires in 15 mins)
         from django.utils import timezone
+        from django.conf import settings
         import datetime
-        expires_at = timezone.now() + datetime.timedelta(minutes=15)
+        expiry_minutes = int(getattr(settings, 'PASSWORD_RESET_EXPIRY_MINUTES', 15))
+        expiry_label = f"{expiry_minutes} minute" if expiry_minutes == 1 else f"{expiry_minutes} minutes"
+        expires_at = timezone.now() + datetime.timedelta(minutes=expiry_minutes)
         PasswordResetOTP.objects.create(user=user, otp_code=make_password(otp_code), expires_at=expires_at)
 
         # Send Email
         from django.core.mail import EmailMultiAlternatives
-        from django.conf import settings
         from django.template.loader import render_to_string
 
         try:
-            context = {'otp_code': otp_code}
+            from api.email_branding import attach_brand_logo, get_logo_src
+            portal_url = getattr(settings, 'ADMIN_WEB_URL', '').rstrip('/')
+            logo_url = get_logo_src()
+            context = {
+                'otp_code': otp_code,
+                'expiry_minutes': expiry_minutes,
+                'expiry_label': expiry_label,
+                'expires_at': expires_at,
+                'recipient_name': (user.first_name or user.username or '').strip(),
+                'portal_url': portal_url,
+                'logo_url': logo_url,
+            }
             message = EmailMultiAlternatives(
                 'Reset your SINAG password',
                 render_to_string('api/email/password_reset.txt', context),
@@ -179,9 +196,9 @@ class RequestPasswordResetView(APIView):
                 [user.email],
             )
             message.attach_alternative(render_to_string('api/email/password_reset.html', context), 'text/html')
+            attach_brand_logo(message)
             message.send(fail_silently=False)
-        except Exception as e:
-            print(f"Failed to send email: {e}")
+        except Exception:
             return Response({"error": "Failed to send email. Check SMTP settings."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({"message": "A password reset code has been sent to your email."}, status=status.HTTP_200_OK)

@@ -737,11 +737,29 @@ export default function NumericVisualAnswer({
 
     // 6. NUMBER LINE (1D POINT)
     if (config.response_kind === 'point1d' && typeof data.value === 'number') {
-      const pct = clamp(((data.value + 6) / 12) * 100, 4, 96);
+      const bbox = Array.isArray(config.board?.bbox) && config.board.bbox.length === 4 ? config.board.bbox : null;
+      const lineMin = bbox ? Number(bbox[0]) : -6;
+      const lineMax = bbox ? Number(bbox[2]) : 6;
+      const lineSpan = Math.max(1e-9, lineMax - lineMin);
+      const snapStep =
+        typeof config.board?.snap_size === 'number' &&
+        config.board.snap_size > 0 &&
+        lineSpan / config.board.snap_size <= 20
+          ? config.board.snap_size
+          : lineSpan <= 16
+            ? 1
+            : Math.max(1, Math.round(lineSpan / 8));
+      const ticks: number[] = [];
+      for (let v = lineMin; v <= lineMax + 1e-9 && ticks.length <= 24; v += snapStep) {
+        ticks.push(Number(v.toFixed(4)));
+      }
+      const pct = clamp(((data.value - lineMin) / lineSpan) * 100, 4, 96);
       return (
         <View style={styles.previewBox}>
           <View style={styles.previewHeaderRow}>
-            <Text style={styles.previewTitle}>INTERACTIVE NUMBER LINE</Text>
+            <Text style={styles.previewTitle}>
+              INTERACTIVE NUMBER LINE ({lineMin} to {lineMax})
+            </Text>
             <Text style={styles.previewFormulaBadge}>x = {data.value}</Text>
           </View>
           <View style={styles.numLineStage}>
@@ -749,7 +767,7 @@ export default function NumericVisualAnswer({
             <View style={[styles.dotPrimary, { left: `${pct}%` as any, top: 22 }]} />
           </View>
           <View style={styles.numLineTicks}>
-            {[-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(n => (
+            {ticks.map(n => (
               <Pressable
                 key={n}
                 disabled={disabled}
@@ -766,11 +784,15 @@ export default function NumericVisualAnswer({
 
     // 7. INTERVAL SET
     if (config.response_kind === 'interval' && Array.isArray(data.intervals)) {
+      const bbox = Array.isArray(config.board?.bbox) && config.board.bbox.length === 4 ? config.board.bbox : null;
+      const lineMin = bbox ? Number(bbox[0]) : -6;
+      const lineMax = bbox ? Number(bbox[2]) : 6;
+      const lineSpan = Math.max(1e-9, lineMax - lineMin);
       const first = data.intervals[0] || { low: -2, high: 3, low_closed: true, high_closed: false };
-      const lo = first.low === null ? -6 : first.low;
-      const hi = first.high === null ? 6 : first.high;
-      const left = clamp(((lo + 6) / 12) * 100, 4, 94);
-      const right = clamp(((hi + 6) / 12) * 100, 6, 96);
+      const lo = first.low === null ? lineMin : first.low;
+      const hi = first.high === null ? lineMax : first.high;
+      const left = clamp(((lo - lineMin) / lineSpan) * 100, 4, 94);
+      const right = clamp(((hi - lineMin) / lineSpan) * 100, 6, 96);
       return (
         <View style={styles.previewBox}>
           <View style={styles.previewHeaderRow}>

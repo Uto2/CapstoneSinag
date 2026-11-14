@@ -27,6 +27,21 @@ export default function StudentImport({ onCreated }) {
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef(null);
 
+  async function downloadWorkbook() {
+    setErrors([]);
+    try {
+      const response = await api.get('/api/v1/admin/users/bulk-create/', { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'sinag_student_template.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setErrors(['Unable to download the Excel template. Check your connection and try again.']);
+    }
+  }
+
   async function upload(previewOnly) {
     setBusy(true);
     setErrors([]);
@@ -57,12 +72,12 @@ export default function StudentImport({ onCreated }) {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 20, alignItems: 'start' }}>
+    <div className="school-import-layout">
       {/* Step 1: Template & Requirements */}
       <div className="section-card" style={{ marginBottom: 0 }}>
         <div className="section-header" style={{ marginBottom: 14 }}>
           <div>
-            <div className="section-title">1. Prepare Student Roster CSV</div>
+            <div className="section-title">1. Prepare Student Roster</div>
             <div className="section-subtitle">Required columns and formatting rules</div>
           </div>
           <span className="chip">Max 1,000 rows · 2 MB</span>
@@ -101,6 +116,9 @@ export default function StudentImport({ onCreated }) {
           <li>Credentials are provided as a downloadable CSV after creation (no emails are sent to students).</li>
         </ul>
 
+        <button type="button" className="btn btn-primary btn-full" onClick={downloadWorkbook} style={{ marginBottom: 10 }}>
+          <Download size={15} /> Download Excel Template
+        </button>
         <button
           type="button"
           className="btn btn-outline btn-full"
@@ -130,7 +148,7 @@ export default function StudentImport({ onCreated }) {
             ref={fileInputRef}
             id="students-csv"
             type="file"
-            accept=".csv"
+            accept=".csv,.xlsx"
             disabled={busy}
             style={{ display: 'none' }}
             onChange={(e) => {
@@ -145,10 +163,10 @@ export default function StudentImport({ onCreated }) {
             {file ? <FileSpreadsheet size={32} /> : <UploadCloud size={32} />}
           </div>
           <div className="dropzone-text">
-            {file ? file.name : 'Click to select a UTF-8 CSV file'}
+            {file ? file.name : 'Select an Excel workbook or UTF-8 CSV'}
           </div>
           <div className="dropzone-sub">
-            {file ? `${(file.size / 1024).toFixed(1)} KB selected` : 'Supports .csv files up to 2 MB'}
+            {file ? `${(file.size / 1024).toFixed(1)} KB selected` : 'Supports .xlsx and .csv files up to 2 MB'}
           </div>
         </div>
 
@@ -159,7 +177,7 @@ export default function StudentImport({ onCreated }) {
             disabled={!file || busy}
             onClick={() => upload(true)}
           >
-            {busy ? 'Validating CSV...' : 'Validate & Preview Roster'}
+            {busy ? 'Validating roster...' : 'Validate & Preview Roster'}
           </button>
           {file && (
             <button

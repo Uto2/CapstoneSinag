@@ -400,7 +400,7 @@ export default function ModuleDetailScreen() {
                         { color: isCompleted ? colors.success : cfg.color },
                       ]}
                     >
-                      {cfg.label} · {isCompleted ? 'Completed' : 'Tap to open'}
+                      {cfg.label} · {isCompleted ? (item.type === 'activity' ? 'Completed · View Results' : 'Completed') : 'Tap to open'}
                     </Text>
                   </View>
 

@@ -99,6 +99,21 @@ export default function QuizScreen() {
         if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId}} as any);
         return;
       }
+      try {
+        const historyRes = await api.get(`/quests/${questId}/attempts/`, {
+          params: { assignment_id: assignmentId, completion_item_id: completionItemId },
+        });
+        const existingCompleted = (historyRes.data?.attempts || []).find(
+          (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
+        );
+        if (existingCompleted && matchesSession(scope.owner, scope.epoch)) {
+          router.replace({
+            pathname: '/quest/analytics',
+            params: { questId, attemptId: existingCompleted.attempt_id },
+          } as any);
+          return;
+        }
+      } catch {}
       const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId });
       if (!matchesSession(scope.owner, scope.epoch)) return;
       if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any); return; }

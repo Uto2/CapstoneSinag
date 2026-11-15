@@ -743,6 +743,38 @@ def public_source_metadata(package_id_or_code):
         entry = _INVENTORY_BY_PACKAGE_ID.get(base_pkg)
         slot_override = _EXPANSION_SLOT_BY_PKG_ID.get(package_id_or_code)
     if not entry:
+        from sinag_core.deped_trimester_bow_modules import DEPED_TRIMESTER_BOW_MODULES
+
+        for bow_spec in DEPED_TRIMESTER_BOW_MODULES:
+            if package_id_or_code in (bow_spec["package_id"], bow_spec["deped_code"]):
+                is_orig = bow_spec["authorship_type"] == "deped_original"
+                return {
+                    "package_id": bow_spec["package_id"],
+                    "package_version": bow_spec["package_version"],
+                    "slot_number": 1,
+                    "deped_code": bow_spec["deped_code"],
+                    "skill_name": bow_spec["skill_name"],
+                    "sinag_grade": bow_spec["grade_level"],
+                    "sinag_term": bow_spec["term_number"],
+                    "bow_competency": bow_spec["module_description"],
+                    "source_title": bow_spec["source_title"],
+                    "original_quarter": bow_spec["original_quarter"],
+                    "exact_pages": bow_spec["source_pages"],
+                    "source_url": "https://lrmds.deped.gov.ph/",
+                    "portal_url": "https://lrmds.deped.gov.ph/",
+                    "requires_connection": True,
+                    "disposition": "keep",
+                    "cross_grade_reference": None,
+                    "content_authorship": {
+                        "lesson_summary": bow_spec["authorship_type"],
+                        "worked_examples": bow_spec["authorship_type"],
+                        "poll": "sinag_adapted",
+                        "quiz_problems": bow_spec["authorship_type"],
+                        "hints": "sinag_authored_scaffold",
+                        "overall_badge": bow_spec["authorship_label"],
+                        "is_official_deped_slm": is_orig,
+                    },
+                }
         return {}
     safe = {
         "package_id": slot_override["package_id"] if slot_override else entry["package_id"],

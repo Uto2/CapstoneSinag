@@ -7,14 +7,15 @@ export default function MarkdownRenderer({ content }: { content: string }) {
   
   const rules = {
     fence: (node: ASTNode, children: React.ReactNode[], parent: ASTNode[], styles: any) => {
-      const language = (node as any).sourceInfo || node.attributes?.info || '';
-      if (language === 'svg' || language === 'xml') {
+      const language = ((node as any).sourceInfo || node.attributes?.info || '').trim().toLowerCase();
+      const rawContent = (node.content || '').trim();
+      if (language === 'svg' || language === 'xml' || rawContent.startsWith('<svg')) {
         return (
           <SinagDiagram 
             key={node.key} 
             type="svg" 
-            data={node.content} 
-            altText="Interactive geometric diagram" 
+            data={rawContent} 
+            altText="Interactive math visual aid — tap to enlarge" 
           />
         );
       }
@@ -110,6 +111,40 @@ const markdownStyles = {
     paddingVertical: 8,
     marginBottom: 16,
     borderRadius: 4,
+  },
+  hr: {
+    backgroundColor: '#EBDDCC',
+    height: 1,
+    marginVertical: 16,
+  },
+  table: {
+    borderWidth: 1,
+    borderColor: '#EBDDCC',
+    borderRadius: 8,
+    marginBottom: 16,
+    backgroundColor: '#FFFEF9',
+    overflow: 'hidden',
+  },
+  thead: {
+    backgroundColor: '#F7EDDD',
+  },
+  th: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontWeight: '700',
+    color: '#3F2B32',
+    borderBottomWidth: 1,
+    borderColor: '#EBDDCC',
+  },
+  tr: {
+    borderBottomWidth: 1,
+    borderColor: '#F1E7D8',
+  },
+  td: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: '#3F2B32',
+    lineHeight: 22,
   },
   em: {
     fontStyle: 'italic',

@@ -177,6 +177,8 @@ export default function QuizSplashScreen() {
     );
   }
 
+  const completedRun = runs.find((r) => Boolean(r.completed_at) || r.state === 'finalized');
+
   return (
     <Screen scrollable={false}>
       {/* App Header */}
@@ -214,16 +216,28 @@ export default function QuizSplashScreen() {
           </View>
         </Card>
 
-        {/* Adaptive Guidance Card */}
-        <Card style={styles.guidanceCard}>
-          <Feather name="cpu" size={22} color={colors.brand} />
-          <View style={styles.guidanceCopy}>
-            <Text style={styles.guidanceTitle}>Adaptive Learning</Text>
-            <Text style={styles.guidanceText}>
-              Questions adapt in real-time to your answers. Optional visual math scratchpads are available on every step!
-            </Text>
-          </View>
-        </Card>
+        {/* Adaptive / Completion Guidance Card */}
+        {completedRun ? (
+          <Card style={styles.guidanceCardCompleted}>
+            <Feather name="check-circle" size={22} color={colors.success} />
+            <View style={styles.guidanceCopy}>
+              <Text style={styles.guidanceTitleCompleted}>Quiz Completed — One-Time Assessment</Text>
+              <Text style={styles.guidanceText}>
+                You have already completed and submitted this quiz. You can view your score breakdown, review your submitted answers, or open AI remediation from your results log.
+              </Text>
+            </View>
+          </Card>
+        ) : (
+          <Card style={styles.guidanceCard}>
+            <Feather name="cpu" size={22} color={colors.brand} />
+            <View style={styles.guidanceCopy}>
+              <Text style={styles.guidanceTitle}>Adaptive Learning</Text>
+              <Text style={styles.guidanceText}>
+                Questions adapt in real-time to your answers. Optional visual math scratchpads are available on every step!
+              </Text>
+            </View>
+          </Card>
+        )}
 
         {/* Previous Runs History */}
         {(runs.length > 0 || historyError) && (
@@ -258,26 +272,57 @@ export default function QuizSplashScreen() {
           </View>
         )}
 
-        <OfflineDownloadButton quest={{ questId, assignmentId, completionItemId }} />
+        {!completedRun && <OfflineDownloadButton quest={{ questId, assignmentId, completionItemId }} />}
       </ScrollView>
 
-      {/* Sticky Bottom Start Button */}
-      <View style={styles.bottomBar}>
-        <ChunkyButton
-          title="Start Quest"
-          variant="primary"
-          size="lg"
-          icon="play"
-          iconPosition="right"
-          fullWidth
-          onPress={() =>
-            router.replace({
-              pathname: '/quest/quiz',
-              params: { questId, completionItemId, assignmentId },
-            } as any)
-          }
-        />
-      </View>
+      {/* Sticky Bottom Start / Results Bar */}
+      {completedRun ? (
+        <View style={[styles.bottomBar, styles.bottomBarCompleted]}>
+          <ChunkyButton
+            title="View Quiz Results"
+            variant="primary"
+            size="md"
+            icon="bar-chart-2"
+            onPress={() =>
+              router.push({
+                pathname: '/quest/analytics',
+                params: { questId, attemptId: completedRun.attempt_id },
+              } as any)
+            }
+            style={{ flex: 1, minWidth: 160 }}
+          />
+          <ChunkyButton
+            title="Review Submitted Answers"
+            variant="surface"
+            size="md"
+            icon="check-square"
+            onPress={() =>
+              router.push({
+                pathname: '/quest/review',
+                params: { questId, attemptId: completedRun.attempt_id },
+              } as any)
+            }
+            style={{ flex: 1, minWidth: 180 }}
+          />
+        </View>
+      ) : (
+        <View style={styles.bottomBar}>
+          <ChunkyButton
+            title="Start Quest"
+            variant="primary"
+            size="lg"
+            icon="play"
+            iconPosition="right"
+            fullWidth
+            onPress={() =>
+              router.replace({
+                pathname: '/quest/quiz',
+                params: { questId, completionItemId, assignmentId },
+              } as any)
+            }
+          />
+        </View>
+      )}
     </Screen>
   );
 }
@@ -370,6 +415,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FBCFE8',
   },
+  guidanceCardCompleted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.successSoft,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
   guidanceCopy: {
     flex: 1,
   },
@@ -377,6 +430,11 @@ const styles = StyleSheet.create({
     ...typography.label,
     fontSize: 14,
     color: colors.brand,
+  },
+  guidanceTitleCompleted: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.success,
   },
   guidanceText: {
     ...typography.caption,
@@ -427,5 +485,10 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
     padding: space.md,
     ...shadows.md,
+  },
+  bottomBarCompleted: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs,
   },
 });

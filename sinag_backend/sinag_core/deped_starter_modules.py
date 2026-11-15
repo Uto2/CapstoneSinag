@@ -37,6 +37,11 @@ from sinag_core.curriculum_inventory import (
     public_source_metadata,
 )
 from sinag_core.deped_expansion_modules import DEPED_EXPANSION_STARTER_MODULES
+from sinag_core.deped_lesson_enricher import enrich_all_starter_specs
+from sinag_core.deped_trimester_bow_modules import (
+    DEPED_TRIMESTER_BOW_MODULES,
+    TOPIC_KEY_TO_DEPED_CODE,
+)
 from sinag_core.models import (
     Class,
     Hint,
@@ -2646,6 +2651,7 @@ def starter_specs_for_grade(
     *,
     package_ids=None,
     include_five_module_expansion=False,
+    include_trimester_bow=None,
 ):
     """Return official DepEd 3-Term BOW starter module specs for a grade level (7-10)."""
     pool = list(DEPED_STARTER_MODULES)
@@ -2655,7 +2661,23 @@ def starter_specs_for_grade(
     )
     if wants_expansion:
         pool.extend(DEPED_EXPANSION_STARTER_MODULES)
-    specs = [spec for spec in pool if spec["grade_level"] == grade_level]
+    bow_ids_or_codes = {
+        s["package_id"] for s in DEPED_TRIMESTER_BOW_MODULES
+    } | {s["deped_code"] for s in DEPED_TRIMESTER_BOW_MODULES}
+    if include_trimester_bow is None:
+        wants_bow = (
+            package_ids is not None and bool(set(package_ids) & bow_ids_or_codes)
+        ) or (
+            include_five_module_expansion
+            and Skill.objects.filter(deped_code="MAT7-T1-MG-W1").exists()
+        )
+    else:
+        wants_bow = bool(include_trimester_bow) or (
+            package_ids is not None and bool(set(package_ids) & bow_ids_or_codes)
+        )
+    if wants_bow:
+        pool.extend(DEPED_TRIMESTER_BOW_MODULES)
+    specs = [spec for spec in pool if spec["grade_level"] == int(grade_level)]
     if package_ids is not None:
         allowed = set(package_ids)
         specs = [
@@ -2976,11 +2998,11 @@ def _populate_quest_problems(quest, skill, problems_spec):
                     )
                 )
     if problems_to_create:
-        Problem.objects.bulk_create(problems_to_create)
+        Problem.objects.all()._guarded_bulk_create(problems_to_create, batch_size=200)
     if steps_to_create:
-        ScaffoldedStep.objects.bulk_create(steps_to_create)
+        ScaffoldedStep.objects.all()._guarded_bulk_create(steps_to_create, batch_size=200)
     if hints_to_create:
-        Hint.objects.bulk_create(hints_to_create)
+        Hint.objects.bulk_create(hints_to_create, batch_size=200)
 
 
 def _problem_step_signature(prob):
@@ -3184,7 +3206,7 @@ def ensure_shared_deped_quests(*, apply=True):
     for exp_spec in DEPED_EXPANSION_STARTER_MODULES:
         expansion_by_deped.setdefault(exp_spec["deped_code"], []).append(exp_spec)
 
-    for spec in DEPED_STARTER_MODULES:
+    for spec in list(DEPED_STARTER_MODULES) + list(DEPED_TRIMESTER_BOW_MODULES):
         skill = _resolve_skill_for_spec(spec, apply=apply)
         if skill is None:
             continue
@@ -3790,10 +3812,17 @@ def fast_bulk_sync_starter_quiz_titles_and_texts(*, apply=True):
     """
     from sinag_core.models import released_problem_ids
 
-    all_specs = list(DEPED_STARTER_MODULES) + list(DEPED_EXPANSION_STARTER_MODULES)
+    all_specs = (
+        list(DEPED_STARTER_MODULES)
+        + list(DEPED_EXPANSION_STARTER_MODULES)
+        + list(DEPED_TRIMESTER_BOW_MODULES)
+    )
     specs_by_pkg = {s["package_id"]: s for s in all_specs}
     specs_by_code_order = {(s["deped_code"], s["module_order"]): s for s in all_specs}
-    slot1_by_code = {s["deped_code"]: s for s in DEPED_STARTER_MODULES}
+    slot1_by_code = {
+        s["deped_code"]: s
+        for s in list(DEPED_STARTER_MODULES) + list(DEPED_TRIMESTER_BOW_MODULES)
+    }
     exp_by_code = {}
     for exp_spec in DEPED_EXPANSION_STARTER_MODULES:
         exp_by_code.setdefault(exp_spec["deped_code"], []).append(exp_spec)
@@ -3915,4 +3944,495 @@ def fast_bulk_sync_starter_quiz_titles_and_texts(*, apply=True):
         "problems_updated": len(probs_to_update),
         "steps_updated": len(steps_to_update),
         "quests_repopulated": len(quests_to_repopulate),
+    }
+
+
+def ensure_trimester_bow_skills(*, apply=True):
+    """Ensure all 59 MATATAG/Trimester BOW Skills and all 276 MicroSkills exist in bulk."""
+    ensure_grade7_measurement_pilot_skill(apply=apply)
+
+    existing_skills = list(Skill.objects.all())
+    by_code = {s.deped_code: s for s in existing_skills if s.deped_code}
+    by_name_gt = {(s.grade_level, s.term_number, s.name): s for s in existing_skills}
+    by_name_g = {(s.grade_level, s.name): s for s in existing_skills}
+
+    skills_to_create = []
+    skills_to_update_by_id = {}
+
+    canonical_specs = list(DEPED_STARTER_MODULES) + list(DEPED_TRIMESTER_BOW_MODULES)
+    seen_codes = set()
+    for spec in canonical_specs:
+        code = spec["deped_code"]
+        if code in seen_codes:
+            continue
+        seen_codes.add(code)
+        skill_name = spec["skill_name"][:100]
+        grade = spec["grade_level"]
+        term = spec["term_number"]
+        domain = (spec.get("domain") or "Mathematics")[:80]
+
+        skill = by_code.get(code)
+        if skill is None:
+            for cand_name in [skill_name] + list(spec.get("match_skill_names") or []):
+                skill = by_name_gt.get((grade, term, cand_name[:100])) or by_name_g.get((grade, cand_name[:100]))
+                if skill is not None:
+                    break
+        if skill is None:
+            skill = Skill(
+                name=skill_name,
+                grade_level=grade,
+                term_number=term,
+                domain=domain,
+                deped_code=code,
+            )
+            skills_to_create.append(skill)
+            by_code[code] = skill
+        else:
+            changed = False
+            if skill.deped_code != code and not skill.deped_code:
+                skill.deped_code = code
+                changed = True
+            if not (skill.domain or "").strip() and domain:
+                skill.domain = domain
+                changed = True
+            if skill.term_number != term:
+                skill.term_number = term
+                changed = True
+            if changed:
+                skills_to_update_by_id[skill.pk] = skill
+            by_code[code] = skill
+
+    micros_to_create = []
+    micros_to_update_by_id = {}
+    fixture_path = Path(__file__).resolve().parent / "fixtures" / "matatag_microskills.json"
+    if fixture_path.exists():
+        rows = json.loads(fixture_path.read_text(encoding="utf-8")).get("micro_skills", [])
+        existing_micros = {m.code: m for m in MicroSkill.objects.all()}
+        for row in rows:
+            tkey = row.get("topic_key")
+            dcode = TOPIC_KEY_TO_DEPED_CODE.get(tkey)
+            parent = by_code.get(dcode) if dcode else None
+            if parent is None:
+                continue
+            code = row["code"]
+            existing_ms = existing_micros.get(code)
+            if existing_ms is None:
+                ms_obj = MicroSkill(
+                    skill=parent,
+                    code=code,
+                    name=row["name"][:160],
+                    description=row.get("description", ""),
+                    deped_code=row.get("deped_code"),
+                    sort_order=row.get("sort_order", 0),
+                    is_active=row.get("is_active", True),
+                )
+                micros_to_create.append(ms_obj)
+                existing_micros[code] = ms_obj
+            else:
+                ms_changed = False
+                if existing_ms.skill_id != parent.pk:
+                    existing_ms.skill = parent
+                    ms_changed = True
+                if existing_ms.is_active != row.get("is_active", True):
+                    existing_ms.is_active = row.get("is_active", True)
+                    ms_changed = True
+                if ms_changed:
+                    micros_to_update_by_id[existing_ms.pk] = existing_ms
+
+    skills_to_update = list(skills_to_update_by_id.values())
+    micros_to_update = list(micros_to_update_by_id.values())
+    if apply:
+        with transaction.atomic():
+            if skills_to_create:
+                Skill.objects.bulk_create(skills_to_create, batch_size=100)
+            if skills_to_update:
+                Skill.objects.bulk_update(
+                    skills_to_update, ["deped_code", "domain", "term_number"], batch_size=100
+                )
+            if micros_to_create:
+                MicroSkill.objects.bulk_create(micros_to_create, batch_size=200)
+            if micros_to_update:
+                MicroSkill.objects.bulk_update(
+                    micros_to_update, ["skill", "is_active"], batch_size=200
+                )
+
+    return {
+        "apply": apply,
+        "skills_created": len(skills_to_create),
+        "skills_updated": len(skills_to_update),
+        "microskills_created": len(micros_to_create),
+        "microskills_updated": len(micros_to_update),
+        "total_canonical_skills": len(by_code),
+    }
+
+
+def _build_bulk_problem_objects(quest, skill, problems_spec, micro_by_code):
+    """Instantiate Problem, ScaffoldedStep, and Hint ORM objects in memory for bulk insertion."""
+    probs = []
+    steps = []
+    hints = []
+    for prob_spec in problems_spec:
+        widget_cfg = prob_spec.get("visual_widget_config") or {}
+        if widget_cfg:
+            validate_widget(widget_cfg)
+        problem = Problem(
+            quest=quest,
+            text=prob_spec["text"],
+            is_generated=False,
+            diagram_type=prob_spec.get("diagram_type", "none"),
+            diagram_data=prob_spec.get("diagram_data"),
+            diagram_alt_text=prob_spec.get("diagram_alt_text", ""),
+            difficulty_tier=prob_spec.get("difficulty_tier", "medium"),
+            family_id=prob_spec.get("family_id", ""),
+            visual_widget_config=widget_cfg,
+            widget_schema_version=prob_spec.get("widget_schema_version", 1 if widget_cfg else 0),
+        )
+        probs.append(problem)
+        for step_idx, step_spec in enumerate(prob_spec["steps"], start=1):
+            if step_spec.get("step_type") == "widget":
+                validate_answer_spec(step_spec.get("answer_spec"), widget_cfg)
+            if step_spec.get("expected_regex"):
+                validated_pattern(step_spec["expected_regex"])
+            ms_code = step_spec.get("micro_skill_code")
+            micro_obj = micro_by_code.get(ms_code) if ms_code else None
+            step = ScaffoldedStep(
+                problem=problem,
+                skill=skill,
+                micro_skill=micro_obj,
+                step_order=step_idx,
+                instruction=step_spec["instruction"],
+                step_type=step_spec["step_type"],
+                options=step_spec.get("options"),
+                expected_regex=step_spec.get("expected_regex", ""),
+                expected_display=step_spec.get("expected_display", ""),
+                answer_spec=step_spec.get("answer_spec") or {},
+                presentation=step_spec.get("presentation") or "direct",
+                assessment_metadata=dict(step_spec.get("assessment_metadata") or {}),
+                xp_reward=step_spec.get("xp_reward", 10),
+            )
+            steps.append(step)
+            for hint_idx, hint_text in enumerate(step_spec.get("hints", []), start=1):
+                hints.append(
+                    Hint(
+                        step=step,
+                        hint_text=hint_text,
+                        hint_order=hint_idx,
+                        xp_cost=2 if hint_idx == 1 else 3,
+                    )
+                )
+    return probs, steps, hints
+
+
+def fast_bulk_provision_trimester_bow_modules(*, apply=True):
+    """Provision all missing Option A (115-module) DepEd BOW skills, shared quests, and class modules in bulk.
+
+    Executes minimal batched SQL queries using `_guarded_bulk_create` / `bulk_create`
+    while preserving all existing class modules, teacher edits, Core Pool content,
+    and student history.
+    """
+    skills_summary = ensure_trimester_bow_skills(apply=apply)
+    if not apply:
+        return {"apply": False, "skills": skills_summary}
+
+    all_canonical = (
+        list(DEPED_STARTER_MODULES)
+        + list(DEPED_EXPANSION_STARTER_MODULES)
+        + list(DEPED_TRIMESTER_BOW_MODULES)
+    )
+    target_codes = {s["deped_code"] for s in all_canonical}
+    skills_by_code = {
+        s.deped_code: s for s in Skill.objects.filter(deped_code__in=target_codes)
+    }
+    micro_by_code = {m.code: m for m in MicroSkill.objects.all()}
+
+    new_modules = []
+    new_quests = []
+    new_items = []
+    new_problems = []
+    new_steps = []
+    new_hints = []
+
+    # 1. Ensure Shared QuestLines for all slot-1 DepEd topics (59 total)
+    existing_shared = list(
+        QuestLine.objects.filter(
+            is_shared=True, created_by__isnull=True, lesson_items__isnull=True
+        ).prefetch_related("problems")
+    )
+    shared_by_skill = {}
+    for sq in existing_shared:
+        shared_by_skill.setdefault(sq.skill_id, []).append(sq)
+
+    for spec in list(DEPED_STARTER_MODULES) + list(DEPED_TRIMESTER_BOW_MODULES):
+        skill = skills_by_code.get(spec["deped_code"])
+        if skill is None:
+            continue
+        candidates = shared_by_skill.get(skill.pk, [])
+        has_valid_shared = any(
+            (q.name == spec["shared_quest_name"] or q.problems.count() >= len(spec["problems"]))
+            for q in candidates
+        )
+        if not has_valid_shared:
+            sq = QuestLine(
+                skill=skill,
+                name=spec["shared_quest_name"],
+                is_shared=True,
+                created_by=None,
+                assigned_class=None,
+            )
+            new_quests.append(sq)
+            shared_by_skill.setdefault(skill.pk, []).append(sq)
+            p_list, s_list, h_list = _build_bulk_problem_objects(
+                sq, skill, spec["problems"], micro_by_code
+            )
+            new_problems.extend(p_list)
+            new_steps.extend(s_list)
+            new_hints.extend(h_list)
+
+    # 2. Provision missing modules on all active non-test classes in Grades 7-10
+    classes = list(
+        Class.objects.filter(grade_level__in=[7, 8, 9, 10])
+        .exclude(name="Master Test Class")
+        .exclude(name__icontains="test")
+        .exclude(teacher__username="master_teacher")
+        .select_related("teacher")
+    )
+    existing_mods = list(
+        LessonModule.objects.filter(class_ref__in=classes).prefetch_related("items")
+    )
+    mods_by_class = {}
+    for mod in existing_mods:
+        mods_by_class.setdefault(mod.class_ref_id, []).append(mod)
+
+    specs_by_grade = {}
+    for grade in (7, 8, 9, 10):
+        specs_by_grade[grade] = starter_specs_for_grade(
+            grade,
+            include_five_module_expansion=True,
+            include_trimester_bow=True,
+        )
+
+    for cls in classes:
+        cls_mods = mods_by_class.get(cls.pk, [])
+        present_pkg_ids = set()
+        present_skill_titles = set()
+        present_skill_orders = set()
+        for mod in cls_mods:
+            present_skill_titles.add((mod.skill_id, mod.title))
+            items = list(mod.items.all())
+            has_starter_item = False
+            for item in items:
+                if item.type in ("note", "poll", "activity"):
+                    has_starter_item = True
+                meta = item.generation_metadata if isinstance(item.generation_metadata, dict) else {}
+                content = item.content if isinstance(item.content, dict) else {}
+                pkg = meta.get("starter_package_id") or content.get("package_id")
+                if pkg:
+                    present_pkg_ids.add(pkg)
+            if has_starter_item:
+                present_skill_orders.add((mod.skill_id, mod.order))
+
+        for spec in specs_by_grade.get(cls.grade_level, []):
+            pkg_id = spec["package_id"]
+            skill = skills_by_code.get(spec["deped_code"])
+            if skill is None:
+                continue
+            if (
+                pkg_id in present_pkg_ids
+                or (skill.pk, spec["module_title"]) in present_skill_titles
+                or (skill.pk, spec["module_order"]) in present_skill_orders
+            ):
+                continue
+
+            mod = LessonModule(
+                class_ref=cls,
+                skill=skill,
+                title=spec["module_title"],
+                description=spec["module_description"],
+                order=spec["module_order"],
+                is_published=True,
+            )
+            new_modules.append(mod)
+
+            quest = QuestLine(
+                skill=skill,
+                name=spec["quest_name"],
+                is_shared=False,
+                created_by=cls.teacher,
+                assigned_class=cls,
+            )
+            new_quests.append(quest)
+
+            note_payload = _build_note_payload(spec)
+            note_hash = _starter_item_hash("note", spec["note_title"], note_payload)
+            new_items.append(
+                LessonItem(
+                    module=mod,
+                    type="note",
+                    status="published",
+                    title=spec["note_title"],
+                    content=note_payload,
+                    generation_metadata=_build_generation_metadata(spec, "note", note_hash),
+                    ai_generated=False,
+                    order=1,
+                )
+            )
+
+            poll_payload = {
+                "question": spec["poll_question"],
+                "options": list(spec["poll_options"]),
+                "package_id": pkg_id,
+                "package_version": spec["package_version"],
+            }
+            poll_hash = _starter_item_hash("poll", spec["poll_title"], poll_payload)
+            new_items.append(
+                LessonItem(
+                    module=mod,
+                    type="poll",
+                    status="published",
+                    title=spec["poll_title"],
+                    content=poll_payload,
+                    generation_metadata=_build_generation_metadata(spec, "poll", poll_hash),
+                    ai_generated=False,
+                    order=2,
+                )
+            )
+
+            act_hash = _starter_item_hash("activity", spec["activity_title"], spec["problems"])
+            new_items.append(
+                LessonItem(
+                    module=mod,
+                    type="activity",
+                    status="published",
+                    title=spec["activity_title"],
+                    content={},
+                    generation_metadata=_build_generation_metadata(spec, "activity", act_hash),
+                    ai_generated=False,
+                    quest=quest,
+                    order=3,
+                )
+            )
+
+            p_list, s_list, h_list = _build_bulk_problem_objects(
+                quest, skill, spec["problems"], micro_by_code
+            )
+            new_problems.extend(p_list)
+            new_steps.extend(s_list)
+            new_hints.extend(h_list)
+
+    with transaction.atomic():
+        if new_modules:
+            LessonModule.objects.bulk_create(new_modules, batch_size=200)
+        if new_quests:
+            QuestLine.objects.bulk_create(new_quests, batch_size=200)
+        if new_items:
+            LessonItem.objects.bulk_create(new_items, batch_size=200)
+        if new_problems:
+            Problem.objects.all()._guarded_bulk_create(new_problems, batch_size=200)
+        if new_steps:
+            ScaffoldedStep.objects.all()._guarded_bulk_create(new_steps, batch_size=200)
+        if new_hints:
+            Hint.objects.bulk_create(new_hints, batch_size=200)
+
+    return {
+        "apply": True,
+        **skills_summary,
+        "classes_checked": len(classes),
+        "modules_created": len(new_modules),
+        "quests_created": len(new_quests),
+        "items_created": len(new_items),
+        "problems_created": len(new_problems),
+        "steps_created": len(new_steps),
+        "hints_created": len(new_hints),
+    }
+
+
+# Enrich all 115 DepEd starter specs (14 baseline + 56 expansion + 45 Trimester BOW) with
+# offline SVG visual aids, structured comparison tables, worked examples, and pitfalls.
+enrich_all_starter_specs(DEPED_STARTER_MODULES)
+enrich_all_starter_specs(DEPED_EXPANSION_STARTER_MODULES)
+enrich_all_starter_specs(DEPED_TRIMESTER_BOW_MODULES)
+
+
+def fast_bulk_sync_starter_lesson_notes(*, apply=True):
+    """Bulk-upgrade existing unedited starter note LessonItems with enriched SVG guides.
+
+    Preserves any teacher-edited note whose live SHA-256 hash differs from the stored
+    `starter_content_hash` fingerprint. Uses `bulk_update` inside one transaction so
+    local and cloud Postgres sync complete within seconds.
+    """
+    all_specs = (
+        list(DEPED_STARTER_MODULES)
+        + list(DEPED_EXPANSION_STARTER_MODULES)
+        + list(DEPED_TRIMESTER_BOW_MODULES)
+    )
+    specs_by_pkg = {s["package_id"]: s for s in all_specs}
+    specs_by_code_order = {(s["deped_code"], s["module_order"]): s for s in all_specs}
+
+    note_items = list(
+        LessonItem.objects.filter(type="note")
+        .select_related("module", "module__skill")
+        .order_by("id")
+    )
+
+    to_update = []
+    unchanged = 0
+    skipped_unmatched = 0
+    skipped_teacher_edited = 0
+
+    for note_item in note_items:
+        meta = (
+            dict(note_item.generation_metadata)
+            if isinstance(note_item.generation_metadata, dict)
+            else {}
+        )
+        content = dict(note_item.content) if isinstance(note_item.content, dict) else {}
+
+        pkg_id = meta.get("starter_package_id") or content.get("package_id")
+        spec = specs_by_pkg.get(pkg_id) if pkg_id else None
+        if spec is None and (pkg_id or "deped_code" in content):
+            skill = getattr(note_item.module, "skill", None)
+            deped_code = getattr(skill, "deped_code", None)
+            if deped_code:
+                spec = specs_by_code_order.get((deped_code, note_item.module.order))
+
+        if spec is None:
+            skipped_unmatched += 1
+            continue
+
+        target_title = spec["note_title"]
+        target_payload = _build_note_payload(spec)
+        target_hash = _starter_item_hash("note", target_title, target_payload)
+        target_meta = _build_generation_metadata(spec, "note", target_hash)
+
+        rec_hash = meta.get("starter_content_hash")
+        cur_hash = _starter_item_hash("note", note_item.title, content)
+
+        if cur_hash == target_hash and rec_hash == target_hash:
+            unchanged += 1
+            continue
+
+        if rec_hash is not None and cur_hash != rec_hash:
+            skipped_teacher_edited += 1
+            continue
+
+        note_item.title = target_title
+        note_item.content = target_payload
+        note_item.generation_metadata = {**meta, **target_meta}
+        to_update.append(note_item)
+
+    if apply and to_update:
+        with transaction.atomic():
+            LessonItem.objects.bulk_update(
+                to_update,
+                ["title", "content", "generation_metadata"],
+                batch_size=50,
+            )
+
+    return {
+        "apply": bool(apply),
+        "notes_scanned": len(note_items),
+        "notes_updated": len(to_update),
+        "notes_unchanged": unchanged,
+        "skipped_unmatched": skipped_unmatched,
+        "skipped_teacher_edited": skipped_teacher_edited,
     }

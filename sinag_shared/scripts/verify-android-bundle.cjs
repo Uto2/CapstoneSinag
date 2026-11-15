@@ -26,5 +26,10 @@ if (require.main === module) {
   const metadata = JSON.parse(fs.readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, ''));
   const file = path.join(metadata.project, 'android/app/build/intermediates/sourcemaps/react/release/index.android.bundle.packager.map');
   const checked = verifySources(metadata.project, JSON.parse(fs.readFileSync(file, 'utf8')));
+  const bundle = fs.readFileSync(path.join(metadata.project, 'android/app/build/generated/assets/react/release/index.android.bundle'));
+  if (!bundle.includes(Buffer.from(metadata.api_url))) {
+    throw new Error('Compiled APK API address does not match build metadata. Rebuild with the current endpoint before installing.');
+  }
   console.log(`Verified ${checked} bundled application/shared sources against the isolated snapshot.`);
+  console.log(`Verified compiled API address: ${metadata.api_url}`);
 }

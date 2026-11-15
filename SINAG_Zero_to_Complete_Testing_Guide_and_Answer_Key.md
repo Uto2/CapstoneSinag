@@ -1,17 +1,17 @@
-# SINAG Complete Testing Guide (From Zero) & Full 70-Module Answer Key
+# SINAG Complete Testing Guide (From Zero) & Full 115-Module Answer Key
 
 > [!IMPORTANT]
 > **Full Detailed Reference Also Saved to Your Workspace:**
-> In addition to this interactive guide, the complete 130 KB line-by-line document containing every single question of all 70 modules has been saved at [SINAG_Zero_to_Complete_Testing_Guide_and_Answer_Key.md](file:///D:/Sinag/SINAG_Zero_to_Complete_Testing_Guide_and_Answer_Key.md).
+> In addition to this interactive guide, the complete 130 KB line-by-line document containing every single question of all 115 modules has been saved at [SINAG_Zero_to_Complete_Testing_Guide_and_Answer_Key.md](file:///D:/Sinag/SINAG_Zero_to_Complete_Testing_Guide_and_Answer_Key.md).
 
 ---
 
 ## Part 1: Starting From Zero (Full Onboarding Journey: Request → Admin → 1 Teacher & 1 Student)
 
 ### Yes — The Modules Automatically Work for Brand-New Schools & Classes!
-Because all 14 DepEd curriculum skills (`MAT7`–`MAT10`) are stored globally in your Supabase Cloud database:
+Because all 59 DepEd Trimester BOW curriculum skills (`MAT7`–`MAT10`, with 276 active MATATAG micro-skills) are stored globally in your Supabase Cloud database:
 1. **The moment your new Teacher creates a Class**, SINAG automatically provisions the core **Slot 1/5 DepEd modules** for that grade (`5` modules in Grade 7, `3` modules in Grades 8, 9, and 10), complete with Lesson Guides, Concept Check Polls, and 5-Problem Quizzes (including the Visual Math Widgets).
-2. **To load all 5/5 modules (`Slots 1–5`) in that brand-new class**, your new Teacher simply opens the class → goes to the **Curriculum** tab → and taps the **"Load 5/5 DepEd Curriculum Modules"** card once. That immediately populates all `25` modules (Grade 7) or `15` modules (Grades 8, 9, 10).
+2. **Full 115-Module Curriculum Coverage (`Slots 1–5` + All Remaining BOW Topics):** When the full Trimester BOW catalogue is seeded in the database, new or upgraded classes receive **37** modules (Grade 7), **26** modules (Grade 8), **25** modules (Grade 9), and **27** modules (Grade 10) — keeping the `5/5` deep showcase packages on the 14 core topics while providing 1 complete playable module for every single remaining DepEd Three-Term BOW topic (`115` total).
 
 ---
 
@@ -160,7 +160,7 @@ Use this checklist as you test from start to finish. As you go through each step
 
 ---
 
-## Part 3: Master Answer Key Table (All 70 Modules at a Glance)
+## Part 3: Master Answer Key Table (70 Core Showcase Modules; see Part 6 for the 45 Additional BOW Topic Modules)
 
 > [!TIP]
 > **How the 70 Quizzes Are Structured:**
@@ -269,7 +269,7 @@ While you are testing, feel free to copy this template and fill in any notes you
 
 ---
 
-## Part 5: Detailed Question-by-Question Answer Key (All 70 Modules)
+## Part 5: Detailed Question-by-Question Answer Key (70 Showcase 5/5 Modules)
 
 ## Grade 7 Answer Key (`DEMO-G7`)
 
@@ -908,3 +908,469 @@ While you are testing, feel free to copy this template and fill in any notes you
   - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Adjust sample space denominators after each draw without replacement.`** — *What is the primary learning objective of this module?*
   - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Official DepEd Self-Learning Module`** — *How is this module's source material classified in SINAG?*
   - **Problem 5:** **Step 1 [Type Answer]:** **`51`** — *Re-enter the exact verified value for Remaining cards after 1 card is drawn without replacement from 52.*
+
+---
+
+## Part 6: Additional 45 DepEd Three-Term BOW Topic Modules (1/1 Modules Across Grades 7–10)
+
+> [!NOTE]
+> **Option A Trimester BOW Expansion (+45 Topics = 115 Modules Total):**
+> Alongside the 70 deep `5/5` modules in Part 5 (`25` G7 + `15` G8 + `15` G9 + `15` G10), every remaining DepEd Three-Term BOW topic across Grades 7–10 now has 1 complete playable module (`12` G7 + `11` G8 + `10` G9 + `12` G10 = `45` new modules), bringing class totals to **Grade 7: 37**, **Grade 8: 26**, **Grade 9: 25**, **Grade 10: 27**.
+
+## Grade 7 Additional BOW Topic Modules (12 Topics)
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-MG-W1` — Term 1 Module 3: Polygons (5, 6, 8, and 10 Sides)
+- **Quiz / Activity Title:** `Convex & Regular Polygons Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 7_Module 4: Polygons, Module 4 pp. 4-16*)
+- **Concept Check Poll:** *Which property guarantees that a hexagon is BOTH convex and regular?* → Select any option (e.g., `All 6 sides are congruent and all 6 interior angles measure 120 degrees`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Octagon`** — *What is the name of a polygon that has 8 sides?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`Regular polygon`** — *A polygon has all sides equal in length and all interior angles equal in measure. How is it classified?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Non-convex`** — *A 6-sided polygon has one interior angle measuring 215 degrees. Is the polygon convex or non-convex?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`10`** — *How many sides does a regular decagon have?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`13`** — *A regular pentagon has a perimeter of 65 cm. What is the length of one of its sides in cm?*
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-MG-W4` — Term 1 Module 4: Polygon Angles
+- **Quiz / Activity Title:** `Interior & Exterior Polygon Angles Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 7_Module 5: Angles of a Polygon, Module 5 pp. 4-17*)
+- **Concept Check Poll:** *As the number of sides of a regular polygon increases, what happens to each exterior angle?* → Select any option (e.g., `It gets smaller because 360 degrees is divided among more vertices`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`540`** — *What is the sum of the interior angles of a pentagon (5-sided polygon) in degrees?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`360 degrees`** — *What is the sum of the exterior angles of any convex decagon (10-sided polygon), taking one at each vertex?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`120`** — *Find the measure of each interior angle of a regular hexagon (6 sides) in degrees.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`45`** — *What is the measure of one exterior angle of a regular octagon (8 sides) in degrees?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`10`** — *Each exterior angle of a regular polygon measures 36 degrees. How many sides does the polygon have?*
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-NA-W5` — Term 1 Module 5: Percentages
+- **Quiz / Activity Title:** `Percentage Increase & Decrease Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 7 Three-Term BOW (MAT7-T1-NA-W5), BOW PDF p. 3*)
+- **Concept Check Poll:** *To compute percentage increase accurately, which value goes in the denominator?* → Select any option (e.g., `The original starting value before the change`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`40`** — *What is 25% of 160?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`20`** — *A bookstore increases the price of a notebook from PHP 50 to PHP 60. Find the percentage increase (enter the number only).*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`15`** — *Class attendance dropped from 40 learners yesterday to 34 learners today. What is the percentage decrease (enter the number only)?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`PHP 960`** — *A jacket priced at PHP 1,200 is on a 20% discount. What is the sale price?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`560`** — *A calculator costs PHP 500 before a 12% Value-Added Tax (VAT). Find the total price in pesos after adding 12% VAT.*
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-NA-W6B` — Term 1 Module 6: Financial Planning
+- **Quiz / Activity Title:** `Discounts, Commission & Sales Tax Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 7 Three-Term BOW (MAT7-T1-NA-W6B), BOW PDF pp. 3-4*)
+- **Concept Check Poll:** *If weekly expenses exceed weekly allowance, which budget adjustment creates a positive savings balance?* → Select any option (e.g., `Trim non-essential variable expenses until Expenses < Allowance`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`170`** — *A student receives a weekly allowance of PHP 750 and spends PHP 580 on food and fare. How much budget balance in pesos is left for savings?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`8400`** — *A family earns PHP 24,000 a month and allocates 35% for food. How many pesos are budgeted for food?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`PHP 2,000`** — *A sales agent earns a 5% commission on PHP 40,000 worth of appliance sales. How much commission does the agent earn?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`300`** — *Carlo wants to save PHP 1,800 in 6 weeks for a school project. How much must he save in pesos each week?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`400`** — *Ella deposits PHP 5,000 into a savings account at 4% simple annual interest. How much total simple interest in pesos does she earn after 2 years?*
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-NA-W8` — Term 1 Module 7: Rates and Speed
+- **Quiz / Activity Title:** `Unit Rates & Speed Problems Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 7 Three-Term BOW (MAT7-T1-NA-W8), BOW PDF p. 4*)
+- **Concept Check Poll:** *To find travel time t when given total distance d and average speed r, which equation should you use?* → Select any option (e.g., `t = d / r`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`35`** — *Six notebooks cost PHP 210. What is the unit price of 1 notebook in pesos?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`60`** — *A bus travels 180 km in 3 hours. What is its average speed in km/h?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`45 km`** — *If a cyclist rides at a constant speed of 18 km/h for 2.5 hours, how far does the cyclist travel?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`4.5`** — *How many hours will it take a delivery van moving at 50 km/h to travel 225 km?*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`Brand B at PHP 85 per liter`** — *Brand A sells 4 liters of cooking oil for PHP 360, while Brand B sells 5 liters for PHP 425. Which brand has the lower unit price, and what is that unit price?*
+
+### G7 Term 1 · Topic Module 1/1 · `MAT7-T1-NA-W9` — Term 1 Module 8: Roots and Irrational Numbers
+- **Quiz / Activity Title:** `Square Roots, Cube Roots & Irrational Numbers Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 7_Module 7 & Module 8: Principal Roots and Irrational Numbers, Module 7-8 pp. 4-18*)
+- **Concept Check Poll:** *How can you estimate which two whole numbers contain sqrt(30) without a calculator?* → Select any option (e.g., `Compare 30 against nearby perfect squares 25 (5^2) and 36 (6^2)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`12`** — *Find the principal square root of 144.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`3`** — *Find the cube root of 27.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`sqrt(15)`** — *Which of the following numbers is irrational?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`7 and 8`** — *Between which two consecutive integers does sqrt(52) lie?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`15`** — *A square garden has an area of 225 square meters. Find the length of one side of the garden in meters.*
+
+### G7 Term 2 · Topic Module 1/1 · `MAT7-T2-MG-W4` — Term 2 Module 3: Volumes of Solids (Cylinders and Pyramids)
+- **Quiz / Activity Title:** `Volume of Cylinders & Pyramids Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 7 Three-Term BOW (MAT7-T2-MG-W4), BOW PDF pp. 5-6*)
+- **Concept Check Poll:** *Why does the pyramid volume formula include the fraction 1/3?* → Select any option (e.g., `Three congruent pyramids of the same base and height fill one matching prism`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`V = pi * r^2 * h`** — *What formula gives the volume V of a cylinder with radius r and height h?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`90 * pi cm^3`** — *A cylinder has radius 3 cm and height 10 cm. In terms of pi, what is its volume?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`60`** — *Find the volume in cubic centimeters of a square pyramid with base side length 6 cm and height 5 cm.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`72`** — *A rectangular pyramid has base length 8 m, base width 3 m, and height 9 m. Find its volume in cubic meters.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`785`** — *Using pi = 3.14, find the volume in cubic centimeters of a tin can with radius 5 cm and height 10 cm.*
+
+### G7 Term 2 · Topic Module 1/1 · `MAT7-T2-NA-W5` — Term 2 Module 4: Sets and Venn Diagrams
+- **Quiz / Activity Title:** `Sets, Subsets & Venn Diagrams Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 7_Module 1 & Module 2: Sets and Venn Diagrams, Module 1-2 pp. 4-19*)
+- **Concept Check Poll:** *When filling a two-circle Venn diagram for a class survey, which region should you fill first?* → Select any option (e.g., `The overlapping center region (students who belong to BOTH sets)`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`{1, 2, 3, 4, 5}`** — *Given A = {1, 2, 3} and B = {3, 4, 5}, what is the union A U B?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`{4, 8}`** — *Given P = {2, 4, 6, 8} and Q = {4, 8, 12}, what is the intersection of P and Q?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`8`** — *How many subsets does a 3-element set C = {a, b, c} have?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`11`** — *Out of 30 students, 18 like Math, 15 like Science, and 7 like both subjects. How many students like ONLY Math?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`6`** — *In a survey of 40 learners, 22 play basketball, 18 play volleyball, and 6 play both sports. How many learners play NEITHER sport?*
+
+### G7 Term 2 · Topic Module 1/1 · `MAT7-T2-NA-W6` — Term 2 Module 5: Integers and the Number Line
+- **Quiz / Activity Title:** `Comparing & Ordering Integers Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 7_Module 3: Absolute Value and Integers on the Number Line, Module 3 pp. 4-15*)
+- **Concept Check Poll:** *Why is -2 greater than -9?* → Select any option (e.g., `-2 lies further to the right (closer to 0) on the number line than -9`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`-15`** — *Which signed integer represents a scuba diver descending 15 meters below sea level?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`-8 < -3`** — *Which comparison statement is TRUE?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`-7, -2, 0, 4, 9`** — *Arrange the integers -7, 4, 0, -2, and 9 from least to greatest.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`5`** — *On a number line, you start at -4 and move 9 units to the right. What integer do you land on?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`11`** — *City A recorded -6 degrees C at dawn while City B recorded +5 degrees C. How many degrees C warmer was City B than City A?*
+
+### G7 Term 3 · Topic Module 1/1 · `MAT7-T3-NA-W1` — Term 3 Module 2: Integer Operations and GEMDAS
+- **Quiz / Activity Title:** `Operations on Integers & GEMDAS Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 7_Module 4: Fundamental Operations on Integers, Module 4 pp. 4-18*)
+- **Concept Check Poll:** *In the expression 20 - 12 / 3 + 2, which operation must be performed FIRST according to GEMDAS?* → Select any option (e.g., `Division (12 / 3)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`5`** — *Evaluate: -9 + 14.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`14`** — *Evaluate: 6 - (-8).*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`35`** — *Evaluate: (-7) * (-5).*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`16`** — *Evaluate: |-12| + |-4|.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`114`** — *Evaluate using GEMDAS: 3 * (4 + 2)^2 - 18 / (-3).*
+
+### G7 Term 3 · Topic Module 1/1 · `MAT7-T3-NA-W2` — Term 3 Module 3: Algebraic Expressions
+- **Quiz / Activity Title:** `Evaluating Algebraic Expressions Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 7_Module 4: Algebraic Expressions, Module 4 pp. 4-16*)
+- **Concept Check Poll:** *Why does '6 less than x' translate to x - 6 instead of 6 - x?* → Select any option (e.g., `'Less than' takes 6 away FROM x, placing x first`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`-11`** — *In the algebraic expression 7x - 11, which term is the constant?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`17`** — *Evaluate the algebraic expression 4x + 5 when x = 3.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`2n - 6`** — *Which algebraic expression represents 'six less than twice a number n'?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`17`** — *Evaluate 2a^2 - 3b when a = 4 and b = 5.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`165`** — *A taxi charges a PHP 45 flag-down fee plus PHP 15 per kilometer traveled. Using 45 + 15k, find the total fare in pesos for a k = 8 km trip.*
+
+### G7 Term 3 · Topic Module 1/1 · `MAT7-T3-DP-W8` — Term 3 Module 4: Scientific Notation and Experimental Probability
+- **Quiz / Activity Title:** `Scientific Notation & Simple Probability Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 7_Module 9 (Scientific Notation) & CO_Q4_Mathematics 8_Module 6 (Experimental Probability), Module 9 pp. 4-15; G8 Q4 Module 6 pp. 4-14*)
+- **Concept Check Poll:** *Which number is properly written in standard scientific notation (a * 10^n with 1 <= a < 10)?* → Select any option (e.g., `6.2 x 10^5`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`4.5 x 10^6`** — *Write 4,500,000 in scientific notation.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`32000`** — *Convert 3.2 x 10^4 into standard ordinary number form.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`8 x 10^8`** — *Multiply (2 x 10^3) by (4 x 10^5) and express the product in scientific notation.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`23/40`** — *A fair coin was tossed 40 times and landed Heads 23 times. Express the experimental probability (relative frequency) of Heads as a simplified fraction.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`50`** — *A spinner landed on blue 15 times out of 60 spins. Based on this experimental probability, how many times is it expected to land on blue in 200 spins?*
+
+## Grade 8 Additional BOW Topic Modules (11 Topics)
+
+### G8 Term 1 · Topic Module 1/1 · `MAT8-T1-DP-W1` — Term 1 Module 2: Measures of Central Tendency
+- **Quiz / Activity Title:** `Mean, Median & Mode of Ungrouped Data Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q4_Mathematics 7_Module 4: Measures of Central Tendency, Module 4 pp. 4-18*)
+- **Concept Check Poll:** *When a dataset has an extreme outlier (like one PHP 500,000 income among ten PHP 15,000 incomes), which measure best represents a typical score?* → Select any option (e.g., `Median (it resists extreme outliers)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`12`** — *Find the mean of the quiz scores: 8, 12, 10, 14, 16.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`11`** — *Find the median of the ordered dataset: 5, 9, 11, 14, 20.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`16`** — *Find the median of the even-sized dataset: 6, 10, 14, 18, 22, 25.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`11`** — *Identify the mode of the data values: 7, 11, 9, 11, 13, 7, 11, 8.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`96`** — *Maria has scores of 84, 88, 90, and 92 on four tests. What score must she get on the fifth test so her mean score is 90?*
+
+### G8 Term 1 · Topic Module 1/1 · `MAT8-T1-NA-W2` — Term 1 Module 3: Polynomial Operations
+- **Quiz / Activity Title:** `Operations on Monomials & Polynomials Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 7_Module 5: Operations on Polynomials, Module 5 pp. 4-19*)
+- **Concept Check Poll:** *What happens to the exponents when multiplying 3x^4 by 2x^5?* → Select any option (e.g., `Multiply coefficients (6) and add exponents (4 + 5 = 9) -> 6x^9`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`7x^2 - 4x + 4`** — *Simplify: (5x^2 + 3x - 2) + (2x^2 - 7x + 6).*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`12x^8`** — *Multiply the monomials: (4x^3)(3x^5).*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`3y^5`** — *Divide (18y^7) by (6y^2), where y != 0.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`x^2 + 3x - 10`** — *Expand the product: (x + 5)(x - 2).*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`4`** — *When (6x + 9) is subtracted from (10x + 4), the result is ax + b. What is the value of a?*
+
+### G8 Term 1 · Topic Module 1/1 · `MAT8-T1-NA-W5` — Term 1 Module 4: Rational Algebraic Expressions
+- **Quiz / Activity Title:** `Simplifying & Operating on Rational Expressions Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 8_Module 3 & Module 4: Rational Algebraic Expressions, Module 3-4 pp. 4-18*)
+- **Concept Check Poll:** *Why is it INCORRECT to simplify (x + 4) / x to 1 + 4 = 5?* → Select any option (e.g., `x is a term being added in the numerator, not a common factor of the whole numerator`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`4`** — *What value of x is excluded from the domain of 5 / (x - 4) because it makes the denominator zero?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`x - 3`** — *Simplify (x^2 - 9) / (x + 3) for x != -3.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`7 / (2x)`** — *Add the rational expressions: (2 / x) + (3 / 2x), where x != 0.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`2/3`** — *Multiply (3a / 4) * (8 / 9a) for a != 0 and express in lowest terms.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`11`** — *Evaluate the simplified rational expression (x^2 - 16) / (x - 4) when x = 7.*
+
+### G8 Term 1 · Topic Module 1/1 · `MAT8-T1-NA-W7` — Term 1 Module 5: Sequences and the Coordinate Plane
+- **Quiz / Activity Title:** `Sequences, Distance & Midpoint Formula Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 8_Module 5 (Rectangular Coordinate System) & CO_Q1_Mathematics 10_Module 1 (Sequences), G8 Q1 Module 5 pp. 4-16; G10 Q1 Module 1 pp. 4-15*)
+- **Concept Check Poll:** *If a point has a negative x-coordinate and a positive y-coordinate, where does it lie?* → Select any option (e.g., `Quadrant II (left and up)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`29`** — *Find the next term in the arithmetic sequence: 5, 11, 17, 23, ...*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`Quadrant II`** — *In which quadrant of the Cartesian plane does the point (-4, 7) lie?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`5`** — *Find the distance between the points A(1, 2) and B(4, 6).*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`(4, 6)`** — *Find the midpoint of the segment joining P(2, 8) and Q(6, 4).*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`96`** — *A geometric sequence starts with 3, 6, 12, 24, ... Find the 6th term of the sequence.*
+
+### G8 Term 2 · Topic Module 1/1 · `MAT8-T2-MG-W1` — Term 2 Module 2: Volumes of Pyramids, Cones, and Spheres
+- **Quiz / Activity Title:** `Volume of Pyramids, Cones & Spheres Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 8 Three-Term BOW (MAT8-T2-MG-W1), BOW PDF p. 5*)
+- **Concept Check Poll:** *What happens to the volume of a sphere if its radius is doubled?* → Select any option (e.g., `It becomes 8 times as large (since 2^3 = 8)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`56`** — *A triangular pyramid has a base area of 24 cm^2 and a perpendicular height of 7 cm. Find its volume in cubic centimeters.*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`12 * pi cm^3`** — *A cone has radius 3 cm and height 4 cm. What is its volume in terms of pi?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`36 * pi cm^3`** — *A sphere has radius 3 cm. Find its volume in terms of pi.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`36`** — *A rectangular pyramid has a volume of 120 cm^3 and a perpendicular height of 10 cm. What is the area of its base in cm^2?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`376.8`** — *Using pi = 3.14, find the volume in cubic centimeters of a cone with radius 6 cm and height 10 cm.*
+
+### G8 Term 2 · Topic Module 1/1 · `MAT8-T2-MG-W3` — Term 2 Module 3: Pythagorean Theorem and Its Converse
+- **Quiz / Activity Title:** `Pythagorean Theorem & Right Triangles Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 9_Module 8: The Pythagorean Theorem, Module 8 pp. 4-16*)
+- **Concept Check Poll:** *In any right triangle, which side is ALWAYS the longest side c in a^2 + b^2 = c^2?* → Select any option (e.g., `The hypotenuse opposite the 90-degree right angle`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`10`** — *A right triangle has legs of lengths 6 cm and 8 cm. Find the length of the hypotenuse in cm.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`12`** — *A right triangle has hypotenuse 13 m and one leg of length 5 m. Find the length of the other leg in meters.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`7, 24, 25`** — *Which set of side lengths forms a right triangle?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Obtuse triangle`** — *A triangle has side lengths 5 cm, 6 cm, and 9 cm. Compare c^2 with a^2 + b^2 to classify the triangle.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`15`** — *A 17-foot ladder leans against a vertical wall with its base 8 feet from the wall. How high up the wall in feet does the ladder reach?*
+
+### G8 Term 2 · Topic Module 1/1 · `MAT8-T2-MG-W5` — Term 2 Module 4: Triangle Inequalities
+- **Quiz / Activity Title:** `Triangle Inequality & Hinge Theorem Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q4_Mathematics 8_Module 1 & Module 2: Inequalities in Triangles, Module 1-2 pp. 4-18*)
+- **Concept Check Poll:** *Why can segments of lengths 4 cm, 5 cm, and 10 cm NEVER form a triangle?* → Select any option (e.g., `4 + 5 = 9 is less than 10, so the two shorter sides cannot meet`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`4 cm, 5 cm, 10 cm`** — *Which set of three side lengths CANNOT form a triangle?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`5 cm < x < 19 cm`** — *Two sides of a triangle measure 7 cm and 12 cm. Between what two lengths must the third side x lie?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Angle B, Angle C, Angle A`** — *In triangle ABC, AB = 9, BC = 12, and AC = 7. List the angles from SMALLEST to LARGEST.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`PR`** — *In triangle PQR, angle P = 45 degrees, angle Q = 80 degrees, and angle R = 55 degrees. Which side is the longest?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`22`** — *Two sides of a triangle have lengths 8 cm and 15 cm. What is the largest possible integer length (in cm) of the third side?*
+
+### G8 Term 2 · Topic Module 1/1 · `MAT8-T2-NA-W6` — Term 2 Module 5: Consumer Mathematics
+- **Quiz / Activity Title:** `Profit, Loss & Best-Value Pricing Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 8 Three-Term BOW (MAT8-T2-NA-W6), BOW PDF pp. 6-7*)
+- **Concept Check Poll:** *When comparing two package sizes of the same product, what gives the fairest price comparison?* → Select any option (e.g., `Dividing each package's price by its unit weight or item count`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`1020`** — *Ana earns PHP 85 per hour as a part-time tutor. How much does she earn in pesos for 12 hours of tutoring?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`450`** — *A fruit vendor buys a crate of mangoes for PHP 1,400 and sells all of them for PHP 1,850. How much profit in pesos did the vendor make?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Pack Y at PHP 42 per bar`** — *Soap Pack X has 3 bars for PHP 135, while Pack Y has 5 bars for PHP 210. Which pack is the better buy and at what cost per bar?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`9500`** — *A tablet can be purchased on installment with a PHP 2,000 down payment plus 6 monthly payments of PHP 1,250 each. What is the total installment price in pesos?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`1200`** — *A shopkeeper buys shirts at PHP 250 each and sells 20 shirts at PHP 310 each. What is the total net profit in pesos?*
+
+### G8 Term 3 · Topic Module 1/1 · `MAT8-T3-NA-W4` — Term 3 Module 2: Linear Inequalities in Two Variables
+- **Quiz / Activity Title:** `Linear Inequalities in Two Variables Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 8_Module 1 & Module 2: Linear Inequalities in Two Variables, Module 1-2 pp. 4-17*)
+- **Concept Check Poll:** *Why does graphing 2x + y < 6 require a DASHED line rather than a solid line?* → Select any option (e.g., `Ordered pairs directly on 2x + y = 6 do not satisfy the strict '< 6' condition`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`(3, 2)`** — *Which ordered pair is a solution of 2x + y > 7?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`Dashed line`** — *When graphing y < 3x - 4, what type of boundary line is drawn?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Above the boundary line`** — *To graph y >= 2x + 1, you draw a solid boundary line and shade which half-plane?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`5x + 25y >= 500`** — *A bakery sells pandesal for PHP 5 each (x) and ensaymada for PHP 25 each (y). Which inequality models earning at least PHP 500?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`5`** — *If (4, k) lies on the boundary line 3x + 2y = 22 of 3x + 2y <= 22, find the value of k.*
+
+### G8 Term 3 · Topic Module 1/1 · `MAT8-T3-DP-W6` — Term 3 Module 3: Measures of Variability
+- **Quiz / Activity Title:** `Range, Mean Deviation & Standard Deviation Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q4_Mathematics 7_Module 5: Measures of Variability, Module 5 pp. 4-18*)
+- **Concept Check Poll:** *Two basketball teams both average 72 points per game, but Team X has standard deviation 2 and Team Y has standard deviation 14. Which team is more consistent?* → Select any option (e.g., `Team X (smaller standard deviation means scores stay closer to 72)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`18`** — *Find the range of the dataset: 12, 19, 7, 25, 16.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`2`** — *The values 4, 6, 8, and 10 have a mean of 7. Find their mean absolute deviation (MAD).*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Section A`** — *Section A has standard deviation 1.8 and Section B has standard deviation 5.4 on the same quiz. Which section has more consistent (less spread out) scores?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`2`** — *Find the population standard deviation of the dataset 2, 2, 6, 6 (mean = 4).*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`93`** — *The lowest score in a class is 64 and the range of scores is 29. What is the highest score?*
+
+### G8 Term 3 · Topic Module 1/1 · `MAT8-T3-DP-W8` — Term 3 Module 4: Counting Principle and Probability
+- **Quiz / Activity Title:** `Fundamental Counting Principle & Probability Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q4_Mathematics 8_Module 6, 7 & 8: Fundamental Counting Principle and Probability, Module 6-8 pp. 4-19*)
+- **Concept Check Poll:** *Why does tossing a coin 3 times produce 8 outcomes instead of 6?* → Select any option (e.g., `Each toss multiplies choices by 2: 2 * 2 * 2 = 8`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`12`** — *A canteen offers 4 main dishes and 3 drinks. How many different 1-dish and 1-drink meal combinations can be formed?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`12`** — *How many total outcomes are in the sample space when a fair coin is tossed once and a 6-sided die is rolled once?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`1/2`** — *A card is drawn at random from cards numbered 1 through 10. What is the probability of drawing an even number, in simplest fraction form?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`1/8`** — *When a fair coin is tossed 3 times, what is the probability of getting all 3 Heads (HHH)?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`125`** — *A 3-digit locker code uses the digits 1, 2, 3, 4, 5 with repetition allowed. How many different 3-digit codes are possible?*
+
+## Grade 9 Additional BOW Topic Modules (10 Topics)
+
+### G9 Term 1 · Topic Module 1/1 · `MAT9-T1-MG-W1` — Term 1 Module 2: Geometric Constructions
+- **Quiz / Activity Title:** `Lines, Segments & Geometric Constructions Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 9 Three-Term BOW (MAT9-T1-MG-W1), BOW PDF pp. 2-3*)
+- **Concept Check Poll:** *Why must the compass opening exceed half the segment length when constructing a perpendicular bisector?* → Select any option (e.g., `So the two arcs drawn from each endpoint intersect above and below the segment`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Ray`** — *Which geometric figure has one fixed endpoint and extends infinitely in one direction?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`AB and CD are congruent (equal in length)`** — *In geometric diagrams, what do identical tick marks on segments AB and CD indicate?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Greater than half the length of segment XY`** — *In a compass-and-straightedge perpendicular bisector construction of segment XY, what must be true about the compass width?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Corresponding angles`** — *To construct a line parallel to line l through an external point P, which angle relationship is commonly copied at point P?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`17`** — *Line m is the perpendicular bisector of segment PQ, intersecting PQ at midpoint M. If PQ = 34 cm, find PM in cm.*
+
+### G9 Term 1 · Topic Module 1/1 · `MAT9-T1-NA-W5` — Term 1 Module 3: Relations and Functions
+- **Quiz / Activity Title:** `Relations, Functions & Domain and Range Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 8_Module 3 & Module 4: Relations and Functions, Module 3-4 pp. 4-17*)
+- **Concept Check Poll:** *Why is the relation {(1, 4), (1, 9), (2, 5)} NOT a function?* → Select any option (e.g., `The single input x = 1 is paired with two different outputs (4 and 9)`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`{(1, 5), (2, 8), (3, 5)}`** — *Which set of ordered pairs represents a function?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`{2, 4, 6, 8}`** — *Find the domain of the relation {(2, 7), (4, 9), (6, 11), (8, 9)}.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`{-3, 0, 5}`** — *What is the range of the relation {(1, -3), (2, 0), (3, -3), (4, 5)}?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`The graph represents a function`** — *If every vertical line intersects a graph at most once, what does the vertical line test show?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`165`** — *A bike rental charges PHP 40 plus PHP 25 per hour, modeled by f(h) = 40 + 25h. Evaluate f(5).*
+
+### G9 Term 1 · Topic Module 1/1 · `MAT9-T1-NA-W7` — Term 1 Module 4: Linear and Piecewise Functions
+- **Quiz / Activity Title:** `Linear & Piecewise Functions Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 8_Module 5 & Module 6: Linear Functions, Module 5-6 pp. 4-18*)
+- **Concept Check Poll:** *In the function C(n) = 150n + 300 (cost for n shirts), what does 150 represent?* → Select any option (e.g., `The slope / additional cost per shirt`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`11`** — *Given the linear function f(x) = 3x - 7, evaluate f(6).*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`5`** — *Find the zero (x-intercept) of the linear function f(x) = 2x - 10.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`500`** — *A water tank drains according to V(t) = 500 - 15t liters after t minutes. What is the initial volume in liters at t = 0?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Slope = -4, y-intercept = 9`** — *What are the slope and y-intercept of g(x) = -4x + 9?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`130`** — *A piecewise parking fee charges f(x) = 50 for x <= 2 hours, and f(x) = 50 + 20(x - 2) for x > 2 hours. Find f(6).*
+
+### G9 Term 2 · Topic Module 1/1 · `MAT9-T2-MG-W3` — Term 2 Module 2: Properties of Kites
+- **Quiz / Activity Title:** `Properties & Area of a Kite Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 9_Module 5: Trapezoids and Kites, Module 5 pp. 10-18*)
+- **Concept Check Poll:** *Which diagonal property distinguishes a kite from an ordinary quadrilateral?* → Select any option (e.g., `The diagonals always intersect at a 90-degree angle`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`90 degrees (perpendicular)`** — *At what angle do the two diagonals of any kite intersect?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`70`** — *Find the area in cm^2 of a kite whose diagonals measure d1 = 10 cm and d2 = 14 cm.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`13`** — *A kite has a perimeter of 42 cm and two short congruent sides of length 8 cm each. Find the length of each long side in cm.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Diagonal KT bisects diagonal IE`** — *In kite KITE where KI = KE and TI = TE, which statement is ALWAYS true?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`16`** — *The area of a kite is 96 cm^2 and one diagonal is 12 cm long. Find the length of the other diagonal in cm.*
+
+### G9 Term 2 · Topic Module 1/1 · `MAT9-T2-MG-W5` — Term 2 Module 3: Triangle Congruence
+- **Quiz / Activity Title:** `Triangle Congruence Postulates & CPCTC Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 8_Module 2 to Module 6: Triangle Congruence, Module 2-6 pp. 4-19*)
+- **Concept Check Poll:** *Why does knowing three angles (AAA) NOT prove two triangles are congruent?* → Select any option (e.g., `Triangles with equal angles can still be scaled up or down in different sizes`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`SSS`** — *Which congruence postulate proves two triangles are congruent when all three pairs of corresponding sides are congruent?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`HL (Hypotenuse-Leg)`** — *Two right triangles have congruent hypotenuses and one pair of congruent legs. Which theorem proves them congruent?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`DF`** — *Given triangle ABC is congruent to triangle DEF, which side corresponds to AC?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`AAA`** — *Which combination does NOT guarantee triangle congruence in general?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`5`** — *Triangle PQR is congruent to triangle XYZ. If PQ = 3x + 5 and XY = 20, find x.*
+
+### G9 Term 3 · Topic Module 1/1 · `MAT9-T3-MG-W1` — Term 3 Module 2: Triangle Similarity
+- **Quiz / Activity Title:** `Triangle Similarity Theorems & Scale Factor Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 9_Module 6 & Module 7: Similarity of Triangles, Module 6-7 pp. 4-18*)
+- **Concept Check Poll:** *How many pairs of congruent angles are sufficient to conclude two triangles are similar by AA?* → Select any option (e.g., `2 pairs (because the third angle pair must then automatically match to reach 180 degrees)`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`AA Similarity Theorem`** — *If two angles of triangle ABC are congruent to two angles of triangle DEF, which theorem establishes similarity?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`3`** — *Triangle ABC is similar to triangle DEF. If AB = 6 cm corresponds to DE = 18 cm, what is the scale factor from ABC to DEF?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`21`** — *Triangle ABC is similar to triangle DEF with AB = 4, BC = 7, and DE = 12. Find EF.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`SSS Similarity (all side pairs have equal ratio 1:3)`** — *Triangle 1 has sides 3, 4, 5 and Triangle 2 has sides 9, 12, 15. Why are they similar?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`9`** — *A 1.5-meter pole casts a 2-meter shadow at the same time a nearby tree casts a 12-meter shadow. How tall is the tree in meters?*
+
+### G9 Term 3 · Topic Module 1/1 · `MAT9-T3-NA-W3` — Term 3 Module 3: Direct, Inverse, Joint, and Combined Variation
+- **Quiz / Activity Title:** `Direct, Inverse & Joint Variation Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 9_Module 1 to Module 4: Variation, Module 1-4 pp. 4-18*)
+- **Concept Check Poll:** *In inverse variation (xy = k with k > 0), what happens to y if x is tripled?* → Select any option (e.g., `y becomes one-third as large so the product xy stays constant`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`y = 5x`** — *Which equation represents direct variation where y varies directly as x?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`4`** — *If y varies directly as x and y = 24 when x = 6, find the constant of variation k.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`45`** — *Suppose y varies directly as x. If y = 15 when x = 3, find y when x = 9.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`36`** — *If w varies inversely as t, and w = 12 when t = 3, find the constant of variation k.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`36`** — *If y varies jointly as x and z, and y = 30 when x = 2 and z = 5, find y when x = 4 and z = 3.*
+
+### G9 Term 3 · Topic Module 1/1 · `MAT9-T3-MG-W4` — Term 3 Module 4: Triangle Theorems
+- **Quiz / Activity Title:** `Isosceles, Midline & Bisector Triangle Theorems Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 8_Module 7 & CO_Q3_Mathematics 9_Module 4: Triangle Theorems, Module 4 & 7 pp. 4-16*)
+- **Concept Check Poll:** *In an isosceles triangle, which pair of angles MUST always be equal?* → Select any option (e.g., `The two base angles opposite the two congruent legs`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`13`** — *In triangle ABC, segment MN joins the midpoints of AB and BC. If AC = 26 cm, find the length of midsegment MN in cm.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`70`** — *In isosceles triangle PQR with PQ = PR, vertex angle P measures 40 degrees. Find the measure of base angle Q in degrees.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`19`** — *Point D lies on the perpendicular bisector of segment AB. If DA = 19 cm, what is the length DB in cm?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`23`** — *A midsegment of a triangle has length 11.5 cm. What is the length of the third side parallel to it in cm?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`11`** — *In isosceles triangle ABC (AB = AC), angle B = 5x + 10 degrees and angle C = 65 degrees. Find x.*
+
+### G9 Term 3 · Topic Module 1/1 · `MAT9-T3-DP-W8` — Term 3 Module 5: Statistical Data Analysis
+- **Quiz / Activity Title:** `Interpreting Graphs & Misleading Data Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 9 Three-Term BOW (MAT9-T3-DP-W8), BOW PDF p. 9*)
+- **Concept Check Poll:** *What is the first quick check to verify whether a bar chart's bar heights show true relative size?* → Select any option (e.g., `Check whether the vertical frequency axis starts cleanly at 0 with uniform scale steps`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`A truncated y-axis exaggerates small visual differences`** — *A bar chart comparing 51 and 53 starts its vertical axis at 50 instead of 0, making the bar for 53 look three times taller. Why is this graph misleading?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`25 visitors`** — *A bar graph shows daily library visitors: Monday = 40, Tuesday = 55, Wednesday = 65, Thursday = 45. What was the increase from Monday to Wednesday?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Pie chart percentages must sum to 100%, not 110%`** — *A pie chart shows brand shares of 45%, 35%, and 30%. Why is this statistical graphic flawed?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`4 times as large`** — *Doubling both the width and height of a bar in a pictogram to represent double the value makes its 2D area look how many times as large?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`25`** — *A school chart records Year 1 = 120 notebooks and Year 2 = 150 notebooks, though a truncated axis makes Year 2 look double. What is the ACTUAL percentage increase from 120 to 150 (enter the number only)?*
+
+### G9 Term 3 · Topic Module 1/1 · `MAT9-T3-DP-W9` — Term 3 Module 6: Compound Probability
+- **Quiz / Activity Title:** `Simple & Compound Events Probability Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q3_Mathematics 10_Module 6: Union and Intersection of Events, Module 6 pp. 4-16*)
+- **Concept Check Poll:** *In two rolls of a fair 6-sided die, why are (2, 5) and (5, 2) counted as two distinct outcomes?* → Select any option (e.g., `Order matters in the ordered pair (Die 1, Die 2), giving 36 equally likely outcomes`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Rolling a 4 on a die AND getting Heads on a coin`** — *Which of the following describes a compound event?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`36`** — *Two fair 6-sided dice are rolled simultaneously. How many total ordered pairs are in the sample space?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`6`** — *When rolling two fair 6-sided dice, how many ordered pairs have a sum of 7?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`1/6`** — *What is the probability of rolling a sum of 7 with two fair 6-sided dice, in simplest fraction form?*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`3/4`** — *A fair coin is flipped twice. What is the probability of getting AT LEAST one Head?*
+
+## Grade 10 Additional BOW Topic Modules (12 Topics)
+
+### G10 Term 1 · Topic Module 1/1 · `MAT10-T1-MG-W1` — Term 1 Module 2: Oblique Triangles (Law of Sines and Law of Cosines)
+- **Quiz / Activity Title:** `Law of Sines & Law of Cosines Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q4_Mathematics 9_Module 7, 8 & 9: Law of Sines and Law of Cosines, Module 7-9 pp. 4-18*)
+- **Concept Check Poll:** *Why does the Law of Cosines work smoothly for SAS triangles when the Law of Sines cannot start right away?* → Select any option (e.g., `In SAS you know two sides and the included angle, but zero opposite angle-side pairs needed by Law of Sines`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Law of Sines`** — *When given two angles and one side (AAS or ASA) of an oblique triangle, which law should you apply first?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`Law of Cosines`** — *When given all three side lengths (SSS) of an oblique triangle with no angles yet, which law finds an angle?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`16`** — *In triangle ABC, angle A = 30 degrees (sin 30 = 0.5), side a = 10, and sin B = 0.8. Use a / sin A = b / sin B to find side b.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`7`** — *In triangle ABC, side b = 5, side c = 8, and angle A = 60 degrees (cos 60 = 0.5). Find side a using the Law of Cosines.*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`SSA (two sides and a non-included angle)`** — *In which given case can the Law of Sines produce zero, one, or two triangles (the ambiguous case)?*
+
+### G10 Term 1 · Topic Module 1/1 · `MAT10-T1-MG-W3` — Term 1 Module 3: Geometric Transformations
+- **Quiz / Activity Title:** `Translation, Reflection & Rotation Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 10 Three-Term BOW (MAT10-T1-MG-W3), BOW PDF p. 3*)
+- **Concept Check Poll:** *When a point is reflected across the x-axis, which coordinate changes sign?* → Select any option (e.g., `Only the y-coordinate changes sign: (x, y) -> (x, -y)`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`(7, 3)`** — *Point P(3, -2) is translated 4 units right and 5 units up. What are the coordinates of the image P'?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`(5, 4)`** — *Point Q(5, -4) is reflected across the x-axis. What are the coordinates of Q'?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`(6, 2)`** — *Point R(-6, 2) is reflected across the y-axis. What are the coordinates of R'?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`(-5, 3)`** — *Point A(3, 5) is rotated 90 degrees counterclockwise about the origin using (x, y) -> (-y, x). What is A'?*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`180-degree rotation about the origin`** — *A transformation maps M(2, -7) to M'(-2, 7). Which single rotation about the origin produces this mapping?*
+
+### G10 Term 1 · Topic Module 1/1 · `MAT10-T1-NA-W5` — Term 1 Module 4: Quadratic Inequalities
+- **Quiz / Activity Title:** `Solving Quadratic Inequalities Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 9_Module 6 & Module 7: Quadratic Inequalities, Module 6-7 pp. 4-18*)
+- **Concept Check Poll:** *After finding the roots 2 and 3 of x^2 - 5x + 6 = 0, why do we test a value inside each interval?* → Select any option (e.g., `To verify whether the middle interval or the two outer intervals satisfy the inequality sign`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`2 and 3`** — *What are the boundary roots of the quadratic inequality x^2 - 5x + 6 <= 0?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`Positive (+6 > 0)`** — *Test x = 0 in (x - 2)(x - 3) > 0. What is the value and sign of the product at x = 0?*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`-3 < x < 3`** — *Solve x^2 - 9 < 0.*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`x <= 1 or x >= 5`** — *Solve (x - 1)(x - 5) >= 0.*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`(1, 2)`** — *Which point satisfies the two-variable quadratic inequality y > x^2 - 4?*
+
+### G10 Term 1 · Topic Module 1/1 · `MAT10-T1-NA-W6` — Term 1 Module 5: Absolute Value Equations and Inequalities
+- **Quiz / Activity Title:** `Absolute Value Equations & Inequalities Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 10 Three-Term BOW (MAT10-T1-NA-W6), BOW PDF p. 3*)
+- **Concept Check Poll:** *Why does |2x + 1| = -4 have NO real solution?* → Select any option (e.g., `An absolute value represents distance and can never equal a negative number`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`2`** — *How many real solutions does |x - 3| = 5 have?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`11`** — *Find the larger solution of |x - 4| = 7.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`-3 < x < 7`** — *Which compound inequality represents |x - 2| < 5?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`x <= -6 or x >= 6`** — *Solve |x| >= 6.*
+  - **Problem 5:** **Step 1 [Multiple Choice]:** Select **`No real solution`** — *What is the solution set of |2x + 1| = -4?*
+
+### G10 Term 1 · Topic Module 1/1 · `MAT10-T1-DP-W9` — Term 1 Module 6: Statistical Plots (Cumulative Histograms and Ogives)
+- **Quiz / Activity Title:** `Cumulative Frequency & Ogive Plots Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 10 Three-Term BOW (MAT10-T1-DP-W9), BOW PDF p. 4*)
+- **Concept Check Poll:** *Why can an ogive (less-than cumulative frequency graph) NEVER slope downward as you read left to right?* → Select any option (e.g., `Each higher boundary includes all earlier counts plus any new non-negative frequencies`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`16`** — *In a five-number summary, Min = 14, Q1 = 22, Median = 30, Q3 = 38, and Max = 50. Find the interquartile range IQR = Q3 - Q1.*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`50%`** — *In a box-and-whisker plot, what percentage of the observations fall inside the central box between Q1 and Q3?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`20`** — *Class intervals have frequencies: 0-9 (4), 10-19 (7), 20-29 (9), 30-39 (5). What is the cumulative frequency through 20-29?*
+  - **Problem 4:** **Step 1 [Multiple Choice]:** Select **`Never decreases (stays flat or rises to total sample size N)`** — *What does an ogive (less-than cumulative frequency polygon) always do from left to right?*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`18`** — *An ogive of 40 student quiz scores passes through (70, 14) and (80, 32). How many students scored strictly above 70 and at most 80?*
+
+### G10 Term 2 · Topic Module 1/1 · `MAT10-T2-NA-W1` — Term 2 Module 2: Equations Reducible to Quadratics
+- **Quiz / Activity Title:** `Equations Reducible to Quadratic Form Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 9_Module 4: Equations Transformable to Quadratic Equations, Module 4 pp. 4-16*)
+- **Concept Check Poll:** *After solving u^2 - 5u + 4 = 0 for u in x^4 - 5x^2 + 4 = 0, why must you NOT stop at u = 1 and u = 4?* → Select any option (e.g., `Because u = x^2, so you must still solve x^2 = 1 and x^2 = 4 to recover x`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`u = x^2`** — *To transform x^4 - 5x^2 + 4 = 0 into quadratic form u^2 - 5u + 4 = 0, what substitution should you let u equal?*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`4`** — *After substituting u = x^2 into x^4 - 5x^2 + 4 = 0, we get u^2 - 5u + 4 = 0. What is the larger solution for u?*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`3`** — *Given u = x^2 and substituted roots u = 4 and u = 9, find the largest real root x.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`2`** — *Solve (x + 1)^2 - 5(x + 1) + 6 = 0 by letting u = x + 1, and enter the larger value of x.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`9`** — *Solve x - sqrt(x) - 6 = 0 using u = sqrt(x) >= 0. Enter the valid real root x.*
+
+### G10 Term 2 · Topic Module 1/1 · `MAT10-T2-NA-W5` — Term 2 Module 3: Determining Quadratic Functions
+- **Quiz / Activity Title:** `Finding Quadratic Equations from Zeros & Graphs Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q1_Mathematics 9_Module 8, 9 & 10: Equations of Quadratic Functions, Module 8-10 pp. 4-18*)
+- **Concept Check Poll:** *When a parabola's graph clearly shows its vertex (h, k) and one other point (x, y), which form finds its equation fastest?* → Select any option (e.g., `Vertex form f(x) = a(x - h)^2 + k`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`f(x) = x^2 - 7x + 10`** — *A quadratic function has zeros r1 = 2 and r2 = 5 with leading coefficient a = 1. Write the function in standard form.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`3`** — *A quadratic function of the form f(x) = a*x^2 passes through (2, 12). Find the value of a.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`f(x) = 2(x - 1)^2 - 4`** — *A parabola has vertex (1, -4) and opens upward with a = 2. Which equation represents it?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`2`** — *A parabola with equation f(x) = a(x - 2)^2 + 1 passes through (4, 9). Find a.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`36`** — *A rectangular garden has perimeter 24 m so its area is A(w) = -w^2 + 12w. What is the maximum possible area in square meters?*
+
+### G10 Term 2 · Topic Module 1/1 · `MAT10-T2-MG-W8` — Term 2 Module 4: Coordinate Geometry of Circles
+- **Quiz / Activity Title:** `Center-Radius & General Form of a Circle Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 10_Module 8 & Module 9: Equation of a Circle, Module 8-9 pp. 4-18*)
+- **Concept Check Poll:** *In (x - h)^2 + (y - k)^2 = r^2, what are the center and radius of (x + 5)^2 + (y - 1)^2 = 36?* → Select any option (e.g., `Center (-5, 1) and radius 6`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Center (3, -2), radius 5`** — *Find the center and radius of the circle (x - 3)^2 + (y + 2)^2 = 25.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`7`** — *A circle has equation (x + 1)^2 + (y - 4)^2 = 49. Find its radius.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`x^2 + y^2 - 4x - 2y - 4 = 0`** — *Expand (x - 2)^2 + (y - 1)^2 = 9 into general form.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`4`** — *Complete the square on x^2 + y^2 - 6x + 4y - 3 = 0 to find the circle's radius.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`5`** — *A circle has diameter endpoints at A(1, 2) and B(7, 10). Find the radius of the circle.*
+
+### G10 Term 3 · Topic Module 1/1 · `MAT10-T3-NA-W1` — Term 3 Module 2: Financial Mathematics (Simple and Compound Interest)
+- **Quiz / Activity Title:** `Simple Interest, Compound Interest & Depreciation Quiz`
+- **Authorship Classification:** `SINAG adaptation based on DepEd material` (*DepEd Grade 10 Three-Term BOW (MAT10-T3-NA-W1), BOW PDF p. 8*)
+- **Concept Check Poll:** *Why does compound interest earn more than simple interest at the same rate after Year 1?* → Select any option (e.g., `Interest earned in earlier periods earns additional interest in later periods`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`11800`** — *Principal P = PHP 10,000 is invested at 6% simple annual interest. Find the total maturity amount in pesos after 3 years using A = P(1 + rt).*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`12100`** — *PHP 10,000 is invested at 10% annual interest compounded yearly for 2 years. Find the final amount in pesos using A = P(1 + r)^t.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`Compounded monthly`** — *For the same principal and nominal annual rate of 8%, which schedule yields the highest final balance after 1 year?*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`25600`** — *A laptop bought for PHP 40,000 depreciates by 20% each year using V = P(1 - r)^t. Find its value in pesos after 2 years.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`820`** — *At 5% compounded annually, PHP 8,000 grows for 2 years to A = 8,000(1.05)^2. How much compound interest (A - P) in pesos was earned?*
+
+### G10 Term 3 · Topic Module 1/1 · `MAT10-T3-MG-W4` — Term 3 Module 3: Circle Theorems (Central and Inscribed Angles)
+- **Quiz / Activity Title:** `Central Angles, Inscribed Angles & Arcs Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 10_Module 3 & Module 4: Chords, Arcs, Central and Inscribed Angles, Module 3-4 pp. 4-18*)
+- **Concept Check Poll:** *If a central angle and an inscribed angle intercept the exact same arc on a circle, how do they compare?* → Select any option (e.g., `The inscribed angle is half as large as the central angle`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`76`** — *In a circle, central angle AOB intercepts minor arc AB measuring 76 degrees. Find the measure of central angle AOB in degrees.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`42`** — *An inscribed angle intercepts an arc measuring 84 degrees. Find the measure of the inscribed angle in degrees.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`90`** — *Triangle PQR is inscribed in a circle such that side PR is a diameter. Find the measure of angle Q in degrees.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`70`** — *An inscribed angle measures 35 degrees. Find the degree measure of its intercepted arc.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`12`** — *Two inscribed angles ABC and ADC intercept the same arc AC. If angle ABC = 4x + 8 degrees and angle ADC = 56 degrees, find x.*
+
+### G10 Term 3 · Topic Module 1/1 · `MAT10-T3-MG-W6` — Term 3 Module 4: Chords, Secants, and Tangents
+- **Quiz / Activity Title:** `Chords, Secants & Tangent Segments Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 10_Module 5 & Module 6: Secants, Tangents, and Segments of a Circle, Module 5-6 pp. 4-18*)
+- **Concept Check Poll:** *In the Two-Secants Power Theorem from an external point P, which two lengths do you multiply on each secant?* → Select any option (e.g., `The external segment times the ENTIRE secant length (outer + chord)`)
+  - **Problem 1:** **Step 1 [Type Answer]:** **`6`** — *Two chords AB and CD intersect inside a circle at point E. If AE = 4, EB = 9, and CE = 6, find ED.*
+  - **Problem 2:** **Step 1 [Type Answer]:** **`15`** — *From external point P, tangent segments PA and PB touch a circle at A and B. If PA = 15 cm, find PB in cm.*
+  - **Problem 3:** **Step 1 [Type Answer]:** **`12`** — *From external point P, two secants pass through a circle: the first has external part 4 and total secant length 9; the second has external part 3. Find the TOTAL length of the second secant.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`40`** — *Two secants meet outside a circle, intercepting a far arc of 130 degrees and a near arc of 50 degrees. Find the exterior angle formed by the secants in degrees.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`8`** — *Tangent PT and secant PBA share external point P. If external segment PB = 4 cm and total secant length PA = 16 cm, find tangent length PT in cm.*
+
+### G10 Term 3 · Topic Module 1/1 · `MAT10-T3-MG-W8` — Term 3 Module 5: Areas of Sectors and Segments of a Circle
+- **Quiz / Activity Title:** `Area of Circle Sectors & Segments Quiz`
+- **Authorship Classification:** `Official DepEd Self-Learning Module` (*CO_Q2_Mathematics 10_Module 5: Area of a Sector and Segment of a Circle, Module 5 pp. 4-15*)
+- **Concept Check Poll:** *What is the key geometric difference between a circular SECTOR and a circular SEGMENT?* → Select any option (e.g., `A sector reaches to the circle center between two radii, while a segment is cut off by a chord and an arc`)
+  - **Problem 1:** **Step 1 [Multiple Choice]:** Select **`Sector of a circle`** — *Which region of a circle is bounded by an arc and the two radii connecting the arc's endpoints to the center?*
+  - **Problem 2:** **Step 1 [Multiple Choice]:** Select **`6 * pi cm^2`** — *A circle has radius 6 cm and a central angle of 60 degrees. Find the area of the sector in terms of pi.*
+  - **Problem 3:** **Step 1 [Multiple Choice]:** Select **`16 * pi cm^2`** — *Find the area of a quarter-circle sector (90-degree central angle) of radius 8 cm in terms of pi.*
+  - **Problem 4:** **Step 1 [Type Answer]:** **`10.26`** — *A sector of a circle has area 28.26 cm^2, and the central triangle inside the sector has area 18 cm^2. Find the area of the circular segment in cm^2.*
+  - **Problem 5:** **Step 1 [Type Answer]:** **`78.5`** — *Using pi = 3.14, find the area in cm^2 of a 90-degree sector with radius 10 cm.*

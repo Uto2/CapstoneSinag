@@ -120,11 +120,11 @@ export default function AnalyticsScreen() {
 
                   {missedCount > 0 && report.state === 'finalized' && report.mode === 'assessment' && (
                     <TouchableOpacity
-                      className="bg-amber-500 rounded-xl p-3.5 mt-4 flex-row items-center justify-center"
+                      className="bg-amber-500 rounded-xl py-2.5 px-4 mt-3.5 flex-row items-center justify-center"
                       onPress={() => router.push({ pathname: '/quest/remedial-sandbox', params: { attemptId, skillId: skill.skill_id, questId } } as any)}
                     >
-                      <MaterialIcons name="auto-awesome" size={18} color="#ffffff" />
-                      <Text className="text-white text-center font-bold ml-2">Open AI Tutor & BKT Remediation</Text>
+                      <MaterialIcons name="auto-awesome" size={16} color="#ffffff" />
+                      <Text className="text-white text-center font-bold text-xs ml-1.5">Open AI Tutor & BKT Remediation</Text>
                     </TouchableOpacity>
                   )}
 
@@ -161,44 +161,53 @@ export default function AnalyticsScreen() {
                 </View>
               ))}
             </View>
-
-            {/* Navigation Actions */}
-            {report.review_available && (
-              <TouchableOpacity
-                className="bg-light-primary rounded-xl p-4 mb-3 flex-row items-center justify-center"
-                onPress={() => router.push({ pathname: '/quest/review', params: { questId, attemptId } } as any)}
-              >
-                <MaterialIcons name="assignment-turned-in" size={18} color="#ffffff" />
-                <Text className="text-white text-center font-bold ml-2">Review Submitted Answers</Text>
-              </TouchableOpacity>
-            )}
-
-            {!report.review_available && report.state !== 'cancelled' && (
-              <TouchableOpacity
-                className="bg-light-primary rounded-xl p-4 mb-3"
-                onPress={() => {
-                  if (returnToQuiz === '1' && router.canGoBack()) router.back();
-                  else router.replace({ pathname: '/quest/splash', params: { questId, completionItemId: report.completion_item_id, assignmentId: report.assignment_id } } as any);
-                }}
-              >
-                <Text className="text-white text-center font-bold">Return to Activity</Text>
-              </TouchableOpacity>
-            )}
-
-            {report.module_id && (
-              <TouchableOpacity
-                className="bg-light-track rounded-xl p-4 mb-3 border border-light-border"
-                onPress={() => router.replace({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: report.module_id } } as any)}
-              >
-                <Text className="text-light-heading text-center font-bold">Return to Module</Text>
-              </TouchableOpacity>
-            )}
           </>
         )}
 
-        <TouchableOpacity onPress={() => router.replace('/(tabs)' as any)} className="bg-light-track rounded-xl p-4 border border-light-border">
-          <Text className="text-light-heading text-center font-bold">Return to Home</Text>
-        </TouchableOpacity>
+        {/* Navigation Actions */}
+        <View className="w-full max-w-[480px] self-center mt-1">
+          {report && report.review_available && (
+            <TouchableOpacity
+              className="bg-light-primary rounded-xl py-2.5 px-4 mb-2.5 flex-row items-center justify-center"
+              onPress={() => router.push({ pathname: '/quest/review', params: { questId, attemptId } } as any)}
+            >
+              <MaterialIcons name="assignment-turned-in" size={16} color="#ffffff" />
+              <Text className="text-white text-center font-bold text-sm ml-1.5">Review Submitted Answers</Text>
+            </TouchableOpacity>
+          )}
+
+          {report && !report.review_available && report.state !== 'cancelled' && (
+            <TouchableOpacity
+              className="bg-light-primary rounded-xl py-2.5 px-4 mb-2.5 flex-row items-center justify-center"
+              onPress={() => {
+                if (returnToQuiz === '1' && router.canGoBack()) router.back();
+                else router.replace({ pathname: '/quest/splash', params: { questId, completionItemId: report.completion_item_id, assignmentId: report.assignment_id } } as any);
+              }}
+            >
+              <Text className="text-white text-center font-bold text-sm">Return to Activity</Text>
+            </TouchableOpacity>
+          )}
+
+          <View className="flex-row gap-2.5">
+            {report?.module_id ? (
+              <TouchableOpacity
+                className="flex-1 bg-light-card py-2.5 px-3 rounded-xl border border-light-border flex-row items-center justify-center"
+                onPress={() => router.replace({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: report.module_id } } as any)}
+              >
+                <MaterialIcons name="menu-book" size={16} color="#7A304A" />
+                <Text className="text-light-heading text-center font-bold text-xs ml-1.5">Return to Module</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity
+              onPress={() => router.replace('/(tabs)' as any)}
+              className="flex-1 bg-light-card py-2.5 px-3 rounded-xl border border-light-border flex-row items-center justify-center"
+            >
+              <MaterialIcons name="home" size={16} color="#7A304A" />
+              <Text className="text-light-heading text-center font-bold text-xs ml-1.5">Return to Home</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </ScrollView>
     </StudentScreen>
   );

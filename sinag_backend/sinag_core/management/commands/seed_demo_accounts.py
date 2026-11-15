@@ -7,6 +7,8 @@ from django.db import transaction
 from sinag_core.deped_starter_modules import (
     ensure_grade7_measurement_pilot_skill,
     ensure_shared_deped_quests,
+    ensure_trimester_bow_skills,
+    fast_bulk_provision_trimester_bow_modules,
     upgrade_starter_packages_for_class,
 )
 from sinag_core.models import Class, Enrollment, LessonModule, School, SinagUser
@@ -54,6 +56,7 @@ class Command(BaseCommand):
 
         if options.get('seed_pilot_curriculum'):
             ensure_grade7_measurement_pilot_skill(apply=True)
+            ensure_trimester_bow_skills(apply=True)
             ensure_shared_deped_quests(apply=True)
             call_command('prepare_curriculum_showcase', '--seed-official-bow', '--apply', verbosity=0)
             ensure_shared_deped_quests(apply=True)
@@ -92,6 +95,7 @@ class Command(BaseCommand):
                     include_five_module_expansion=True,
                     apply=True,
                 )
+            fast_bulk_provision_trimester_bow_modules(apply=True)
             counts = {
                 f"{c.name} ({c.invite_code})": LessonModule.objects.filter(class_ref=c).count()
                 for c in all_active_classes

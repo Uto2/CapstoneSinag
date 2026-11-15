@@ -84,7 +84,9 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         while Class.objects.filter(invite_code=code).exists():
             code = generate_invite_code()
         classroom = serializer.save(teacher=self.request.user, invite_code=code)
-        include_full_curriculum = Skill.objects.filter(deped_code='MAT7-T2-MG-W2').exists()
+        include_full_curriculum = Skill.objects.filter(
+            deped_code__in=('MAT7-T2-MG-W2', 'MAT7-T1-MG-W1')
+        ).exists()
         provision_starter_modules_for_class(
             classroom,
             include_measurement_pilot=include_full_curriculum,

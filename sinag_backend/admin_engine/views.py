@@ -58,7 +58,7 @@ class CanViewSystemHealth(IsAppAdmin):
         except (ValueError, TypeError):
             return False
         return local_peer and local_host and request.META.get('HTTP_ORIGIN') in {
-            'http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000'}
+            'http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001'}
 
 
 def scoped_classes(user):

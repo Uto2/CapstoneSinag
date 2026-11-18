@@ -80,7 +80,7 @@ api.interceptors.request.use(async (config) => {
     } catch (error) {
       if (error.message === 'Session changed') return Promise.reject(error);
       clearAdminSession();
-      window.location.replace('/login');
+      window.location.replace('/school/login');
       return Promise.reject(new Error('Session expired'));
     }
   }

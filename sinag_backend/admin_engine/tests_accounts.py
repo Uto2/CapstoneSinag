@@ -220,6 +220,15 @@ class SeparateAdminLoginTests(APITestCase):
             self.assertEqual(response.status_code, 401)
             self.assertNotIn('access', response.data)
 
+    def test_one_admin_login_routes_by_claims_and_rejects_students(self):
+        for user in [self.app_admin, self.school_admin]:
+            response = self.login('unified-admin-login', user.email)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(bool(response.data['access']), True)
+        response = self.login('unified-admin-login', self.student.username)
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('access', response.data)
+
     def test_inactive_app_admin_cannot_login(self):
         self.app_admin.is_active = False
         self.app_admin.save()

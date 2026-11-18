@@ -12,7 +12,7 @@ This guide describes the `sinagBeforeNewUI` branch as of **4 November 2026**. Th
 | `sinag_student` | Student Expo/React Native mobile app, including embedded teacher routes |
 | `sinag_teacher` | Dedicated teacher Expo/React Native mobile app |
 | `sinag_shared` | Shared teacher workspace, review, insights and mobile UI components; keep beside both apps |
-| `sinag_admin` | School administration web portal, local port 3000 |
+| `sinag_admin` | School administration web portal, at localhost:3001/school/ (internal dev server: 3002) |
 | `sinag_appadmin` | Platform administration web portal, local port 3001 |
 | `sinag_manuscript&files` | Manuscript and original project context |
 | `output` | Current progress, pilot preparation, UI evidence and cleanup records |
@@ -87,7 +87,7 @@ Use these common local settings, adding either database configuration from Step 
 SINAG_DEBUG=True
 SECRET_KEY=replace-with-your-generated-private-secret
 ALLOWED_HOSTS=localhost,127.0.0.1
-ADMIN_WEB_URL=http://localhost:3000
+ADMIN_WEB_URL=http://localhost:3001/school
 SINAG_LOCAL_SCHOOL_ADMIN_HEALTH=False
 SECURE_SSL_REDIRECT=False
 SECURE_HSTS_SECONDS=0
@@ -186,7 +186,7 @@ Use your own email/password at the prompts. `appadmin` is a suggested new userna
 
 Platform administrators authenticate with `is_superuser=True`. Ordinary school administrators have role `admin` and a school association. Teachers and students use their corresponding roles. Account names alone do not grant permissions.
 
-Start the backend and App Admin portal below, then provision schools and school administrators through the portal. Invitation links use `ADMIN_WEB_URL` (port 3000 locally); SMTP must work. Use the school portal's account-management flow for school-scoped teacher/student accounts. Django's `/admin/` remains an operator tool for inspecting/provisioning supported models. Existing team members should obtain their identifiers/passwords privately from the owner.
+Start the backend and App Admin portal below, then provision schools and school administrators through the portal. Invitation links use `ADMIN_WEB_URL` (localhost:3001/school locally); SMTP must work. Use the school portal's account-management flow for school-scoped teacher/student accounts. Django's `/admin/` remains an operator tool for inspecting/provisioning supported models. Existing team members should obtain their identifiers/passwords privately from the owner.
 
 For a **disposable demo database only**, optional existing commands are:
 
@@ -260,7 +260,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Optional `VITE_API_URL` is the backend **origin only**, for example `http://127.0.0.1:8000`; school request paths already include `/api/v1`.
+Open `http://localhost:3001/school/login` with both web dev servers running. Optional `VITE_API_URL` is the backend **origin only**, for example `http://127.0.0.1:8000`; school request paths already include `/api/v1`.
 
 **App Admin**, another terminal:
 
@@ -272,7 +272,7 @@ npm run dev
 
 Open `http://localhost:3001`. Its local proxy forwards `/api` to port 8000. Optional `VITE_API_BASE_URL` is the backend origin. It accepts an existing Django superuser, not ordinary school-admin/teacher/student credentials.
 
-System Health is platform-level information and normally restricted to app admins. The existing opt-in local school-admin preview requires `SINAG_DEBUG=True`, `SINAG_LOCAL_SCHOOL_ADMIN_HEALTH=True`, a school-admin account with a school, loopback requests and the port-3000 origin. Keep it disabled in production. **Unavailable** for Gemini/RAG/BKT means there is no verified live probe configured; it is not proof the engine is down. Database/API reachability and historical telemetry do not certify provider health.
+System Health is platform-level information and normally restricted to app admins. The existing opt-in local school-admin preview requires `SINAG_DEBUG=True`, `SINAG_LOCAL_SCHOOL_ADMIN_HEALTH=True`, a school-admin account with a school, loopback requests and the port-3001 origin. Keep it disabled in production. **Unavailable** for Gemini/RAG/BKT means there is no verified live probe configured; it is not proof the engine is down. Database/API reachability and historical telemetry do not certify provider health.
 
 ## 10. Run automated local verification
 
@@ -400,7 +400,7 @@ Adaptive learning update (31 October 2026): truthful unassessed mastery, recorde
 | Phase 8 Adaptive BKT & Visual Math, Oct 31–Nov 2 | Migrations 0037–0048: MicroSkill catalogue, difficulty tiers, BKT adaptive runtime engine, Core Pool release packaging/verification, struggle detection, and interactive visual answer widgets (NumericVisualAnswer, Canvas, Angle Drag, Coordinate Plane). Verified across 351 unit tests. |
 | Stages 1–4 Repair & Verification, Nov 3 | Stage 1: Scratchpad highlighter color selector fix and queued cancellation feedback with HTTP 409 worker race handling. Stage 2: Offline first-start bundled practice (Release 2) and downloaded activity offline sync verified on device. Stage 3: Gemini AI tiered pool draft generation diagnosed and fixed (gemini-3-flash-preview, compact schema, 90s timeout). Stage 4: Teacher AI review/publish and student adaptive completion victory screen redirection fix. All tests passed on phone. |
 | Supabase Cloud Migration & Clean-up, Nov 3–4 | Full pre-migration pg_dump backup (sinag-public-20261103-153314.dump, 5.14 MB, 476 TOC entries), migrations 0037–0048 applied, all 276 DepEd MATATAG micro-skills seeded. Database cleaned of test artifacts; retained 24 official DepEd MATATAG Grade 7–10 Self-Learning Modules (SLMs). |
-| Cloudflare Turnstile CAPTCHA, Nov 4 | Integrated Turnstile bot-protection challenge on School Admin (sinag_admin, port 3000) and App Admin (sinag_appadmin, port 3001) login portals with backend verification (api/turnstile.py). |
+| Cloudflare Turnstile CAPTCHA, Nov 4 | Integrated Turnstile bot-protection challenge on School Admin (sinag_admin, /school/ on port 3001) and App Admin (sinag_appadmin, port 3001) login portals with backend verification (api/turnstile.py). |
 | Teacher Command Center & Nav Repair, Nov 4 | Integrated 4-tab bottom navigation (Today, Classes, Review, Profile) with active workspace switcher between daily alerts/KPIs and full class roster management. Fixed screen duplication, stack key reset, and logout alert issues. Added automatic release of approved remediation plans upon final draft review. |
 | Student 6-Tab Nav & RPG Skill Tree, Nov 4 | Restored 6 dedicated bottom tabs (Today, Library, Skill Tree, Ranks, Shop, Me) with non-overlapping labels. Preserved fixed Shop, Leaderboard, and Login designs. Separated Study Library (with Offline sync, Math studio sandbox, and Remedial practice tab) from the RPG Skill Tree (DAG constellation with SVG curved connectors and 4-tier strength words: New, Learning, Strong, Mastered). Today dashboard provides 1-tap direct launch for assigned teacher interventions. |
 The approved mastery policy remains **95%**, with only the first independent answer to a previously unseen assessment step updating mastery. Practice, hints, retries and reviewed answers are graded without adding independent evidence. Failed requests never award credit; offline work remains pending until accepted by the server. Reports distinguish unknown evidence from a real zero score. BKT probabilities are not official school grades, and a before/after comparison alone does not prove learning impact.

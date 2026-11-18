@@ -60,10 +60,10 @@ if "%HAS_ERROR%"=="1" (
 echo [1/4] Django backend: http://localhost:8000
 start "SINAG Backend" cmd /k "cd /d "%BACKEND_DIR%" && "%BACKEND_PYTHON%" manage.py runserver 0.0.0.0:8000"
 
-echo [2/4] School Admin: http://localhost:3000
+echo [2/4] School Admin: http://localhost:3001/school/login
 start "SINAG School Admin" cmd /k "cd /d "%ADMIN_DIR%" && npm run dev"
 
-echo [3/4] App Admin: http://localhost:3001
+echo [3/4] Staff sign in: http://localhost:3001
 start "SINAG App Admin" cmd /k "cd /d "%APPADMIN_DIR%" && npm run dev"
 
 echo [4/4] SINAG Mobile ^(Student + Teacher^): port 8081

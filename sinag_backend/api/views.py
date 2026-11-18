@@ -3,6 +3,7 @@ from .views_auth import (
     SinagTokenObtainPairView,
     AppAdminLoginView,
     SchoolAdminLoginView,
+    UnifiedAdminLoginView,
     RememberedDeviceRefreshView,
     RememberedDeviceLogoutView,
     StudentRegistrationView,

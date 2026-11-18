@@ -15,7 +15,7 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
     def validate(self, attrs):
         from .turnstile import verify_turnstile
-        portal = isinstance(self, (AppAdminTokenSerializer, SchoolAdminTokenSerializer))
+        portal = isinstance(self, (AppAdminTokenSerializer, SchoolAdminTokenSerializer, UnifiedAdminTokenSerializer))
         challenge = self.initial_data.get('turnstile_token')
         if portal:
             verify_turnstile(challenge)
@@ -487,3 +487,9 @@ class SchoolAdminTokenSerializer(SinagTokenObtainPairSerializer):
     def validate_account_type(self, user):
         if user.role != 'admin' or user.is_superuser:
             raise AuthenticationFailed('A School Admin account is required. App Admins use the App Admin portal.')
+
+
+class UnifiedAdminTokenSerializer(SinagTokenObtainPairSerializer):
+    def validate_account_type(self, user):
+        if not user.is_superuser and user.role != 'admin':
+            raise AuthenticationFailed('An administrator account is required.')

@@ -29,7 +29,7 @@ from sinag_core.models import (
     LessonModule, LessonItem, LessonItemProgress
 )
 from .serializers import (
-    SinagTokenObtainPairSerializer, AppAdminTokenSerializer, SchoolAdminTokenSerializer,
+    SinagTokenObtainPairSerializer, AppAdminTokenSerializer, SchoolAdminTokenSerializer, UnifiedAdminTokenSerializer,
     ProfileSerializer, ClassSerializer, EnrollmentSerializer, RosterStudentSerializer, AchievementSerializer,
     UserAchievementSerializer, ShopItemSerializer, UserInventorySerializer,
     QuestLineSerializer, ProblemSerializer,
@@ -57,6 +57,10 @@ class AppAdminLoginView(SinagTokenObtainPairView):
 
 class SchoolAdminLoginView(SinagTokenObtainPairView):
     serializer_class = SchoolAdminTokenSerializer
+
+
+class UnifiedAdminLoginView(SinagTokenObtainPairView):
+    serializer_class = UnifiedAdminTokenSerializer
 
 
 class RememberedDeviceRefreshView(APIView):

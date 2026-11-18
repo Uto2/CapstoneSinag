@@ -44,19 +44,19 @@ class HonestHealthTests(APITestCase):
         self.assertNotIn('private provider error', str(data))
 
     @override_settings(DEBUG=True, LOCAL_SCHOOL_ADMIN_HEALTH=True)
-    def test_opt_in_loopback_port_3000_preview(self):
+    def test_opt_in_loopback_port_3001_preview(self):
         self.client.force_authenticate(self.admin)
         response = self.client.get('/api/v1/admin/health/', HTTP_HOST='127.0.0.1:8000',
-            REMOTE_ADDR='127.0.0.1', HTTP_ORIGIN='http://localhost:3000')
+            REMOTE_ADDR='127.0.0.1', HTTP_ORIGIN='http://localhost:3001')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['access_scope'], 'local_development')
 
     @override_settings(DEBUG=True, LOCAL_SCHOOL_ADMIN_HEALTH=True)
     def test_preview_rejects_nonlocal_hosts_peers_origins_and_other_roles(self):
-        base = {'HTTP_HOST': '127.0.0.1:8000', 'REMOTE_ADDR': '127.0.0.1', 'HTTP_ORIGIN': 'http://localhost:3000'}
+        base = {'HTTP_HOST': '127.0.0.1:8000', 'REMOTE_ADDR': '127.0.0.1', 'HTTP_ORIGIN': 'http://localhost:3001'}
         self.client.force_authenticate(self.admin)
         for changes in [{'HTTP_HOST': 'example.com'}, {'REMOTE_ADDR': '192.168.1.20'},
-                        {'HTTP_ORIGIN': 'http://localhost:3001'}, {'HTTP_ORIGIN': 'https://example.com'}, {'HTTP_ORIGIN': ''}]:
+                        {'HTTP_ORIGIN': 'http://localhost:3000'}, {'HTTP_ORIGIN': 'https://example.com'}, {'HTTP_ORIGIN': ''}]:
             self.assertEqual(self.client.get('/api/v1/admin/health/', **{**base, **changes}).status_code, 403)
         for user in [self.student, self.teacher, None]:
             self.client.force_authenticate(user)
@@ -67,5 +67,5 @@ class HonestHealthTests(APITestCase):
         for debug, enabled in [(True, False), (False, True)]:
             with override_settings(DEBUG=debug, LOCAL_SCHOOL_ADMIN_HEALTH=enabled):
                 response = self.client.get('/api/v1/admin/health/', HTTP_HOST='127.0.0.1:8000',
-                    REMOTE_ADDR='127.0.0.1', HTTP_ORIGIN='http://localhost:3000')
+                    REMOTE_ADDR='127.0.0.1', HTTP_ORIGIN='http://localhost:3001')
                 self.assertEqual(response.status_code, 403)

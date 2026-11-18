@@ -271,7 +271,7 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'SINAG Learning <noreply@sinag.edu>')
 
-ADMIN_WEB_URL = os.environ.get("ADMIN_WEB_URL", "http://localhost:3000")
+ADMIN_WEB_URL = os.environ.get("ADMIN_WEB_URL", "http://localhost:3001/school")
 
 # Enable explicitly after installing matching browser/server Turnstile keys.
 TURNSTILE_ENABLED = os.environ.get('TURNSTILE_ENABLED', 'false').lower() == 'true'

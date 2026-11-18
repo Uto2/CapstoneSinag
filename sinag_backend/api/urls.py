@@ -34,6 +34,7 @@ urlpatterns = [
     path('content/core-pool/status/', CorePoolStatusView.as_view()),
     path('auth/app-admin/login/', views.AppAdminLoginView.as_view(), name='app-admin-login'),
     path('auth/school-admin/login/', views.SchoolAdminLoginView.as_view(), name='school-admin-login'),
+    path('auth/admin/login/', views.UnifiedAdminLoginView.as_view(), name='unified-admin-login'),
     # Health Check
     path('health/', views.HealthCheckView.as_view(), name='health-check'),
     

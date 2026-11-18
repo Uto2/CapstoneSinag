@@ -25,7 +25,8 @@ class TurnstileTests(APITestCase):
 
     @patch('api.turnstile.requests.post')
     def test_provider_results_and_portals(self, post):
-        for user, path in [(self.admin, 'app-admin/login/'), (self.school, 'school-admin/login/')]:
+        for user, path in [(self.admin, 'app-admin/login/'), (self.school, 'school-admin/login/'),
+                           (self.admin, 'admin/login/'), (self.school, 'admin/login/')]:
             for result in [{'success': False, 'error-codes': ['timeout-or-duplicate']}, {'success': True, 'hostname': 'evil.example', 'action': 'admin_login'}, {'success': True, 'hostname': 'localhost', 'action': 'other'}]:
                 post.return_value = Mock(json=Mock(return_value=result))
                 self.assertEqual(self.login(user, path).status_code, 400)

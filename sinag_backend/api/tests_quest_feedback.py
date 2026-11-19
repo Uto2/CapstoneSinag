@@ -21,25 +21,20 @@ class QuestFeedbackTests(APITestCase):
     def stats(self, run):
         return self.client.get(f'/api/v1/quests/{self.quest.pk}/victory_stats/', {'event_id': str(uuid4()), 'occurred_at': timezone.now().isoformat(), 'attempt_id': run})
 
-    def test_resuming_keeps_original_deadline_and_elapsed_time(self):
+    def test_resuming_is_untimed_and_keeps_run(self):
         first = self.start()
-        attempt = QuestAttempt.objects.get(pk=first.data['attempt_id'])
-        self.assertEqual(attempt.expires_at - attempt.started_at, timedelta(minutes=15))
-        attempt.expires_at = timezone.now() + timedelta(seconds=100); attempt.save()
+        run = first.data['attempt_id']
+        self.assertIsNone(QuestAttempt.objects.get(pk=run).expires_at)
         resumed = self.start()
-        self.assertEqual(resumed.data['attempt_id'], first.data['attempt_id'])
-        self.assertEqual(resumed.data['expires_at'], attempt.expires_at.isoformat())
-        self.assertEqual(QuestAttempt.objects.count(), 1)
+        self.assertEqual(resumed.data['attempt_id'], run)
+        self.assertIsNone(resumed.data['expires_at'])
+        self.assertFalse(resumed.data['expired'])
 
-    def test_expired_run_cannot_be_restarted_or_credited(self):
+    def test_legacy_expired_run_can_resume_and_answer(self):
         run = self.start().data['attempt_id']
-        QuestAttempt.objects.filter(pk=run).update(expires_at=timezone.now() - timedelta(seconds=1))
-        resumed = self.start()
-        self.assertEqual(resumed.data['attempt_id'], run); self.assertTrue(resumed.data['expired'])
-        response = self.submit(run)
-        self.assertEqual(response.status_code, 400); self.assertEqual(response.data['code'], 'attempt_expired')
-        self.assertFalse(Interaction.objects.exists()); self.assertFalse(LessonItemProgress.objects.exists())
-        self.student.refresh_from_db(); self.assertEqual(self.student.current_xp, 20)
+        QuestAttempt.objects.filter(pk=run).update(expires_at=timezone.now()-timedelta(minutes=1))
+        self.assertFalse(self.start().data['expired'])
+        self.assertEqual(self.submit(run).status_code, 200)
 
     def test_missing_run_cannot_bypass_timer(self):
         self.start()
@@ -47,13 +42,11 @@ class QuestFeedbackTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Interaction.objects.exists())
 
-    def test_exact_deadline_rejects_offline_replay_without_rewards(self):
+    def test_offline_replay_has_no_quiz_deadline(self):
         run = self.start().data['attempt_id']
-        deadline = QuestAttempt.objects.get(pk=run).expires_at
-        with patch('api.completion.timezone.now', return_value=deadline):
-            response = self.submit(run, offline=True)
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(Interaction.objects.exists())
+        QuestAttempt.objects.filter(pk=run).update(expires_at=timezone.now()-timedelta(days=1))
+        self.assertEqual(self.submit(run, offline=True).status_code, 200)
+        self.assertTrue(Interaction.objects.exists())
 
     def test_actual_reward_total_survives_reload_and_content_reward_changes(self):
         run = self.start().data['attempt_id']

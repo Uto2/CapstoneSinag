@@ -17,6 +17,19 @@ from .mastery import mastery_state
 KIND = 'mastery_followup'
 
 
+def retry_rejected(template):
+    job = AIDraftJob.objects.select_for_update().filter(kind=KIND,
+        source_attempt_id=template.generation_metadata.get('source_attempt_id')).first()
+    if not job or job.status != 'succeeded' or not template.queue_items.filter(pk=job.payload.get('queue_id')).exists():
+        return
+    job.payload = {k: v for k, v in job.payload.items() if k != 'queue_id'}
+    job.status = 'queued'
+    job.attempts = 0
+    job.run_after = timezone.now()
+    job.last_error = ''
+    job.save()
+
+
 def needs_followup(attempt):
     if attempt.mode != 'assessment' or attempt.state != 'finalized' or not attempt.completed_at:
         return False

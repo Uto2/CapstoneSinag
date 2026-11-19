@@ -47,9 +47,7 @@ def initialize(user, attempt, classroom):
     state['exposed_families'] = sorted(set(state['exposed_families']))
     attempt.adaptive_state = state
     attempt.evidence_policy_version = classroom.mastery_evidence_policy if classroom.mastery_evidence_policy == WEIGHTED_POLICY else DEFAULT_POLICY
-    if 'time_limit_seconds' in config and attempt.mode != 'practice':
-        from datetime import timedelta
-        attempt.expires_at = attempt.started_at + timedelta(seconds=config['time_limit_seconds'])
+    attempt.expires_at = None
     if attempt.quest.content_origin=='remediation' and attempt.mode=='practice':state['scaffold_mode']=True
     choose_next(attempt, pool)
     if not state.get('next_step_id') and not attempt.adaptive_state.get('next_step_id'):

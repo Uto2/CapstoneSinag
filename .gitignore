@@ -52,3 +52,4 @@ Thumbs.db
 /output/school-form-browser-*/
 /output/*.sqlite3
 /output/*.log
+sinag_backend/private_documents/

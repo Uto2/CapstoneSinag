@@ -1,3 +1,4 @@
+import { topicTitle } from '../../lib/topicTitle';
 import { AppAlert, LightArt, light } from '../../../../sinag_shared/mobileUI';
 import TermStrip, { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -325,7 +326,7 @@ function SkillTreeNodeCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${node.name}. ${isLocked ? 'Locked. ' : ''}${mastery.label}${isMastered ? ' estimated mastery' : ''}`}
+      accessibilityLabel={`${topicTitle(node.name)}. ${isLocked ? 'Locked. ' : ''}${mastery.label}${isMastered ? ' estimated mastery' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.nodeContainer,
@@ -436,7 +437,7 @@ function SkillTreeNodeCard({
           </Text>
         ) : null}
         <Text style={[styles.nodeTitle, isLocked && { color: '#78716C' }]} numberOfLines={2}>
-          {node.name}
+          {topicTitle(node.name)}
         </Text>
 
         <View style={styles.nodeMetaRow}>
@@ -917,7 +918,7 @@ export default function SkillTreeScreen() {
                       {activeSkill.deped_code ? ` · ${activeSkill.deped_code}` : ''}
                       {activeSkill.domain ? ` · ${activeSkill.domain.toUpperCase()}` : ''}
                     </Text>
-                    <Text style={styles.sheetTitle}>{activeSkill.name}</Text>
+                    <Text style={styles.sheetTitle}>{topicTitle(activeSkill.name)}</Text>
                   </View>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -939,9 +940,9 @@ export default function SkillTreeScreen() {
                   <View style={styles.masteryPanel}>
                     <View style={styles.masteryRow}>
                       <View>
-                        <Text style={styles.masteryLabel}>ESTIMATED SKILL MASTERY</Text>
+                        <Text style={styles.masteryLabel}>TOPIC MASTERY</Text>
                         <Text style={styles.masteryHint}>
-                          Independent assessment evidence; completion is separate
+                          Keep answering to reach mastery.
                         </Text>
                       </View>
                       <View
@@ -1090,7 +1091,7 @@ export default function SkillTreeScreen() {
                             />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.sheetModuleTitle}>{mod.title}</Text>
+                            <Text style={styles.sheetModuleTitle}>{topicTitle(mod.title)}</Text>
                             <Text style={styles.sheetModuleMeta}>
                               {mod.is_locked
                                 ? availabilityMessage(mod.availability)

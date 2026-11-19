@@ -129,13 +129,13 @@ class ProgressionPolicyTests(APITestCase):
         response = self.answer(self.event(self.start().data['attempt_id']))
         self.assertFalse(response.data['mastery_eligible']); self.assertEqual(response.data['evidence_exclusion_reason'], 'hinted')
 
-    def test_override_does_not_extend_attempt_deadline(self):
+    def test_access_override_allows_untimed_attempt(self):
         run = self.start().data['attempt_id']
         QuestAttempt.objects.filter(pk=run).update(expires_at=timezone.now() - timedelta(minutes=1))
         self.classroom.term1_locked = True; self.classroom.save(); self.grant()
         self.client.force_authenticate(self.student)
-        response = self.answer(self.event(run)); self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data['code'], 'attempt_expired'); self.assertFalse(Interaction.objects.exists())
+        response = self.answer(self.event(run)); self.assertEqual(response.status_code, 200)
+        self.assertTrue(Interaction.objects.exists())
 
     def test_long_answer_is_rejected_without_awarding_credit(self):
         response = self.answer(self.event(self.start().data['attempt_id'], answer=' ' * 1000 + '2'))
@@ -282,16 +282,14 @@ class ProgressionPolicyTests(APITestCase):
         self.assertEqual(UserMastery.objects.get(user=self.student).p_l, probability)
         self.assertIsNone(first.data['feedback']['expected_answer'])
 
-    def test_practice_retries_complete_only_after_correct_answer_without_mastery(self):
-        self.quest.assignments.update(mode='practice'); self.step.expected_display = '2'; self.step.save()
+    def test_legacy_practice_assignment_uses_single_answer_topic_mode(self):
+        self.quest.assignments.update(mode='practice')
         run = self.start().data['attempt_id']
+        self.assertEqual(QuestAttempt.objects.get(pk=run).mode, 'assessment')
         wrong = self.answer(self.event(run, answer='wrong'))
-        self.assertFalse(wrong.data['completion']['quest_complete'])
-        self.assertEqual(wrong.data['feedback']['expected_answer'], '2')
-        self.assertFalse(wrong.data['mastery_eligible']); self.assertEqual(wrong.data['mastery_status'], 'not_assessed')
-        self.assertEqual(self.start().data['submitted_step_ids'], [])
-        correct = self.answer(self.event(run)); self.assertTrue(correct.data['completion']['quest_complete'])
-        self.assertFalse(UserMastery.objects.exists()); self.assertEqual(Interaction.objects.count(), 2)
+        self.assertTrue(wrong.data['completion']['quest_complete'])
+        self.assertEqual(Interaction.objects.count(), 1)
+        self.assertTrue(UserMastery.objects.exists())
 
     def test_only_first_unseen_assessment_is_mastery_evidence(self):
         event = self.event(self.start().data['attempt_id']); first = self.answer(event)

@@ -59,6 +59,7 @@ if "%HAS_ERROR%"=="1" (
 
 echo [1/4] Django backend: http://localhost:8000
 start "SINAG Backend" cmd /k "cd /d "%BACKEND_DIR%" && "%BACKEND_PYTHON%" manage.py runserver 0.0.0.0:8000"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%BACKEND_DIR%\start_ai_worker.ps1"
 
 echo [2/4] School Admin: http://localhost:3001/school/login
 start "SINAG School Admin" cmd /k "cd /d "%ADMIN_DIR%" && npm run dev"

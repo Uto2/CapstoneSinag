@@ -160,21 +160,17 @@ class AssignmentCompletionTests(APITestCase):
         self.assertEqual(self.submit(run).status_code, 400)
         self.assertFalse(Interaction.objects.exists())
 
-    def test_last_poll_awards_module_once_and_retries_report_current_state(self):
+    def test_last_non_poll_item_awards_module_once(self):
         run = self.start().data['attempt_id']
         self.submit(run)
-        self.client.post(f'/api/v1/items/{self.note.pk}/complete/')
-        url = f'/api/v1/items/{self.poll.pk}/poll-response/'
-        response = self.client.post(url, {'choice': 'opt_0'}, format='json')
-        self.assertTrue(response.data['completion']['module_complete'])
-        self.assertEqual(response.data['completion']['xp_awarded'], 50)
-        repeated = self.client.post(url, {'choice': 'opt_1'}, format='json')
-        self.assertEqual(repeated.data['completion']['xp_awarded'], 0)
+        url = f'/api/v1/items/{self.note.pk}/complete/'
+        response = self.client.post(url)
+        self.assertTrue(response.data['module_complete'])
+        self.assertEqual(response.data['xp_awarded'], 50)
+        self.assertEqual(self.client.post(url).data['xp_awarded'], 0)
         self.assertEqual(ModuleCompletion.objects.count(), 1)
         self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 1)
-        self.student.refresh_from_db(); self.assertEqual(self.student.current_xp, 70)
-        repeated = self.client.post(f'/api/v1/items/{self.note.pk}/complete/')
-        self.assertTrue(repeated.data['module_complete']); self.assertEqual(repeated.data['xp_awarded'], 0)
+        self.assertFalse(LessonItemProgress.objects.filter(item=self.poll).exists())
 
     def test_poll_cannot_be_completed_without_answer(self):
         self.assertEqual(self.client.post(f'/api/v1/items/{self.poll.pk}/complete/').status_code, 403)
@@ -210,9 +206,8 @@ class AssignmentCompletionTests(APITestCase):
         response = self.submit(run, answer='wrong')
         self.assertTrue(response.data['completion']['quest_complete'])
         self.assertEqual(self.client.get('/api/v1/classes/my-modules/').data['modules'][0]['progress'][0]['status'], 'completed')
-        self.client.post(f'/api/v1/items/{self.note.pk}/complete/')
-        poll = self.client.post(f'/api/v1/items/{self.poll.pk}/poll-response/', {'choice': 'opt_0'}, format='json')
-        self.assertEqual(poll.data['completion']['xp_awarded'], 50)
+        note = self.client.post(f'/api/v1/items/{self.note.pk}/complete/')
+        self.assertEqual(note.data['xp_awarded'], 50)
         status = self.client.get(f'/api/v1/quests/{self.quest.pk}/run-status/', {'event_id': str(uuid4()), 'occurred_at': timezone.now().isoformat(), 'attempt_id': run}).data
         self.assertTrue(status['quest_complete']); self.assertTrue(status['module_complete'])
         self.client.force_authenticate(self.teacher)

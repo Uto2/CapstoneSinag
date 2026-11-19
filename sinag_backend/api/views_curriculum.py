@@ -767,7 +767,7 @@ class MyLessonModulesView(APIView):
             .filter(class_ref=classroom)
             .select_related('skill')
             .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only(
-                'id', 'module_id', 'status', 'title', 'type', 'order', 'resource_url', 'quest_id', 'created_at',
+                'id', 'module_id', 'status', 'title', 'type', 'order', 'resource_url', 'document', 'quest_id', 'created_at',
             )))
             .order_by('order', 'created_at')
         )

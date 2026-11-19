@@ -156,7 +156,7 @@ class MasteryFollowupTests(APITestCase):
         self.client.force_authenticate(self.teacher)
         result = self.client.post(f'/api/v1/teacher/review-queue/{queue.pk}/reject/')
         self.assertEqual(result.status_code, 200, result.data)
-        self.assertEqual(status(attempt)['status'], 'rejected')
+        self.assertEqual(status(attempt)['status'], 'queued')
         queue.refresh_from_db()
         self.assertEqual(queue.status, 'rejected')
         self.assertFalse(QuestAssignment.objects.filter(quest__created_by=self.teacher).exists())
@@ -247,17 +247,18 @@ class MasteryFollowupTests(APITestCase):
         self.assertEqual(next_learning_activity(attempt), {
             'route': '/curriculum/module/[moduleId]', 'module_id': str(self.module.pk)})
 
-    def test_rejected_draft_waits_for_teacher_without_automatic_replacement(self):
+    def test_rejected_draft_automatically_replaced_but_not_published(self):
         attempt, queue = self.draft()
         self.client.force_authenticate(self.teacher)
         url = f'/api/v1/teacher/review-queue/{queue.pk}/reject/'
         self.assertEqual(self.client.post(url).status_code, 200)
-        with patch('rag_engine.utils.generate_quiz_item', side_effect=AssertionError('Teacher must choose replacement')):
-            self.assertFalse(process_one(kind=KIND))
-        self.assertEqual(status(attempt)['status'], 'rejected')
+        with patch('rag_engine.utils.generate_quiz_item', return_value=fresh_quiz()):
+            self.assertTrue(process_one(kind=KIND))
+        self.assertEqual(status(attempt)['status'], 'awaiting_teacher')
+        self.assertFalse(QuestAssignment.objects.filter(quest__created_by=self.teacher).exists())
         self.assertEqual(self.client.post(url).status_code, 200)
-        self.assertEqual(status(attempt)['status'], 'rejected')
-        self.assertEqual(LessonReviewQueue.objects.count(), 1)
+        self.assertEqual(status(attempt)['status'], 'awaiting_teacher')
+        self.assertEqual(LessonReviewQueue.objects.count(), 2)
 
 
 class AdaptiveMasteryFollowupTests(APITestCase):

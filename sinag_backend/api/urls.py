@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 from . import views
 from .remediation_views import RemediationViewSet
 from .recommendations import MyRecommendationsView
+from .topic_sessions import TopicEntryView, TopicSessionView
+from .documents import DocumentView, OpenDocumentView
 
 # Router for ViewSets
 router = DefaultRouter()
@@ -24,6 +26,10 @@ from .core_pool_views import CorePoolStatusView, CorePoolPatchView, CorePoolGran
 from .struggle_views import StruggleEventsView, StruggleActionView
 
 urlpatterns = [
+    path('items/<uuid:item_id>/document/', DocumentView.as_view()),
+    path('documents/open/', OpenDocumentView.as_view()),
+    path('topics/<uuid:skill_id>/entry/', TopicEntryView.as_view()),
+    path('topic-sessions/<uuid:session_id>/', TopicSessionView.as_view()),
     path('teacher/tiered-pools/',views.TieredPoolJobsView.as_view()),
     path('teacher/tiered-pools/<uuid:pk>/',views.TieredPoolJobDetailView.as_view()),
     path('struggle-events/',StruggleEventsView.as_view()),

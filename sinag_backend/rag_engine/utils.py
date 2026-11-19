@@ -291,7 +291,7 @@ def generate_quiz_item(skill_name, *, grade_level=None, domain='', purpose='prac
 
     format_guidance = {
         'multiple_choice': 'Every problem MUST have 1 step with "step_type":"multiple_choice", 4 distinct "options", and "answer_plain" matching the exact correct option string.',
-        'scaffolded': 'Each problem MUST have 2-3 scaffolded "text_input" steps breaking down the solution with exact, unambiguous plain-text answers (e.g. a number or simplified expression).',
+        'scaffolded': 'Use 2-3 scaffolded "text_input" steps only for challenging computations with meaningful intermediate calculations. Simple questions need just one step. Every answer must be exact and unambiguous.',
         'mixed': 'Use a balanced mix of "multiple_choice" (4 distinct options, exact match in answer_plain) and 1-2 step "text_input" problems with exact, unambiguous plain-text answers.',
     }[fmt]
 
@@ -321,6 +321,7 @@ Teacher focus / instructions: {str(focus_context or '')[:2000]}
 Previously exposed problems to avoid: {json.dumps((avoid_problems or [])[:100])}
 Use genuinely new questions, not the same problem with rewritten instructions.
 Format requirement: {format_guidance}
+Do not repeat problem_text in the step instruction. Keep single-step directions brief. Break down only complex computations into meaningful intermediate steps, not simple arithmetic or recognition questions.
 Include 1-2 helpful, non-spoiler pedagogical strings in each step's "hints" array.
 {schema_prompt}
 Multiple-choice answers must exactly match one listed choice. All answers must be concise and deterministically gradable (no open-ended sentences).

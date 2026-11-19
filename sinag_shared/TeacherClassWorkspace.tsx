@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, SectionList, Modal, Pressable, RefreshControl,
+  ActivityIndicator, Platform, FlatList, SectionList, Modal, Pressable, RefreshControl,
   ScrollView, Share, Text, TextInput, View,
 } from 'react-native';
 import type { TeacherClassroom as Classroom, TeacherApi } from './teacherApi';
@@ -167,6 +167,7 @@ export default function TeacherClassWorkspace({
   const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
+  const [resourceFile, setResourceFile] = useState<File | null>(null);
   const [savingResource, setSavingResource] = useState(false);
 
   // Activity Linker
@@ -758,9 +759,10 @@ export default function TeacherClassWorkspace({
   };
 
   const handleSaveResource = async () => {
-    if (!resourceTitle.trim() || !resourceUrl.trim()) return;
+    if (!resourceTitle.trim() || (!resourceUrl.trim() && !resourceFile)) return;
     setSavingResource(true);
     try {
+      let savedResourceId = editingResourceId;
       if (editingResourceId) {
         await api.patch(`/items/${editingResourceId}/`, {
           title: resourceTitle.trim(),
@@ -768,14 +770,21 @@ export default function TeacherClassWorkspace({
         });
       } else {
         if (!addItemModuleId) return;
-        await api.post('/items/', {
+        const created = await api.post('/items/', {
           module: addItemModuleId,
           type: 'resource',
           title: resourceTitle.trim(),
           resource_url: resourceUrl.trim(),
           status: 'published',
         });
+        savedResourceId = created.data.id;
+        setEditingResourceId(savedResourceId);
       }
+      if (resourceFile && savedResourceId) {
+        const form = new FormData(); form.append('file', resourceFile);
+        await api.post(`/items/${savedResourceId}/document/`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      }
+      setResourceFile(null);
       setShowResourceEditor(false);
       setEditingResourceId(null);
       setResourceTitle('');
@@ -2417,6 +2426,15 @@ export default function TeacherClassWorkspace({
                 onChangeText={setResourceTitle}
                 style={styles.modalUnderlineInput}
               />
+              {Platform.OS === 'web' && <Pressable style={styles.confirmButton} onPress={() => {
+                const input = document.createElement('input');
+                input.type = 'file'; input.accept = '.pdf,.doc,.docx';
+                input.onchange = () => {
+                  const file = input.files?.[0];
+                  if (file) { setResourceFile(file); if (!resourceTitle) setResourceTitle(file.name); }
+                };
+                input.click();
+              }}><Text>{resourceFile ? resourceFile.name : 'Upload PDF or Word document'}</Text></Pressable>}
               <TextInput
                 placeholder="https://..."
                 placeholderTextColor={teacherColors.inkSubtle}
@@ -2429,12 +2447,12 @@ export default function TeacherClassWorkspace({
             </View>
 
             <Pressable
-              disabled={!resourceTitle.trim() || !resourceUrl.trim() || savingResource}
+              disabled={!resourceTitle.trim() || (!resourceUrl.trim() && !resourceFile) || savingResource}
               onPress={handleSaveResource}
               style={[
                 styles.confirmButton,
                 { backgroundColor: teacherColors.success },
-                (!resourceTitle.trim() || !resourceUrl.trim() || savingResource) && styles.disabled,
+                (!resourceTitle.trim() || (!resourceUrl.trim() && !resourceFile) || savingResource) && styles.disabled,
               ]}
             >
               {savingResource ? (

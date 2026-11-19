@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { topicTitle } from '../lib/topicTitle';
 import { readGet } from '../lib/api';
 import { useReadRefresh } from '../../../sinag_shared/useReadRefresh';
 
@@ -41,11 +42,11 @@ export default function RecommendationCard({ skillId, onPrimary }: {
           <Text style={styles.action}>Try again</Text>
         </Pressable>
       </> : primary ? <>
-        <Text style={styles.title}>{primary.skill_name}</Text>
-        <Text style={styles.detail}>{primary.reason}</Text>
-        {primary.module_id && <Pressable accessibilityRole="button" style={styles.button}
-          onPress={() => router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: primary.module_id! } })}>
-          <Text style={styles.action}>{labels[primary.action] ?? 'Open module'}</Text>
+        <Text style={styles.title}>{topicTitle(primary.skill_name)}</Text>
+        <Text style={styles.detail}>{primary.action === 'blocked' ? primary.reason : 'Answer questions and build topic mastery.'}</Text>
+        {primary.action !== 'blocked' && <Pressable accessibilityRole="button" style={styles.button}
+          onPress={() => router.push({ pathname: '/quest/topic' as any, params: { skillId: primary.skill_id } })}>
+          <Text style={styles.action}>{primary.action === 'continue_assessment' ? 'Continue' : 'Open topic'}</Text>
         </Pressable>}
       </> : <Text style={styles.detail}>No next activity is available right now. Check your skill path or ask your teacher.</Text>}
   </View>;

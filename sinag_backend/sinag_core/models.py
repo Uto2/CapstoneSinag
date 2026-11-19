@@ -234,6 +234,8 @@ class LessonItem(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True, db_column='Item_ReviewDate')
     quest = models.ForeignKey('QuestLine', on_delete=models.SET_NULL, null=True, blank=True, related_name='lesson_items', db_column='Item_QuestId')
     resource_url = models.URLField(blank=True, db_column='Item_Url')
+    from .document_storage import private_document_storage, document_path
+    document = models.FileField(storage=private_document_storage, upload_to=document_path, blank=True)
     order = models.IntegerField(default=0, db_column='Item_Order')
     created_at = models.DateTimeField(auto_now_add=True, db_column='Item_Created')
 
@@ -957,6 +959,22 @@ class StruggleEvent(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['student', 'micro_skill'], condition=models.Q(status__in=['open','seen','drafting','in_review','released']), name='unique_active_student_struggle')]
         indexes = [models.Index(fields=['class_ref','status','-created_at'], name='struggle_class_status_idx')]
+
+
+class TopicSession(models.Model):
+    """A student's study session can span many approved question deliveries."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE)
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE)
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT)
+    attempts = models.ManyToManyField(QuestAttempt, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(max_length=24, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['student', 'class_ref', 'skill'],
+            condition=models.Q(ended_at__isnull=True), name='unique_open_topic_session')]
 
 
 class AIDraftJob(models.Model):

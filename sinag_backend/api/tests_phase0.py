@@ -106,14 +106,12 @@ class PhaseZeroBoundaryTests(APITestCase):
         response = self.client.post('/api/v1/bkt/interaction/', {'event_id': str(uuid4()), 'occurred_at': timezone.now().isoformat(), 'step_id': str(self.step.pk), 'answer': '2', 'completion_item_id': str(self.poll.pk)}, format='json')
         self.assertEqual(response.status_code, 403)
 
-    def test_poll_enrollment_and_option_validation(self):
-        self.client.force_authenticate(self.outsider)
+    def test_polls_are_unavailable_to_students(self):
         url = f'/api/v1/items/{self.poll.pk}/poll-response/'
-        self.assertEqual(self.client.post(url, {'choice': 'opt_0'}, format='json').status_code, 403)
-        self.client.force_authenticate(self.student)
-        self.assertEqual(self.client.post(url, {'choice': 'unknown'}, format='json').status_code, 400)
+        for student in (self.outsider, self.student):
+            self.client.force_authenticate(student)
+            self.assertEqual(self.client.post(url, {'choice': 'opt_0'}, format='json').status_code, 403)
         self.assertFalse(LessonItemProgress.objects.exists())
-        self.assertEqual(self.client.post(url, {'choice': 'opt_0'}, format='json').status_code, 200)
 
     def test_completion_requires_authorized_content_and_submissions(self):
         url = f'/api/v1/items/{self.activity.pk}/complete/'

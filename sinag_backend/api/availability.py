@@ -33,7 +33,7 @@ class ModuleAvailabilityContext:
         self.published_items = {}
         for module in modules:
             module.class_ref = classroom
-            self.published_items[module.pk] = [item for item in module.items.all() if item.status == 'published']
+            self.published_items[module.pk] = [item for item in module.items.all() if item.status == 'published' and item.type != 'poll']
 
     def check_scope(self, user, classroom):
         if self.owner != (user.pk, user.role, user.school_id, classroom.pk):
@@ -183,7 +183,7 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
             complete = context.prerequisite_complete(module)
         else:
             prior = module.prerequisite
-            items = prior.items.filter(status='published')
+            items = prior.items.filter(status='published').exclude(type='poll')
             complete = prior.is_published and items.exists() and not items.exclude(pk__in=LessonItemProgress.objects.filter(student=user).values('item_id')).exists()
         if not complete:
             states.append(result('prerequisite_incomplete', 'Complete the prerequisite module first.', 'Complete every published item in the prerequisite module or ask your teacher for access.'))
@@ -199,6 +199,8 @@ def item_status(user, item, context=None):
     status = module_status(user, item.module, context)
     if not status['available']:
         return status
+    if item.type == 'poll':
+        return result('unavailable', 'Polls are no longer part of student learning.', 'Open your topic to continue.')
     if item.status != 'published':
         return result('unpublished', 'This item is not published.', 'Wait for your teacher to publish it.')
     if (item.ai_generated or item.type == 'ai_lesson') and (not item.reviewed_at or item.reviewed_by_id != item.module.class_ref.teacher_id):
@@ -218,6 +220,8 @@ def item_status(user, item, context=None):
 def quest_review_status(quest):
     from sinag_core.models import LessonTemplate
     template = LessonTemplate.objects.filter(published_quest=quest).first()
+    if not template and quest.content_origin != 'core_pool' and quest.problems.filter(is_generated=True).exists():
+        return result('unreviewed', 'Awaiting teacher approval.', 'Return when your teacher approves the question.')
     if template and (not template.approved_at or not template.approved_by_id or template.approved_by_id != template.created_by_id
             or template.skill_id != quest.skill_id or not template.queue_items.filter(status='approved', reviewed_by_id=template.approved_by_id).exists()):
         return result('unreviewed', 'This generated quiz has not been approved by its teacher.', 'Wait for teacher approval.')

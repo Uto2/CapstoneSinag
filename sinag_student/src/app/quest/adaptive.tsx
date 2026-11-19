@@ -13,6 +13,7 @@ import AssessmentCalculator from '../../components/visual/AssessmentCalculator';
 import MathEngineView from '../../components/visual/MathEngineView';
 import ScratchpadModal from '../../components/ScratchpadModal';
 import StepCard from '../../components/quest/StepCard';
+import { distinctInstruction } from '../../lib/questionPrompt';
 import api from '../../lib/api';
 import { pendingActivityRoute } from '../../lib/pendingActivity';
 import { subscribeOfflineChanges } from '../../lib/offlineSignals';
@@ -34,10 +35,11 @@ import {
 } from '../../../../sinag_shared/ui';
 
 export default function AdaptiveQuest() {
-  const { questId, completionItemId, assignmentId } = useLocalSearchParams<{
+  const { questId, completionItemId, assignmentId, topicSessionId } = useLocalSearchParams<{
     questId: string;
     completionItemId?: string;
     assignmentId?: string;
+    topicSessionId?: string;
   }>();
   const router = useRouter();
   const context = { questId, completionItemId, assignmentId };
@@ -95,6 +97,7 @@ export default function AdaptiveQuest() {
       );
 
       if (loaded.run.state === 'finalized') {
+        if (topicSessionId) { router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any); return; }
         router.replace({
           pathname: '/quest/victory',
           params: { questId, attemptId: loaded.run.attempt_id, completionItemId },
@@ -115,7 +118,7 @@ export default function AdaptiveQuest() {
     } finally {
       if (valid()) setBusy(false);
     }
-  }, [questId, completionItemId, assignmentId]);
+  }, [questId, completionItemId, assignmentId, topicSessionId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -144,8 +147,6 @@ export default function AdaptiveQuest() {
     setError('');
 
     try {
-      if (run.local_deadline !== null && Date.now() >= run.local_deadline)
-        throw new Error('Time has expired. Reconnect to finalize this run.');
 
       const event = await reserveQuestEvent(context, run.event_ids, run.content_version);
       if (!valid()) return;
@@ -190,6 +191,7 @@ export default function AdaptiveQuest() {
         );
         setAnswer('');
         if (response.data?.completion?.quest_complete) {
+          if (topicSessionId) { router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any); return; }
           router.replace({
             pathname: '/quest/victory',
             params: { questId, attemptId: run.attempt_id, completionItemId },
@@ -221,12 +223,13 @@ export default function AdaptiveQuest() {
         <View style={styles.headerTopRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Save and leave quest"
-            onPress={() => router.back()}
+            accessibilityLabel="Answer all current questions to finish"
+            disabled={!!topicSessionId || busy || pending}
+            onPress={() => topicSessionId ? router.replace({ pathname: '/quest/topic-summary', params: { sessionId: topicSessionId, finish: '1' } } as any) : router.back()}
             style={styles.backButton}
           >
             <Feather name="arrow-left" size={18} color={colors.ink} />
-            <Text style={styles.backButtonText}>Exit</Text>
+            <Text style={[styles.backButtonText, { opacity: topicSessionId ? 0.4 : 1 }]}>Finish</Text>
           </TouchableOpacity>
 
           <View style={styles.tierPill}>
@@ -251,9 +254,9 @@ export default function AdaptiveQuest() {
             <View style={[styles.progressBarFill, { width: `${progressPct}%` }]} />
           </View>
           <View style={styles.progressLabelRow}>
-            <Text style={styles.progressSubLabel}>Adaptive Practice</Text>
+            <Text style={styles.progressSubLabel}>Topic questions</Text>
             <Text style={styles.progressCountLabel}>
-              Question {answeredCount + 1} of {totalTarget}
+              Question {answeredCount + 1}
             </Text>
           </View>
         </View>
@@ -309,8 +312,8 @@ export default function AdaptiveQuest() {
 
               <Text style={styles.problemText}>{step.problem_text}</Text>
 
-              {Boolean(step.instruction && step.instruction !== step.problem_text) && (
-                <Text style={styles.instructionText}>{step.instruction}</Text>
+              {!!distinctInstruction(step.problem_text, step.instruction) && (
+                <Text style={styles.instructionText}>{distinctInstruction(step.problem_text, step.instruction)}</Text>
               )}
             </Card>
 

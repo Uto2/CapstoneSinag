@@ -88,9 +88,8 @@ def quest_steps(quest):
 
 
 def attempt_deadline(attempt):
-    if attempt.mode == 'practice' or attempt.origin == 'offline_started':
-        return None
-    return attempt.expires_at or attempt.started_at + timedelta(minutes=15)
+    # Topic answering is untimed, including previously opened attempts.
+    return None
 
 
 def attempt_timing(attempt):
@@ -100,7 +99,7 @@ def attempt_timing(attempt):
     if attempt.adaptive_state:
         from bkt_engine.runtime import public_state
         extra['adaptive'] = public_state(attempt)
-    return {**extra, 'mode': attempt.mode, 'state': attempt.state, 'expires_at': deadline.isoformat() if deadline else None, 'server_now': now.isoformat(),
+    return {**extra, 'mode': 'assessment', 'state': attempt.state, 'expires_at': None, 'server_now': now.isoformat(),
             'expired': attempt.completed_at is None and deadline is not None and now >= deadline}
 
 
@@ -123,7 +122,7 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
     return attempt
 
 
-def start_attempt(user, quest, item_id=None, assignment_id=None):
+def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=False):
     classroom = require_quest_access(user, quest, item_id, assignment_id)
     if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
         raise PermissionDenied('Adaptive learning is disabled for this class.')
@@ -157,7 +156,7 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
         plan, purpose = assignment_plan(assignment)
         if plan:
             recorded = getattr(plan, f'{purpose}_attempt')
-            if recorded:
+            if recorded and recorded.completed_at:
                 return readable_attempt(user, quest, recorded.pk)
             if purpose == 'followup':
                 for problem in quest.problems.all():
@@ -172,20 +171,24 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
             raise ValidationError('This activity changed. Ask your teacher to review the unfinished run.')
         if attempt and attempt.content_version and attempt.content_version != version:
             raise ValidationError('The activity content changed during this run.')
+        if attempt and attempt.mode == 'practice':
+            attempt.mode = 'assessment'
+            attempt.expires_at = None
+            attempt.save(update_fields=['mode', 'expires_at'])
         if not attempt:
             from .mastery_followup import pending_activity
             pending = pending_activity(user, classroom, quest.skill)
-            if pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
+            if not topic_entry and pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
                 raise PermissionDenied({'code': 'pending_remediation',
                     'detail': 'Continue your pending follow-up for this skill before starting a new quest.',
                     'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
-                content_version=version, mode=assignment.mode if assignment else 'assessment',
+                content_version=version, mode='assessment',
                 evidence_policy_version=classroom.mastery_evidence_policy,
             )
-            attempt.expires_at = attempt.started_at + timedelta(seconds=assignment.time_limit_seconds if assignment else 900) if attempt.mode == 'assessment' else None
+            attempt.expires_at = None
             attempt.save(update_fields=['expires_at'])
             if quest.delivery_mode == 'adaptive':
                 from bkt_engine.runtime import initialize
@@ -255,7 +258,7 @@ def complete_item_locked(user, item, poll_choice=None, *, attempt=None):
     if poll_choice is not None:
         progress.poll_choice = poll_choice
         progress.save(update_fields=['poll_choice'])
-    published = item.module.items.filter(status='published')
+    published = item.module.items.filter(status='published').exclude(type='poll')
     all_complete = published.exists() and not published.exclude(
         pk__in=LessonItemProgress.objects.filter(student=user).values('item_id')
     ).exists()

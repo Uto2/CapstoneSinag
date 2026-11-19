@@ -1,3 +1,4 @@
+import { topicTitle } from '../../lib/topicTitle';
 import { AppAlert as Alert, LightArt } from '../../../../sinag_shared/mobileUI';
 import TermStrip, { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -162,7 +163,7 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
             ) : null}
           </View>
           <Text style={[styles.cardTitle, { color: '#6E5A4F' }]} numberOfLines={2}>
-            {module.title}
+            {topicTitle(module.title)}
           </Text>
           {module.description ? (
             <Text style={styles.cardDesc} numberOfLines={1}>
@@ -201,7 +202,7 @@ function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => 
       )}
       <View style={styles.cardBody}>
         <Text style={styles.cardTitle} numberOfLines={2}>
-          {module.title}
+          {topicTitle(module.title)}
         </Text>
         {module.description ? (
           <Text style={styles.cardDesc} numberOfLines={1}>
@@ -403,7 +404,7 @@ export default function LibraryScreen() {
   const groupedBySkill = useMemo(() => {
     const groups = new Map<string, { key: string; skillName: string; termNumber?: number; modules: LessonModule[] }>();
     for (const mod of filteredModules) {
-      const name = mod.skill_name || 'General Topic';
+      const name = topicTitle(mod.skill_name);
       const key = String(mod.term_number ?? 0) + ':' + name;
       const existing = groups.get(key);
       if (existing) {
@@ -681,6 +682,10 @@ export default function LibraryScreen() {
                         </TouchableOpacity>
 
                         {expanded && <View style={styles.moduleList}>
+                          <TouchableOpacity accessibilityRole="button" style={styles.remedialActionBtn}
+                            onPress={() => router.push({ pathname: '/quest/topic', params: { skillId: group.modules[0].skill_id } } as any)}>
+                            <Text style={styles.remedialActionBtnText}>Open topic</Text>
+                          </TouchableOpacity>
                           {group.modules.map(mod => (
                             <ModuleCard
                               key={mod.id}
@@ -706,7 +711,7 @@ export default function LibraryScreen() {
               <View style={styles.banner}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bannerLabel}>ASSIGNED QUESTS</Text>
-                  <Text style={styles.bannerGrade}>Practice & Earn Bonus XP</Text>
+                  <Text style={styles.bannerGrade}>Continue your topics</Text>
                   <Text style={styles.bannerClass}>
                     Complete your teacher’s assigned quests to boost your BKT skill mastery and class rank.
                   </Text>
@@ -817,7 +822,7 @@ export default function LibraryScreen() {
                                   )}
                                 </View>
                                 <Text style={styles.cardTitle}>{quest.name}</Text>
-                                <Text style={styles.cardSkill}>{quest.skill_name}</Text>
+                                <Text style={styles.cardSkill}>{topicTitle(quest.skill_name)}</Text>
                                 {isLocked && (
                                   <Text style={[styles.lockBadgeText, { marginTop: 4 }]}>
                                     {availabilityMessage(quest.availability)}
@@ -872,7 +877,7 @@ export default function LibraryScreen() {
                                 </View>
                               </View>
                               <Text style={styles.cardTitle}>{quest.name}</Text>
-                              <Text style={styles.cardSkill}>{quest.skill_name}</Text>
+                              <Text style={styles.cardSkill}>{topicTitle(quest.skill_name)}</Text>
                             </View>
                             <MaterialIcons name="chevron-right" size={22} color="#15803D" />
                           </TouchableOpacity>
@@ -937,149 +942,19 @@ export default function LibraryScreen() {
                         </View>
 
                         {/* Skill title & micro-skill focus */}
-                        <Text style={styles.remedialTitle}>{plan.skill_name}</Text>
+                        <Text style={styles.remedialTitle}>{topicTitle(plan.skill_name)}</Text>
                         {plan.micro_skill_name && (
                           <Text style={styles.remedialMicroSkill}>
                             Focus: {plan.micro_skill_name}
                           </Text>
                         )}
 
-                        {/* Teacher's note / explanation */}
-                        {plan.explanation ? (
-                          <View style={styles.remedialNoteBox}>
-                            <MaterialIcons name="info-outline" size={15} color="#6B21A8" />
-                            <Text style={styles.remedialNoteText}>{plan.explanation}</Text>
-                          </View>
-                        ) : null}
+                        <Text style={styles.remedialStepSub}>{plan.released_at ? 'Continue this topic.' : 'Awaiting teacher approval.'}</Text>
+                        <TouchableOpacity accessibilityRole="button" style={styles.remedialActionBtn}
+                          onPress={() => router.push({ pathname: '/quest/topic', params: { skillId: plan.skill_id } } as any)}>
+                          <Text style={styles.remedialActionBtnText}>{plan.released_at ? 'Continue' : 'View status'}</Text>
+                        </TouchableOpacity>
 
-                        {/* Step 1: Practice Quest */}
-                        <View style={styles.remedialStepBox}>
-                          <View style={styles.remedialStepHeader}>
-                            <View
-                              style={[
-                                styles.remedialStepNum,
-                                practiceDone && { backgroundColor: '#DCFCE7' },
-                              ]}
-                            >
-                              {practiceDone ? (
-                                <MaterialIcons name="check" size={16} color="#16A34A" />
-                              ) : (
-                                <Text style={styles.remedialStepNumText}>1</Text>
-                              )}
-                            </View>
-                            <View style={{ flex: 1, marginLeft: 10 }}>
-                              <Text style={styles.remedialStepTitle}>
-                                {plan.practice?.name || 'Guided Remedial Practice'}
-                              </Text>
-                              <Text style={styles.remedialStepSub}>
-                                {practiceDone
-                                  ? 'Practice completed'
-                                  : 'Scaffolded practice with step hints and guidance'}
-                              </Text>
-                            </View>
-                            {canOpenAssignment(plan.practice) && (
-                              <TouchableOpacity
-                                accessibilityRole="button"
-                                onPress={() =>
-                                  router.push({
-                                    pathname: remediationRoute(plan, 'practice'),
-                                    params: {
-                                      questId: plan.practice!.quest_id,
-                                      assignmentId: plan.practice!.id,
-                                    },
-                                  } as any)
-                                }
-                                style={[
-                                  styles.remedialActionBtn,
-                                  practiceDone && { backgroundColor: '#E2E8F0' },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.remedialActionBtnText,
-                                    practiceDone && { color: '#475569' },
-                                  ]}
-                                >
-                                  {practiceDone ? 'Review' : 'Start Practice'}
-                                </Text>
-                              </TouchableOpacity>
-                            )}
-                          </View>
-                        </View>
-
-                        {/* Step 2: Follow-up Mastery Check */}
-                        <View style={styles.remedialStepBox}>
-                          <View style={styles.remedialStepHeader}>
-                            <View
-                              style={[
-                                styles.remedialStepNum,
-                                followupDone
-                                  ? { backgroundColor: '#DCFCE7' }
-                                  : !practiceDone && { backgroundColor: '#F1F5F9' },
-                              ]}
-                            >
-                              {followupDone ? (
-                                <MaterialIcons name="check" size={16} color="#16A34A" />
-                              ) : (
-                                <Text
-                                  style={[
-                                    styles.remedialStepNumText,
-                                    !practiceDone && { color: '#94A3B8' },
-                                  ]}
-                                >
-                                  2
-                                </Text>
-                              )}
-                            </View>
-                            <View style={{ flex: 1, marginLeft: 10 }}>
-                              <Text
-                                style={[
-                                  styles.remedialStepTitle,
-                                  !practiceDone && { color: '#94A3B8' },
-                                ]}
-                              >
-                                {plan.followup?.name || 'Independent Follow-up Check'}
-                              </Text>
-                              <Text style={styles.remedialStepSub}>
-                                {followupDone
-                                  ? 'Check submitted'
-                                  : canOpenAssignment(plan.followup)
-                                    ? 'A fresh question to test your new mastery'
-                                    : plan.followup?.detail || 'Complete Step 1 to unlock'}
-                              </Text>
-                            </View>
-                            {canOpenAssignment(plan.followup) && (
-                              <TouchableOpacity
-                                accessibilityRole="button"
-                                onPress={() =>
-                                  router.push({
-                                    pathname: remediationRoute(plan, 'followup'),
-                                    params: {
-                                      questId: plan.followup!.quest_id,
-                                      assignmentId: plan.followup!.id,
-                                    },
-                                  } as any)
-                                }
-                                style={[
-                                  styles.remedialActionBtn,
-                                  { backgroundColor: '#7A304A' },
-                                ]}
-                              >
-                                <Text style={styles.remedialActionBtnText}>
-                                  {followupDone ? 'Review' : 'Take Check'}
-                                </Text>
-                              </TouchableOpacity>
-                            )}
-                          </View>
-                        </View>
-
-                        {/* Recorded outcome if comparison is recorded */}
-                        {plan.comparison_status === 'recorded' && (
-                          <View style={styles.remedialOutcomeBox}>
-                            <MaterialIcons name="trending-up" size={16} color="#15803D" />
-                            <Text style={styles.remedialOutcomeText}>{outcomeText(plan)}</Text>
-                          </View>
-                        )}
                       </View>
                     );
                   })}

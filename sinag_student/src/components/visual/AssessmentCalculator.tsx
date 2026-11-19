@@ -1,39 +1,19 @@
-import React,{useEffect,useState} from 'react';
+import React,{useState} from 'react';
 import {View,Text,Pressable,Modal,StyleSheet} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Calculator from './Calculator';
-import api from '../../lib/api';
-import {sessionScope,matchesSession} from '../../lib/sessionScope';
-import {calculatorAllowed} from '../../lib/visual/calculator';
 export default function AssessmentCalculator({questId,attemptId,policy}:{questId:string;attemptId:string;policy?:any}){
- const [open,setOpen]=useState(false),[allowed,setAllowed]=useState(false),[message,setMessage]=useState('Checking teacher permission…');
- useEffect(()=>{
-  if(!open)return;const scope=sessionScope();let active=true,expires=Infinity;
-  setAllowed(false);setMessage('Checking teacher permission…');
-  const current=()=>active&&!!scope.owner&&matchesSession(scope.owner,scope.epoch);
-  const key=`@sinag:${scope.owner}:calculator:${questId}`;
-  const apply=(p:any)=>{if(!current())return;const yes=calculatorAllowed(p,scope.owner!,questId);expires=Date.parse(p?.valid_until);setAllowed(yes);setMessage(yes?'':'Calculator is disabled for this class or its 5-minute permission lease has expired. Ask your teacher or reconnect.');};
-  void (async()=>{try{const {data}=await api.get(`/quests/${questId}/workspace-policy/`,{params:{attempt_id:attemptId},_requireOnline:true,timeout:8000});if(!current())return;apply(data);try{await AsyncStorage.setItem(key,JSON.stringify(data));}catch{}}
-   catch(error:any){if(!current())return;if(error.response&&error.response.status<500){apply(null);try{await AsyncStorage.removeItem(key);}catch{}return;}try{const cached=JSON.parse(await AsyncStorage.getItem(key)||'null');apply(calculatorAllowed(cached,scope.owner!,questId)?cached:policy);}catch{apply(null);}}})();
-  const timer=setInterval(()=>{if(!current()||Date.now()>=expires){setAllowed(false);setMessage('Permission expired. Close and reopen to refresh.');}},1000);
-  return()=>{active=false;clearInterval(timer);};
- },[open,questId,attemptId,policy]);
+ const [open,setOpen]=useState(false);
  return <>
   <View style={styles.barWrap}>
    <Pressable accessibilityRole="button" onPress={()=>setOpen(true)} style={styles.triggerBtn}>
     <Text style={styles.triggerIcon}>🧮</Text>
-    <Text style={styles.triggerText}>Calculator · Teacher Permission</Text>
+    <Text style={styles.triggerText}>Calculator</Text>
    </Pressable>
   </View>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={styles.backdrop}>
     <View style={styles.sheet}>
-     {allowed?<Calculator/>:(
-      <View style={styles.deniedBox}>
-       <Text style={styles.deniedTitle}>Calculator Unavailable</Text>
-       <Text accessibilityLiveRegion="polite" style={styles.deniedBody}>{message}</Text>
-      </View>
-     )}
+     <Calculator/>
      <Pressable accessibilityRole="button" onPress={()=>setOpen(false)} style={styles.closeBtn}>
       <Text style={styles.closeBtnText}>Close Calculator</Text>
      </Pressable>

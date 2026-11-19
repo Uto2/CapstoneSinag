@@ -265,6 +265,9 @@ def review_draft(user, queue_id, decision, edited_payload=None):
     if decision == 'rejected':
         queue.status = 'rejected'; queue.reviewed_by = user
         queue.save(update_fields=['status', 'reviewed_by'])
+        if (template.generation_metadata or {}).get('mastery_followup'):
+            from api.mastery_followup import retry_rejected
+            retry_rejected(template)
         return {'status': 'rejected', 'message': 'Draft retained in Rejected history. No learning content was published.'}
     tiered=bool((template.generation_metadata or {}).get('tiered_pool'))
     if tiered:

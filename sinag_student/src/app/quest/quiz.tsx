@@ -11,17 +11,17 @@ import api from '../../lib/api';
 import { pendingActivityRoute } from '../../lib/pendingActivity';
 import ScratchpadModal from '../../components/ScratchpadModal';
 import { latexToReadable } from '../../lib/latexToReadable';
+import { distinctInstruction } from '../../lib/questionPrompt';
 import SinagDiagram from '../../components/SinagDiagram';
 import { submissionResult } from '../../lib/submissionResult';
 import { apiErrorMessage, feedbackAction } from '../../lib/availability';
 import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer, syncQueue } from '../../lib/offlineSync';
 import { loadQuestRun, reserveQuestEvent } from '../../lib/offlineLearning';
-import { localQuestDeadline, remainingSeconds } from '../../lib/questTiming';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
 
 export default function QuizScreen() {
   const router = useRouter();
-  const { questId, completionItemId, assignmentId } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string }>();
+  const { questId, completionItemId, assignmentId, topicSessionId } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string; topicSessionId?: string }>();
   
   const [questions, setQuestions] = useState<any[]>([]);
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -37,8 +37,7 @@ export default function QuizScreen() {
   const pendingHint = useRef<{ stepId: string; eventId: string } | null>(null);
   const [isPractice, setIsPractice] = useState(false);
   const [hintId, setHintId] = useState<string | null>(null);
-  const [timeLeft, setTimeLeft] = useState(0);
-  const [deadline, setDeadline] = useState<number | null>(null);
+
   const [offlineLoaded, setOfflineLoaded] = useState(false);
   const contentVersion = useRef('');
   const [webFeedback, setWebFeedback] = useState<{ title: string; message: string; label: string } | null>(null);
@@ -97,7 +96,7 @@ export default function QuizScreen() {
     try {
       const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
       if (await cachedCoreGrant({questId,assignmentId,completionItemId})) {
-        if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId}} as any);
+        if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId,topicSessionId}} as any);
         return;
       }
       try {
@@ -107,7 +106,7 @@ export default function QuizScreen() {
         const existingCompleted = (historyRes.data?.attempts || []).find(
           (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
         );
-        if (existingCompleted && matchesSession(scope.owner, scope.epoch)) {
+        if (!topicSessionId && existingCompleted && matchesSession(scope.owner, scope.epoch)) {
           router.replace({
             pathname: '/quest/analytics',
             params: { questId, attemptId: existingCompleted.attempt_id },
@@ -117,7 +116,7 @@ export default function QuizScreen() {
       } catch {}
       const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId });
       if (!matchesSession(scope.owner, scope.epoch)) return;
-      if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId } } as any); return; }
+      if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId, topicSessionId } } as any); return; }
       const { data } = loaded;
       setOfflineLoaded(loaded.offline);
       if (data && data.problems && data.problems.length > 0) {
@@ -127,11 +126,9 @@ export default function QuizScreen() {
         if (run.data.state === 'awaiting_validation' || run.data.state === 'submitted') throw new Error('This run is awaiting server validation. Ask your teacher to review it.');
         setAttemptId(run.data.attempt_id);
         eventIds.current = run.data.event_ids || [];
-        const practice = run.data.mode === 'practice';
+        const practice = false;
         setIsPractice(practice);
-        const runDeadline = practice ? null : localQuestDeadline(run.data.expires_at, run.data.server_now);
-        setDeadline(runDeadline);
-        setTimeLeft(runDeadline === null ? 0 : remainingSeconds(runDeadline));
+
         setFailedTopics(run.data.failed_topics || []);
         setPendingValidation(false);
         const submitted = new Set(run.data.submitted_step_ids || []);
@@ -139,6 +136,7 @@ export default function QuizScreen() {
         if (!matchesSession(scope.owner, scope.epoch)) return;
         const pendingSteps = new Set(savedEvents.filter(event => event.status === 'pending').map(event => event.step_id));
         if (run.data.state === 'finalized') {
+          if (topicSessionId) { router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any); return; }
           router.replace({ pathname: '/quest/victory', params: { questId, completionItemId, attemptId: run.data.attempt_id } } as any);
           return;
         }
@@ -191,20 +189,13 @@ export default function QuizScreen() {
     } finally {
       if (matchesSession(scope.owner, scope.epoch)) setIsLoading(false);
     }
-  }, [questId, completionItemId, assignmentId]);
+  }, [questId, completionItemId, assignmentId, topicSessionId]);
 
   useEffect(() => {
     fetchQuest();
   }, [fetchQuest]);
 
-  useEffect(() => {
-    if (deadline === null) return;
-    setTimeLeft(remainingSeconds(deadline));
-    const timer = setInterval(() => {
-      setTimeLeft(remainingSeconds(deadline));
-    }, 500);
-    return () => clearInterval(timer);
-  }, [deadline]);
+
 
   const currentQuestion = questions[currentIdx];
   const steps = currentQuestion?.steps || [];
@@ -223,7 +214,7 @@ export default function QuizScreen() {
 
   const handleNextStep = async () => {
     const answer = activeStep?.step_type === 'multiple_choice' ? chipAnswer : textAnswer.trim();
-    if (!answer || submitting.current || pendingValidation || (!isPractice && (deadline === null || remainingSeconds(deadline) === 0))) return;
+    if (!answer || submitting.current || pendingValidation) return;
     submitting.current = true;
     setIsSubmitting(true);
     setInlineToast(null);
@@ -253,12 +244,15 @@ export default function QuizScreen() {
         return;
       }
       pendingAnswer.current = null;
+      if (topicSessionId && (res.data.completion?.quest_complete)) {
+        router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any);
+        return;
+      }
       isCorrect = result === 'correct';
       feedbackAnswer = res.data.feedback?.expected_answer || null;
       returnedTopic = res.data.struggle_topic || currentQuestion.topic || 'Current Topic';
     } catch (error: any) {
       if (error.response && error.response.status < 500) pendingAnswer.current = null;
-      if (error.response?.data?.code === 'attempt_expired') setTimeLeft(0);
       showFeedback('Answer not graded', apiErrorMessage(error, 'Your answer could not be validated. Please try again when connected.'));
       return;
     } finally {
@@ -308,6 +302,7 @@ export default function QuizScreen() {
         setChipAnswer('');
         setHint(null); setHintId(null); pendingHint.current = null;
       } else {
+        if (topicSessionId) { router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any); return; }
         router.replace({
           pathname: '/quest/victory',
           params: { questId, completionItemId, attemptId, failedTopics: currentFailedTopics.join(',') }
@@ -368,7 +363,7 @@ export default function QuizScreen() {
   }, [pendingValidation, attemptId, reconcilePendingNow]));
 
   const handleGenerateHint = async () => {
-    if (offlineLoaded || !activeStep?.id || isHintLoading || pendingValidation || pendingAnswer.current || (!isPractice && timeLeft === 0)) return;
+    if (offlineLoaded || !activeStep?.id || isHintLoading || pendingValidation || pendingAnswer.current) return;
     setIsHintLoading(true);
     try {
       if (!pendingHint.current || pendingHint.current.stepId !== activeStep.id) {
@@ -411,24 +406,23 @@ export default function QuizScreen() {
   const questionText = latexToReadable(currentQuestion?.text || "");
   const completedSteps = steps.slice(0, activeStepIdx);
   const currentAnswer = activeStep?.step_type === 'multiple_choice' ? chipAnswer : textAnswer;
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
+
 
   return (
     <StudentScreen className="flex-1 bg-light-card/95">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
-      {offlineLoaded && <View className="bg-light-soft p-3"><Text className="text-light-heading">Downloaded activity. Answers remain pending until the server checks access, content and deadlines.</Text></View>}
+      {offlineLoaded && <View className="bg-light-soft p-3"><Text className="text-light-heading">Downloaded activity. Answers remain pending until the server confirms your answers.</Text></View>}
       
       {/* Header & Progress */}
       <View className="px-5 pt-4 pb-4 bg-light-card/95 shadow-sm z-10 border border-light-border rounded-2xl mx-3.5 mt-2.5">
         <View className="flex-row items-center justify-between mb-3">
-          <TouchableOpacity accessibilityLabel="Leave activity" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()} className="p-2 -ml-2">
-            <MaterialIcons name="close" size={28} color="#707884" />
+          <TouchableOpacity accessibilityLabel="Answer all current questions to finish" disabled={!!topicSessionId || isSubmitting || pendingValidation} accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => topicSessionId ? router.replace({ pathname: '/quest/topic-summary', params: { sessionId: topicSessionId, finish: '1' } } as any) : router.back()} className="p-2 -ml-2">
+            <Text style={{ opacity: topicSessionId ? 0.4 : 1 }} className="text-light-primary font-bold">Finish</Text>
           </TouchableOpacity>
           <View className="flex-row items-center bg-light-soft px-3 py-1 rounded-full border border-light-border">
-            <MaterialIcons name={isPractice ? 'auto-Fix-high' as any : 'timer'} size={16} color={isPractice ? '#15803d' : '#ba1a1a'} />
+            <MaterialIcons name="school" size={16} color={isPractice ? '#15803d' : '#ba1a1a'} />
             <Text className="text-light-heading font-bold ml-1 tracking-widest">
-              {isPractice ? 'Untimed Practice' : `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`}
+              {'Topic questions'}
             </Text>
           </View>
           <TouchableOpacity accessibilityLabel="Open scratchpad" accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowScratchpad(true)} className="p-2 -mr-2 bg-light-track rounded-full shadow-sm">
@@ -442,11 +436,11 @@ export default function QuizScreen() {
         </View>
         <View className="flex-row flex-wrap justify-between gap-2">
           <Text className="text-xs font-bold text-light-muted tracking-widest uppercase">
-            Question {currentIdx + 1} of {questions.length}
+            Question {currentIdx + 1}
           </Text>
-          <Text className="text-xs font-bold text-light-primary tracking-widest uppercase">
+          {steps.length > 1 && <Text className="text-xs font-bold text-light-primary tracking-widest uppercase">
             Step {activeStepIdx + 1} of {steps.length}
-          </Text>
+          </Text>}
         </View>
       </View>
 
@@ -487,13 +481,10 @@ export default function QuizScreen() {
           <Text className="text-xs text-light-muted ml-2 flex-1">
             {isPractice
               ? 'Practice Mode: Retry freely until correct. Practice steps do not affect your BKT assessment score.'
-              : 'Assessment Mode: Each answer is recorded once and updates your BKT Skill Mastery. Full answer review unlocks right after you finish.'}
+              : 'Answer each question once. Review your answers when you finish the session.'}
           </Text>
         </View>
-        {(!isPractice && timeLeft === 0) && <View className="bg-light-card border border-light-border rounded-2xl p-4 mb-5">
-          <Text className="text-lg font-bold text-light-heading">Time expired</Text>
-          <Text className="text-light-muted mt-2">Your confirmed answers remain saved. Reopening this run will not restart its timer. Ask your teacher about another attempt.</Text>
-        </View>}
+
         
         {/* Render Diagram if present */}
         {currentQuestion?.diagram_type && currentQuestion.diagram_type !== 'none' && (
@@ -530,13 +521,13 @@ export default function QuizScreen() {
         {/* Active Step */}
         {activeStep && (
           <View className="mb-6">
-            <Text className="text-lg font-bold text-light-heading mb-3 ml-1">
-              {activeStep.instruction || "What is the answer?"}
-            </Text>
+            {!!distinctInstruction(questionText, activeStep.instruction) && <Text className="text-lg font-bold text-light-heading mb-3 ml-1">
+              {distinctInstruction(questionText, activeStep.instruction)}
+            </Text>}
             
             <StepCard step={{...activeStep,widget_config:currentQuestion?.visual_widget_config}} answer={activeStep.step_type === 'multiple_choice' ? chipAnswer : textAnswer} onChange={activeStep.step_type === 'multiple_choice' ? setChipAnswer : setTextAnswer} disabled={pendingValidation || isSubmitting} />
             
-            <TouchableOpacity disabled={offlineLoaded || (!isPractice && timeLeft === 0)} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
+            <TouchableOpacity disabled={offlineLoaded} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
               <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
               <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint? (-2 XP)'}</Text>
             </TouchableOpacity>
@@ -592,9 +583,9 @@ export default function QuizScreen() {
         )}
         <TouchableOpacity 
           className={`w-full py-3.5 rounded-xl items-center justify-center flex-row shadow-sm
-            ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation && !isSubmitting ? 'bg-light-primary' : 'bg-light-track/60'}`}
+            ${currentAnswer.trim() && !pendingValidation && !isSubmitting ? 'bg-light-primary' : 'bg-light-track/60'}`}
           onPress={handleNextStep}
-          disabled={!currentAnswer.trim() || isSubmitting || pendingValidation || (!isPractice && timeLeft === 0)}
+          disabled={!currentAnswer.trim() || isSubmitting || pendingValidation}
         >
           {isSubmitting ? (
             <>
@@ -603,8 +594,8 @@ export default function QuizScreen() {
             </>
           ) : (
             <>
-              <Text className={`font-bold text-base mr-2 ${currentAnswer.trim() && (isPractice || timeLeft > 0) && !pendingValidation ? 'text-white' : 'text-light-muted'}`}>
-                {(!isPractice && timeLeft === 0) ? 'Time expired' : pendingValidation ? 'Syncing saved answer...' : isPractice ? 'Check Answer' : (currentIdx === questions.length - 1 && activeStepIdx === steps.length - 1) ? 'Submit Final Answer' : 'Save & Next Step'}
+              <Text className={`font-bold text-base mr-2 ${currentAnswer.trim() && !pendingValidation ? 'text-white' : 'text-light-muted'}`}>
+                {pendingValidation ? 'Syncing saved answer...' : isPractice ? 'Check Answer' : (currentIdx === questions.length - 1 && activeStepIdx === steps.length - 1) ? 'Submit answer' : 'Submit answer'}
               </Text>
               {currentAnswer.trim() && !pendingValidation ? <MaterialIcons name="arrow-forward" size={22} color="white" /> : null}
             </>

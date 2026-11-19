@@ -168,9 +168,14 @@ class LessonItemSerializer(serializers.ModelSerializer):
                 }
         return data
 
+    has_document = serializers.SerializerMethodField()
+
+    def get_has_document(self, obj):
+        return bool(obj.document)
+
     class Meta:
         model = LessonItem
-        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'quest_id', 'order', 'created_at', 'is_completed', 'availability', 'generation_metadata']
+        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'has_document', 'quest_id', 'order', 'created_at', 'is_completed', 'availability', 'generation_metadata']
         read_only_fields = ['generation_metadata']
 
     def get_is_completed(self, obj):
@@ -203,7 +208,9 @@ class LessonModuleSerializer(serializers.ModelSerializer):
         if request and request.user.role == 'student':
             if not self.get_availability(obj)['available']:
                 return []
-            filtered_items = obj.items.filter(status='published')
+            filtered_items = obj.items.filter(status='published').exclude(type='poll')
+            from .availability import item_status
+            filtered_items = [item for item in filtered_items if item_status(request.user, item)['available']]
             return LessonItemSerializer(filtered_items, many=True, context=self.context).data
         return LessonItemSerializer(obj.items.all(), many=True, context=self.context).data
 

@@ -36,6 +36,7 @@ type LessonItem = {
   type: ItemType;
   order: number;
   resource_url: string;
+  has_document?: boolean;
   quest_id: string | null;
   is_completed: boolean;
   content?: { text?: string; question?: string; options?: PollOption[] };
@@ -46,6 +47,7 @@ type ModuleDetail = {
   title: string;
   description: string;
   skill_name: string;
+  skill_id: string;
   total_items: number;
   completed_items: number;
   is_complete: boolean;
@@ -63,8 +65,8 @@ function cachedHeader(moduleId: string): ModuleDetail | null {
 const ITEM_CFG: Record<ItemType, { icon: keyof typeof Feather.glyphMap; label: string; color: string; bg: string }> = {
   note: { icon: 'book-open', label: 'Lecture Note', color: colors.brand, bg: colors.brandSoft },
   ai_lesson: { icon: 'cpu', label: 'AI Lesson', color: '#9333EA', bg: '#F3E8FF' },
-  activity: { icon: 'play-circle', label: 'Practice Quest', color: colors.action, bg: colors.actionSoft },
-  resource: { icon: 'link', label: 'Reference Link', color: '#0284C7', bg: '#E0F2FE' },
+  activity: { icon: 'play-circle', label: 'Topic questions', color: colors.action, bg: colors.actionSoft },
+  resource: { icon: 'link', label: 'Document / resource', color: '#0284C7', bg: '#E0F2FE' },
   poll: { icon: 'check-square', label: 'Class Poll', color: colors.warning, bg: colors.warningSoft },
 };
 
@@ -229,10 +231,10 @@ export default function ModuleDetailScreen() {
         break;
 
       case 'activity':
-        if (item.quest_id) {
+        if (item.quest_id && module) {
           router.push({
-            pathname: '/quest/splash',
-            params: { questId: item.quest_id, completionItemId: item.id },
+              pathname: '/quest/topic',
+              params: { skillId: module.skill_id },
           } as any);
         } else {
           Alert.alert('Coming soon', 'This activity has no linked quest yet.');
@@ -240,6 +242,14 @@ export default function ModuleDetailScreen() {
         break;
 
       case 'resource':
+        if (item.has_document) {
+          try {
+            const { data } = await api.get(`/items/${item.id}/document/`);
+            await Linking.openURL(data.url);
+            markComplete(item.id);
+          } catch { Alert.alert('Document unavailable', 'Please reconnect and try again.'); }
+          break;
+        }
         if (item.resource_url) {
           await Linking.openURL(item.resource_url);
           markComplete(item.id);

@@ -1,0 +1,150 @@
+"""Student topic entry, continuous delivery, and session-scoped summaries."""
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from sinag_core.models import (TopicSession, Skill, Enrollment, QuestAttempt, QuestAssignment,
+    LessonItem, UserMastery, SinagUser, Interaction, Class)
+from .access import require_status, require_quest_access
+from .availability import learning_status
+from .mastery import mastery_state
+
+
+def scope(user, skill_id):
+    if user.role != 'student':
+        raise PermissionDenied('Student account required.')
+    enrollment = Enrollment.objects.filter(student=user).select_related('enrolled_class').order_by('-enrolled_at').first()
+    if not enrollment:
+        raise PermissionDenied('Join a class first.')
+    skill = get_object_or_404(Skill, pk=skill_id)
+    require_status(learning_status(user, enrollment.enrolled_class, skill))
+    return enrollment.enrolled_class, skill
+
+
+def mastered(user, skill):
+    return mastery_state(UserMastery.objects.filter(user=user, skill=skill).first())['is_mastered']
+
+
+def destination(attempt):
+    return {'quest_id': str(attempt.quest_id), 'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
+        'completion_item_id': str(attempt.item_id) if attempt.item_id else None,
+        'attempt_id': str(attempt.pk), 'delivery_mode': attempt.quest.delivery_mode}
+
+
+def candidate(user, classroom, skill):
+    # Resume unfinished evidence before allocating more questions.
+    for attempt in QuestAttempt.objects.filter(student=user, class_ref=classroom, quest__skill=skill,
+            state='in_progress', completed_at__isnull=True).select_related('quest').order_by('started_at'):
+        try:
+            require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
+            return destination(attempt)
+        except PermissionDenied:
+            continue
+    from .mastery_followup import pending_activity
+    pending = pending_activity(user, classroom, skill)
+    if pending and pending.get('assignment_id'):
+        return pending
+    # A pending draft must not hide other approved content released by the teacher.
+    seen = set(QuestAttempt.objects.filter(student=user, quest__skill=skill).values_list('quest_id', flat=True))
+    for assignment in QuestAssignment.objects.filter(class_ref=classroom, is_active=True,
+            quest__skill=skill).filter(Q(target_student=user) | Q(target_student__isnull=True)).exclude(
+                quest_id__in=seen).select_related('quest').order_by('-assigned_at'):
+        item = assignment.quest.lesson_items.filter(module__class_ref=classroom, status='published').first()
+        try:
+            require_quest_access(user, assignment.quest, item.pk if item else None, assignment.pk)
+            return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
+                'completion_item_id': str(item.pk) if item else None}
+        except PermissionDenied:
+            continue
+    for item in LessonItem.objects.filter(module__class_ref=classroom, module__skill=skill,
+            type='activity', status='published', quest__isnull=False).exclude(quest_id__in=seen).select_related('quest'):
+        try:
+            require_quest_access(user, item.quest, item.pk)
+            return {'quest_id': str(item.quest_id), 'completion_item_id': str(item.pk)}
+        except PermissionDenied:
+            continue
+    return None
+
+
+class TopicEntryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, skill_id):
+        classroom, skill = scope(request.user, skill_id)
+        next_item = None if mastered(request.user, skill) else candidate(request.user, classroom, skill)
+        return Response({'skill_id': str(skill.pk), 'title': skill.name,
+            'status': 'mastered' if mastered(request.user, skill) else
+                'continue' if next_item and next_item.get('attempt_id') else 'start' if next_item else 'awaiting_teacher'})
+
+    @transaction.atomic
+    def post(self, request, skill_id):
+        classroom, skill = scope(request.user, skill_id)
+        Class.objects.select_for_update().get(pk=classroom.pk)
+        SinagUser.objects.select_for_update().get(pk=request.user.pk)
+        session, _ = TopicSession.objects.get_or_create(student=request.user, class_ref=classroom, skill=skill, ended_at=None)
+        return Response({'session_id': str(session.pk)})
+
+
+class TopicSessionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def owned(self, request, session_id):
+        session = get_object_or_404(TopicSession.objects.select_related('skill', 'class_ref'), pk=session_id, student=request.user)
+        classroom, _ = scope(request.user, session.skill_id)
+        if classroom.pk != session.class_ref_id:
+            raise PermissionDenied('This session belongs to an earlier class.')
+        return session
+
+    def get(self, request, session_id):
+        session = self.owned(request, session_id)
+        end = session.ended_at or timezone.now()
+        rows = list(Interaction.objects.filter(user=request.user, attempt__in=session.attempts.all(),
+            timestamp__gte=session.started_at, timestamp__lte=end).select_related('step').order_by('timestamp'))
+        review = []
+        if session.ended_at:
+            snapshots = {str(row['id']): row for a in session.attempts.all() for row in a.content_snapshot}
+            for row in rows:
+                saved = snapshots.get(str(row.step_id), {})
+                review.append({'id': str(row.pk), 'question': saved.get('problem__text', ''),
+                    'answer': row.normalized_answer, 'correct': row.is_correct,
+                    'expected': saved.get('expected_display') or ''})
+        mastery = UserMastery.objects.filter(user=request.user, skill=session.skill).first()
+        return Response({'session_id': str(session.pk), 'skill_id': str(session.skill_id), 'title': session.skill.name,
+            'ended': bool(session.ended_at), 'end_reason': session.end_reason,
+            'answered': len(rows), 'correct': sum(row.is_correct is True for row in rows),
+            'xp': sum(row.xp_awarded or 0 for row in rows), 'mastered': mastered(request.user, session.skill),
+            'mastery': mastery.p_l if mastery else None, 'review': review})
+
+    @transaction.atomic
+    def post(self, request, session_id):
+        session = self.owned(request, session_id)
+        Class.objects.select_for_update().get(pk=session.class_ref_id)
+        SinagUser.objects.select_for_update().get(pk=request.user.pk)
+        session = TopicSession.objects.select_for_update().get(pk=session.pk)
+        if session.ended_at:
+            return Response({'status': 'ended', 'session_id': str(session.pk)})
+        is_mastered = mastered(request.user, session.skill)
+        unfinished = session.attempts.filter(completed_at__isnull=True).exclude(state='cancelled').exists()
+        if request.data.get('action') == 'finish' and (unfinished or not session.attempts.exists()):
+            raise ValidationError({'code': 'questions_remaining', 'detail': 'Answer all current questions before finishing.'})
+        if request.data.get('action') == 'finish' or (is_mastered and not unfinished):
+            session.ended_at = timezone.now()
+            session.end_reason = 'mastered' if is_mastered else 'student_finished'
+            session.save()
+            return Response({'status': 'ended', 'session_id': str(session.pk)})
+        next_item = candidate(request.user, session.class_ref, session.skill)
+        if not next_item:
+            session.ended_at = timezone.now()
+            session.end_reason = 'awaiting_teacher'
+            session.save()
+            return Response({'status': 'ended', 'session_id': str(session.pk)})
+        from .completion import start_attempt
+        from sinag_core.models import QuestLine
+        quest = get_object_or_404(QuestLine, pk=next_item['quest_id'])
+        attempt = start_attempt(request.user, quest, next_item.get('completion_item_id'), next_item.get('assignment_id'), topic_entry=True)
+        session.attempts.add(attempt)
+        return Response({'status': 'ready', **destination(attempt), 'session_id': str(session.pk)})

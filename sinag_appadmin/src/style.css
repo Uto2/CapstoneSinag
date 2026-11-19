@@ -2158,6 +2158,72 @@ html[data-theme='light'] .public-shell .hero-section .secondary:hover { backgrou
 .app-admin-shell .card,
 .app-admin-shell .kpi-card { box-shadow: 0 10px 25px -20px rgba(0, 0, 0, .55); }
 .app-admin-shell .panel-table-scroll { max-height: 410px; }
+.app-admin-shell .directory-card {
+  padding: 24px;
+  border-radius: 20px;
+}
+.directory-card .card-header {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.directory-card .card-header h2 { margin: 0; font-size: 19px; }
+.directory-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.directory-search { width: min(100%, 320px); }
+.directory-card .search-input { width: 100%; max-width: none; min-height: 38px; }
+.directory-count { min-width: 94px; text-align: right; white-space: nowrap; }
+.directory-card .panel-controls { gap: 10px; }
+.directory-card .panel-controls .search-input { width: 260px; }
+.directory-card .panel-sort { min-height: 38px; }
+.directory-card .table-wrap { border-radius: 12px; }
+.directory-card table { min-width: 720px; }
+.directory-card th { padding: 13px 16px; }
+.directory-card td { padding: 15px 16px; line-height: 1.4; }
+.directory-card td strong { display: block; margin-bottom: 2px; }
+.directory-card .mono { overflow-wrap: anywhere; }
+.directory-card .btn-sm { white-space: nowrap; }
+.directory-card .panel-table-scroll { max-height: 430px; }
+.invitations-card .invitations-heading { margin-bottom: 14px; }
+.invitations-total, .invitations-summary { color: var(--muted); font-size: 12px; }
+.invitations-summary { margin: 10px 2px 14px; }
+.invitations-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elevated-solid);
+}
+.invitations-search { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 180px; padding: 0 10px; color: var(--muted); }
+.invitations-search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 12px; }
+.invitations-search input::placeholder { color: var(--muted); }
+.invitations-filters { display: flex; align-items: center; gap: 2px; padding-left: 6px; border-left: 1px solid var(--border-strong); }
+.invitations-filters button {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.invitations-filters button:hover:not(:disabled) { transform: none; box-shadow: none; background: var(--bg-muted); }
+.invitations-filters button.active { background: var(--accent-soft); color: var(--accent); }
+.invitations-filters button span { margin-left: 5px; padding: 2px 5px; border-radius: 6px; background: var(--bg-muted); color: var(--muted); }
+.invitations-filters button.active span { background: var(--accent); color: var(--accent-ink); }
+.invitations-sort { display: flex; align-items: center; gap: 6px; padding-left: 9px; border-left: 1px solid var(--border-strong); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.invitations-sort select { max-width: 132px; padding: 7px 6px; margin: 0; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--bg-surface-solid); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.invitations-card .invitations-table { max-height: 520px; }
+.invitations-table td:last-child { text-align: right; }
+.invitations-table td:last-child > div { justify-content: flex-end; }
+.invitation-view-link { padding: 6px 0; background: transparent; color: var(--text-secondary); box-shadow: none; font-size: 12px; font-weight: 500; }
+.invitation-view-link:hover:not(:disabled) { transform: none; box-shadow: none; color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .app-admin-shell #applications,
 .app-admin-shell #invitations,
 .app-admin-shell #schools { scroll-margin-top: 90px; }
@@ -2174,4 +2240,275 @@ html[data-theme='light'] .public-shell .hero-section .secondary:hover { backgrou
   .app-admin-shell > footer { grid-column: 1; }
   .app-admin-shell .workspace { padding: 20px 16px; }
   .app-admin-shell > .topbar { padding: 10px 16px; }
+}
+@media (max-width: 650px) {
+  .app-admin-shell .directory-card { padding: 18px; }
+  .directory-card .card-header { align-items: flex-start; }
+  .directory-card .segmented { max-width: 100%; overflow-x: auto; }
+  .directory-card .segmented button { white-space: nowrap; }
+  .directory-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .directory-search { width: 100%; grid-column: 1 / -1; }
+  .directory-count { min-width: 0; }
+  .directory-card .panel-controls { width: 100%; }
+  .directory-card .panel-controls .search-input { width: 100%; }
+  .invitations-controls { flex-wrap: wrap; }
+  .invitations-search { flex-basis: 100%; min-height: 30px; }
+  .invitations-filters { flex: 1; overflow-x: auto; border-left: 0; padding-left: 0; }
+  .invitations-sort { margin-left: auto; }
+}
+@media (min-width: 651px) and (max-width: 1100px) {
+  .invitations-controls { flex-wrap: wrap; }
+  .invitations-search { flex-basis: 100%; min-height: 30px; }
+  .invitations-filters { border-left: 0; padding-left: 0; }
+  .invitations-sort { margin-left: auto; }
+}
+/* The invitation directory follows the compact light table treatment in the reference. */
+.app-admin-shell .invitations-card {
+  --invite-ink: #18233b;
+  --invite-muted: #62718c;
+  --invite-line: #dbe3f0;
+  background: #fff;
+  border-color: var(--invite-line);
+  color: var(--invite-ink);
+  padding: 18px 20px 0;
+  overflow: hidden;
+}
+.app-admin-shell .invitations-card .invitations-heading { margin-bottom: 12px; }
+.app-admin-shell .invitations-card h2 { color: var(--invite-ink); font-size: 16px; }
+.app-admin-shell .invitations-total,
+.app-admin-shell .invitations-summary { color: var(--invite-muted); font-size: 11px; }
+.app-admin-shell .invitations-controls {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: #f2f5fa;
+  border-color: var(--invite-line);
+}
+.app-admin-shell .invitations-search { min-width: 0; margin: 0; padding: 0 8px; color: #677995; }
+.app-admin-shell .invitations-search input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--invite-ink);
+  font-size: 11px;
+}
+.app-admin-shell .invitations-search input::placeholder { color: #7e8ca3; }
+.app-admin-shell .invitations-filters { gap: 2px; border-color: var(--invite-line); }
+.app-admin-shell .invitations-filters button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #516180;
+  font-size: 11px;
+  font-weight: 600;
+}
+.app-admin-shell .invitations-filters button.active { background: #fff0d3; color: #9a5b00; }
+.app-admin-shell .invitations-filters button span { background: #e7ecf4; color: #70809d; }
+.app-admin-shell .invitations-filters button.active span { background: #e5aa2c; color: #332000; }
+.app-admin-shell .invitations-sort { margin: 0; color: #687895; border-color: var(--invite-line); }
+.app-admin-shell .invitations-sort select {
+  width: auto;
+  max-width: 120px;
+  margin: 0;
+  padding: 5px 7px;
+  border-color: var(--invite-line);
+  background: #fff;
+  color: var(--invite-ink);
+  font-size: 11px;
+}
+.app-admin-shell .invitations-summary { margin: 10px 2px 9px; }
+.app-admin-shell .invitations-table { max-height: none; margin: 0 -20px; width: calc(100% + 40px); border: 0; border-top: 1px solid var(--invite-line); border-radius: 0; overflow-x: auto; }
+.app-admin-shell .invitations-table table { min-width: 680px; color: var(--invite-ink); }
+.app-admin-shell .invitations-table th { padding: 9px 18px; background: #f2f5fa; color: #516180; border-color: var(--invite-line); font-size: 10px; }
+.app-admin-shell .invitations-table td { padding: 10px 18px; background: #fff; color: var(--invite-ink); border-color: var(--invite-line); font-size: 11px; }
+.app-admin-shell .invitations-table tr:hover td { background: #f8faff; }
+.app-admin-shell .invitations-table td strong { color: var(--invite-ink) !important; }
+.app-admin-shell .invitations-table .mono { font-size: 10px; }
+.app-admin-shell .invitations-table .invitation-view-link { background: transparent; color: #61718d; box-shadow: none; padding: 5px 0; font-size: 11px; font-weight: 500; }
+.app-admin-shell .invitations-table .invitation-view-link:hover { color: #b96900; }
+.app-admin-shell .invitations-table .secondary.btn-sm { background: #f2f5fa; color: var(--invite-ink); border: 1px solid var(--invite-line); box-shadow: none; padding: 6px 10px; font-size: 11px; }
+.application-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.applications-card .card-header { align-items: center; margin-bottom: 12px; }
+.applications-card .card-header h2 { margin: 0; }
+.application-total, .application-results { color: var(--muted); font-size: 11px; }
+.application-results { margin: 10px 1px 12px; }
+.application-filter-bar { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated-solid); }
+.application-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; padding: 0 7px; color: var(--muted); }
+.application-search input:not([type='checkbox']) { min-width: 0; width: 100%; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text); font-size: 11px; }
+.application-status-filters { display: flex; align-items: center; gap: 2px; padding-left: 6px; border-left: 1px solid var(--border-strong); }
+.application-status-filters button { padding: 6px 8px; border-radius: 6px; background: transparent; box-shadow: none; color: var(--text-secondary); font-size: 10px; white-space: nowrap; }
+.application-status-filters button:hover:not(:disabled) { transform: none; box-shadow: none; background: var(--bg-muted); }
+.application-status-filters button.active { background: var(--accent-soft); color: var(--accent); }
+.application-status-filters button span { margin-left: 4px; padding: 2px 5px; border-radius: 5px; background: var(--bg-muted); color: var(--muted); }
+.application-status-filters button.active span { background: var(--accent); color: var(--accent-ink); }
+.application-sort { display: flex; align-items: center; gap: 5px; padding-left: 7px; border-left: 1px solid var(--border-strong); color: var(--muted); font-size: 10px; }
+.application-sort select { width: auto; max-width: 120px; margin: 0; padding: 5px 7px; border-radius: 6px; background: var(--bg-surface-solid); color: var(--text); font-size: 10px; }
+.applications-card .card-header .application-status-filters { border: 0; padding: 0; gap: 6px; }
+.applications-card .card-header .application-status-filters button { border: 1px solid var(--border-strong); border-radius: 999px; background: var(--bg-elevated-solid); padding: 7px 11px; }
+.applications-card .card-header .application-status-filters button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.applications-card .card-header .application-status-filters button.active span { background: rgba(0, 0, 0, .12); color: inherit; }
+.applications-card .application-filter-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0; border: 0; background: transparent; }
+.applications-card .application-search { min-height: 36px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-elevated-solid); }
+.applications-card .application-sort { padding: 0; border: 0; }
+.applications-card .application-sort select { min-height: 36px; }
+@media (max-width: 650px) { .applications-card .card-header .application-status-filters { width: 100%; overflow-x: auto; }.applications-card .application-filter-bar { grid-template-columns: minmax(0, 1fr); }.applications-card .application-sort { justify-content: flex-end; } }
+@media (max-width: 1150px) { .application-filter-bar { flex-wrap: wrap; }.application-search { flex-basis: 100%; }.application-status-filters { border-left: 0; padding-left: 0; overflow-x: auto; }.application-sort { margin-left: auto; } }
+.reissue-status { margin: 4px 0 14px; padding: 9px 11px; border-radius: 8px; background: var(--bg-elevated-solid); color: var(--muted); font-size: 12px; }
+.admin-invite-modal input[readonly] { opacity: .72; cursor: default; }
+.reissue-hint { margin: 9px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
+.invitation-confirm-modal { width: min(100%, 410px); padding: 25px; }
+.invitation-confirm-modal h2 { margin: 0 0 8px; }
+.invitation-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 23px; }
+.invitation-success-modal { width: min(100%, 390px); padding: 31px 25px; text-align: center; }
+.invitation-success-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 13px; border-radius: 50%; background: var(--success-bg); color: var(--success); }
+.invitation-success-modal h2 { margin: 0 0 8px; }
+.invitation-success-modal .card-subtitle { margin-bottom: 20px; overflow-wrap: anywhere; }
+@media (max-width: 1050px) {
+  .app-admin-shell .invitations-controls { grid-template-columns: minmax(150px, 1fr) auto; }
+  .app-admin-shell .invitations-search { grid-column: 1 / -1; }
+  .app-admin-shell .invitations-filters { border-left: 0; padding-left: 0; overflow-x: auto; }
+}
+@media (max-width: 650px) {
+  .app-admin-shell .invitations-card { padding: 16px 14px 0; }
+  .app-admin-shell .invitations-controls { grid-template-columns: 1fr; }
+  .app-admin-shell .invitations-filters { width: 100%; }
+  .app-admin-shell .invitations-sort { justify-content: flex-end; border-left: 0; padding-left: 0; }
+  .app-admin-shell .invitations-table { margin: 0 -14px; width: calc(100% + 28px); }
+}
+.app-admin-shell .invitations-card { background: #f3f6fc; padding: 18px 20px 20px; }
+.app-admin-shell .admin-invite-modal { width: min(100%, 480px); max-height: min(90vh, 650px); overflow-y: auto; padding: 24px; }
+.app-admin-shell .admin-invite-modal .modal-header { align-items: flex-start; }
+.app-admin-shell .admin-invite-modal .modal-header h2 { margin: 0 0 5px; }
+.app-admin-shell .invitations-card .invitations-heading { align-items: center; margin-bottom: 12px; }
+.app-admin-shell .invitations-card .invitations-heading h2 { font-size: 16px; }
+.app-admin-shell .invitations-heading .invitations-filters { border: 0; padding: 0; gap: 5px; }
+.app-admin-shell .invitations-heading .invitations-filters button { border: 1px solid #dbe3f0; border-radius: 999px; background: #fff; padding: 7px 11px; }
+.app-admin-shell .invitations-heading .invitations-filters button.active { background: #bf7900; border-color: #bf7900; color: #fff; }
+.app-admin-shell .invitations-heading .invitations-filters button span,
+.app-admin-shell .invitations-heading .invitations-filters button.active span { background: transparent; color: inherit; padding: 0; }
+.app-admin-shell .invitations-controls { grid-template-columns: minmax(0, 1fr) auto; background: transparent; border: 0; padding: 0; }
+.app-admin-shell .invitations-search { min-height: 34px; border: 1px solid #dbe3f0; border-radius: 9px; background: #fff; }
+.app-admin-shell .invitations-sort { border: 0; padding: 0; }
+.app-admin-shell .invitations-sort select { min-height: 34px; }
+.app-admin-shell .invitations-summary { display: none; }
+.invitations-card-scroll { max-height: 430px; margin-top: 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.invitation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 1px 2px 2px 0; }
+.invitation-tile { position: relative; min-width: 0; min-height: 128px; padding: 13px; border: 1px solid #dbe3f0; border-radius: 13px; background: #fff; color: #17243a; overflow: hidden; }
+.invitation-tile::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: #91a1ba; }
+.invitation-tile-accepted::before { background: #059669; }
+.invitation-tile-pending::before { background: #d99008; }
+.invitation-tile-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.invitation-avatar { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; border-radius: 8px; background: #fff0d7; color: #b36b00; font-size: 12px; font-weight: 800; }
+.invitation-tile-school { display: flex; flex: 1; min-width: 0; flex-direction: column; line-height: 1.2; }
+.invitation-tile-school strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.invitation-tile-school small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bc7000; font-size: 9px; }
+.invitation-tile .badge { flex: 0 0 auto; padding: 3px 7px; font-size: 9px; }
+.invitation-tile-email { margin: 9px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #53637f; font-size: 10px; }
+.invitation-tile-footer { display: flex; align-items: end; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid #dbe3f0; }
+.invitation-tile-dates { color: #64748f; font-size: 9px; line-height: 1.35; white-space: nowrap; }
+.invitation-tile-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.app-admin-shell .invitation-tile-actions .secondary.btn-sm { padding: 6px 9px; background: #f2f5fa; border: 1px solid #dbe3f0; color: #17243a; box-shadow: none; font-size: 10px; }
+.app-admin-shell .invitation-tile-actions .btn-danger.btn-sm { padding: 6px 9px; box-shadow: none; font-size: 10px; }
+html:not([data-theme='light']) .app-admin-shell .invitations-card {
+  --invite-ink: #f4f7ff;
+  --invite-muted: #9eabc0;
+  --invite-line: #28364f;
+  background: #101827;
+  border-color: #28364f;
+  color: #f4f7ff;
+}
+html:not([data-theme='light']) .app-admin-shell .invitations-card h2 { color: #f4f7ff; }
+html:not([data-theme='light']) .app-admin-shell .invitations-heading .invitations-filters button { background: #1b2940; border-color: #34435d; color: #c5d0e0; }
+html:not([data-theme='light']) .app-admin-shell .invitations-heading .invitations-filters button.active { background: #e99b08; border-color: #e99b08; color: #17120a; }
+html:not([data-theme='light']) .app-admin-shell .invitations-search,
+html:not([data-theme='light']) .app-admin-shell .invitations-sort select { background: #19263a; border-color: #34435d; color: #eef3fb; }
+html:not([data-theme='light']) .app-admin-shell .invitations-search input:not([type='checkbox']) { color: #eef3fb; }
+html:not([data-theme='light']) .app-admin-shell .invitations-search input::placeholder { color: #9aa9bf; }
+html:not([data-theme='light']) .invitation-tile { background: #192437; border-color: #34435d; color: #f2f6fc; }
+html:not([data-theme='light']) .invitation-tile-school small { color: #ffbd57; }
+html:not([data-theme='light']) .invitation-avatar { background: #47341b; color: #ffbd57; }
+html:not([data-theme='light']) .invitation-tile-email,
+html:not([data-theme='light']) .invitation-tile-dates { color: #aab8ce; }
+html:not([data-theme='light']) .invitation-tile-footer { border-color: #34435d; }
+html:not([data-theme='light']) .app-admin-shell .invitation-tile-actions .secondary.btn-sm { background: #26354c; border-color: #465671; color: #f2f6fc; }
+.invitation-list { border: 1px solid #dbe3f0; border-radius: 10px; background: #fff; }
+.invitation-list-header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(170px, 2fr) minmax(170px, 2fr) 90px 100px 132px; align-items: center; gap: 14px; min-height: 35px; padding: 9px 14px; border-bottom: 1px solid #dbe3f0; background: #e9eef7; color: #536783; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.invitation-list-header span:last-child { text-align: right; }
+.invitation-list-row { display: grid; grid-template-columns: minmax(170px, 2fr) minmax(170px, 2fr) 90px 100px 132px; align-items: center; gap: 14px; min-height: 63px; padding: 9px 14px; border-bottom: 1px solid #e1e7f1; color: #17243a; font-size: 11px; }
+.invitation-list-row:last-child { border-bottom: 0; }
+.invitation-list-row:hover { background: #f8faff; }
+.invitation-list-school { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.invitation-list-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #53637f; }
+.invitation-list-date { color: #63738f; white-space: nowrap; }
+.invitation-list-row > .badge { justify-self: start; font-size: 9px; }
+.invitation-list-row .invitation-tile-actions { justify-self: end; flex-wrap: nowrap; }
+.invitation-no-action { color: #8996aa; font-size: 13px; }
+html:not([data-theme='light']) .invitation-list { background: #192437; border-color: #34435d; }
+html:not([data-theme='light']) .invitation-list-header { background: #223149; border-color: #34435d; color: #a8bad2; }
+html:not([data-theme='light']) .invitation-list-row { color: #f2f6fc; border-color: #34435d; }
+html:not([data-theme='light']) .invitation-list-row:hover { background: #223149; }
+html:not([data-theme='light']) .invitation-list-email,
+html:not([data-theme='light']) .invitation-list-date { color: #aab8ce; }
+@media (max-width: 1000px) {
+  .invitation-list { min-width: 750px; }
+  .invitations-card-scroll { overflow-x: auto; }
+}
+/* Readable invitation list sizing. */
+.app-admin-shell .invitations-card .invitations-heading h2 { font-size: 18px; }
+.app-admin-shell .invitations-heading .invitations-filters button { font-size: 12px; padding: 8px 12px; }
+.app-admin-shell .invitations-search { min-height: 42px; }
+.app-admin-shell .invitations-search input:not([type='checkbox']) { font-size: 13px; }
+.app-admin-shell .invitations-sort select { min-height: 42px; font-size: 12px; }
+.invitation-list-header { min-height: 40px; font-size: 11px; }
+.invitation-list-row { min-height: 72px; font-size: 13px; }
+.invitation-list-row .invitation-avatar { width: 36px; height: 36px; flex-basis: 36px; font-size: 13px; }
+.invitation-list-row .invitation-tile-school strong { font-size: 13px; }
+.invitation-list-row .invitation-tile-school small { font-size: 11px; }
+.invitation-list-email, .invitation-list-date { font-size: 12px; }
+.invitation-list-row > .badge { font-size: 10px; padding: 5px 8px; }
+.app-admin-shell .invitation-list-row .invitation-tile-actions .secondary.btn-sm,
+.app-admin-shell .invitation-list-row .invitation-tile-actions .btn-danger.btn-sm { font-size: 11px; padding: 8px 10px; }
+.app-admin-shell .applications-card { padding: 18px 20px 20px; border-radius: 20px; }
+.app-admin-shell .applications-card .card-header { margin-bottom: 12px; }
+.app-admin-shell .applications-card .card-header h2 { font-size: 18px; }
+.app-admin-shell .applications-card .application-status-filters { gap: 5px; }
+.app-admin-shell .applications-card .application-status-filters button { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--bg-elevated-solid); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.app-admin-shell .applications-card .application-status-filters button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.app-admin-shell .applications-card .application-status-filters button span { margin-left: 5px; padding: 0; background: transparent; color: inherit; }
+.app-admin-shell .applications-card .application-filter-bar { gap: 8px; }
+.app-admin-shell .applications-card .application-search { min-height: 42px; border-radius: 8px; }
+.app-admin-shell .applications-card .application-search input:not([type='checkbox']) { font-size: 13px; }
+.app-admin-shell .applications-card .application-sort select { min-height: 42px; max-width: 132px; padding: 7px 10px; font-size: 12px; }
+.app-admin-shell .applications-card .application-results { margin: 10px 1px 12px; font-size: 12px; }
+.app-admin-shell .applications-card .panel-table-scroll { max-height: 430px; overflow: auto; }
+.app-admin-shell .applications-card .panel-table-scroll,
+.app-admin-shell .invitations-card-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #64748b transparent;
+  scrollbar-gutter: stable;
+}
+.app-admin-shell .applications-card .panel-table-scroll::-webkit-scrollbar,
+.app-admin-shell .invitations-card-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.app-admin-shell .applications-card .panel-table-scroll::-webkit-scrollbar-track,
+.app-admin-shell .invitations-card-scroll::-webkit-scrollbar-track { background: transparent; }
+.app-admin-shell .applications-card .panel-table-scroll::-webkit-scrollbar-thumb,
+.app-admin-shell .invitations-card-scroll::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: #64748b; background-clip: padding-box; }
+.app-admin-shell .applications-card .panel-table-scroll::-webkit-scrollbar-thumb:hover,
+.app-admin-shell .invitations-card-scroll::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
+@media (max-width: 1050px) { .invitation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) {
+  .app-admin-shell .invitations-card { padding: 16px 14px; }
+  .app-admin-shell .invitations-heading .invitations-filters { width: 100%; overflow-x: auto; }
+  .app-admin-shell .invitations-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-admin-shell .invitations-search { grid-column: auto; }
+  .invitation-grid { grid-template-columns: 1fr; }
 }

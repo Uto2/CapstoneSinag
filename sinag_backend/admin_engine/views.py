@@ -21,7 +21,7 @@ from rest_framework import status, permissions
 from sinag_core.models import (
     SinagUser, School, Skill, QuestLine, Problem,
     ScaffoldedStep, Hint, CurriculumDocument, DocumentEmbedding,
-    UserMastery, Interaction, Enrollment, Class, TelemetryLog
+    UserMastery, Interaction, Enrollment, Class, TelemetryLog, AdminInvitation
 )
 from rag_engine.utils import get_embedding
 
@@ -743,6 +743,7 @@ class SchoolListView(APIView):
                 "region": s.region,
                 "created_at": s.created_at.isoformat() if s.created_at else None,
                 "admin_count": len(admins),
+                "invitation_accepted": bool(admins) and AdminInvitation.objects.filter(school=s, used_at__isnull=False).exists(),
                 "admin_emails": [e for e in admins if e],
                 "teacher_count": users.filter(role='teacher', account_status=SinagUser.STATUS_ACTIVE).count(),
                 "student_count": users.filter(role='student', account_status=SinagUser.STATUS_ACTIVE).count(),

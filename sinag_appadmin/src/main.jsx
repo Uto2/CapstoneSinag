@@ -20,7 +20,6 @@ import {
   CheckCircle2,
   Clock,
   Send,
-  RefreshCw,
   X,
   Sun,
   Moon,
@@ -29,6 +28,7 @@ import {
   Eye,
   Trash2,
   Users,
+  Search,
 } from 'lucide-react';
 import sinagLogo from './assets/logo-symbol.svg';
 import mathRobotHero from './assets/math-robot-hero-flipped.png';
@@ -347,14 +347,34 @@ function App() {
   const [invSearch, setInvSearch] = useState('');
   const [schoolSearch, setSchoolSearch] = useState('');
   const [applicationSort, setApplicationSort] = useState('newest');
+  const [applicationSearch, setApplicationSearch] = useState('');
+  const [applicationStatusFilter, setApplicationStatusFilter] = useState('ALL');
   const [invitationSort, setInvitationSort] = useState('newest');
   const [schoolSort, setSchoolSort] = useState('name');
   const [inviteFormOpen, setInviteFormOpen] = useState(false);
+  const [reissueInvite, setReissueInvite] = useState(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState(null);
+  const [inviteSuccessEmail, setInviteSuccessEmail] = useState('');
   const [activeAdminSection, setActiveAdminSection] = useState('onboarding');
 
+  function closeInviteModal() {
+    setInviteFormOpen(false);
+    setReissueInvite(null);
+    setError('');
+  }
+
   useEffect(() => {
-    if (inviteFormOpen) requestAnimationFrame(() => document.getElementById('invite-school-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-  }, [inviteFormOpen]);
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setInviteFormOpen(false);
+      setReissueInvite(null);
+      setError('');
+      setConfirmRevokeId(null);
+      setInviteSuccessEmail('');
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, []);
 
   const token = session?.token || null;
 
@@ -501,6 +521,7 @@ function App() {
 
   async function handleSendInvite(event) {
     event.preventDefault();
+    const sentEmail = inviteEmail.trim();
     setBusy(true);
     setError('');
     setMessage('');
@@ -509,14 +530,17 @@ function App() {
         method: 'POST',
         body: JSON.stringify({
           school_name: inviteSchoolName.trim(),
-          email: inviteEmail.trim(),
-          email_confirmed: inviteConfirmed,
+          email: sentEmail,
+          email_confirmed: reissueInvite && sentEmail.toLowerCase() === reissueInvite.email.toLowerCase() ? true : inviteConfirmed,
+          ...(reissueInvite ? { reissue_id: reissueInvite.id } : {}),
         }),
       });
       setMessage(data.message || 'Invitation sent to the official school email.');
       setInviteSchoolName('');
       setInviteEmail('');
       setInviteConfirmed(false);
+      closeInviteModal();
+      setInviteSuccessEmail(sentEmail);
       await fetchOnboardingDesk();
     } catch (err) {
       setError(err.message || 'Unable to send invitation.');
@@ -591,13 +615,15 @@ function App() {
   function handlePrefillResend(inv) {
     setInviteSchoolName(inv.school_name || '');
     setInviteEmail(inv.email || '');
-    setInviteConfirmed(true);
+    setInviteConfirmed(false);
+    setReissueInvite(inv);
     setInviteFormOpen(true);
-    setMessage(`Pre-filled "${inv.school_name}" (${inv.email}) to dispatch a fresh 48-hour link.`);
+    setMessage('');
     setError('');
   }
 
-  const sortedApplications = useMemo(() => [...applications].sort((a, b) => {
+  const activeApplications = applications.filter((app) => app.status !== 'onboarded');
+  const sortedApplications = useMemo(() => [...activeApplications].sort((a, b) => {
     if (applicationSort === 'school') return (a.school_name || '').localeCompare(b.school_name || '');
     if (applicationSort === 'pending') {
       const priority = (status) => status === 'pending_review' ? 0 : status === 'invited' ? 1 : 2;
@@ -605,6 +631,11 @@ function App() {
     }
     return (applicationSort === 'oldest' ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at));
   }), [applications, applicationSort]);
+  const filteredApplications = sortedApplications.filter((app) => {
+    if (applicationStatusFilter !== 'ALL' && app.status !== applicationStatusFilter) return false;
+    const query = applicationSearch.trim().toLowerCase();
+    return !query || [app.school_name, app.school_code, app.contact_name, app.email].some((value) => String(value || '').toLowerCase().includes(query));
+  });
 
   const filteredInvitations = useMemo(() => {
     return invitations.filter((inv) => {
@@ -624,14 +655,22 @@ function App() {
       return (invitationSort === 'oldest' ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at));
     });
   }, [invitations, invStatusFilter, invSearch, invitationSort]);
+  const invitationStatusCounts = useMemo(() => ({
+    ALL: invitations.length,
+    pending: invitations.filter((item) => item.status === 'pending').length,
+    accepted: invitations.filter((item) => item.status === 'accepted').length,
+    expired: invitations.filter((item) => item.status === 'expired').length,
+  }), [invitations]);
 
   const filteredSchools = useMemo(() => {
     const q = schoolSearch.trim().toLowerCase();
     return schools.filter(
       (s) =>
-        !q || (s.name || '').toLowerCase().includes(q) ||
-        (s.school_code || '').toLowerCase().includes(q) ||
-        (s.region || '').toLowerCase().includes(q)
+        s.invitation_accepted && (
+          !q || (s.name || '').toLowerCase().includes(q) ||
+          (s.school_code || '').toLowerCase().includes(q) ||
+          (s.region || '').toLowerCase().includes(q)
+        )
     ).sort((a, b) => {
       if (schoolSort === 'newest') return new Date(b.created_at) - new Date(a.created_at);
       if (schoolSort === 'students') return (b.student_count || 0) - (a.student_count || 0);
@@ -647,7 +686,7 @@ function App() {
       pendingApps,
       pendingInvites,
       acceptedInvites,
-      schools: schools.length,
+      schools: schools.filter((school) => school.invitation_accepted).length,
     };
   }, [applications, invitations, schools]);
 
@@ -1290,15 +1329,6 @@ function App() {
             <button
               type="button"
               className="secondary"
-              onClick={fetchOnboardingDesk}
-              disabled={loading}
-            >
-              <RefreshCw size={14} />
-              {loading ? 'Refreshing...' : 'Refresh Queue'}
-            </button>
-            <button
-              type="button"
-              className="secondary"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
@@ -1316,8 +1346,8 @@ function App() {
               <h1>School onboarding</h1>
               <p>Review applications, invite schools, and track activations.</p>
             </div>
-            <button type="button" className="admin-invite-button" onClick={() => setInviteFormOpen((open) => !open)}>
-              {inviteFormOpen ? 'Close invite form' : 'Invite a school'}
+            <button type="button" className="admin-invite-button" onClick={() => { setError(''); setMessage(''); setReissueInvite(null); setInviteSchoolName(''); setInviteEmail(''); setInviteConfirmed(false); setInviteFormOpen(true); }}>
+              Invite a school
             </button>
           </div>
 
@@ -1335,7 +1365,7 @@ function App() {
           <div className="kpi-grid">
             <div className="kpi-card">
               <div className="kpi-label">
-                <span>Applications</span>
+                <span>Applications to review</span>
                 <Clock size={15} color="var(--warning)" />
               </div>
               <div className="kpi-value">
@@ -1344,7 +1374,7 @@ function App() {
             </div>
             <div className="kpi-card">
               <div className="kpi-label">
-                <span>Pending invites</span>
+                <span>Invites awaiting reply</span>
                 <Send size={15} color="var(--info)" />
               </div>
               <div className="kpi-value">
@@ -1353,7 +1383,7 @@ function App() {
             </div>
             <div className="kpi-card">
               <div className="kpi-label">
-                <span>Activations</span>
+                <span>Accepted invitations</span>
                 <CheckCircle2 size={15} color="var(--success)" />
               </div>
               <div className="kpi-value">
@@ -1362,7 +1392,7 @@ function App() {
             </div>
             <div className="kpi-card">
               <div className="kpi-label">
-                <span>Schools</span>
+                <span>Onboarded schools</span>
                 <Building2 size={15} color="var(--accent)" />
               </div>
               <div className="kpi-value">
@@ -1372,20 +1402,33 @@ function App() {
           </div>
 
           {/* SECTION 1: INCOMING SCHOOL APPLICATIONS QUEUE */}
-          <section id="applications" className="card">
+          <section id="applications" className="card applications-card">
             <div className="card-header">
-              <div>
-                <h2>Applications ({applications.length})</h2>
+              <h2>Applications</h2>
+              <div className="application-status-filters" aria-label="Filter applications by status">
+                {[
+                  ['ALL', 'All'], ['pending_review', 'Pending review'], ['invited', 'Invite sent'],
+                ].map(([status, label]) => <button type="button" key={status} aria-pressed={applicationStatusFilter === status}
+                  className={applicationStatusFilter === status ? 'active' : ''} onClick={() => setApplicationStatusFilter(status)}>
+                  {label} <span>{status === 'ALL' ? activeApplications.length : activeApplications.filter((app) => app.status === status).length}</span>
+                </button>)}
               </div>
-              <select className="panel-sort" aria-label="Sort applications" value={applicationSort} onChange={(e) => setApplicationSort(e.target.value)}>
+            </div>
+            <div className="application-filter-bar">
+              <div className="application-search">
+                <Search size={15} aria-hidden="true" />
+                <input type="search" aria-label="Search applications" placeholder="Search school, DepEd ID or representative..." value={applicationSearch} onChange={(event) => setApplicationSearch(event.target.value)} />
+              </div>
+              <div className="application-sort"><select aria-label="Sort applications" value={applicationSort} onChange={(e) => setApplicationSort(e.target.value)}>
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
                 <option value="pending">Pending first</option>
                 <option value="school">School name</option>
-              </select>
+              </select></div>
             </div>
+            <p className="application-results">Showing {filteredApplications.length} of {activeApplications.length} · sorted by {({ newest: 'newest first', oldest: 'oldest first', pending: 'pending first', school: 'school name' })[applicationSort]}</p>
 
-            {applications.length === 0 ? <div className="panel-empty-state">No applications to review yet.</div> : <div className="table-wrap panel-table-scroll">
+            {filteredApplications.length === 0 ? <div className="panel-empty-state">{activeApplications.length ? 'No applications match your filters.' : 'No applications to review yet.'}</div> : <div className="table-wrap panel-table-scroll">
               <table>
                 <thead>
                   <tr>
@@ -1397,7 +1440,7 @@ function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedApplications.map((app) => (
+                  {filteredApplications.map((app) => (
                       <tr
                         key={app.id}
                         className="clickable-row"
@@ -1438,7 +1481,7 @@ function App() {
                               className="secondary btn-sm"
                               onClick={() => setSelectedAppModal(app)}
                             >
-                              <Eye size={13} /> Inspect
+                              <Eye size={13} /> View
                             </button>
                             {app.status !== 'onboarded' && (
                               <button
@@ -1462,8 +1505,13 @@ function App() {
 
           {/* SECTION 2: DIRECT INVITE + SENT INVITATIONS TRACKER */}
           <div className="grid-2">
-            {inviteFormOpen && <section id="invite-school-form" className="card admin-invite-panel">
-              <h2>Invite a school</h2>
+            {inviteFormOpen && <div className="modal-backdrop" onClick={closeInviteModal}>
+              <section id="invite-school-form" className="modal-dialog admin-invite-modal" role="dialog" aria-modal="true" aria-labelledby="invite-school-title" onClick={(event) => event.stopPropagation()}>
+              <div className="modal-header"><div><h2 id="invite-school-title">{reissueInvite ? 'Re-issue invitation' : 'Invite a school'}</h2><p className="card-subtitle">{reissueInvite ? 'Send a new setup link. The old link will stop working.' : "Send a setup link to the school's verified email."}</p></div>
+                <button type="button" className="modal-close-btn" aria-label="Close invitation form" onClick={closeInviteModal}><X size={18} /></button>
+              </div>
+              {reissueInvite && <p className="reissue-status">Previous invite {reissueInvite.status} {formatDate(reissueInvite.expires_at)}</p>}
+              {error && <p className="error" role="alert">{error}</p>}
               <form onSubmit={handleSendInvite}>
                 <label>
                   School name
@@ -1475,8 +1523,10 @@ function App() {
                     placeholder="e.g. Manila Science High School"
                     value={inviteSchoolName}
                     onChange={(e) => setInviteSchoolName(e.target.value)}
+                    readOnly={Boolean(reissueInvite)}
                   />
                 </label>
+                {reissueInvite?.school_code && <label>DepEd ID<input value={reissueInvite.school_code} readOnly /></label>}
                 <label>
                   School email
                   <input
@@ -1488,7 +1538,7 @@ function App() {
                     onChange={(e) => setInviteEmail(e.target.value)}
                   />
                 </label>
-                <label className="check">
+                {(!reissueInvite || inviteEmail.trim().toLowerCase() !== reissueInvite.email.toLowerCase()) && <label className="check">
                   <input
                     name="email_confirmed"
                     type="checkbox"
@@ -1497,133 +1547,99 @@ function App() {
                     onChange={(e) => setInviteConfirmed(e.target.checked)}
                   />
                   I verified this school email.
-                </label>
+                </label>}
                 <button className="btn-full" disabled={busy}>
                   <Send size={15} />
-                  {busy ? 'Sending...' : 'Send invitation'}
+                  {busy ? 'Sending...' : reissueInvite ? 'Send new invitation' : 'Send invitation'}
                 </button>
+                {reissueInvite && <p className="reissue-hint">The new link expires in 48 hours.</p>}
               </form>
-            </section>}
+              </section>
+            </div>}
 
-            <section id="invitations" className="card">
-              <div className="card-header">
-                <div>
-                  <h2>Invitations</h2>
+            {confirmRevokeId && <div className="modal-backdrop" onClick={() => setConfirmRevokeId(null)}>
+              <div className="modal-dialog invitation-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="revoke-title" onClick={(event) => event.stopPropagation()}>
+                <h2 id="revoke-title">Revoke invitation?</h2>
+                <p className="card-subtitle">The current setup link will stop working. You can issue a new invitation later.</p>
+                <div className="invitation-modal-actions">
+                  <button type="button" className="secondary" onClick={() => setConfirmRevokeId(null)}>Cancel</button>
+                  <button type="button" className="btn-danger" disabled={busy} onClick={async () => { const id = confirmRevokeId; setConfirmRevokeId(null); await handleRevokeInvite(id); }}>Revoke invitation</button>
                 </div>
-                <div className="segmented">
-                  {['ALL', 'pending', 'accepted', 'expired'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      className={invStatusFilter === st ? 'active' : ''}
-                      onClick={() => setInvStatusFilter(st)}
-                    >
-                      {st === 'ALL' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)}
+              </div>
+            </div>}
+
+            {inviteSuccessEmail && <div className="modal-backdrop" onClick={() => setInviteSuccessEmail('')}>
+              <div className="modal-dialog invitation-success-modal" role="dialog" aria-modal="true" aria-labelledby="invite-success-title" onClick={(event) => event.stopPropagation()}>
+                <span className="invitation-success-icon"><CheckCircle2 size={25} /></span>
+                <h2 id="invite-success-title">New invitation sent</h2>
+                <p className="card-subtitle">A setup link was sent to <strong>{inviteSuccessEmail}</strong>. It expires in 48 hours.</p>
+                <button type="button" className="secondary" onClick={() => setInviteSuccessEmail('')}>Done</button>
+              </div>
+            </div>}
+
+            <section id="invitations" className="card directory-card invitations-card">
+              <div className="card-header invitations-heading">
+                <h2>Invitations</h2>
+                <div className="invitations-filters" aria-label="Filter invitations by status">
+                  {['ALL', 'accepted', 'pending', 'expired'].map((st) => (
+                    <button key={st} type="button" className={invStatusFilter === st ? 'active' : ''}
+                      aria-pressed={invStatusFilter === st} onClick={() => setInvStatusFilter(st)}>
+                      {st === 'ALL' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)} <span>{invitationStatusCounts[st]}</span>
                     </button>
                   ))}
                 </div>
               </div>
-
-              <div className="toolbar">
-                <div style={{ position: 'relative', flex: 1, maxWidth: 260 }}>
-                  <input
-                    type="search"
-                    className="search-input"
-                    style={{ maxWidth: '100%' }}
-                    placeholder="Filter by school or email..."
-                    value={invSearch}
-                    onChange={(e) => setInvSearch(e.target.value)}
-                  />
+              <div className="invitations-controls">
+                <div className="invitations-search">
+                  <Search size={16} aria-hidden="true" />
+                  <input type="search" aria-label="Search invitations" placeholder="Search school, DepEd ID or email..." value={invSearch} onChange={(e) => setInvSearch(e.target.value)} />
                 </div>
-                <select className="panel-sort" aria-label="Sort invitations" value={invitationSort} onChange={(e) => setInvitationSort(e.target.value)}>
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="expiring">Expiring first</option>
-                  <option value="school">School name</option>
-                </select>
-                <span className="kpi-sub">{filteredInvitations.length} invitation(s)</span>
+                <div className="invitations-sort">
+                  <select aria-label="Sort invitations" value={invitationSort} onChange={(e) => setInvitationSort(e.target.value)}>
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="expiring">Expiring first</option>
+                    <option value="school">School name</option>
+                  </select>
+                </div>
               </div>
+              <p className="invitations-summary">Showing {filteredInvitations.length} of {invitations.length} · sorted by {({ newest: 'newest first', oldest: 'oldest first', expiring: 'expiring first', school: 'school name' })[invitationSort]}</p>
 
-              <div className="table-wrap panel-table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>School</th>
-                      <th>Email</th>
-                      <th>Status</th>
-                      <th>Sent</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredInvitations.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="empty-state">
-                          No sent invitations match the current filter.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredInvitations.map((inv) => (
-                        <tr key={inv.id}>
-                          <td>
-                            <strong style={{ color: 'var(--text)' }}>{inv.school_name}</strong>
-                            {inv.school_code && (
-                              <div className="mono" style={{ color: 'var(--accent)' }}>
-                                DepEd ID: {inv.school_code}
-                              </div>
-                            )}
-                          </td>
-                          <td className="mono">{inv.email}</td>
-                          <td>
-                            <span
-                              className={`badge ${
-                                inv.status === 'accepted'
-                                  ? 'badge-success'
-                                  : inv.status === 'pending'
-                                    ? 'badge-warning'
-                                    : 'badge-neutral'
-                              }`}
-                            >
-                              {inv.status}
-                            </span>
-                          </td>
-                          <td>{formatDate(inv.created_at)}</td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              {inv.status !== 'accepted' && (
-                                <button
-                                  type="button"
-                                  className="secondary btn-sm"
-                                  onClick={() => handlePrefillResend(inv)}
-                                >
-                                  Re-issue
-                                </button>
-                              )}
-                              {inv.status === 'pending' && (
-                                <button
-                                  type="button"
-                                  className="btn-danger btn-sm"
-                                  onClick={() => handleRevokeInvite(inv.id)}
-                                >
-                                  Revoke
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+              <div className="invitations-card-scroll">
+                {filteredInvitations.length === 0 ? <div className="panel-empty-state">No invitations match the current filter.</div> :
+                  <div className="invitation-list">
+                    <div className="invitation-list-header" aria-hidden="true">
+                      <span>School</span><span>Email</span><span>Status</span><span>Sent</span><span>Actions</span>
+                    </div>
+                    {filteredInvitations.map((inv) => {
+                      return <div className={`invitation-list-row invitation-list-row-${inv.status}`} key={inv.id}>
+                        <div className="invitation-list-school">
+                          <span className="invitation-avatar" aria-hidden="true">{(inv.school_name || 'S').charAt(0).toUpperCase()}</span>
+                          <div className="invitation-tile-school">
+                            <strong>{inv.school_name}</strong>
+                            {inv.school_code && <small>DepEd ID: {inv.school_code}</small>}
+                          </div>
+                        </div>
+                        <div className="invitation-list-email" title={inv.email}>{inv.email}</div>
+                        <span className={`badge ${inv.status === 'accepted' ? 'badge-success' : inv.status === 'pending' ? 'badge-warning' : 'badge-neutral'}`}>{inv.status}</span>
+                        <div className="invitation-list-date">{formatDate(inv.created_at)}</div>
+                        <div className="invitation-tile-actions">
+                          {inv.status === 'accepted' && <span className="invitation-no-action">—</span>}
+                          {inv.status === 'expired' && <button type="button" className="secondary btn-sm" onClick={() => handlePrefillResend(inv)}>Re-issue</button>}
+                          {inv.status === 'pending' && <button type="button" className="btn-danger btn-sm" onClick={() => setConfirmRevokeId(inv.id)}>Revoke</button>}
+                        </div>
+                      </div>;
+                    })}
+                  </div>}
               </div>
             </section>
           </div>
 
           {/* SECTION 3: ONBOARDED SCHOOLS DIRECTORY */}
-          <section id="schools" className="card">
+          <section id="schools" className="card directory-card">
             <div className="card-header">
               <div>
-                <h2>Schools ({schools.length})</h2>
+                <h2>Onboarded schools ({counts.schools})</h2>
               </div>
               <div className="panel-controls">
                 <select className="panel-sort" aria-label="Sort schools" value={schoolSort} onChange={(e) => setSchoolSort(e.target.value)}>
@@ -1657,7 +1673,7 @@ function App() {
                   {filteredSchools.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="empty-state">
-                        No schools onboarded yet.
+                        {schoolSearch ? 'No onboarded schools match your search.' : 'No schools onboarded yet.'}
                       </td>
                     </tr>
                   ) : (
@@ -1684,17 +1700,6 @@ function App() {
             </div>
           </section>
         </main>
-
-        <footer>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img className="sinag-brand-image"
-              src={sinagLogo}
-              alt=""
-              style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'contain' }}
-            />
-            <span>SINAG App Admin</span>
-          </div>
-        </footer>
 
         {/* ====================================================================
             AUTHENTICATED CONSOLE POP-UP MODALS

@@ -28,7 +28,7 @@ class InviteAdminView(APIView):
 
     def get(self, request):
         now = timezone.now()
-        invitations = AdminInvitation.objects.select_related('school', 'created_by').order_by('-created_at')[:100]
+        invitations = AdminInvitation.objects.select_related('school', 'application', 'created_by').order_by('-created_at')[:100]
         data = []
         for inv in invitations:
             if inv.used_at:
@@ -40,7 +40,7 @@ class InviteAdminView(APIView):
             data.append({
                 'id': inv.id,
                 'school_name': inv.school_name,
-                'school_code': inv.school.school_code if inv.school else None,
+                'school_code': inv.school.school_code if inv.school else (inv.application.school_code if inv.application else None),
                 'region': inv.school.region if inv.school else None,
                 'email': inv.email,
                 'created_at': inv.created_at.isoformat() if inv.created_at else None,
@@ -83,18 +83,29 @@ class InviteAdminView(APIView):
             with transaction.atomic():
                 application = None
                 approved_details = {'location_schema': 2}
+                reissue = None
+                if data.get('reissue_id'):
+                    reissue = AdminInvitation.objects.select_for_update().filter(pk=data['reissue_id']).first()
+                    if not reissue or reissue.used_at:
+                        raise ValueError('Only an unused invitation can be re-issued.')
+                    if reissue.school_name != name:
+                        raise ValueError('The school name cannot change when re-issuing an invitation.')
+                    if reissue.school and reissue.school.school_code != str(data.get('school_code', reissue.school.school_code)).strip().upper():
+                        raise ValueError('The DepEd ID cannot change when re-issuing an invitation.')
+                    if reissue.application_id:
+                        data = {**data, 'application_id': reissue.application_id}
                 if data.get('application_id'):
                     application = SchoolApplication.objects.select_for_update().get(pk=data['application_id'])
                     if application.status in ('dismissed', 'onboarded'):
                         raise ValueError('This application is already closed.')
-                    if application.school_name != name or application.email != email:
+                    if application.school_name != name or (not reissue and application.email != email):
                         raise ValueError('Invitation details must match the selected application.')
                     validate_school_location(application.school_code, application.region, application.division)
                     approved_details.update(school_code=application.school_code, region=application.region, division=application.division)
                 if SinagUser.objects.filter(email__iexact=email).exists():
                     raise ValueError('An account already uses this email.')
                 token = secrets.token_urlsafe(32)
-                AdminInvitation.objects.filter(school_name__iexact=name, email=email, used_at=None).update(expires_at=timezone.now())
+                AdminInvitation.objects.filter(school_name__iexact=name, used_at=None).update(expires_at=timezone.now())
                 AdminInvitation.objects.create(school_name=name, email=email,
                     token_hash=hashlib.sha256(token.encode()).hexdigest(),
                     expires_at=timezone.now() + timedelta(hours=int(getattr(settings, 'ADMIN_INVITATION_EXPIRY_HOURS', 48))), created_by=request.user,

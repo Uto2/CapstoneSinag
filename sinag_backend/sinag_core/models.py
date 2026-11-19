@@ -328,7 +328,10 @@ class QuestAssignment(models.Model):
     assigned_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['quest', 'class_ref'], name='unique_class_quest_assignment')]
+        constraints = [
+            models.UniqueConstraint(fields=['quest', 'class_ref'], condition=models.Q(target_student__isnull=True), name='unique_class_quest_assignment'),
+            models.UniqueConstraint(fields=['quest', 'class_ref', 'target_student'], condition=models.Q(target_student__isnull=False), name='unique_student_quest_assignment'),
+        ]
 
 
 class RewardLedger(models.Model):
@@ -958,7 +961,8 @@ class StruggleEvent(models.Model):
 
 class AIDraftJob(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    kind = models.CharField(max_length=32, choices=[('struggle_remediation','Struggle remediation'),('tiered_pool','Tiered pool')])
+    kind = models.CharField(max_length=32, choices=[('struggle_remediation','Struggle remediation'),('tiered_pool','Tiered pool'),('mastery_followup','Mastery follow-up')])
+    source_attempt = models.ForeignKey(QuestAttempt, on_delete=models.CASCADE, null=True, blank=True, related_name='ai_draft_jobs')
     struggle_event = models.ForeignKey(StruggleEvent, on_delete=models.SET_NULL, null=True, blank=True)
     requested_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True)
     payload = models.JSONField(default=dict)
@@ -970,7 +974,8 @@ class AIDraftJob(models.Model):
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(attempts__lte=3), name='ai_job_attempts_limit'),
-            models.UniqueConstraint(fields=['struggle_event','kind'], name='unique_struggle_draft_job')]
+            models.UniqueConstraint(fields=['struggle_event','kind'], name='unique_struggle_draft_job'),
+            models.UniqueConstraint(fields=['source_attempt','kind'], name='unique_attempt_draft_job')]
 
 
 class ReleaseQuerySet(models.QuerySet):

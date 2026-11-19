@@ -435,7 +435,7 @@ export default function LibraryScreen() {
     <StudentScreen style={styles.screen} edges={['top', 'left', 'right']}>
       {/* Top Header Card with Offline Pill + Progress Badge */}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>Study Library</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
             {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Modules & Homework Quests'}
@@ -1097,10 +1097,9 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF4DD' },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 12,
     paddingHorizontal: 18,
     paddingVertical: 14,
     backgroundColor: 'rgba(255, 250, 235, 0.96)',
@@ -1116,9 +1115,10 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 3,
   },
+  headerCopy: { width: '100%', minWidth: 0 },
   headerTitle: { fontSize: 22, fontWeight: '900', color: '#3D2230', letterSpacing: -0.4 },
   headerSub: { fontSize: 12.5, color: '#6E5A4F', marginTop: 2, fontWeight: '600' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerRight: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   offlineBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1133,6 +1133,7 @@ const styles = StyleSheet.create({
   },
   offlineBtnText: { color: '#7A304A', fontSize: 12, fontWeight: '800' },
   overallBadge: {
+    marginLeft: 'auto',
     backgroundColor: '#F8E2E5',
     borderRadius: 12,
     paddingHorizontal: 11,

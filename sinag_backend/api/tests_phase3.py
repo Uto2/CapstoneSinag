@@ -297,6 +297,9 @@ class ProgressionPolicyTests(APITestCase):
         event = self.event(self.start().data['attempt_id']); first = self.answer(event)
         self.assertTrue(first.data['mastery_eligible'])
         probability = UserMastery.objects.get(user=self.student).p_l
+        # Isolate evidence policy from the pending-follow-up navigation gate.
+        from sinag_core.models import AIDraftJob
+        AIDraftJob.objects.filter(source_attempt_id=event['attempt_id']).update(status='cancelled')
         next_run = self.start().data['attempt_id']; second = self.answer(self.event(next_run))
         self.assertFalse(second.data['mastery_eligible']); self.assertEqual(second.data['evidence_exclusion_reason'], 'previously_seen')
         self.assertEqual(second.data['xp_awarded'], 0)

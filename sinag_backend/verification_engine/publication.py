@@ -225,7 +225,9 @@ def publication_result(template):
     meta = template.generation_metadata or {}
     module_id = meta.get('target_module_id')
     activity_item_id = meta.get('published_activity_item_id')
-    if template.remediation_id:
+    if meta.get('mastery_followup'):
+        message = 'Approved follow-up assessment is now assigned to the source student. Their BKT mastery carries forward.'
+    elif template.remediation_id:
         message = 'Approved remediation draft is retained in your private library. Release its plan after both drafts are approved.'
     elif activity_item_id:
         message = 'Approved quiz has been published directly into the selected curriculum module.'
@@ -285,6 +287,10 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         if template.remediation.origin=='struggle_event':
             from api.remediation import validate_struggle_payload
             validate_struggle_payload(template.remediation,payload,template.purpose)
+    followup_attempt = None
+    if (template.generation_metadata or {}).get('mastery_followup'):
+        from api.mastery_followup import publication_source
+        followup_attempt = publication_source(template, user, payload)
     target_module = None
     target_module_id = (template.generation_metadata or {}).get('target_module_id')
     if target_module_id and not template.remediation_id:
@@ -363,6 +369,9 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         configure_struggle_quest(template,user)
     queue.status = 'approved'; queue.reviewed_by = user
     queue.save(update_fields=['status', 'reviewed_by'])
+    if followup_attempt:
+        from api.mastery_followup import release
+        release(template, followup_attempt, user)
     if target_module:
         from django.db.models import Max
         max_order = LessonItem.objects.filter(module=target_module).aggregate(Max('order'))['order__max']

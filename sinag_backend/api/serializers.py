@@ -394,7 +394,9 @@ class QuestProgressSerializer(serializers.ModelSerializer):
 
     def get_status(self, obj):
         from django.utils import timezone
-        assignment = obj.quest.assignments.filter(class_ref=obj.class_ref, is_active=True).first()
+        from django.db.models import Q
+        assignment = obj.quest.assignments.filter(class_ref=obj.class_ref, is_active=True).filter(
+            Q(target_student=obj.student) | Q(target_student__isnull=True)).order_by('target_student_id').first()
         if obj.status != 'completed' and assignment and assignment.due_date and assignment.due_date < timezone.now():
             return 'overdue'
         return obj.status

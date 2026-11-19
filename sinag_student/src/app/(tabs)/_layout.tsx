@@ -39,7 +39,7 @@ function TabIcon({
   );
 }
 
-function YellowTabBar({ state, navigation, insets }: TabBarProps) {
+function YellowTabBar({ state, emitter, navigateToTab, insets }: TabBarProps) {
   const bottomPadding = Math.max(insets.bottom, 6);
   return (
     <View style={[styles.bar, { paddingBottom: bottomPadding }]}>
@@ -68,16 +68,16 @@ function YellowTabBar({ state, navigation, insets }: TabBarProps) {
               onPress={() => {
                 if (tab.route === 'library') beginJourney('student.library');
                 if (tab.route === 'skill-tree') beginJourney('student.skill-tree');
-                const event = navigation.emit({
+                const event = emitter.emit({
                   type: 'tabPress',
                   target: route.key,
                   canPreventDefault: true,
                 });
                 if (!event.defaultPrevented && !focused) {
-                  navigation.navigate(route.name, route.params);
+                  navigateToTab(route.key);
                 }
               }}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
             >
               {focused && <View pointerEvents="none" style={styles.selection} />}
               <TabIcon name={tab.icon} focused={focused} label={tab.label} />

@@ -8,7 +8,7 @@ from .models import Enrollment, QuestProgress, QuestAttempt, QuestLine, QuestAss
 def bridge_legacy_assignment(sender, instance, **kwargs):
     # Compatibility for seed/import clients. New assignment API never mutates this FK.
     if instance.assigned_class_id:
-        QuestAssignment.objects.get_or_create(quest=instance, class_ref_id=instance.assigned_class_id,
+        QuestAssignment.objects.get_or_create(quest=instance, class_ref_id=instance.assigned_class_id, target_student=None,
             defaults={'due_date': instance.due_date})
 
 

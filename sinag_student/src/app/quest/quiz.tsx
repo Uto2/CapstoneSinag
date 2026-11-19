@@ -3,11 +3,12 @@ import MathEngineView from '../../components/visual/MathEngineView';
 import StepCard from '../../components/quest/StepCard';
 import { AppAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, TextInput, KeyboardAvoidingView, Platform, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, type ScrollViewInstance, TextInput, KeyboardAvoidingView, Platform, Modal } from 'react-native';
 import StudentScreen from '../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import api from '../../lib/api';
+import { pendingActivityRoute } from '../../lib/pendingActivity';
 import ScratchpadModal from '../../components/ScratchpadModal';
 import { latexToReadable } from '../../lib/latexToReadable';
 import SinagDiagram from '../../components/SinagDiagram';
@@ -85,7 +86,7 @@ export default function QuizScreen() {
   
   // Scratchpad State
   const [showScratchpad, setShowScratchpad] = useState(false);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
 
   const fetchQuest = useCallback(async () => {
     const scope = sessionScope();
@@ -183,6 +184,8 @@ export default function QuizScreen() {
       }
     } catch (error: any) {
       if (!matchesSession(scope.owner, scope.epoch)) return;
+      const pendingRoute = pendingActivityRoute(error);
+      if (pendingRoute) { router.replace(pendingRoute as any); return; }
       setQuestions([]);
       setLoadError(apiErrorMessage(error, error.message || 'This quest could not be loaded. Connect and try again.'));
     } finally {

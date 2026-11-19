@@ -13,7 +13,7 @@
         "./assets/*"
       ],
       "react-native": [
-        "./node_modules/react-native"
+        "./node_modules/react-native/types_generated/index.d.ts"
       ],
       "@expo/vector-icons": [
         "./node_modules/@expo/vector-icons"

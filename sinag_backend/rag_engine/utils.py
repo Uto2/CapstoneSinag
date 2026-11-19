@@ -21,6 +21,13 @@ EMBEDDING_MODEL = os.getenv('SINAG_EMBEDDING_MODEL', 'gemini-embedding-2')
 GENERATION_MODEL = os.getenv('SINAG_GENERATION_MODEL', 'gemini-3-flash-preview')
 CONFIG_VERSION = 'grounded-review-v1'
 
+MATH_CONTENT_INSTRUCTIONS = '''Student-facing lessons and questions must teach or assess the target mathematical skill.
+Use curriculum passages to identify mathematical concepts and grade-appropriate scope, not as reading-comprehension material.
+Ask students to calculate, solve, compare, classify mathematical objects, or apply the target concept.
+Never ask where a module came from, who wrote or published it, its filename, page number, curriculum code, or other source/provenance facts.
+Keep source attribution in generation metadata; do not turn attribution into quiz questions.
+If retrieved text only contains administrative or publication details, do not invent a source-based trivia question.'''
+
 
 class GeneratedText(str):
     def __new__(cls, value, metadata=None):
@@ -152,7 +159,8 @@ def _json(text, limit=30000):
 def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output=False, response_schema=None):
     from api.telemetry import usage_fields
     started = time.monotonic()
-    gen_config = {'automatic_function_calling': {'disable': True}}
+    gen_config = {'automatic_function_calling': {'disable': True},
+                  'system_instruction': MATH_CONTENT_INSTRUCTIONS}
     if response_schema is not None:gen_config['response_json_schema']=response_schema
     if json_output:
         gen_config['response_mime_type'] = 'application/json'

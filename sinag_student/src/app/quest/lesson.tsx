@@ -4,6 +4,7 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -50,7 +51,7 @@ export default function LessonScreen() {
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState('');
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const scrollKey = `@sinag:${sessionScope().owner}:lesson_scroll:${itemId}`;
 
   const processMathInMarkdown = (text: string) => {

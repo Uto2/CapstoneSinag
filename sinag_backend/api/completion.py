@@ -1,5 +1,6 @@
 """Shared participation/submission completion. Completion is not skill mastery."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from datetime import timedelta
 import hashlib
@@ -66,11 +67,12 @@ def review_snapshot(attempt):
 def attempt_summary(attempt):
     """First responses and assistance are distinct; no scores invented for legacy runs."""
     from .reporting import observation_metrics, accuracy, reward_metrics
+    from .mastery_followup import status as followup_status
     rows = list(attempt.interactions.order_by('timestamp', 'pk'))
     first, confirmed, first_confirmed, independent, assisted = observation_metrics(attempt, rows)
     total = len(attempt.step_ids)
     validated = bool(rows) and len(rows) == len(confirmed)
-    return {'state': attempt.state, 'required_steps': total, 'answered_steps': len(first),
+    return {'state': attempt.state, 'mastery_followup': followup_status(attempt), 'required_steps': total, 'answered_steps': len(first),
         'evidence_status': 'validated' if validated else 'legacy_or_unavailable',
         'first_response_accuracy': accuracy(first_confirmed)['value'],
         'independent_accuracy': accuracy(independent)['value'],
@@ -125,7 +127,7 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
     classroom = require_quest_access(user, quest, item_id, assignment_id)
     if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
         raise PermissionDenied('Adaptive learning is disabled for this class.')
-    if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).count() > 1:
+    if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).filter(Q(target_student=user) | Q(target_student__isnull=True)).count() > 1:
         raise ValidationError('Select the class assignment to start this quest.')
     # A quest shared between activities must have an explicit item context.
     if quest.lesson_items.exists() and not item_id:
@@ -148,7 +150,9 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
         if not steps or quest.problems.filter(steps__isnull=True).exists():
             raise ValidationError('This quest has incomplete assessment content.')
         enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
-        assignment = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).first()
+        assignments = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).filter(
+            Q(target_student=user) | Q(target_student__isnull=True))
+        assignment = assignments.filter(pk=assignment_id).first() if assignment_id else assignments.order_by('target_student_id').first()
         from .remediation import assignment_plan, bind_run, validate_followup_payload
         plan, purpose = assignment_plan(assignment)
         if plan:
@@ -169,6 +173,12 @@ def start_attempt(user, quest, item_id=None, assignment_id=None):
         if attempt and attempt.content_version and attempt.content_version != version:
             raise ValidationError('The activity content changed during this run.')
         if not attempt:
+            from .mastery_followup import pending_activity
+            pending = pending_activity(user, classroom, quest.skill)
+            if pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
+                raise PermissionDenied({'code': 'pending_remediation',
+                    'detail': 'Continue your pending follow-up for this skill before starting a new quest.',
+                    'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
@@ -276,8 +286,9 @@ def complete_item_locked(user, item, poll_choice=None, *, attempt=None):
 
 
 def finalize_attempt(user, attempt):
+    from .mastery_followup import enqueue as enqueue_followup, status as followup_status
     if attempt.state == 'finalized':
-        return {'quest_complete': True, 'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()), 'xp_awarded': 0, 'attempt_id': str(attempt.pk)}
+        return {'quest_complete': True, 'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()), 'xp_awarded': 0, 'attempt_id': str(attempt.pk), 'mastery_followup': followup_status(attempt)}
     if attempt.state == 'cancelled':
         raise PermissionDenied('This quest run has been cancelled.')
     if attempt.adaptive_state and not attempt.terminal_reason and attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
@@ -304,6 +315,7 @@ def finalize_attempt(user, attempt):
     attempt.completed_at = timezone.now()
     attempt.state = 'finalized'
     attempt.save(update_fields=['completed_at', 'state'])
+    enqueue_followup(attempt)
     if attempt.class_ref.struggle_alerts_enabled and attempt.adaptive_state.get('struggle_event_ids'):
         from .ai_jobs import enqueue_events
         enqueue_events(attempt.adaptive_state['struggle_event_ids'])
@@ -316,4 +328,4 @@ def finalize_attempt(user, attempt):
     if attempt.item_id:
         require_item_access(user, attempt.item)
         result, _ = complete_item_locked(user, attempt.item, attempt=attempt)
-    return {**result, 'quest_complete': True, 'attempt_id': str(attempt.pk)}
+    return {**result, 'quest_complete': True, 'attempt_id': str(attempt.pk), 'mastery_followup': followup_status(attempt)}

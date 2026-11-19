@@ -36,7 +36,7 @@ export default function RemedialSandboxScreen() {
         null;
       setPlan(matched);
       if (matched?.skill_name) setTopic(current => current || matched.micro_skill_name || matched.skill_name);
-      if (matched?.origin === 'struggle_event') setLesson(matched.explanation || 'Your teacher is reviewing targeted practice for this micro-skill. Refresh after it is released.');
+      if (matched?.origin === 'struggle_event') setLesson(matched.explanation || 'Your teacher is reviewing your practice.');
       setPlanError('');
     } catch {
       if (matchesSession(scope.owner, scope.epoch)) {
@@ -60,7 +60,7 @@ export default function RemedialSandboxScreen() {
       if (targeted) {
         setPlan(targeted);
         setTopic(targeted.micro_skill_name || targeted.skill_name);
-        setLesson(targeted.explanation || 'Your teacher is reviewing targeted practice for this micro-skill. Refresh after it is released.');
+        setLesson(targeted.explanation || 'Your teacher is reviewing your practice.');
         return;
       }
       if (skillId) {
@@ -149,10 +149,9 @@ export default function RemedialSandboxScreen() {
         <View className="bg-light-soft/80 p-4 rounded-2xl border border-light-border mb-4 flex-row items-start">
           <MaterialIcons name="psychology" size={22} color="#7A304A" style={{ marginTop: 2 }} />
           <View className="ml-3 flex-1">
-            <Text className="text-light-heading font-bold text-sm">How SINAG BKT Helps You Master This Topic</Text>
+            <Text className="text-light-heading font-bold text-sm">Your next steps</Text>
             <Text className="text-light-muted text-xs mt-1 leading-5">
-              1. Read the AI Tutor walkthrough below for the exact steps you missed.{'\n'}
-              2. Complete your teacher-approved Practice & Follow-up Check to raise your BKT Skill Mastery toward 95%.
+              Review the explanation, then practice this topic.
             </Text>
           </View>
         </View>
@@ -162,35 +161,35 @@ export default function RemedialSandboxScreen() {
           <View className="bg-light-card rounded-2xl border border-light-border p-8 items-center mb-5">
             <ActivityIndicator size="large" color="#7A304A" />
             <Text className="text-light-heading font-bold text-base text-center mt-4">
-              SINAG AI Tutor is analyzing your quiz steps...
+              Preparing your review...
             </Text>
             <Text className="text-light-muted text-xs text-center mt-1.5">
-              Building a step-by-step explanation tailored to the questions you missed.
+              This may take a moment.
             </Text>
           </View>
         ) : noMistakesInfo ? (
           <View className="bg-emerald-50 rounded-2xl border border-emerald-200 p-6 mb-5">
             <View className="flex-row items-center mb-2">
               <MaterialIcons name="check-circle" size={24} color="#15803d" />
-              <Text className="text-lg font-black text-emerald-900 ml-2">No Mistakes in This Run!</Text>
+              <Text className="text-lg font-black text-emerald-900 ml-2">All answers correct</Text>
             </View>
             <Text className="text-emerald-800 text-sm leading-5">
-              You answered every graded step correctly in this run! Because BKT requires 95% confidence across multiple independent problems, continue with your next module activity or practice below to reach full mastery.
+              Keep practicing this topic to build mastery.
             </Text>
           </View>
         ) : error ? (
           <View className="bg-light-card rounded-2xl border border-light-border p-6 mb-5">
             <View className="flex-row items-center mb-2">
               <MaterialIcons name="info-outline" size={22} color="#b45309" />
-              <Text className="text-base font-bold text-light-heading ml-2">AI Walkthrough Unavailable Right Now</Text>
+              <Text className="text-base font-bold text-light-heading ml-2">Review unavailable</Text>
             </View>
             <Text className="text-light-muted text-sm leading-5">{error}</Text>
             <Text className="text-light-muted text-xs mt-2">
-              Your BKT Remediation Plan below is still active and sent to your teacher.
+              Your practice plan is still available below.
             </Text>
             <TouchableOpacity onPress={generate} className="bg-light-primary rounded-xl py-3 px-4 mt-4 self-start flex-row items-center">
               <MaterialIcons name="refresh" size={16} color="#ffffff" />
-              <Text className="text-white font-bold text-xs ml-1.5">Retry AI Tutor Walkthrough</Text>
+              <Text className="text-white font-bold text-xs ml-1.5">Try again</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -223,7 +222,7 @@ export default function RemedialSandboxScreen() {
               <View className="flex-row items-center">
                 <MaterialIcons name="route" size={20} color="#7A304A" />
                 <Text className="text-base font-black text-light-heading ml-2">
-                  BKT Mastery Recovery Plan
+                  Practice plan
                 </Text>
               </View>
               <View className={`px-3 py-1 rounded-full ${badge.bg}`}>
@@ -233,16 +232,16 @@ export default function RemedialSandboxScreen() {
 
             {!plan.released_at ? (
               <View className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 mb-3">
-                <Text className="text-amber-900 font-bold text-xs">Sent to Your Teacher's Remediation Queue</Text>
+                <Text className="text-amber-900 font-bold text-xs">Awaiting teacher approval</Text>
                 <Text className="text-amber-800 text-xs mt-1 leading-5">
-                  Your teacher can see the steps you missed and approve a targeted Practice + Follow-up Check for you. Once your teacher releases it, the Start buttons will unlock right here!
+                  Practice will open when your teacher approves it.
                 </Text>
               </View>
             ) : null}
 
             {([
-              ['Step 1: Untimed Practice', 'Practice', plan.practice, plan.practice_attempt_id, 'Build confidence with hints and retries before the follow-up check.'],
-              ['Step 2: Follow-up Mastery Check', 'Follow-up', plan.followup, plan.followup_attempt_id, 'Check this micro-skill with one fresh, independent question.'],
+              ['1. Practice', 'Practice', plan.practice, plan.practice_attempt_id, 'Hints and retries available.'],
+              ['2. Check your understanding', 'Follow-up', plan.followup, plan.followup_attempt_id, 'Answer on your own.'],
             ] as const).map(([stepTitle, label, assignment, run, subtitle]) => (
               <View
                 key={label}
@@ -252,7 +251,7 @@ export default function RemedialSandboxScreen() {
                   {stepTitle}
                 </Text>
                 <Text className="text-light-heading font-bold text-sm mt-0.5">
-                  {assignment ? assignment.name : `${label} Activity (Pending Teacher Release)`}
+                  {assignment ? assignment.name : `${label} (awaiting approval)`}
                 </Text>
                 <Text className="text-light-muted text-xs mt-1">{subtitle}</Text>
 

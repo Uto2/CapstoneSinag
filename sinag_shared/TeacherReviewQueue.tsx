@@ -54,6 +54,7 @@ type RevisionEntry = {
 };
 
 type GenerationMeta = {
+  mastery_followup?: boolean; student_name?: string;
   tiered_pool?: boolean; micro_skills?: {code:string;name:string;description:string}[]; visual_modes?: string[];
   sources?: unknown[];
   grade?: number;
@@ -725,6 +726,11 @@ export default function TeacherReviewQueue({
         {cp ? (
           <View style={styles.contentBox}>
             {cp.quest_name ? <Text style={styles.questName}>{cp.quest_name}</Text> : null}
+            {meta?.mastery_followup ? (
+              <Text style={styles.metaLine}>
+                BKT follow-up for {meta.student_name || 'the source student'}. Approval releases this quiz only to that student; their mastery probability carries forward.
+              </Text>
+            ) : null}
             {meta?.target_module_title ? (
               <View style={styles.moduleLinkBadge}>
                 <MaterialIcons name="folder-special" size={14} color="#0A558C" />
@@ -885,7 +891,9 @@ export default function TeacherReviewQueue({
               {item.status === 'rejected'
                 ? 'Rejected · retained for reference'
                 : item.template?.published_quest
-                  ? meta?.target_module_title
+                  ? meta?.mastery_followup
+                    ? 'Approved and assigned to the source student'
+                    : meta?.target_module_title
                     ? `Approved · published in ${meta.target_module_title}`
                     : 'Approved · available in your homework library'
                   : 'Approved earlier · publication needs repair'}

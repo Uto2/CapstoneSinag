@@ -9,11 +9,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=10)
-        parser.add_argument('--kind', choices=['tiered_pool', 'struggle_remediation'])
+        parser.add_argument('--kind', choices=['tiered_pool', 'struggle_remediation', 'mastery_followup'])
 
     def handle(self, *args, **options):
         kind = options['kind']
-        if kind != 'tiered_pool':
+        if kind in (None, 'struggle_remediation'):
             enqueue_ready()
         count = 0
         for _ in range(max(0, min(options['limit'], 100))):

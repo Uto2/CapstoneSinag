@@ -11,6 +11,13 @@ const present = output.exports.masteryPresentation;
 assert.equal(present(null, 'not_assessed').label, 'Not assessed');
 assert.equal(present(0, 'learning').label, '0%');
 assert.equal(present(.96, 'mastered').mastered, true);
+for (const probability of [.95, .99, 1]) {
+  const pending = present(probability, 'learning');
+  assert.equal(pending.mastered, false, 'Probability alone cannot bypass backend evidence requirements');
+  assert.equal(pending.strengthLabel, 'Strong');
+  assert.equal(pending.strengthPipCount, 3);
+}
+assert.equal(present(.94, 'mastered').mastered, false);
 for (const value of [null, undefined, NaN, Infinity, -1, 2, '0.95']) {
   assert.equal(present(value, 'mastered').mastered, false);
   assert.equal(present(value, 'mastered').percent, null);

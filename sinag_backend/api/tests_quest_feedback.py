@@ -68,6 +68,9 @@ class QuestFeedbackTests(APITestCase):
         run = self.start().data['attempt_id']
         self.submit(run, answer='wrong')
         self.assertEqual(self.stats(run).data['xp_earned'], 0)
+        # This test isolates repeat-reward protection after follow-up is waived.
+        from sinag_core.models import AIDraftJob
+        AIDraftJob.objects.filter(source_attempt_id=run).update(status='cancelled')
         second = self.start().data['attempt_id']
         self.submit(second)
         self.assertEqual(self.stats(second).data['xp_earned'], 10)

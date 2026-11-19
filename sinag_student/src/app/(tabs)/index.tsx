@@ -242,7 +242,7 @@ export default function HomeDashboardScreen() {
           <MaterialIcons name="school" size={24} color="#7A304A" />
           <Text style={{ color: '#57142B', fontSize: 18, fontWeight: '700' }}>Connect to your classroom</Text>
         </View>
-        <Text style={{ color: '#72584E', fontSize: 14, lineHeight: 21, marginBottom: 16 }}>Have your class code ready? Join to see your teacher’s lessons and assignments.</Text>
+        <Text style={{ color: '#72584E', fontSize: 14, lineHeight: 21, marginBottom: 16 }}>Enter your class code to access lessons.</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/join-class')}
           style={{ minHeight: 44, borderRadius: 12, backgroundColor: '#7A304A', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Join a class</Text>
@@ -447,12 +447,12 @@ export default function HomeDashboardScreen() {
           <Card variant="elevated" style={styles.heroCard}>
             <View style={styles.heroCompleteContent}>
               <MaterialIcons name="verified" size={44} color={colors.success} />
-              <Text style={styles.heroCompleteTitle}>All Modules Completed!</Text>
+              <Text style={styles.heroCompleteTitle}>Modules complete</Text>
               <Text style={styles.heroCompleteSubtitle}>
-                You have finished all active lesson modules. Visit your learning path to practice advanced topics!
+                Open your learning path to continue practicing.
               </Text>
               <ChunkyButton
-                title="Explore Skill Tree"
+                title="Learning path"
                 variant="gold"
                 size="md"
                 icon="git-branch"
@@ -468,7 +468,7 @@ export default function HomeDashboardScreen() {
       {pendingHomework.length > 0 && (
         <View style={styles.sectionWrap}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeading}>To-Do Homework</Text>
+            <Text style={styles.sectionHeading}>Assignments</Text>
             <TouchableOpacity
               onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'homework' } } as any)}
             >

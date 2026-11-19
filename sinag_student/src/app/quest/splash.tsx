@@ -129,7 +129,10 @@ export default function QuizSplashScreen() {
           return;
         }
       } catch {}
-      setError(apiErrorMessage(e, 'Failed to load quest details.'));
+      const status = e?.response?.status;
+      setError(status >= 500
+        ? 'The server could not load this topic. Please try again shortly.'
+        : apiErrorMessage(e, e.message || 'Failed to load quest details.'));
     } finally {
       if (matchesSession(scope.owner, scope.epoch)) setLoading(false);
     }
@@ -221,9 +224,9 @@ export default function QuizSplashScreen() {
           <Card style={styles.guidanceCardCompleted}>
             <Feather name="check-circle" size={22} color={colors.success} />
             <View style={styles.guidanceCopy}>
-              <Text style={styles.guidanceTitleCompleted}>Quiz Completed — One-Time Assessment</Text>
+              <Text style={styles.guidanceTitleCompleted}>Attempt complete</Text>
               <Text style={styles.guidanceText}>
-                You have already completed and submitted this quiz. You can view your score breakdown, review your submitted answers, or open AI remediation from your results log.
+                View your results and review your answers.
               </Text>
             </View>
           </Card>
@@ -231,9 +234,9 @@ export default function QuizSplashScreen() {
           <Card style={styles.guidanceCard}>
             <Feather name="cpu" size={22} color={colors.brand} />
             <View style={styles.guidanceCopy}>
-              <Text style={styles.guidanceTitle}>Adaptive Learning</Text>
+              <Text style={styles.guidanceTitle}>Ready to begin?</Text>
               <Text style={styles.guidanceText}>
-                Questions adapt in real-time to your answers. Optional visual math scratchpads are available on every step!
+                Use the scratchpad to work through each question.
               </Text>
             </View>
           </Card>
@@ -242,7 +245,7 @@ export default function QuizSplashScreen() {
         {/* Previous Runs History */}
         {(runs.length > 0 || historyError) && (
           <View style={styles.historySection}>
-            <Text style={styles.sectionHeading}>Your Saved Runs</Text>
+            <Text style={styles.sectionHeading}>Recent attempts</Text>
             {historyError ? <Text style={styles.historyErrorText}>{historyError}</Text> : null}
             {runs.map((run) => (
               <TouchableOpacity
@@ -262,7 +265,7 @@ export default function QuizSplashScreen() {
                 />
                 <View style={styles.runTextBox}>
                   <Text numberOfLines={1} style={styles.runTitle}>
-                    {run.completed_at || run.state === 'finalized' ? 'Submitted Results' : 'Saved Progress'}
+                    {run.completed_at || run.state === 'finalized' ? 'Results' : 'In progress'}
                   </Text>
                   <Text style={styles.runDate}>{new Date(run.started_at).toLocaleDateString()}</Text>
                 </View>
@@ -279,7 +282,7 @@ export default function QuizSplashScreen() {
       {completedRun ? (
         <View style={[styles.bottomBar, styles.bottomBarCompleted]}>
           <ChunkyButton
-            title="View Quiz Results"
+            title="View results"
             variant="primary"
             size="md"
             icon="bar-chart-2"

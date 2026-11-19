@@ -371,7 +371,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         classroom = Class.objects.select_for_update().get(pk=classroom.pk)
         quest = get_object_or_404(QuestLine.objects.select_for_update(), id=request.data.get('quest_id'))
         from sinag_core.models import QuestAssignment
-        assignment = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).first()
+        assignment = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True, target_student__isnull=True).first()
         already_assigned = assignment is not None
         from rest_framework import serializers as drf_serializers
         due_date = assignment.due_date if already_assigned else (
@@ -390,7 +390,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         if not quest_steps(quest) or quest.problems.filter(steps__isnull=True).exists():
             raise APIValidationError('This quest has incomplete assessment content.')
         if not already_assigned:
-            assignment, _ = QuestAssignment.objects.update_or_create(quest=quest, class_ref=classroom,
+            assignment, _ = QuestAssignment.objects.update_or_create(quest=quest, class_ref=classroom, target_student=None,
                 defaults={'due_date': due_date, 'is_active': True, 'mode': mode, 'time_limit_seconds': time_limit})
 
         # Create QuestProgress for all enrolled students
@@ -410,9 +410,9 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         classroom = self._teacher_class(request, pk)
         classroom = Class.objects.select_for_update().get(pk=classroom.pk)
         from sinag_core.models import QuestAssignment, QuestAttempt, QuestProgress
-        assignment = get_object_or_404(QuestAssignment.objects.select_for_update(), quest_id=quest_id, class_ref=classroom, is_active=True)
-        assignment.is_active = False
-        assignment.save(update_fields=['is_active'])
+        assignments = QuestAssignment.objects.select_for_update().filter(quest_id=quest_id, class_ref=classroom, is_active=True)
+        get_object_or_404(QuestLine.objects.filter(assignments__in=assignments).distinct(), pk=quest_id)
+        assignments.update(is_active=False)
         QuestProgress.objects.filter(quest_id=quest_id, class_ref=classroom).delete()
         QuestAttempt.objects.filter(quest_id=quest_id, class_ref=classroom, completed_at__isnull=True).update(state='cancelled')
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -549,10 +549,10 @@ class MyClassModulesView(APIView):
         require_class_access(request.user, classroom)
         modules = (
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
-            .filter(assignments__class_ref=classroom, assignments__is_active=True)
-            .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user))
+            .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user),
+                    assignments__class_ref=classroom, assignments__is_active=True)
             .select_related('skill', 'assigned_class')
-            .order_by('skill__term_number', 'name')
+            .order_by('skill__term_number', 'name').distinct()
         )
         if not summary_only:
             modules = modules.prefetch_related('problems__steps__hints')
@@ -561,7 +561,9 @@ class MyClassModulesView(APIView):
         statuses = {}
         for quest in modules:
             try:
-                require_quest_access(request.user, quest, assignment_id=quest.assignments.get(class_ref=classroom, is_active=True).pk)
+                assignment = quest.assignments.filter(class_ref=classroom, is_active=True).filter(
+                    Q(target_student=request.user) | Q(target_student__isnull=True)).order_by('target_student_id').first()
+                require_quest_access(request.user, quest, assignment_id=assignment.pk)
                 contexts[quest.pk] = None
                 for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published'):
                     try:

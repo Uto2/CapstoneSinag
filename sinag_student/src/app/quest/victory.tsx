@@ -47,10 +47,12 @@ export default function VictoryScreen() {
 
   const { report, error, queueError, queued, loading, reload } = useAttemptReport(questId, attemptId);
   const questConfirmed = report?.state === 'finalized';
+  const followup = report?.mastery_followup;
 
   const [reviewSteps, setReviewSteps] = useState<ReviewStep[]>([]);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [showAllSteps, setShowAllSteps] = useState(true);
+  const [reviewExpanded, setReviewExpanded] = useState(false);
 
   useEffect(() => {
     if (!questConfirmed || !questId || !attemptId) return;
@@ -120,10 +122,10 @@ export default function VictoryScreen() {
               : report?.mode === 'practice'
               ? 'Practice Complete'
               : scorePct === 100
-              ? 'Perfect Quiz Score!'
+              ? 'Perfect score'
               : (scorePct ?? 0) >= 70
               ? 'Great Effort!'
-              : 'Quest Completed'}
+              : 'Attempt complete'}
           </Text>
         </View>
 
@@ -148,16 +150,46 @@ export default function VictoryScreen() {
         </Card>
       )}
 
+      {questConfirmed && followup && (
+        <Card style={styles.syncNoticeCard}>
+          <Feather name="book-open" size={18} color={colors.brand} />
+          <Text style={styles.syncNoticeText}>
+            {followup.status === 'ready'
+              ? 'Your next question is ready.'
+              : followup.status === 'completed'
+              ? 'Progress saved.'
+              : followup.status === 'awaiting_teacher'
+              ? 'Awaiting teacher approval.'
+              : followup.status === 'rejected'
+              ? 'Waiting for your teacher.'
+              : ['queued', 'running'].includes(followup.status)
+              ? 'Preparing your next question.'
+              : 'Ask your teacher to continue.'}
+          </Text>
+          {followup.status === 'ready' && followup.quest_id && followup.assignment_id ? (
+            <TouchableOpacity onPress={() => router.push({ pathname: '/quest/quiz', params: {
+              questId: followup.quest_id!, assignmentId: followup.assignment_id!,
+            } })} style={styles.refreshBtn}>
+              <Text style={styles.refreshBtnText}>Continue topic</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => void reload()} style={styles.refreshBtn}>
+              <Text style={styles.refreshBtnText}>Refresh</Text>
+            </TouchableOpacity>
+          )}
+        </Card>
+      )}
+
       {/* Module Complete Banner */}
       {moduleCompleted && (
         <Card style={styles.moduleCompleteCard}>
           <Feather name="award" size={24} color={colors.success} />
           <View style={styles.moduleCompleteCopy}>
-            <Text style={styles.moduleCompleteTitle}>Lesson Module Completed!</Text>
+            <Text style={styles.moduleCompleteTitle}>Module complete</Text>
             <Text style={styles.moduleCompleteSub}>
               {moduleReward && moduleReward > 0
-                ? `You earned +${moduleReward} bonus Module XP!`
-                : 'All activities in this module are complete.'}
+                ? `+${moduleReward} bonus XP`
+                : 'All activities finished.'}
             </Text>
           </View>
         </Card>
@@ -224,16 +256,24 @@ export default function VictoryScreen() {
         <View style={styles.explanationBox}>
           <Text style={styles.explanationTitle}>
             {pres.strength === 'mastered'
-              ? 'Outstanding! You have mastered this skill.'
+              ? 'Topic mastered'
               : pres.strength === 'strong'
-              ? 'Great progress! You are strong in this topic.'
+              ? 'Keep practicing to reach mastery.'
               : pres.strength === 'learning'
-              ? 'Good effort! Review the notes to keep strengthening your understanding.'
-              : 'Keep practicing to level up your strength.'}
+              ? 'Review, then try another question.'
+              : 'Practice to build your skills.'}
           </Text>
           {deltaPct !== null && deltaPct > 0 && (
             <Text style={styles.explanationSub}>
-              +{deltaPct}% strength increase from this practice session!
+              +{deltaPct} mastery points
+            </Text>
+          )}
+          <Text style={styles.explanationSub}>
+            {pres.percent !== null ? `Mastery: ${pres.percent}% · ` : ''}Score and mastery are measured separately.
+          </Text>
+          {report?.adaptive && !pres.mastered && (
+            <Text style={styles.explanationSub}>
+              Answer independently at each difficulty to reach mastery.
             </Text>
           )}
         </View>
@@ -243,15 +283,18 @@ export default function VictoryScreen() {
       {reviewSteps.length > 0 && (
         <View style={styles.sectionWrap}>
           <View style={styles.reviewHeaderRow}>
-            <Text style={styles.sectionHeading}>Step Review</Text>
-            <TouchableOpacity onPress={() => setShowAllSteps((v) => !v)}>
+            <Text style={styles.sectionHeading}>Answers</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: reviewExpanded }} onPress={() => setReviewExpanded((v) => !v)}>
               <Text style={styles.toggleReviewLink}>
-                {showAllSteps ? 'Show Missed Only' : 'Show All Steps'}
+                {reviewExpanded ? 'Hide' : `Review (${reviewSteps.length})`}
               </Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.reviewList}>
+          {reviewExpanded && <View style={styles.reviewList}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setShowAllSteps((v) => !v)}>
+              <Text style={styles.toggleReviewLink}>{showAllSteps ? 'Missed only' : 'All answers'}</Text>
+            </TouchableOpacity>
             {reviewSteps
               .filter((st) => showAllSteps || !st.is_correct)
               .map((st, i) => (
@@ -305,12 +348,25 @@ export default function VictoryScreen() {
                   </View>
                 </Card>
               ))}
-          </View>
+          </View>}
         </View>
       )}
 
       {/* Primary Bottom Actions */}
       <View style={styles.actionsBox}>
+        {questConfirmed && report?.next_activity && report.next_activity.route !== '/(tabs)/learn' && (
+          <ChunkyButton title="Continue learning" variant="brand" size="lg" fullWidth
+            onPress={() => {
+              const next = report.next_activity!;
+              router.push({ pathname: next.route, params: {
+                ...(next.module_id ? { moduleId: next.module_id } : {}),
+                ...(next.quest_id ? { questId: next.quest_id } : {}),
+                ...(next.assignment_id ? { assignmentId: next.assignment_id } : {}),
+                ...(next.attempt_id ? { attemptId: next.attempt_id } : {}),
+                ...(next.skill_id ? { skillId: next.skill_id } : {}),
+              } } as any);
+            }} style={{ marginBottom: space.sm }} />
+        )}
         <ChunkyButton
           title="Back to Learn"
           variant="primary"

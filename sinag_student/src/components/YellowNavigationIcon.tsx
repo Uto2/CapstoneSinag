@@ -7,6 +7,7 @@ const sheet = Image.resolveAssetSource(artwork);
 
 // Clip the transparent sheet at runtime, keeping all five assets at the same scale.
 export default function YellowNavigationIcon({ name }: { name: YellowNavigationName }) {
+  if (!sheet?.width || !sheet.height) return null;
   const cellWidth = sheet.width / 5;
   const size = 38;
   const scale = size / cellWidth;

@@ -14,6 +14,7 @@ import MathEngineView from '../../components/visual/MathEngineView';
 import ScratchpadModal from '../../components/ScratchpadModal';
 import StepCard from '../../components/quest/StepCard';
 import api from '../../lib/api';
+import { pendingActivityRoute } from '../../lib/pendingActivity';
 import { subscribeOfflineChanges } from '../../lib/offlineSignals';
 import { loadAdaptiveRun, reserveQuestEvent, saveAdaptiveCheckpoint } from '../../lib/offlineLearning';
 import { submitSavedAnswer, queuedAttemptEvents, syncQueue } from '../../lib/offlineSync';
@@ -108,6 +109,8 @@ export default function AdaptiveQuest() {
           : '',
       );
     } catch (e: any) {
+      const pendingRoute = pendingActivityRoute(e);
+      if (valid() && pendingRoute) { router.replace(pendingRoute as any); return; }
       if (valid()) setError(e.message || 'Unable to load adaptive activity.');
     } finally {
       if (valid()) setBusy(false);

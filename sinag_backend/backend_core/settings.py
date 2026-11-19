@@ -147,7 +147,8 @@ if USE_CLOUD_DB and (not DEBUG or _can_resolve_host(_supabase_host, _supabase_po
             'PASSWORD': os.getenv('SUPABASE_DB_PASSWORD'),
             'HOST': _supabase_host,
             'PORT': _supabase_port,
-            'CONN_MAX_AGE': int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
+            # Development request threads must release scarce session-pool slots.
+            'CONN_MAX_AGE': 0 if DEBUG else int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
             'CONN_HEALTH_CHECKS': True,
             'OPTIONS': {'sslmode': os.getenv('SINAG_DB_SSLMODE', 'prefer' if DEBUG else 'require'), 'connect_timeout': 10},
         }

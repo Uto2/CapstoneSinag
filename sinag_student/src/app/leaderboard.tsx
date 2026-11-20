@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, ImageBackground, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -53,10 +53,10 @@ export default function LeaderboardScreen() {
   const rankings = leaderboard?.rankings || [];
 
   return <SafeAreaView style={styles.screen} edges={['top']}>
-    <ImageBackground source={require('../../assets/images/leaderboard-trophies-ribbon.png')} resizeMode="cover" style={styles.banner} imageStyle={styles.bannerImage}>
+    <View style={styles.banner}>
       <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back"><MaterialIcons name="arrow-back-ios-new" size={20} color="#FFF7E5" /></TouchableOpacity>
       {!loading && !error && <View style={styles.classPill}><MaterialIcons name="groups" size={15} color="#0D645F" /><Text numberOfLines={1} style={styles.classPillText}>{leaderboard?.class_name || 'Your Class'} · All-time XP</Text></View>}
-    </ImageBackground>
+    </View>
     {loading ? <View style={styles.center}><ActivityIndicator size="large" color="#0D756E" /><Text style={styles.centerText}>Loading classmates...</Text></View>
       : error ? <View style={styles.center}>
         <MaterialIcons name="groups" size={54} color="#77BEB2" />
@@ -87,8 +87,7 @@ export default function LeaderboardScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F7F2E8' },
-  banner: { height: 244, justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 13 },
-  bannerImage: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  banner: { minHeight: 96, backgroundColor: '#0D645F', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 13 },
   backButton: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(4,50,62,0.76)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   classPill: { alignSelf: 'center', maxWidth: '88%', minHeight: 35, paddingHorizontal: 13, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,248,230,0.94)' },
   classPillText: { color: '#174F4E', fontSize: 12, fontWeight: '800' },

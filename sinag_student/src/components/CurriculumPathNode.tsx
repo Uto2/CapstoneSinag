@@ -1,4 +1,5 @@
 import React from 'react';
+import { lessonTitle } from '../lib/topicTitle';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { Availability, availabilityMessage } from '../lib/availability';
@@ -32,7 +33,7 @@ export default function CurriculumPathNode({
 }) {
   const pct = module.total_items > 0 ? Math.min(100, Math.round((module.completed_items / module.total_items) * 100)) : 0;
   const status = module.is_complete
-    ? 'All published items completed'
+    ? 'All activities completed'
     : module.is_locked
       ? availabilityMessage(module.availability)
       : module.total_items
@@ -70,7 +71,7 @@ export default function CurriculumPathNode({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${module.title}. ${status}`}
-        onPress={() => (module.is_locked ? AppAlert.alert('Module locked', status) : onPress())}
+        onPress={() => (module.is_locked ? AppAlert.alert('Lesson locked', status) : onPress())}
         style={[
           styles.card,
           module.is_complete && styles.complete,
@@ -80,7 +81,7 @@ export default function CurriculumPathNode({
         <View style={styles.topRow}>
           <View style={[styles.stepBadge, module.is_complete && styles.stepBadgeComplete]}>
             <Text style={[styles.eyebrow, module.is_complete && { color: '#15803D' }]}>
-              MODULE {index + 1}
+              LESSON {index + 1}
               {module.term_number ? ` · T${module.term_number}` : ''}
             </Text>
           </View>
@@ -94,7 +95,7 @@ export default function CurriculumPathNode({
           ) : null}
         </View>
 
-        <Text style={styles.title}>{module.title}</Text>
+        <Text style={styles.title}>{lessonTitle(module.title)}</Text>
         <Text style={styles.detail}>{status}</Text>
 
         {!module.is_locked && module.total_items > 0 && (
@@ -111,10 +112,10 @@ export default function CurriculumPathNode({
             {module.is_locked
               ? 'View unlock requirements'
               : module.is_complete
-                ? 'Review completed module'
+                ? 'Review lesson'
                 : module.completed_items
-                  ? 'Continue quest path'
-                  : 'Start module'}
+                  ? 'Continue lesson'
+                  : 'Start lesson'}
           </Text>
           <Feather name={module.is_locked ? 'info' : 'arrow-right'} size={16} color={color} />
         </View>

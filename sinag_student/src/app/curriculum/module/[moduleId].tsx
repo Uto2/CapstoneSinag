@@ -1,3 +1,4 @@
+import { lessonTitle } from '../../../lib/topicTitle';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -277,7 +278,7 @@ export default function ModuleDetailScreen() {
   if (loading && !module) {
     return (
       <Screen>
-        <AppHeader title="Module" onBack={() => router.back()} />
+        <AppHeader title="Lesson" onBack={() => router.back()} />
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={colors.brand} />
           <Text style={styles.loadingText}>Loading module details...</Text>
@@ -289,7 +290,7 @@ export default function ModuleDetailScreen() {
   if (error || !module) {
     return (
       <Screen>
-        <AppHeader title="Module" onBack={() => router.back()} />
+        <AppHeader title="Lesson" onBack={() => router.back()} />
         <View style={styles.centerBox}>
           <Feather name="alert-circle" size={48} color={colors.gold} />
           <Text style={styles.errorText}>{error || 'Module not found'}</Text>
@@ -312,7 +313,7 @@ export default function ModuleDetailScreen() {
     <Screen refreshing={loading} onRefresh={load}>
       {/* App Header with Back button */}
       <AppHeader
-        title={module.title}
+        title="Lesson overview"
         subtitle={module.skill_name || 'Mathematics'}
         onBack={() => router.back()}
       />
@@ -323,15 +324,17 @@ export default function ModuleDetailScreen() {
           <Text style={styles.heroSkillBadge}>
             {module.skill_name?.toUpperCase() || 'CURRICULUM'}
           </Text>
-          <Text numberOfLines={2} style={styles.heroTitle}>
-            {module.title}
+          <Text style={styles.heroTitle}>
+            {lessonTitle(module.title)}
           </Text>
           {module.description ? (
-            <Text numberOfLines={3} style={styles.heroDesc}>
+            <Text style={styles.heroDesc}>
               {module.description}
             </Text>
           ) : null}
         </View>
+
+        <Text style={styles.heroDesc}>Activity completion is separate from skill mastery.</Text>
 
         {/* Progress bar */}
         <View style={styles.heroProgress}>
@@ -340,7 +343,7 @@ export default function ModuleDetailScreen() {
           </View>
           <View style={styles.pbLabelRow}>
             <Text style={styles.pbLabel}>
-              {module.completed_items} of {module.total_items} items completed
+              {module.completed_items} of {module.total_items} activities completed
             </Text>
             <Text style={styles.pbPctText}>{pct}%</Text>
           </View>
@@ -349,11 +352,11 @@ export default function ModuleDetailScreen() {
         {module.is_complete ? (
           <View style={styles.completeBanner}>
             <Feather name="check-circle" size={18} color={colors.success} />
-            <Text style={styles.completeBannerText}>All lesson items completed!</Text>
+            <Text style={styles.completeBannerText}>All lesson activities completed!</Text>
           </View>
         ) : nextItem ? (
           <ChunkyButton
-            title={module.completed_items > 0 ? `Continue: ${nextItem.title}` : `Start: ${nextItem.title}`}
+            title={nextItem.type === 'activity' ? 'Start quiz' : nextItem.type === 'note' || nextItem.type === 'ai_lesson' ? 'Read lesson' : 'Continue activity'}
             variant="primary"
             size="lg"
             icon="play"
@@ -367,7 +370,7 @@ export default function ModuleDetailScreen() {
       {/* Module Items Section */}
       <View style={styles.sectionWrap}>
         <Text style={styles.sectionTitle}>
-          Lesson Pathway ({module.items.length})
+          Activities in this lesson ({module.items.length})
         </Text>
 
         <View style={styles.itemList}>
@@ -401,10 +404,9 @@ export default function ModuleDetailScreen() {
 
                   <View style={styles.itemTextBox}>
                     <Text numberOfLines={2} style={styles.itemTitle}>
-                      {idx + 1}. {item.title}
+                      {idx + 1}. {item.type === 'note' ? 'Read the lesson guide' : item.type === 'activity' ? 'Answer the quiz' : item.type === 'ai_lesson' ? 'Explore the lesson' : item.title}
                     </Text>
                     <Text
-                      numberOfLines={1}
                       style={[
                         styles.itemTypeBadge,
                         { color: isCompleted ? colors.success : cfg.color },

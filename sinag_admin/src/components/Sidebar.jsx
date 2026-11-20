@@ -11,7 +11,6 @@ import {
   LogOut,
   BookOpen,
   Settings,
-  School,
   Sparkles,
 } from 'lucide-react';
 import logo from '../assets/logo-symbol.svg';
@@ -47,20 +46,19 @@ function getAdminMeta() {
   const fallbackUsername = localStorage.getItem('sinag_admin_username') || 'School Admin';
   try {
     const token = localStorage.getItem('sinag_admin_token');
-    if (!token) return { username: fallbackUsername, school: 'Assigned School' };
+    if (!token) return { username: fallbackUsername };
     const claims = jwtDecode(token);
     return {
       username: claims.username || fallbackUsername,
-      school: claims.school_name || claims.school_code || 'Assigned School',
     };
   } catch {
-    return { username: fallbackUsername, school: 'Assigned School' };
+    return { username: fallbackUsername };
   }
 }
 
 export default function Sidebar({ isOpen = false, onClose }) {
   const navigate = useNavigate();
-  const { username, school } = getAdminMeta();
+  const { username } = getAdminMeta();
 
   async function handleLogout() {
     await logoutAdminSession();
@@ -104,69 +102,6 @@ export default function Sidebar({ isOpen = false, onClose }) {
             </span>
           </div>
           <div className="sidebar-logo-sub">School Admin Studio</div>
-        </div>
-      </div>
-
-      {/* School Scope Badge */}
-      <div style={{ padding: '12px 14px 4px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '10px 12px',
-            borderRadius: 'var(--radius)',
-            background: 'var(--bg-darker)',
-            border: '1px solid var(--border)',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.18)',
-          }}
-        >
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              background: 'rgba(56, 189, 248, 0.14)',
-              color: 'var(--accent-cyan)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <School size={15} />
-          </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                color: 'var(--text-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <span className="pulse-indicator" />
-              <span>Verified School Tenant</span>
-            </div>
-            <div
-              style={{
-                fontSize: 12.5,
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={school}
-            >
-              {school}
-            </div>
-          </div>
         </div>
       </div>
 

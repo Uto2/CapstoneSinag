@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -65,19 +63,10 @@ export default function JoinClassScreen() {
           style={styles.keyboardArea}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+          <View style={styles.content}>
             <View style={styles.sunGlowTop} />
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
-              <Image
-                source={require('../../assets/images/sinag-logo.png')}
-                style={styles.logo}
-                resizeMode="contain"
-              />
               <View style={styles.glassPanel}>
                 <View style={styles.badgeWrapper}>
                   <View style={styles.iconCircle}>
@@ -86,10 +75,10 @@ export default function JoinClassScreen() {
                 </View>
 
                 <View style={styles.heading}>
-                  <Text style={styles.title}>Join a Class</Text>
+                  <Text style={styles.title}>Join a class</Text>
                   <Text style={styles.subtitle}>
-                    Hello {user?.first_name || 'Student'}! Ask your teacher for the 6-character
-                    invite code to get started.
+                    Hello, {user?.first_name || 'Student'}! Enter the 6-character code from your
+                    teacher.
                   </Text>
                 </View>
 
@@ -97,7 +86,7 @@ export default function JoinClassScreen() {
                   <MaterialIcons name="vpn-key" size={22} color="#7A304A" />
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g. XJ92K1"
+                    placeholder="XJ92K1"
                     placeholderTextColor="#A78272"
                     value={inviteCode}
                     onChangeText={(val) => {
@@ -133,34 +122,30 @@ export default function JoinClassScreen() {
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
                     <>
-                      <Text style={styles.loginButtonText}>JOIN CLASS</Text>
+                      <Text style={styles.loginButtonText}>Join class</Text>
                       <MaterialIcons name="arrow-forward" size={18} color="#FFFFFF" />
                     </>
                   )}
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={() => router.replace('/(tabs)' as any)}
-                  disabled={isLoading}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.cancelButtonText}>Skip for now</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={async () => {
-                    await logout();
-                    router.replace('/sign-in');
-                  }}
-                  disabled={isLoading}
-                >
-                  <MaterialIcons name="logout" size={16} color="#7A1938" />
-                  <Text style={styles.cancelButtonText}>Log out</Text>
-                </TouchableOpacity>
+
               </View>
+              <Text style={styles.helpText}>
+                Don’t have a code? <Text style={styles.helpStrong}>Ask your teacher.</Text>
+              </Text>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={async () => {
+                  await logout();
+                  router.replace('/sign-in');
+                }}
+                disabled={isLoading}
+              >
+                <MaterialIcons name="logout" size={16} color="#7A1938" />
+                <Text style={styles.cancelButtonText}>Log out</Text>
+              </TouchableOpacity>
             </View>
-          </ScrollView>
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ImageBackground>
@@ -179,7 +164,7 @@ const styles = StyleSheet.create({
   },
   safeArea: { flex: 1, backgroundColor: 'transparent' },
   keyboardArea: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28 },
+  content: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 20 },
   sunGlowTop: {
     position: 'absolute',
     top: -130,
@@ -198,12 +183,12 @@ const styles = StyleSheet.create({
     borderRadius: 155,
     backgroundColor: 'rgba(255, 207, 130, 0.16)',
   },
-  main: { width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center' },
-  logo: { width: 170, height: 145, marginBottom: 18 },
+  main: { width: '100%', maxWidth: 330, alignSelf: 'center', alignItems: 'center' },
   glassPanel: {
     width: '100%',
-    padding: 24,
-    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 250, 237, 0.96)',
     borderColor: 'rgba(255, 255, 255, 0.72)',
     borderWidth: 1,
@@ -215,27 +200,27 @@ const styles = StyleSheet.create({
   },
   badgeWrapper: {
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   iconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: '#FFE8A8',
     borderColor: '#E9B83F',
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heading: { alignItems: 'center', marginBottom: 20 },
-  title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
-  subtitle: { color: '#72584E', fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  heading: { alignItems: 'center', marginBottom: 16 },
+  title: { color: '#57142B', fontSize: 22, fontWeight: '800', marginBottom: 6 },
+  subtitle: { color: '#72584E', fontSize: 13, textAlign: 'center', lineHeight: 19 },
   inputContainer: {
-    minHeight: 52,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    borderRadius: 26,
+    borderRadius: 15,
     backgroundColor: '#FFF5DC',
     borderColor: '#E9B83F',
     borderWidth: 1,
@@ -243,10 +228,10 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minHeight: 49,
+    minHeight: 47,
     marginLeft: 12,
     color: '#3F3435',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: 2,
   },
@@ -264,9 +249,9 @@ const styles = StyleSheet.create({
   },
   errorText: { flex: 1, color: '#82341F', fontSize: 13, lineHeight: 18, fontWeight: '600' },
   glowingBtn: {
-    minHeight: 53,
-    marginTop: 22,
-    borderRadius: 27,
+    minHeight: 50,
+    marginTop: 18,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -283,10 +268,12 @@ const styles = StyleSheet.create({
   glowingBtnDisabled: {
     opacity: 0.55,
   },
-  loginButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.1 },
+  loginButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  helpText: { color: '#8A6A5D', fontSize: 12, textAlign: 'center', marginTop: 12 },
+  helpStrong: { color: '#6F243E', fontWeight: '800' },
   cancelButton: {
-    marginTop: 16,
-    paddingVertical: 10,
+    marginTop: 12,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

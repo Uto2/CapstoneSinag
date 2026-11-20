@@ -353,9 +353,6 @@ export default function ManageUsersPage() {
                     <th style={{ cursor: 'pointer' }} onClick={() => handleSort('student_id_number')}>
                       LRN / ID {sortConfig.key === 'student_id_number' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}
                     </th>
-                    <th style={{ cursor: 'pointer' }} onClick={() => handleSort('current_xp')}>
-                      XP {sortConfig.key === 'current_xp' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}
-                    </th>
                     <th style={{ cursor: 'pointer' }} onClick={() => handleSort('account_status')}>
                       Status {sortConfig.key === 'account_status' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}
                     </th>
@@ -365,7 +362,7 @@ export default function ManageUsersPage() {
                 <tbody>
                   {loadingUsers && (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                           <span className="spinner" />
                           <span>Loading accounts...</span>
@@ -375,7 +372,7 @@ export default function ManageUsersPage() {
                   )}
                   {!loadingUsers && sortedUsers.length === 0 && (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
                         No user accounts match your current search or filters.
                       </td>
                     </tr>
@@ -430,9 +427,6 @@ export default function ManageUsersPage() {
                         </td>
                         <td className="mono" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                           {u.student_id_number || u.teacher_id_number || '—'}
-                        </td>
-                        <td style={{ color: 'var(--amber)', fontWeight: 700 }}>
-                          {u.role === 'student' ? `${u.current_xp} XP` : '—'}
                         </td>
                         <td>
                           <span

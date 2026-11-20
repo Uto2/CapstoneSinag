@@ -208,6 +208,45 @@ class RequestPasswordResetView(APIView):
         return Response({"message": "A password reset code has been sent to your email."}, status=status.HTTP_200_OK)
 
 
+class VerifyPasswordResetCodeView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset_confirm'
+
+    def post(self, request):
+        email = str(request.data.get('email', '')).strip().lower()
+        role = str(request.data.get('role', '')).strip().lower()
+        otp_code = ''.join(str(request.data.get('otp', '')).split())
+
+        if not all([email, otp_code, role]):
+            return Response({"error": "email, role, and otp are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if role not in (SinagUser.ROLE_ADMIN, SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
+            return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
+        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
+        user = matches.first() if matches.count() == 1 else None
+        if not user:
+            return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Check only the newest active OTP and cap guessing attempts.
+        otp_record = PasswordResetOTP.objects.filter(user=user, is_used=False).order_by('-created_at').first()
+
+        if not otp_record:
+            return Response({"error": "This code has been used or replaced. Request a new code."}, status=status.HTTP_400_BAD_REQUEST)
+        if not otp_record.is_valid():
+            return Response({"error": "This code expired after 15 minutes. Request a new code."}, status=status.HTTP_400_BAD_REQUEST)
+        if otp_record.failed_attempts >= 5:
+            return Response({"error": "Too many incorrect codes. Request a new code to try again."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not check_password(otp_code, otp_record.otp_code):
+            otp_record.failed_attempts = F('failed_attempts') + 1
+            otp_record.save(update_fields=['failed_attempts'])
+            return Response({"error": "Incorrect code. Enter the code from your most recent reset email."}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({'message': 'Code verified.'}, status=status.HTTP_200_OK)
+
+
 class ConfirmPasswordResetView(APIView):
     """
     POST /api/v1/auth/confirm-password-reset/
@@ -220,7 +259,7 @@ class ConfirmPasswordResetView(APIView):
     def post(self, request):
         email = str(request.data.get('email', '')).strip().lower()
         role = str(request.data.get('role', '')).strip().lower()
-        otp_code = request.data.get('otp', '').strip()
+        otp_code = ''.join(str(request.data.get('otp', '')).split())
         new_password = request.data.get('new_password')
 
         if not all([email, otp_code, new_password, role]):
@@ -237,13 +276,17 @@ class ConfirmPasswordResetView(APIView):
         # Check only the newest active OTP and cap guessing attempts.
         otp_record = PasswordResetOTP.objects.filter(user=user, is_used=False).order_by('-created_at').first()
 
-        if not otp_record or not otp_record.is_valid() or otp_record.failed_attempts >= 5:
-            return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+        if not otp_record:
+            return Response({"error": "This code has been used or replaced. Request a new code."}, status=status.HTTP_400_BAD_REQUEST)
+        if not otp_record.is_valid():
+            return Response({"error": "This code expired after 15 minutes. Request a new code."}, status=status.HTTP_400_BAD_REQUEST)
+        if otp_record.failed_attempts >= 5:
+            return Response({"error": "Too many incorrect codes. Request a new code to try again."}, status=status.HTTP_400_BAD_REQUEST)
 
         if not check_password(otp_code, otp_record.otp_code):
             otp_record.failed_attempts = F('failed_attempts') + 1
             otp_record.save(update_fields=['failed_attempts'])
-            return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Incorrect code. Enter the code from your most recent reset email."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             validate_password(new_password, user=user)

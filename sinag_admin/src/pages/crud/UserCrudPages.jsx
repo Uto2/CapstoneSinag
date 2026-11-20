@@ -192,24 +192,6 @@ export function ViewUserPage() {
               </div>
             </div>
 
-            {isStudent && (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '10px 18px',
-                  background: 'var(--amber-glow)',
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
-                  borderRadius: 12,
-                }}
-              >
-                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--amber)' }}>
-                  {user.current_xp}
-                </div>
-                <div style={{ fontSize: 10.5, color: 'var(--amber)', fontWeight: 700 }}>
-                  TOTAL XP
-                </div>
-              </div>
-            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>

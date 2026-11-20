@@ -1,3 +1,4 @@
+from .name_styles import NAME_COLORS
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
 from rest_framework_simplejwt.tokens import AccessToken
 from rest_framework.exceptions import AuthenticationFailed
@@ -229,9 +230,21 @@ class ProfileSerializer(serializers.ModelSerializer):
             return 0
         return obj.login_streak
 
+    name_color = serializers.SerializerMethodField()
+
+    def get_name_color(self, obj):
+        key = UserInventory.objects.filter(user=obj, is_equipped=True, item__asset_key__in=NAME_COLORS).values_list('item__asset_key', flat=True).first()
+        return NAME_COLORS.get(key)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get('profile_banner') in ('cats', 'snack'):
+            data['profile_banner'] = 'midnight'
+        return data
+
     class Meta:
         model = SinagUser
-        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
+        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'name_color', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
         read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
 
     def validate_username(self, value):
@@ -250,9 +263,11 @@ class ProfileSerializer(serializers.ModelSerializer):
         return value
 
     def validate_profile_banner(self, value):
+        if value in ('cats', 'snack'):
+            raise serializers.ValidationError('This banner is no longer available.')
         if value == 'midnight':
             return value
-        if value not in ('snack', 'cats', 'frogs'):
+        if not ShopItem.objects.filter(asset_key=f'profile-banner-{value}', item_type='theme').exists():
             raise serializers.ValidationError('Choose an available banner.')
         if self.instance.role != SinagUser.ROLE_STUDENT or not UserInventory.objects.filter(
             user=self.instance, item__asset_key=f'profile-banner-{value}'

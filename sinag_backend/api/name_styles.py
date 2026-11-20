@@ -1,0 +1,1 @@
+NAME_COLORS = {'name-color-ruby': '#B4233D', 'name-color-orange': '#AD4B0B', 'name-color-gold': '#8A6500', 'name-color-emerald': '#167344', 'name-color-teal': '#087C80', 'name-color-blue': '#2458B8', 'name-color-indigo': '#5144B5', 'name-color-purple': '#8736AD', 'name-color-pink': '#B52E75'}

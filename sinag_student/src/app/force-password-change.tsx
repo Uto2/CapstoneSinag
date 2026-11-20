@@ -195,10 +195,10 @@ export default function ForcePasswordChangeScreen() {
                 <TouchableOpacity
                   style={[
                     styles.glowingBtn,
-                    (isLoading || !password || !confirmPassword) && styles.glowingBtnDisabled,
+                    (isLoading || password.length < 8 || password !== confirmPassword) && styles.glowingBtnDisabled,
                   ]}
                   onPress={handleUpdate}
-                  disabled={isLoading || !password || !confirmPassword}
+                  disabled={isLoading || password.length < 8 || password !== confirmPassword}
                 >
                   {isLoading ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />

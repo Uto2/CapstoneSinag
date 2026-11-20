@@ -1,3 +1,4 @@
+from .name_styles import NAME_COLORS
 from .mastery import mastery_state
 from .mastery import MASTERY_THRESHOLD
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -494,6 +495,10 @@ class MyClassLeaderboardView(APIView):
                 user__in=students, is_equipped=True, item__asset_key__startswith='avatar-border-'
             ).select_related('item')
         }
+        name_colors = {
+            entry.user_id: NAME_COLORS[entry.item.asset_key]
+            for entry in UserInventory.objects.filter(user__in=students, is_equipped=True, item__asset_key__in=NAME_COLORS).select_related('item')
+        }
         previous_xp = None
         displayed_rank = 0
         for position, student in enumerate(students, start=1):
@@ -511,7 +516,8 @@ class MyClassLeaderboardView(APIView):
                 "level": student.level,
                 "avatar_id": student.avatar_id,
                 "border_asset_key": equipped_borders.get(student.id),
-                "profile_banner": student.profile_banner,
+                "profile_banner": "midnight" if student.profile_banner in ("cats", "snack") else student.profile_banner,
+                "name_color": name_colors.get(student.id),
                 "is_me": student.id == request.user.id,
             })
 

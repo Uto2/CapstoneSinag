@@ -1,4 +1,4 @@
-import { topicTitle } from '../../lib/topicTitle';
+import { topicTitle, lessonTitle } from '../../lib/topicTitle';
 import { AppAlert, LightArt, light } from '../../../../sinag_shared/mobileUI';
 import TermStrip, { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -461,7 +461,7 @@ function SkillTreeNodeCard({
               ]}
             >
               {node.totalModules > 0
-                ? `${node.completedModules}/${node.totalModules} ${node.totalModules === 1 ? 'Module' : 'Modules'}`
+                ? `${node.completedModules}/${node.totalModules} ${node.totalModules === 1 ? 'lesson' : 'lessons'}`
                 : 'Skill Topic'}
             </Text>
           </View>
@@ -628,6 +628,16 @@ export default function SkillTreeScreen() {
     [library, selectedTerm],
   );
 
+  const lessonGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; name: string; term?: number; lessons: LessonModule[] }>();
+    for (const lesson of filteredModules) {
+      const key = `${lesson.term_number}:${lesson.skill_id || lesson.skill_name}`;
+      if (!groups.has(key)) groups.set(key, { key, name: lesson.skill_name || 'Mathematics', term: lesson.term_number, lessons: [] });
+      groups.get(key)!.lessons.push(lesson);
+    }
+    return [...groups.values()].map(group => ({ ...group, lessons: [...group.lessons].sort((a, b) => a.order - b.order) }));
+  }, [filteredModules]);
+
   // Group filtered skills by trimester for clear milestone gates
   const trimesterSections = useMemo(() => {
     const termsToRender = selectedTerm !== null ? [selectedTerm] : [1, 2, 3];
@@ -687,7 +697,7 @@ export default function SkillTreeScreen() {
                 </View>
                 <Text style={styles.title}>Skill Tree Path</Text>
                 <Text style={styles.subtitle}>
-                  Explore branching topics, complete modules, and reach 95% BKT mastery to unlock advanced gates.
+                  Choose a topic to see its lessons. Complete activities and build skill mastery as you learn.
                 </Text>
               </View>
               <LightArt kind="path" size={82} />
@@ -747,7 +757,7 @@ export default function SkillTreeScreen() {
                   color={viewMode === 'modules' ? '#FFF' : '#542E43'}
                 />
                 <Text style={[styles.modeBtnText, viewMode === 'modules' && styles.modeBtnTextActive]}>
-                  Module List ({filteredModules.length})
+                  Topics & Lessons
                 </Text>
               </TouchableOpacity>
             </View>
@@ -834,32 +844,41 @@ export default function SkillTreeScreen() {
           ) : (
             <View style={{ marginTop: 6 }}>
               <View style={styles.note}>
-                <Text style={styles.noteTitle}>Sequential Module Order</Text>
+                <Text style={styles.noteTitle}>Choose a topic, then a lesson</Text>
                 <Text style={styles.subtitle}>
-                  Modules follow your teacher’s curriculum order. Completion and 95% skill mastery are separate; each lock explains its requirement.
+                  Each topic contains several lessons. Lesson progress counts completed activities; skill mastery is shown separately in the skill tree.
                 </Text>
               </View>
               {filteredModules.length ? (
-                filteredModules.map((mod, idx) => (
-                  <CurriculumPathNode
-                    key={mod.id}
-                    module={mod}
-                    index={idx}
-                    isLast={idx === filteredModules.length - 1}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/curriculum/module/[moduleId]',
-                        params: { moduleId: mod.id },
-                      } as any)
-                    }
-                  />
+                lessonGroups.map(group => (
+                  <View key={group.key} style={{ marginBottom: 20 }}>
+                    <View style={[styles.note, { marginBottom: 12 }]}>
+                      <Text style={styles.subtitle}>TERM {group.term ?? '?'} ? TOPIC</Text>
+                      <Text style={styles.noteTitle}>{group.name}</Text>
+                      <Text style={styles.subtitle}>
+                        {group.lessons.filter(lesson => lesson.is_complete).length} of {group.lessons.length} lessons completed
+                      </Text>
+                    </View>
+                    {group.lessons.map((mod, idx) => (
+                      <CurriculumPathNode
+                        key={mod.id}
+                        module={mod}
+                        index={idx}
+                        isLast={idx === group.lessons.length - 1}
+                        onPress={() => router.push({
+                          pathname: '/curriculum/module/[moduleId]',
+                          params: { moduleId: mod.id },
+                        } as any)}
+                      />
+                    ))}
+                  </View>
                 ))
               ) : (
                 <View style={styles.emptyCard}>
                   <MaterialIcons name="menu-book" size={44} color="#E9BC58" />
-                  <Text style={styles.emptyTitle}>No published modules yet</Text>
+                  <Text style={styles.emptyTitle}>No lessons published yet</Text>
                   <Text style={styles.subtitle}>
-                    Your teacher’s modules will appear here when published.
+                    Your teacher’s lessons will appear here when published.
                   </Text>
                 </View>
               )}
@@ -1022,18 +1041,18 @@ export default function SkillTreeScreen() {
 
                   {/* Modules Inside This Skill */}
                   <Text style={styles.sectionHeader}>
-                    LEARNING MODULES ({activeSkill.modules.length})
+                    LESSONS IN THIS TOPIC ({activeSkill.modules.length})
                   </Text>
                   {activeSkill.modules.length === 0 ? (
                     <View style={styles.noModulesBox}>
                       <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />
-                      <Text style={styles.noModulesTitle}>No published modules yet</Text>
+                      <Text style={styles.noModulesTitle}>No lessons published yet</Text>
                       <Text style={styles.noModulesSub}>
-                        Your teacher hasn’t published a module under this topic yet.
+                        Your teacher hasn’t published a lesson under this topic yet.
                       </Text>
                     </View>
                   ) : (
-                    activeSkill.modules.map(mod => {
+                    [...activeSkill.modules].sort((a, b) => a.order - b.order).map((mod, index) => {
                       const pct =
                         mod.total_items > 0
                           ? Math.round((mod.completed_items / mod.total_items) * 100)
@@ -1050,7 +1069,7 @@ export default function SkillTreeScreen() {
                           onPress={() => {
                             if (mod.is_locked) {
                               AppAlert.alert(
-                                'Module locked',
+                                'Lesson locked',
                                 availabilityMessage(mod.availability),
                               );
                               return;
@@ -1091,13 +1110,13 @@ export default function SkillTreeScreen() {
                             />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.sheetModuleTitle}>{topicTitle(mod.title)}</Text>
+                            <Text style={styles.sheetModuleTitle}>Lesson {index + 1}: {lessonTitle(mod.title)}</Text>
                             <Text style={styles.sheetModuleMeta}>
                               {mod.is_locked
                                 ? availabilityMessage(mod.availability)
                                 : mod.total_items > 0
                                   ? `${mod.completed_items}/${mod.total_items} activities completed (${pct}%)`
-                                  : 'Open module'}
+                                  : 'Open lesson'}
                             </Text>
                           </View>
                           <MaterialIcons

@@ -21,6 +21,21 @@ class RoleAwarePasswordResetTests(APITestCase):
         self.student = SinagUser.objects.create_user(username='student-reset', email='student@example.com', role='student')
         self.admin = SinagUser.objects.create_user(username='admin-reset', email='admin@example.com', role='admin')
 
+    def test_mobile_code_is_verified_before_password_entry(self):
+        response = self.client.post(reverse('request_password_reset'), {'email': self.student.email, 'role': 'mobile'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        code = re.search(r'\b\d{6}\b', mail.outbox[0].body).group()
+        payload = {'email': self.student.email, 'role': 'mobile', 'otp': '000000'}
+        self.assertEqual(self.client.post(reverse('verify_password_reset_code'), payload, format='json').status_code, 400)
+        payload['otp'] = code
+        self.assertEqual(self.client.post(reverse('verify_password_reset_code'), payload, format='json').status_code, 200)
+        record = PasswordResetOTP.objects.get(user=self.student)
+        self.assertFalse(record.is_used)
+        self.assertEqual(record.failed_attempts, 1)
+        record.expires_at = timezone.now() - timedelta(seconds=1)
+        record.save(update_fields=['expires_at'])
+        self.assertEqual(self.client.post(reverse('verify_password_reset_code'), payload, format='json').status_code, 400)
+
     def test_unknown_email_does_not_create_or_send_otp(self):
         response = self.client.post(reverse('request_password_reset'), {'email': 'missing@example.com', 'role': 'teacher'}, format='json')
         self.assertEqual(response.status_code, 400)

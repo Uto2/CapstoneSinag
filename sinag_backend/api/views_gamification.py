@@ -1,4 +1,6 @@
+from .name_styles import NAME_COLORS
 from .mastery import MASTERY_THRESHOLD
+from .retired_cosmetics import RETIRED_ASSET_KEYS
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -45,7 +47,15 @@ from .serializers import (
 
 class ShopViewSet(viewsets.ReadOnlyModelViewSet):
     """Students can view available items in the shop."""
-    queryset = ShopItem.objects.all()
+    queryset = ShopItem.objects.exclude(
+        asset_key__in=RETIRED_ASSET_KEYS + (
+            'avatar-border-premium-gold',
+            'avatar-border-premium-celebration',
+            'avatar-border-premium-starlight',
+            'profile-banner-snack',
+            'profile-banner-cats',
+        )
+    )
     serializer_class = ShopItemSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -60,7 +70,7 @@ class BuyItemView(APIView):
         if request.user.role != 'student':
             return Response({"error": "Only students can buy shop items."}, status=status.HTTP_403_FORBIDDEN)
 
-        item = get_object_or_404(ShopItem, id=request.data.get('item_id'))
+        item = get_object_or_404(ShopViewSet.queryset, id=request.data.get('item_id'))
 
         try:
             with transaction.atomic():
@@ -76,11 +86,21 @@ class BuyItemView(APIView):
                     from .rewards import post_reward
                     post_reward(user, f'purchase:{item.pk}', -item.xp_cost, 'purchase')
                 is_frame = item.asset_key.startswith('avatar-border-')
+                is_avatar = item.asset_key.startswith('shop-avatar-')
+                is_name_color = item.asset_key in NAME_COLORS
+                if is_name_color:
+                    UserInventory.objects.filter(user=user, is_equipped=True, item__asset_key__in=NAME_COLORS).update(is_equipped=False)
                 if is_frame:
                     UserInventory.objects.filter(
                         user=user, is_equipped=True, item__asset_key__startswith='avatar-border-'
                     ).update(is_equipped=False)
-                UserInventory.objects.create(user=user, item=item, is_equipped=is_frame)
+                if is_avatar:
+                    UserInventory.objects.filter(
+                        user=user, is_equipped=True, item__asset_key__startswith='shop-avatar-'
+                    ).update(is_equipped=False)
+                    user.avatar_id = int(item.asset_key.removeprefix('shop-avatar-'))
+                    user.save(update_fields=['avatar_id'])
+                UserInventory.objects.create(user=user, item=item, is_equipped=is_frame or is_avatar or is_name_color)
                 request.user.current_xp = user.current_xp
         except IntegrityError:
             return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
@@ -93,14 +113,34 @@ class InventoryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserInventory.objects.filter(user=self.request.user).select_related('item')
+        return UserInventory.objects.filter(user=self.request.user).exclude(
+            item__asset_key__in=RETIRED_ASSET_KEYS
+        ).select_related('item')
 
     @action(detail=True, methods=['post'])
     def equip(self, request, pk=None):
         inventory = self.get_object()
+        if inventory.item.asset_key in NAME_COLORS:
+            with transaction.atomic():
+                SinagUser.objects.select_for_update().get(pk=request.user.pk)
+                UserInventory.objects.filter(user=request.user, is_equipped=True, item__asset_key__in=NAME_COLORS).update(is_equipped=False)
+                inventory.is_equipped = True
+                inventory.save(update_fields=['is_equipped'])
+            return Response({'name_color': NAME_COLORS[inventory.item.asset_key], 'is_equipped': True})
+        if inventory.item.asset_key.startswith('shop-avatar-'):
+            avatar_id = int(inventory.item.asset_key.removeprefix('shop-avatar-'))
+            with transaction.atomic():
+                UserInventory.objects.filter(
+                    user=request.user, is_equipped=True, item__asset_key__startswith='shop-avatar-'
+                ).update(is_equipped=False)
+                inventory.is_equipped = True
+                inventory.save(update_fields=['is_equipped'])
+                request.user.avatar_id = avatar_id
+                request.user.save(update_fields=['avatar_id'])
+            return Response({'avatar_id': avatar_id, 'is_equipped': True})
         if inventory.item.asset_key.startswith('profile-banner-'):
             banner = inventory.item.asset_key.removeprefix('profile-banner-')
-            if banner not in ('snack', 'cats', 'frogs'):
+            if inventory.item.asset_key in RETIRED_ASSET_KEYS:
                 return Response({'error': 'This banner is unavailable.'}, status=status.HTTP_400_BAD_REQUEST)
             request.user.profile_banner = banner
             request.user.save(update_fields=['profile_banner'])

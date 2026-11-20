@@ -5,7 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import AvatarWithBorder from '../AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys } from '../ProfileBannerImage';
 
-export type RankEntry = { user_id: string; rank: number; first_name: string; last_name: string; username: string; xp: number; level: number; avatar_id: number; border_asset_key: string | null; profile_banner: string; is_me: boolean };
+export type RankEntry = { user_id: string; rank: number; first_name: string; last_name: string; username: string; xp: number; level: number; avatar_id: number; border_asset_key: string | null; profile_banner: string; name_color?: string | null; is_me: boolean };
 export type RankScope = 'class' | 'school';
 const panel = require('../../../assets/images/rankings/leaderboard-panel-v1.png');
 const medals = [
@@ -32,7 +32,7 @@ function RankingRow({ student }: { student: RankEntry }) {
     <RankMedal rank={student.rank} />
     <View style={styles.avatar}><AvatarWithBorder avatarId={student.avatar_id} borderAssetKey={student.border_asset_key} name={name} size={34} /></View>
     <View style={styles.identity}>
-      <Text numberOfLines={2} style={[styles.name, hasBanner && styles.bannerText]}>{name}</Text>
+      <Text numberOfLines={2} style={[styles.name, hasBanner && styles.bannerText, student.name_color ? { color: student.name_color, backgroundColor: '#FFF7E8', borderRadius: 4, paddingHorizontal: 3 } : null]}>{name}</Text>
       <Text style={[styles.level, hasBanner && styles.bannerText]}>{student.is_me ? 'You · ' : ''}Level {student.level}</Text>
     </View>
     <View style={styles.score}><Text numberOfLines={1} adjustsFontSizeToFit style={styles.xp}>{student.xp.toLocaleString()}</Text><Text style={styles.xpLabel}>XP</Text></View>

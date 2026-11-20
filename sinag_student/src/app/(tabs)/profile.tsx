@@ -1,13 +1,14 @@
+import { NAME_COLORS } from '../../lib/nameStyles';
 import { colors } from '../../../../sinag_shared/ui/tokens';
 import { ProfileAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  BackHandler,
   Platform,
-  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,7 +20,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AchievementBadge from '../../components/AchievementBadge';
 import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
-import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
+import ProfileBannerImage, { bannerKeys, selectableBannerKeys } from '../../components/ProfileBannerImage';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../lib/api';
 
@@ -49,14 +50,21 @@ export default function ProfileScreen() {
   const [profileError, setProfileError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null);
+  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | 'style' | null>(null);
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [selectedBanner, setSelectedBanner] = useState('midnight');
-  const [joinCode, setJoinCode] = useState('');
-  const [joiningClass, setJoiningClass] = useState(false);
   const profileRevision = useRef(0);
+
+  useEffect(() => {
+    if (!focused || editor === null) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEditor(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [focused, editor]);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,6 +107,7 @@ export default function ProfileScreen() {
       return () => {
         active = false;
         setFocused(false);
+        setEditor(null);
       };
     }, [refreshKey]),
   );
@@ -150,7 +159,7 @@ export default function ProfileScreen() {
     try {
       await api.post(`/inventory/${entry.id}/equip/`);
       setInventory((current) =>
-        current.map((item) => ({ ...item, is_equipped: item.id === entry.id })),
+        current.map((item) => frameKeys.includes(item.item.asset_key) ? ({ ...item, is_equipped: item.id === entry.id }) : item),
       );
       setEditor(null);
     } catch (error: any) {
@@ -160,21 +169,22 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleJoinClass = async () => {
-    const cleanCode = joinCode.trim().toUpperCase();
-    if (!cleanCode) return;
-    setJoiningClass(true);
+  const equipNameColor = async (entry: Inventory) => {
+    if (saving) return;
+    setSaving(true);
     try {
-      await api.post('/classes/join/', { invite_code: cleanCode });
-      Alert.alert('Class Joined', 'You have successfully joined the class!');
-      setJoinCode('');
-      setRefreshKey((k) => k + 1);
-    } catch (err: any) {
-      Alert.alert('Could not join class', err.response?.data?.error || 'Check the invite code.');
+      await api.post(`/inventory/${entry.id}/equip/`);
+      setInventory(current => current.map(item => NAME_COLORS[item.item.asset_key]
+        ? { ...item, is_equipped: item.id === entry.id } : item));
+      setEditor(null);
+    } catch {
+      Alert.alert('Could not change name color', 'Please try again.');
     } finally {
-      setJoiningClass(false);
+      setSaving(false);
     }
   };
+  const nameStyles = inventory.filter(entry => NAME_COLORS[entry.item.asset_key]);
+  const nameColor = NAME_COLORS[nameStyles.find(entry => entry.is_equipped)?.item.asset_key || ''];
 
   // ── Derived Values ──
   const frames = inventory.filter((entry) => frameKeys.includes(entry.item.asset_key));
@@ -205,6 +215,9 @@ export default function ProfileScreen() {
       {focused && <StatusBar style="dark" />}
       <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
         <ScrollView
+          pointerEvents={editor === null ? 'auto' : 'none'}
+          accessibilityElementsHidden={editor !== null}
+          importantForAccessibility={editor === null ? 'auto' : 'no-hide-descendants'}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -266,7 +279,7 @@ export default function ProfileScreen() {
                   <MaterialCommunityIcons name="pencil" size={16} color="#FFF" />
                 </View>
               </TouchableOpacity>
-              <Text style={styles.name}>{name}</Text>
+              <Text style={[styles.name, nameColor ? { color: nameColor } : null]}>{name}</Text>
               <Text style={styles.handle}>
                 @{profile?.username || user?.username || 'student'}
               </Text>
@@ -292,6 +305,11 @@ export default function ProfileScreen() {
                   label="FRAMES"
                 />
               </View>
+              <TouchableOpacity onPress={() => setEditor('style')} accessibilityRole="button" style={styles.frameOption}>
+                <MaterialCommunityIcons name="format-color-text" size={22} color={nameColor || '#7A304A'} />
+                <Text style={styles.frameName}>Name Color</Text>
+                <MaterialCommunityIcons name="chevron-right" size={22} color="#7A304A" />
+              </TouchableOpacity>
               <View style={styles.actionRow}>
                 <Action
                   icon="account-edit"
@@ -358,41 +376,6 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.section}>
-            <View style={styles.sectionHeading}>
-              <View style={[styles.sectionIcon, { backgroundColor: '#EBF5FF' }]}>
-                <MaterialCommunityIcons name="google-classroom" size={22} color="#0077C8" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>CLASS SECTION</Text>
-                <Text style={styles.title}>Join Another Class</Text>
-              </View>
-            </View>
-            <View style={styles.joinRow}>
-              <TextInput
-                style={styles.joinInput}
-                placeholder="6-char Code (e.g. XJ92K1)"
-                placeholderTextColor="#A98D83"
-                value={joinCode}
-                onChangeText={setJoinCode}
-                autoCapitalize="characters"
-                maxLength={6}
-              />
-              <TouchableOpacity
-                style={[
-                  styles.joinBtn,
-                  (!joinCode.trim() || joiningClass) && styles.disabled,
-                ]}
-                disabled={!joinCode.trim() || joiningClass}
-                onPress={handleJoinClass}
-              >
-                <Text style={styles.joinBtnText}>
-                  {joiningClass ? 'Joining...' : 'Join Class'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.section}>
             <View style={styles.heading}>
               <View style={styles.sectionHeading}>
                 <View style={[styles.sectionIcon, { backgroundColor: '#FFF2D2' }]}>
@@ -450,7 +433,8 @@ export default function ProfileScreen() {
             )}
           </View>
         </ScrollView>
-        <EditorModal
+      </SafeAreaView>
+        <ProfileEditorSheet
           editor={editor}
           close={() => setEditor(null)}
           bio={bio}
@@ -466,8 +450,9 @@ export default function ProfileScreen() {
           saveSelectedBanner={saveSelectedBanner}
           frames={frames}
           equipFrame={equipFrame}
+          nameStyles={nameStyles}
+          equipNameColor={equipNameColor}
         />
-      </SafeAreaView>
     </View>
   );
 }
@@ -525,7 +510,7 @@ function Empty({ icon, title, detail }: { icon: any; title: string; detail: stri
   );
 }
 
-function EditorModal(props: any) {
+function ProfileEditorSheet(props: any) {
   const {
     editor,
     close,
@@ -542,9 +527,15 @@ function EditorModal(props: any) {
     saveSelectedBanner,
     frames,
     equipFrame,
+    nameStyles,
+    equipNameColor,
   } = props;
+  // Keep this sheet in the screen tree. A native Modal can leave its separate
+  // presentation layer intercepting touches after dismissal on phones.
+  if (editor === null) return null;
+
   return (
-    <Modal visible={editor !== null} transparent animationType="slide" onRequestClose={close}>
+    <View style={styles.editorOverlay} accessibilityViewIsModal>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.shade}
@@ -552,7 +543,7 @@ function EditorModal(props: any) {
         <View style={styles.sheet}>
           <View style={styles.heading}>
             <Text style={styles.title}>
-              {editor === 'banner'
+              {editor === 'style' ? 'Choose name color' : editor === 'banner'
                 ? 'Choose banner'
                 : editor === 'frame'
                 ? 'Choose frame'
@@ -586,7 +577,7 @@ function EditorModal(props: any) {
           )}
           {editor === 'banner' && (
             <>
-              <ScrollView style={styles.frameList}>
+              <ScrollView style={styles.frameList} contentContainerStyle={styles.bannerListContent} showsVerticalScrollIndicator>
                 <TouchableOpacity
                   disabled={saving}
                   style={[
@@ -615,7 +606,7 @@ function EditorModal(props: any) {
                     />
                   )}
                 </TouchableOpacity>
-                {bannerKeys.map((key) => {
+                {selectableBannerKeys.map((key) => {
                   const owned = ownedBanners.find(
                     (entry: Inventory) => entry.item.asset_key === key,
                   );
@@ -641,7 +632,7 @@ function EditorModal(props: any) {
                       <OptionCopy
                         title={
                           owned?.item.name ||
-                          value.replace(/^./, (first: string) => first.toUpperCase()) + ' Banner'
+                          value.split('-').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') + ' Banner'
                         }
                         status={
                           profile?.profile_banner === value
@@ -672,6 +663,17 @@ function EditorModal(props: any) {
                 <Text style={styles.buttonText}>{saving ? 'Saving banner...' : 'Save banner'}</Text>
               </TouchableOpacity>
             </>
+          )}
+          {editor === 'style' && (
+            <ScrollView style={styles.frameList}>
+              {nameStyles.length === 0 ? <Text style={styles.placeholder}>Find name colors in Shop ? Styles.</Text> : nameStyles.map((entry: Inventory) => (
+                <TouchableOpacity key={entry.id} disabled={saving} onPress={() => equipNameColor(entry)} style={[styles.frameOption, entry.is_equipped && styles.selected]}>
+                  <Text style={{ color: NAME_COLORS[entry.item.asset_key], fontSize: 24, fontWeight: '900' }}>Aa</Text>
+                  <Text style={[styles.frameName, { flex: 1, color: NAME_COLORS[entry.item.asset_key] }]}>{entry.item.name}</Text>
+                  {entry.is_equipped && <MaterialCommunityIcons name="check" size={22} color="#15803D" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           )}
           {editor === 'frame' && (
             <ScrollView style={styles.frameList}>
@@ -705,7 +707,7 @@ function EditorModal(props: any) {
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </View>
   );
 }
 
@@ -928,29 +930,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   badgeHint: { color: '#8B7165', fontSize: 10, marginTop: 2 },
-  joinRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  joinInput: {
-    flex: 1,
-    minHeight: 46,
-    backgroundColor: '#FFF7E7',
-    borderWidth: 1,
-    borderColor: '#EDD9B9',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    color: '#593848',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-  },
-  joinBtn: {
-    minHeight: 46,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    backgroundColor: '#7A304A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  joinBtnText: { color: '#FFF', fontSize: 13, fontWeight: '800' },
+  editorOverlay: { ...StyleSheet.absoluteFill, zIndex: 20, elevation: 20 },
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#351A2899' },
   sheet: {
     width: '100%',
@@ -992,6 +972,7 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: '#FFF', fontSize: 13, fontWeight: '800' },
   frameList: { flexShrink: 1, maxHeight: 350 },
+  bannerListContent: { paddingBottom: 12 },
   bannerOption: {
     height: 86,
     borderRadius: 14,
@@ -1000,7 +981,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
-  optionImage: { position: 'absolute', width: '100%', height: '100%' },
+  optionImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: 14 },
   optionOverlay: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,

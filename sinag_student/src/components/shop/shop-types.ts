@@ -12,6 +12,13 @@ export type InventoryItem = {
   item: ShopItem;
 };
 
+export function shopItemName(item: ShopItem): string {
+  if (item.asset_key.startsWith('avatar-border-') || item.asset_key.startsWith('profile-banner-')) {
+    return item.name.replace(/\s+(frame|banner)$/i, '').trim();
+  }
+  return item.name;
+}
+
 export type ShopCategory = 'frames' | 'banners' | 'avatar' | 'styles';
 
 export const SHOP_CATEGORIES: { value: ShopCategory; label: string }[] = [

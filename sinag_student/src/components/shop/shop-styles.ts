@@ -1,16 +1,15 @@
-import { colors } from '../../../../sinag_shared/ui/tokens';
 import { StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   frameLayer: { position: 'absolute', width: '100%', height: '100%', top: 0, left: 0 },
 
   // Main shop artwork and the grid placed inside it.
-  screen: { flex: 1, backgroundColor: colors.canvas },
-  viewport: { flex: 1, marginTop: -30, alignItems: 'center', justifyContent: 'flex-start', overflow: 'hidden' },
+  screen: { flex: 1, backgroundColor: '#351E2E' },
+  viewport: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'flex-start', overflow: 'hidden', backgroundColor: '#351E2E' },
   stallInterior: { backgroundColor: 'transparent' },
   background: { backgroundColor: 'transparent', alignSelf: 'center' },
   artSlice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
-  shopToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
+  shopToolbar: { flexShrink: 0, zIndex: 1, backgroundColor: '#351E2E', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
   shopEyebrow: { color: '#FFE4B5', fontSize: 8, fontWeight: '800', letterSpacing: 1, flexShrink: 1 },
   catalogViewport: { flex: 1, minHeight: 0 },
   catalogContent: { paddingTop: 2, paddingBottom: 8 },
@@ -65,8 +64,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'space-between',
   },
   itemName: {
-    color: '#57371F', fontSize: 13, fontWeight: '800', textAlign: 'center',
-    lineHeight: 16, height: 32, flexShrink: 0, width: '100%',
+    color: '#57371F', fontSize: 12, fontWeight: '800', textAlign: 'center',
+    lineHeight: 15, height: 30, flexShrink: 0, width: '100%',
   },
   itemType: {
     color: '#A97C50', fontSize: 9, fontWeight: '700', textAlign: 'center',
@@ -103,5 +102,19 @@ export const styles = StyleSheet.create({
   // Empty and error states.
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   message: { color: '#8A572D', textAlign: 'center', marginTop: 10, fontWeight: '700' },
+
+  // Product preview popup uses the same cream, gold, and wood palette as the shop.
+  previewOverlay: { flex: 1, backgroundColor: 'rgba(55, 29, 21, 0.58)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  previewModal: { width: '100%', maxWidth: 390, borderRadius: 24, padding: 18, backgroundColor: '#FFF7E8', borderWidth: 3, borderColor: '#D99A45', shadowColor: '#4A2818', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+  previewModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 },
+  previewModalTitle: { flex: 1, color: '#57371F', fontSize: 21, lineHeight: 25, fontWeight: '900' },
+  previewClose: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3DFC4', borderWidth: 1, borderColor: '#D8B478' },
+  previewStage: { height: 245, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4E7CE', borderWidth: 1, borderColor: '#E2C69E' },
+  previewStageBanner: { height: 190, backgroundColor: '#FFF1D5' },
+  previewModalBanner: { width: '100%', height: '100%' },
+  previewPrice: { marginTop: 14, color: '#865022', fontSize: 17, fontWeight: '900', textAlign: 'center' },
+  previewAction: { minHeight: 48, marginTop: 14, borderRadius: 14, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8A34B', borderWidth: 1, borderColor: '#BE762E' },
+  previewActionDisabled: { backgroundColor: '#E0D4C3', borderColor: '#CDBEAA' },
+  previewActionText: { color: '#4F2E17', fontSize: 16, fontWeight: '900' },
 
 });

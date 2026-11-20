@@ -4,10 +4,13 @@ import StudentAvatar from './StudentAvatar';
 import { Image as ExpoImage } from 'expo-image';
 
 const frameImages: Record<string, number> = {
-  'avatar-border-premium-celebration': require('../../assets/images/avatar-border/premium-celebration-v2.gif'),
-  'avatar-border-premium-starlight': require('../../assets/images/avatar-border/premium-starlight-v2.gif'),
+  'avatar-border-midnight-fox': require('../../assets/images/avatar-border/midnight-fox.png'),
+  'avatar-border-jade-blossom': require('../../assets/images/avatar-border/jade-blossom.png'),
+  'avatar-border-crystal-chess': require('../../assets/images/avatar-border/crystal-chess.png'),
+  'avatar-border-moon-lantern': require('../../assets/images/avatar-border/moon-lantern.png'),
+  'avatar-border-festival-cloud': require('../../assets/images/avatar-border/festival-cloud.png'),
+  'avatar-border-celestial-compass': require('../../assets/images/avatar-border/celestial-compass.png'),
   'avatar-border-premium-peacock': require('../../assets/images/avatar-border/premium-peacock-v2.gif'),
-  'avatar-border-premium-gold': require('../../assets/images/avatar-border/avatarboarder-preimum.gif'),
   'avatar-border-music': require('../../assets/images/avatar-border-music-v1.png'),
   'avatar-border-cosmic': require('../../assets/images/avatar-border-cosmic.png'),
   'avatar-border-crimson': require('../../assets/images/avatar-border-crimson.png'),
@@ -24,6 +27,7 @@ export function AvatarBorderPreview({
   size?: number;
 }) {
   const source = frameImages[borderAssetKey || ''];
+  const visualScale = borderAssetKey === 'avatar-border-celestial-compass' ? 1.12 : 1;
   if (source && borderAssetKey?.startsWith('avatar-border-premium-')) {
     return (
       <ExpoImage
@@ -32,12 +36,12 @@ export function AvatarBorderPreview({
         contentFit="contain"
         cachePolicy="memory-disk"
         transition={0}
-        style={{ width: size, height: size }}
+        style={{ width: size, height: size, transform: [{ scale: visualScale }] }}
       />
     );
   }
   return source ? (
-    <Image source={source} resizeMode="contain" style={{ width: size, height: size }} />
+    <Image source={source} resizeMode="contain" style={{ width: size, height: size, transform: [{ scale: visualScale }] }} />
   ) : null;
 }
 

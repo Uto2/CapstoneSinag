@@ -1,3 +1,4 @@
+import { NAME_COLORS } from '../../lib/nameStyles';
 import React from 'react';
 import {
   ActivityIndicator, Image, Text, TouchableOpacity, View,
@@ -5,7 +6,8 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { AvatarBorderPreview, frameKeys } from '../AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys } from '../ProfileBannerImage';
-import { SHOP_CATEGORIES, ShopCategory, ShopItem } from './shop-types';
+import { StudentAvatarPortrait } from '../StudentAvatar';
+import { SHOP_CATEGORIES, ShopCategory, ShopItem, shopItemName } from './shop-types';
 import { styles } from './shop-styles';
 
 const shopFrame = require('../../../assets/images/shop-frame-rounded-sign.png');
@@ -71,6 +73,16 @@ export function ShopTabs({
 
 /** Give known cosmetics a recognizable thumbnail instead of a generic icon. */
 function CosmeticArtwork({ item, size }: { item: ShopItem; size: number }) {
+  if (NAME_COLORS[item.asset_key]) {
+    return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF7E8', borderRadius: 12 }}>
+      <Text style={{ color: NAME_COLORS[item.asset_key], fontSize: size * 0.6, fontWeight: '900' }}>Aa</Text>
+    </View>;
+  }
+  const shopAvatar = item.asset_key.match(/^shop-avatar-(\d{1,2})$/);
+  if (shopAvatar) {
+    return <StudentAvatarPortrait avatarId={Number(shopAvatar[1])} size={size} />;
+  }
+
   if (item.asset_key === 'gold_border.png') {
     return (
       <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: Math.max(3, size * 0.12), borderColor: '#E5A52B', backgroundColor: '#FFF7DD', alignItems: 'center', justifyContent: 'center' }}>
@@ -87,9 +99,6 @@ function CosmeticArtwork({ item, size }: { item: ShopItem; size: number }) {
     );
   }
 
-  if (item.asset_key === 'owl_avatar.png') {
-    return <Text style={{ fontSize: size * 0.9, lineHeight: size }}>🦉</Text>;
-  }
 
   return (
     <View style={[styles.iconPreview, { width: size, height: size, borderRadius: size / 3 }]}>
@@ -99,7 +108,7 @@ function CosmeticArtwork({ item, size }: { item: ShopItem; size: number }) {
 }
 
 /** Render the right preview for a frame, banner, or generic shop item. */
-function ItemPreview({ item, height, width }: { item: ShopItem; height: number; width: number }) {
+export function ItemPreview({ item, height, width }: { item: ShopItem; height: number; width: number }) {
   const isFrame = frameKeys.includes(item.asset_key);
   const isBanner = bannerKeys.includes(item.asset_key);
 
@@ -127,32 +136,40 @@ type ItemCardProps = {
   buying: boolean;
   purchaseInProgress: boolean;
   onPurchase: (item: ShopItem) => void;
+  onPreview: (item: ShopItem) => void;
 };
 
 /** Keep the artwork, name, and buy button inside one compact wooden card. */
 function ShopItemCard({
   item, height, previewHeight, previewWidth, owned, affordable, accountReady,
-  buying, purchaseInProgress, onPurchase,
+  buying, purchaseInProgress, onPurchase, onPreview,
 }: ItemCardProps) {
   const disabled = !accountReady || owned || !affordable || purchaseInProgress;
+  const hasLargePreview = frameKeys.includes(item.asset_key) || bannerKeys.includes(item.asset_key);
   return (
     <View testID="shop-item-card" style={[styles.card, { height, marginBottom: 0 }]}>
 
       <View style={styles.cardInset}>
-      <View style={[styles.previewWrapper, { height: previewHeight }]}>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => hasLargePreview ? onPreview(item) : onPurchase(item)}
+        accessibilityRole="button"
+        accessibilityLabel={hasLargePreview ? `Preview ${shopItemName(item)}` : `View ${shopItemName(item)}`}
+        style={[styles.previewWrapper, { height: previewHeight }]}
+      >
         <ItemPreview item={item} height={previewHeight} width={previewWidth} />
-      </View>
+      </TouchableOpacity>
 
       <View style={styles.cardBody}>
-        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1} style={styles.itemName}>
-          {item.name}
+        <Text numberOfLines={2} ellipsizeMode="tail" maxFontSizeMultiplier={1} style={styles.itemName}>
+          {shopItemName(item)}
         </Text>
         <TouchableOpacity
           hitSlop={{ top: 7, bottom: 7 }}
           disabled={disabled}
           onPress={() => onPurchase(item)}
           accessibilityRole="button"
-          accessibilityLabel={owned ? `${item.name}, owned` : `Buy ${item.name} for ${item.xp_cost} XP`}
+          accessibilityLabel={owned ? `${shopItemName(item)}, owned` : `Buy ${shopItemName(item)} for ${item.xp_cost} XP`}
           style={[styles.buyButton, disabled && styles.disabledButton, owned && styles.ownedButton]}
         >
           {buying ? (
@@ -210,7 +227,7 @@ export function ShopLoadingGrid({ category, height, previewHeight }: {
 /** Display the current page of products in a three-column grid. */
 export function ShopItemGrid({
   items, height, previewHeight, previewWidth, ownedIds, xp, unlimitedXp,
-  accountReady, buying, onPurchase,
+  accountReady, buying, onPurchase, onPreview,
 }: {
   items: ShopItem[];
   height: number;
@@ -222,6 +239,7 @@ export function ShopItemGrid({
   accountReady: boolean;
   buying: string | null;
   onPurchase: (item: ShopItem) => void;
+  onPreview: (item: ShopItem) => void;
 }) {
   return (
     <View style={styles.shelf}>
@@ -239,6 +257,7 @@ export function ShopItemGrid({
             buying={buying === item.id}
             purchaseInProgress={buying !== null}
             onPurchase={onPurchase}
+            onPreview={onPreview}
           />
         ))}
       </View>)}

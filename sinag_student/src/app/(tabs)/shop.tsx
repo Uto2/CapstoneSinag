@@ -1,13 +1,13 @@
 import { ShopAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import React, { useCallback, useState } from 'react';
-import { LayoutChangeEvent, View, ScrollView, Text, useWindowDimensions } from 'react-native';
+import { LayoutChangeEvent, View, ScrollView, Text, useWindowDimensions, Modal, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import api from '../../lib/api';
-import { frameKeys } from '../../components/AvatarWithBorder';
-import { bannerKeys } from '../../components/ProfileBannerImage';
-import { InventoryItem, ShopCategory, ShopItem } from '../../components/shop/shop-types';
+import { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
+import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
+import { InventoryItem, ShopCategory, ShopItem, shopItemName } from '../../components/shop/shop-types';
 import { styles } from '../../components/shop/shop-styles';
 import {
   ShopItemGrid,
@@ -21,7 +21,25 @@ import {
 /** Filter catalog items for the selected category. */
 function getVisibleItems(items: ShopItem[], category: ShopCategory): ShopItem[] {
   const filtered = items.filter((item) => {
-    if (item.asset_key === 'gold_border.png') return false;
+    if ([
+      'avatar-border-unicorn',
+      'avatar-border-bunny-headset',
+      'avatar-border-crown-ribbon',
+      'avatar-border-rainbow-cloud',
+      'avatar-border-witch-hat',
+      'avatar-border-fox-hd',
+      'avatar-border-butterfly',
+      'avatar-border-floral-wreath',
+      'avatar-border-demon-horns',
+      'avatar-border-crescent-moon',
+      'owl_avatar.png',
+      'gold_border.png',
+      'avatar-border-premium-gold',
+      'avatar-border-premium-celebration',
+      'avatar-border-premium-starlight',
+      'profile-banner-snack',
+      'profile-banner-cats',
+    ].includes(item.asset_key)) return false;
     const isFrame = frameKeys.includes(item.asset_key);
     const isBanner = bannerKeys.includes(item.asset_key);
 
@@ -57,6 +75,7 @@ export default function ShopScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
 
   // Enlarge the storefront to crop its transparent side margins on phones.
   // Short windows retain the compact frame so the sign cannot cover the catalog.
@@ -155,13 +174,17 @@ export default function ShopScreen() {
 
   /** Ask for confirmation before charging XP for an item. */
   function confirmPurchase(item: ShopItem) {
-    const note = frameKeys.includes(item.asset_key)
+    const note = item.asset_key.startsWith('name-color-')
+      ? ' This color will be applied to your name automatically.'
+      : frameKeys.includes(item.asset_key)
       ? ' It will be applied to your avatar automatically.'
+      : item.asset_key.startsWith('shop-avatar-')
+      ? ' It will become your active avatar automatically.'
       : bannerKeys.includes(item.asset_key)
       ? ' Equip it from your profile after purchase.'
       : '';
 
-    Alert.alert('Buy this item?', `${item.name} costs ${item.xp_cost} XP.${note}`, [
+    Alert.alert('Buy this item?', `${shopItemName(item)} costs ${item.xp_cost} XP.${note}`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Buy', onPress: () => buyItem(item) },
     ]);
@@ -262,12 +285,74 @@ export default function ShopScreen() {
                     accountReady={accountReady}
                     buying={buying}
                     onPurchase={confirmPurchase}
+                    onPreview={setPreviewItem}
                   />
                 )}
               </ScrollView>
             </View>
           </View>
         </View>
+        <Modal
+          visible={previewItem !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPreviewItem(null)}
+        >
+          {previewItem ? (
+            <View style={styles.previewOverlay}>
+              <TouchableOpacity
+                activeOpacity={1}
+                accessibilityLabel="Close item preview"
+                onPress={() => setPreviewItem(null)}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.previewModal}>
+                <View style={styles.previewModalHeader}>
+                  <Text style={styles.previewModalTitle}>{shopItemName(previewItem)}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Close preview"
+                    onPress={() => setPreviewItem(null)}
+                    style={styles.previewClose}
+                  >
+                    <MaterialIcons name="close" size={23} color="#6C3D24" />
+                  </TouchableOpacity>
+                </View>
+                <View style={[
+                  styles.previewStage,
+                  bannerKeys.includes(previewItem.asset_key) && styles.previewStageBanner,
+                ]}>
+                  {frameKeys.includes(previewItem.asset_key) ? (
+                    <AvatarBorderPreview borderAssetKey={previewItem.asset_key} size={220} />
+                  ) : (
+                    <ProfileBannerImage assetKey={previewItem.asset_key} style={styles.previewModalBanner} />
+                  )}
+                </View>
+                <Text style={styles.previewPrice}>
+                  {ownedIds.includes(previewItem.id) ? 'Owned' : `${previewItem.xp_cost} XP`}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={ownedIds.includes(previewItem.id) || buying !== null || !accountReady || (!unlimitedXp && (xp === null || xp < previewItem.xp_cost))}
+                  onPress={() => {
+                    const item = previewItem;
+                    setPreviewItem(null);
+                    confirmPurchase(item);
+                  }}
+                  style={[
+                    styles.previewAction,
+                    (ownedIds.includes(previewItem.id) || buying !== null || !accountReady || (!unlimitedXp && (xp === null || xp < previewItem.xp_cost))) && styles.previewActionDisabled,
+                  ]}
+                >
+                  <MaterialIcons name={ownedIds.includes(previewItem.id) ? 'check' : 'stars'} size={20} color="#4F2E17" />
+                  <Text style={styles.previewActionText}>
+                    {ownedIds.includes(previewItem.id) ? 'Already owned' : 'Buy item'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+        </Modal>
       </SafeAreaView>
     </View>
   );

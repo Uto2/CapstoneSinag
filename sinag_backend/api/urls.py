@@ -52,6 +52,7 @@ urlpatterns = [
     path('auth/profile/', views.ProfileView.as_view(), name='auth-profile'),
     path('auth/change-password/', views.ChangePasswordView.as_view(), name='change_password'),
     path('auth/request-password-reset/', views.RequestPasswordResetView.as_view(), name='request_password_reset'),
+    path('auth/verify-password-reset-code/', views.VerifyPasswordResetCodeView.as_view(), name='verify_password_reset_code'),
     path('auth/confirm-password-reset/', views.ConfirmPasswordResetView.as_view(), name='confirm_password_reset'),
 
     # APIViews

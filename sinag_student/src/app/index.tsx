@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ImageBackground, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, ImageBackground, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
@@ -28,7 +28,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password) {
-      setLoginError('Enter your sign-in identifier and password to continue.');
+      setLoginError('Enter your ID, username or email and password to continue.');
       return;
     }
 
@@ -60,7 +60,7 @@ export default function LoginScreen() {
       <View pointerEvents="none" style={styles.backgroundTint} />
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView style={styles.keyboardArea} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.content}>
             <View style={styles.sunGlowTop} />
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
@@ -74,8 +74,13 @@ export default function LoginScreen() {
                 <Text style={styles.fieldLabel}>Sign-in identifier</Text>
                 <View style={styles.inputContainer}>
                   <MaterialIcons name="badge" size={22} color="#7A304A" />
-                  <TextInput style={styles.input} accessibilityLabel="Sign-in identifier" placeholder="ID, username or email" placeholderTextColor="#A78272" value={identifier}
-                    onChangeText={(value) => { setIdentifier(value); setLoginError(''); }} autoCapitalize="none" keyboardType="default" autoComplete="username" />
+                  <TextInput style={styles.input} accessibilityLabel="Sign-in identifier" placeholder="LRN" placeholderTextColor="#A78272"
+                    value={identifier}
+                    onChangeText={(value) => {
+                      setIdentifier(value);
+                      setLoginError('');
+                    }}
+                    autoCapitalize="none" autoCorrect={false} keyboardType="default" autoComplete="username" />
                 </View>
                 <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Password</Text>
                 <View style={styles.inputContainer}>
@@ -108,7 +113,7 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-          </ScrollView>
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ImageBackground>
@@ -120,13 +125,13 @@ const styles = StyleSheet.create({
   backgroundTint: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(255, 249, 237, 0.26)' },
   safeArea: { flex: 1, backgroundColor: 'transparent' },
   keyboardArea: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 28 },
+  content: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 20 },
   sunGlowTop: { position: 'absolute', top: -130, left: -120, width: 330, height: 330, borderRadius: 165, backgroundColor: 'rgba(255, 255, 255, 0.28)' },
   sunGlowBottom: { position: 'absolute', bottom: -150, right: -110, width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(255, 207, 130, 0.16)' },
-  main: { width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center' },
-  logo: { width: 170, height: 145, marginBottom: 18 },
-  glassPanel: { width: '100%', padding: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
-  heading: { alignItems: 'center', marginBottom: 24 },
+  main: { width: '100%', maxWidth: 350, alignSelf: 'center', alignItems: 'center' },
+  logo: { width: 112, height: 84, marginBottom: 12 },
+  glassPanel: { width: '100%', paddingHorizontal: 22, paddingVertical: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
+  heading: { alignItems: 'center', marginBottom: 22 },
   title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
   subtitle: { color: '#72584E', fontSize: 15, textAlign: 'center' },
   inputContainer: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFF5DC', borderColor: '#E9B83F', borderWidth: 1, marginTop: 8 },

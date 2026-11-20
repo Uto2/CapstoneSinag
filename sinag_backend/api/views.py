@@ -9,6 +9,7 @@ from .views_auth import (
     StudentRegistrationView,
     ChangePasswordView,
     RequestPasswordResetView,
+    VerifyPasswordResetCodeView,
     ConfirmPasswordResetView,
     ProfileView,
     HealthCheckView,

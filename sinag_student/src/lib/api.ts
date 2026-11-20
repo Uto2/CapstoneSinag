@@ -102,7 +102,7 @@ export function refreshAccessToken(): Promise<string> {
 }
 
 function isPublicRequest(url = '') {
-  return /\/auth\/(login|register\/student|request-password-reset|confirm-password-reset)\//.test(url);
+  return /\/auth\/(login|register\/student|request-password-reset|verify-password-reset-code|confirm-password-reset)\//.test(url);
 }
 
 api.interceptors.request.use(async (config) => {

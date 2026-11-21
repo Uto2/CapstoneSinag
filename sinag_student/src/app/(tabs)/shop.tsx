@@ -50,12 +50,6 @@ function getVisibleItems(items: ShopItem[], category: ShopCategory): ShopItem[] 
         return isBanner;
       case 'avatar':
         return item.item_type === 'avatar' && !isFrame;
-      case 'styles':
-        return (
-          (item.item_type === 'theme' || item.item_type === 'title') &&
-          !isFrame &&
-          !isBanner
-        );
     }
   });
 
@@ -174,9 +168,7 @@ export default function ShopScreen() {
 
   /** Ask for confirmation before charging XP for an item. */
   function confirmPurchase(item: ShopItem) {
-    const note = item.asset_key.startsWith('name-color-')
-      ? ' This color will be applied to your name automatically.'
-      : frameKeys.includes(item.asset_key)
+    const note = frameKeys.includes(item.asset_key)
       ? ' It will be applied to your avatar automatically.'
       : item.asset_key.startsWith('shop-avatar-')
       ? ' It will become your active avatar automatically.'

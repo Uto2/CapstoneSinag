@@ -33,6 +33,7 @@
     "jwt-decode": "^4.0.0",
     "mathjs": "^15.2.0",
     "nativewind": "2.0.11",
+    "pdfjs-dist": "^6.5.438",
     "punycode": "^2.3.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -68,7 +69,9 @@
     "test:core-pool": "node scripts/test-core-pool.cjs && node scripts/test-core-pool-size.cjs",
     "build:math-engine": "node scripts/build-math-engine.mjs",
     "test:visual": "node scripts/test-bridge-protocol.cjs && node scripts/test-math-engine-size.cjs && node scripts/test-math-engine-host.cjs && node scripts/test-visual-graders.cjs && node scripts/test-scratchpad.cjs && node scripts/test-visual-layout.cjs && node scripts/test-wave6-contract.cjs && node scripts/test-wave6-native.cjs",
-    "check:visual-supply-chain": "node ../sinag_shared/visualSupplyChain.cjs sinag_student"
+    "check:visual-supply-chain": "node ../sinag_shared/visualSupplyChain.cjs sinag_student",
+    "build:pdf-reader": "node scripts/build-pdf-reader.cjs",
+    "test:pdf-reader": "node scripts/test-pdf-reader.cjs"
   },
   "overrides": {
     "shell-quote": "1.12.0",

@@ -797,8 +797,13 @@ class MyLessonModulesView(APIView):
                 | Q(parent_skill__isnull=False)
                 | Q(sub_skills__isnull=False)
             ).distinct()
-        grade_skills = list(
-            grade_skills_qs.order_by('term_number', 'deped_code', 'name')
+        from sinag_core.curriculum_sequence import (
+            get_skill_curriculum_placement,
+            skill_curriculum_sort_key,
+        )
+        grade_skills = sorted(
+            grade_skills_qs,
+            key=skill_curriculum_sort_key,
         )
         prereq_map = {}
         for s_id, req_id in availability_context.edges:
@@ -821,6 +826,12 @@ class MyLessonModulesView(APIView):
         skills_tree = []
         for sk in grade_skills:
             sk_id = str(sk.pk)
+            sk_bow = get_skill_curriculum_placement(
+                sk.deped_code,
+                grade_level=sk.grade_level,
+                term_number=sk.term_number,
+                domain=sk.domain or '',
+            )
             prereq_state = prerequisite_status(request.user, classroom, sk, availability_context)
             term_locked = bool(getattr(classroom, f'term{sk.term_number}_locked', False))
             is_locked = term_locked or not prereq_state['available']
@@ -830,25 +841,45 @@ class MyLessonModulesView(APIView):
             for req_id in req_ids:
                 req_sk = skill_lookup.get(req_id)
                 if req_sk is not None:
+                    req_bow = get_skill_curriculum_placement(
+                        req_sk.deped_code,
+                        grade_level=req_sk.grade_level,
+                        term_number=req_sk.term_number,
+                        domain=req_sk.domain or '',
+                    )
                     required_skills_detail.append({
                         'id': req_id,
                         'name': req_sk.name,
+                        'display_name': req_bow['display_name'] or req_sk.name,
                         'term_number': req_sk.term_number,
                         'grade_level': req_sk.grade_level,
                         'deped_code': req_sk.deped_code or '',
+                        'week_label': req_bow['week_label'],
                         'is_mastered': req_id in availability_context.mastered,
                         'relationship': 'required_prerequisite',
                         'enforced_by_server': True,
                     })
             parent_id = str(sk.parent_skill_id) if sk.parent_skill_id else None
             parent_sk = skill_lookup.get(parent_id) if parent_id else None
+            parent_bow = (
+                get_skill_curriculum_placement(
+                    parent_sk.deped_code,
+                    grade_level=parent_sk.grade_level,
+                    term_number=parent_sk.term_number,
+                    domain=parent_sk.domain or '',
+                )
+                if parent_sk is not None
+                else None
+            )
             parent_skill_detail = (
                 {
                     'id': parent_id,
                     'name': parent_sk.name,
+                    'display_name': (parent_bow['display_name'] if parent_bow else '') or parent_sk.name,
                     'term_number': parent_sk.term_number,
                     'grade_level': parent_sk.grade_level,
                     'deped_code': parent_sk.deped_code or '',
+                    'week_label': parent_bow['week_label'] if parent_bow else '',
                     'relationship': 'required_prerequisite' if parent_id in req_ids else 'topic_grouping',
                     'enforced_by_server': parent_id in req_ids,
                 }
@@ -858,8 +889,12 @@ class MyLessonModulesView(APIView):
             skills_tree.append({
                 'id': sk_id,
                 'name': sk.name,
-                'domain': sk.domain or '',
+                'display_name': sk_bow['display_name'] or sk.name,
+                'domain': sk_bow['domain'] or sk.domain or '',
                 'deped_code': sk.deped_code or '',
+                'week_start': sk_bow['week_start'],
+                'week_end': sk_bow['week_end'],
+                'week_label': sk_bow['week_label'],
                 'term_number': sk.term_number,
                 'grade_level': sk.grade_level,
                 'parent_skill_id': parent_id,

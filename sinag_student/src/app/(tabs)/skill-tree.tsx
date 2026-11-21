@@ -48,9 +48,11 @@ type LessonModule = {
 type SkillRelationDetail = {
   id: string;
   name: string;
+  display_name?: string;
   term_number: number;
   grade_level: number;
   deped_code?: string;
+  week_label?: string;
   is_mastered?: boolean;
   relationship?: 'required_prerequisite' | 'topic_grouping';
   enforced_by_server?: boolean;
@@ -59,8 +61,12 @@ type SkillRelationDetail = {
 type SkillNodeData = {
   id: string;
   name: string;
+  display_name?: string;
   domain: string;
   deped_code: string;
+  week_start?: number | null;
+  week_end?: number | null;
+  week_label?: string;
   term_number: number;
   grade_level: number;
   parent_skill_id: string | null;
@@ -321,12 +327,13 @@ function SkillTreeNodeCard({
         : '#7A304A';
 
   const mastery = masteryPresentation(node.mastery_p, node.mastery_status);
-  const domainIcon = getDomainIcon(node.domain, node.name);
+  const labelName = node.display_name || node.name;
+  const domainIcon = getDomainIcon(node.domain, labelName);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${topicTitle(node.name)}. ${isLocked ? 'Locked. ' : ''}${mastery.label}${isMastered ? ' estimated mastery' : ''}`}
+      accessibilityLabel={`${topicTitle(labelName)}. ${isLocked ? 'Locked. ' : ''}${mastery.label}${isMastered ? ' estimated mastery' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.nodeContainer,
@@ -431,13 +438,13 @@ function SkillTreeNodeCard({
           isLocked && styles.nodePedestalLocked,
         ]}
       >
-        {(node.deped_code || node.domain) ? (
+        {(node.week_label || node.deped_code || node.domain) ? (
           <Text style={styles.nodeCode} numberOfLines={1}>
-            {node.deped_code || node.domain}
+            {node.week_label || node.deped_code || node.domain}
           </Text>
         ) : null}
         <Text style={[styles.nodeTitle, isLocked && { color: '#78716C' }]} numberOfLines={2}>
-          {topicTitle(node.name)}
+          {topicTitle(labelName)}
         </Text>
 
         <View style={styles.nodeMetaRow}>
@@ -582,10 +589,12 @@ export default function SkillTreeScreen() {
             ? 1
             : 0;
 
-      const formatLinkedSkillLabel = (ref: { name: string; term_number?: number }) =>
-        ref.term_number && ref.term_number !== sk.term_number
-          ? `${ref.name} (Trimester ${ref.term_number})`
-          : ref.name;
+      const formatLinkedSkillLabel = (ref: { name: string; display_name?: string; term_number?: number }) => {
+        const refLabel = ref.display_name || ref.name;
+        return ref.term_number && ref.term_number !== sk.term_number
+          ? `${refLabel} (Trimester ${ref.term_number})`
+          : refLabel;
+      };
 
       const prereqNames =
         Array.isArray(sk.required_skills_detail) && sk.required_skills_detail.length > 0
@@ -629,14 +638,24 @@ export default function SkillTreeScreen() {
   );
 
   const lessonGroups = useMemo(() => {
-    const groups = new Map<string, { key: string; name: string; term?: number; lessons: LessonModule[] }>();
+    const skillIndex = new Map<string, number>();
+    const skillDisplay = new Map<string, string>();
+    enrichedSkills.forEach((sk, idx) => {
+      skillIndex.set(sk.id, idx);
+      skillDisplay.set(sk.id, sk.display_name || sk.name);
+    });
+    const groups = new Map<string, { key: string; name: string; term?: number; sortOrder: number; lessons: LessonModule[] }>();
     for (const lesson of filteredModules) {
       const key = `${lesson.term_number}:${lesson.skill_id || lesson.skill_name}`;
-      if (!groups.has(key)) groups.set(key, { key, name: lesson.skill_name || 'Mathematics', term: lesson.term_number, lessons: [] });
+      const displayName = (lesson.skill_id && skillDisplay.get(lesson.skill_id)) || lesson.skill_name || 'Mathematics';
+      const sortOrder = lesson.skill_id && skillIndex.has(lesson.skill_id) ? skillIndex.get(lesson.skill_id)! : 9999;
+      if (!groups.has(key)) groups.set(key, { key, name: displayName, term: lesson.term_number, sortOrder, lessons: [] });
       groups.get(key)!.lessons.push(lesson);
     }
-    return [...groups.values()].map(group => ({ ...group, lessons: [...group.lessons].sort((a, b) => a.order - b.order) }));
-  }, [filteredModules]);
+    return [...groups.values()]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(group => ({ ...group, lessons: [...group.lessons].sort((a, b) => a.order - b.order) }));
+  }, [filteredModules, enrichedSkills]);
 
   // Group filtered skills by trimester for clear milestone gates
   const trimesterSections = useMemo(() => {
@@ -934,10 +953,10 @@ export default function SkillTreeScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.sheetEyebrow}>
                       TRIMESTER {activeSkill.term_number}
-                      {activeSkill.deped_code ? ` · ${activeSkill.deped_code}` : ''}
+                      {activeSkill.week_label ? ` · ${activeSkill.week_label.toUpperCase()}` : activeSkill.deped_code ? ` · ${activeSkill.deped_code}` : ''}
                       {activeSkill.domain ? ` · ${activeSkill.domain.toUpperCase()}` : ''}
                     </Text>
-                    <Text style={styles.sheetTitle}>{topicTitle(activeSkill.name)}</Text>
+                    <Text style={styles.sheetTitle}>{topicTitle(activeSkill.display_name || activeSkill.name)}</Text>
                   </View>
                   <TouchableOpacity
                     accessibilityRole="button"

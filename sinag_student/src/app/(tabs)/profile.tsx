@@ -1,4 +1,3 @@
-import { NAME_COLORS } from '../../lib/nameStyles';
 import { colors } from '../../../../sinag_shared/ui/tokens';
 import { ProfileAlert as Alert } from '../../../../sinag_shared/mobileUI';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -50,7 +49,7 @@ export default function ProfileScreen() {
   const [profileError, setProfileError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | 'style' | null>(null);
+  const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null);
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [bannerError, setBannerError] = useState('');
@@ -169,23 +168,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const equipNameColor = async (entry: Inventory) => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await api.post(`/inventory/${entry.id}/equip/`);
-      setInventory(current => current.map(item => NAME_COLORS[item.item.asset_key]
-        ? { ...item, is_equipped: item.id === entry.id } : item));
-      setEditor(null);
-    } catch {
-      Alert.alert('Could not change name color', 'Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-  const nameStyles = inventory.filter(entry => NAME_COLORS[entry.item.asset_key]);
-  const nameColor = NAME_COLORS[nameStyles.find(entry => entry.is_equipped)?.item.asset_key || ''];
-
   // ── Derived Values ──
   const frames = inventory.filter((entry) => frameKeys.includes(entry.item.asset_key));
   const equipped = frames.find((entry) => entry.is_equipped)?.item.asset_key || null;
@@ -279,7 +261,7 @@ export default function ProfileScreen() {
                   <MaterialCommunityIcons name="pencil" size={16} color="#FFF" />
                 </View>
               </TouchableOpacity>
-              <Text style={[styles.name, nameColor ? { color: nameColor } : null]}>{name}</Text>
+              <Text style={styles.name}>{name}</Text>
               <Text style={styles.handle}>
                 @{profile?.username || user?.username || 'student'}
               </Text>
@@ -305,11 +287,6 @@ export default function ProfileScreen() {
                   label="FRAMES"
                 />
               </View>
-              <TouchableOpacity onPress={() => setEditor('style')} accessibilityRole="button" style={styles.frameOption}>
-                <MaterialCommunityIcons name="format-color-text" size={22} color={nameColor || '#7A304A'} />
-                <Text style={styles.frameName}>Name Color</Text>
-                <MaterialCommunityIcons name="chevron-right" size={22} color="#7A304A" />
-              </TouchableOpacity>
               <View style={styles.actionRow}>
                 <Action
                   icon="account-edit"
@@ -450,8 +427,6 @@ export default function ProfileScreen() {
           saveSelectedBanner={saveSelectedBanner}
           frames={frames}
           equipFrame={equipFrame}
-          nameStyles={nameStyles}
-          equipNameColor={equipNameColor}
         />
     </View>
   );
@@ -527,8 +502,6 @@ function ProfileEditorSheet(props: any) {
     saveSelectedBanner,
     frames,
     equipFrame,
-    nameStyles,
-    equipNameColor,
   } = props;
   // Keep this sheet in the screen tree. A native Modal can leave its separate
   // presentation layer intercepting touches after dismissal on phones.
@@ -543,7 +516,7 @@ function ProfileEditorSheet(props: any) {
         <View style={styles.sheet}>
           <View style={styles.heading}>
             <Text style={styles.title}>
-              {editor === 'style' ? 'Choose name color' : editor === 'banner'
+              {editor === 'banner'
                 ? 'Choose banner'
                 : editor === 'frame'
                 ? 'Choose frame'
@@ -663,17 +636,6 @@ function ProfileEditorSheet(props: any) {
                 <Text style={styles.buttonText}>{saving ? 'Saving banner...' : 'Save banner'}</Text>
               </TouchableOpacity>
             </>
-          )}
-          {editor === 'style' && (
-            <ScrollView style={styles.frameList}>
-              {nameStyles.length === 0 ? <Text style={styles.placeholder}>Find name colors in Shop ? Styles.</Text> : nameStyles.map((entry: Inventory) => (
-                <TouchableOpacity key={entry.id} disabled={saving} onPress={() => equipNameColor(entry)} style={[styles.frameOption, entry.is_equipped && styles.selected]}>
-                  <Text style={{ color: NAME_COLORS[entry.item.asset_key], fontSize: 24, fontWeight: '900' }}>Aa</Text>
-                  <Text style={[styles.frameName, { flex: 1, color: NAME_COLORS[entry.item.asset_key] }]}>{entry.item.name}</Text>
-                  {entry.is_equipped && <MaterialCommunityIcons name="check" size={22} color="#15803D" />}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
           )}
           {editor === 'frame' && (
             <ScrollView style={styles.frameList}>

@@ -519,24 +519,46 @@ class AdminSkillListView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        skills = Skill.objects.all().order_by('grade_level', 'term_number', 'name')
-        
+        from sinag_core.curriculum_sequence import (
+            get_skill_curriculum_placement,
+            skill_curriculum_sort_key,
+        )
+
+        skills = Skill.objects.all()
+
         grade_level = request.query_params.get('grade_level')
         if grade_level:
             skills = skills.filter(grade_level=grade_level)
-            
+
         term_number = request.query_params.get('term_number')
         if term_number:
             skills = skills.filter(term_number=term_number)
-            
-        data = [{
-            'id': str(s.id),
-            'name': s.name,
-            'deped_code': s.deped_code,
-            'domain': s.domain,
-            'term_number': s.term_number,
-            'grade_level': s.grade_level
-        } for s in skills]
+
+        ordered_skills = sorted(
+            skills,
+            key=lambda s: (int(s.grade_level or 99),) + skill_curriculum_sort_key(s),
+        )
+
+        data = []
+        for s in ordered_skills:
+            bow = get_skill_curriculum_placement(
+                s.deped_code,
+                grade_level=s.grade_level,
+                term_number=s.term_number,
+                domain=s.domain or '',
+            )
+            data.append({
+                'id': str(s.id),
+                'name': s.name,
+                'display_name': bow['display_name'] or s.name,
+                'deped_code': s.deped_code,
+                'domain': bow['domain'] or s.domain,
+                'term_number': s.term_number,
+                'grade_level': s.grade_level,
+                'week_start': bow['week_start'],
+                'week_end': bow['week_end'],
+                'week_label': bow['week_label'],
+            })
         return Response(data)
 
     def post(self, request):

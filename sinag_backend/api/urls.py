@@ -5,6 +5,13 @@ from .remediation_views import RemediationViewSet
 from .recommendations import MyRecommendationsView
 from .topic_sessions import TopicEntryView, TopicSessionView
 from .documents import DocumentView, OpenDocumentView
+from .views_library import (
+    OpenLibraryPdfView,
+    StudentLibraryModuleDetailView,
+    StudentLibraryPdfLinkView,
+    StudentLibraryReadingProgressView,
+    StudentModuleLibraryView,
+)
 
 # Router for ViewSets
 router = DefaultRouter()
@@ -26,6 +33,11 @@ from .core_pool_views import CorePoolStatusView, CorePoolPatchView, CorePoolGran
 from .struggle_views import StruggleEventsView, StruggleActionView
 
 urlpatterns = [
+    path('library/modules/', StudentModuleLibraryView.as_view(), name='student-library-modules'),
+    path('library/modules/<str:identifier>/', StudentLibraryModuleDetailView.as_view(), name='student-library-module-detail'),
+    path('library/modules/<str:identifier>/pdf-link/', StudentLibraryPdfLinkView.as_view(), name='student-library-pdf-link'),
+    path('library/modules/<str:identifier>/reading-progress/', StudentLibraryReadingProgressView.as_view(), name='student-library-reading-progress'),
+    path('library/pdf/open/', OpenLibraryPdfView.as_view(), name='student-library-pdf-open'),
     path('items/<uuid:item_id>/document/', DocumentView.as_view()),
     path('documents/open/', OpenDocumentView.as_view()),
     path('topics/<uuid:skill_id>/entry/', TopicEntryView.as_view()),

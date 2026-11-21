@@ -1,9 +1,6 @@
-import { lessonTitle } from '../../../lib/topicTitle';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,6 +12,14 @@ import api, { readGet } from '../../../lib/api';
 import { studentReads } from '../../../lib/serverReads';
 import { useReadRefresh } from '../../../../../sinag_shared/useReadRefresh';
 import { apiErrorMessage } from '../../../lib/availability';
+import PdfMaterialReader from '../../../components/PdfMaterialReader';
+import {
+  LibraryModule,
+  ModuleReadingProgress,
+  StudentModuleLibraryResponse,
+  getLocalReadingProgress,
+  syncReadingProgress,
+} from '../../../lib/pdfLibrary';
 import {
   AppHeader,
   Card,
@@ -22,278 +27,183 @@ import {
   Screen,
   colors,
   radius,
-  shadows,
   space,
   typography,
 } from '../../../../../sinag_shared/ui';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-type ItemType = 'note' | 'ai_lesson' | 'activity' | 'resource' | 'poll';
-type PollOption = { id: string; label: string };
-
-type LessonItem = {
-  id: string;
-  title: string;
-  type: ItemType;
-  order: number;
-  resource_url: string;
-  has_document?: boolean;
-  quest_id: string | null;
-  is_completed: boolean;
-  content?: { text?: string; question?: string; options?: PollOption[] };
-};
-
-type ModuleDetail = {
-  id: string;
-  title: string;
-  description: string;
-  skill_name: string;
-  skill_id: string;
-  total_items: number;
-  completed_items: number;
-  is_complete: boolean;
-  items: LessonItem[];
-  is_locked?: boolean;
-};
-
-function cachedHeader(moduleId: string): ModuleDetail | null {
-  const direct = studentReads.peek<ModuleDetail>(`/modules/${moduleId}/student-summary/`)?.data;
-  const curriculum = studentReads.peek<{ modules: ModuleDetail[] }>('/classes/my-lesson-modules/')?.data;
-  const header = direct ?? curriculum?.modules.find((module) => module.id === moduleId);
-  return header && !header.is_locked ? header : null;
-}
-
-const ITEM_CFG: Record<ItemType, { icon: keyof typeof Feather.glyphMap; label: string; color: string; bg: string }> = {
-  note: { icon: 'book-open', label: 'Lecture Note', color: colors.brand, bg: colors.brandSoft },
-  ai_lesson: { icon: 'cpu', label: 'AI Lesson', color: '#9333EA', bg: '#F3E8FF' },
-  activity: { icon: 'play-circle', label: 'Topic questions', color: colors.action, bg: colors.actionSoft },
-  resource: { icon: 'link', label: 'Document / resource', color: '#0284C7', bg: '#E0F2FE' },
-  poll: { icon: 'check-square', label: 'Class Poll', color: colors.warning, bg: colors.warningSoft },
-};
-
-// ── Poll widget (inline) ──────────────────────────────────────────────────────
-function PollWidget({ item, onComplete }: { item: LessonItem; onComplete: () => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [tally, setTally] = useState<Record<string, number> | null>(null);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const rawOptions = Array.isArray(item.content?.options) ? item.content.options : [];
-  const options: PollOption[] = rawOptions.map((opt: any, idx: number) => {
-    if (typeof opt === 'string') return { id: `opt_${idx}`, label: opt };
-    return opt;
-  });
-
-  const submit = async () => {
-    if (!selected || loading) return;
-    setLoading(true);
-    try {
-      const { data } = await api.post(`/items/${item.id}/poll-response/`, { choice: selected });
-      setTally(data.tally);
-      setTotal(data.total_responses);
-      if (data.completion?.module_complete && data.completion.xp_awarded > 0) {
-        Alert.alert('Module complete', `${data.completion.xp_awarded} XP awarded for completing the module.`);
-      }
-      onComplete();
-    } catch {
-      Alert.alert('Error', 'Could not submit your response. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (tally) {
-    return (
-      <View style={styles.pollResults}>
-        <Text style={styles.pollResultsTitle}>Class Poll Results</Text>
-        {options.map((opt) => {
-          const count = tally[opt.id] ?? 0;
-          const pct = total > 0 ? (count / total) * 100 : 0;
-          const isYours = opt.id === selected;
-          return (
-            <View key={opt.id} style={styles.pollResultRow}>
-              <View style={styles.pollResultLabel}>
-                {isYours && <Feather name="check" size={14} color={colors.brand} style={{ marginRight: 4 }} />}
-                <Text numberOfLines={1} style={[styles.pollResultText, isYours && styles.pollResultTextYours]}>
-                  {opt.label}
-                </Text>
-              </View>
-              <View style={styles.pollBarTrack}>
-                <View style={[styles.pollBarFill, { width: `${pct}%`, backgroundColor: isYours ? colors.brand : colors.lineStrong }]} />
-              </View>
-              <Text style={styles.pollPct}>{Math.round(pct)}%</Text>
-            </View>
-          );
-        })}
-        <Text style={styles.pollTotal}>{total} total response{total !== 1 ? 's' : ''}</Text>
-      </View>
-    );
-  }
-
+function cachedOverview(identifier: string): LibraryModule | null {
+  const direct = studentReads.peek<LibraryModule>(`/library/modules/${encodeURIComponent(identifier)}/`)?.data;
+  if (direct) return direct;
+  const catalog = studentReads.peek<StudentModuleLibraryResponse>('/library/modules/')?.data;
   return (
-    <View style={styles.pollForm}>
-      <Text style={styles.pollQuestion}>{item.content?.question || item.title}</Text>
-      {options.map((opt) => {
-        const isSelected = selected === opt.id;
-        return (
-          <TouchableOpacity
-            key={opt.id}
-            accessibilityRole="button"
-            style={[styles.pollOption, isSelected && styles.pollOptionSelected]}
-            onPress={() => setSelected(opt.id)}
-          >
-            <View style={[styles.pollRadio, isSelected && styles.pollRadioSelected]}>
-              {isSelected && <View style={styles.pollRadioDot} />}
-            </View>
-            <Text style={[styles.pollOptionText, isSelected && styles.pollOptionTextSelected]}>
-              {opt.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-      <ChunkyButton
-        title={loading ? 'Submitting...' : 'Submit Response'}
-        variant="primary"
-        size="md"
-        disabled={!selected || loading}
-        loading={loading}
-        onPress={submit}
-        style={{ marginTop: space.xs }}
-      />
-    </View>
+    catalog?.modules.find(
+      (mod) => mod.package_id === identifier || mod.module_id === identifier,
+    ) ?? null
   );
 }
 
-// ── Screen ────────────────────────────────────────────────────────────────────
 export default function ModuleDetailScreen() {
   const { moduleId } = useLocalSearchParams<{ moduleId: string }>();
   const router = useRouter();
+  const identifier = String(moduleId || '');
 
-  const [module, setModule] = useState<ModuleDetail | null>(() => cachedHeader(moduleId));
+  const [moduleData, setModuleData] = useState<LibraryModule | null>(() =>
+    identifier ? cachedOverview(identifier) : null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expandedItem, setExpandedItem] = useState<string | null>(null);
+  const [savingRead, setSavingRead] = useState(false);
+  const [readingProgress, setReadingProgress] = useState<ModuleReadingProgress | null>(
+    () => moduleData?.reading_progress ?? null,
+  );
+
   const sequence = useRef(0);
+  const pageSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
-    const request = ++sequence.current;
-    const cachedModule = studentReads.peek<ModuleDetail>(`/modules/${moduleId}/student-summary/`);
-    const cachedItems = studentReads.peek<LessonItem[]>(`/items/?module=${moduleId}`);
-    if (cachedModule && cachedItems) {
-      const itemMap = new Map(cachedItems.data.map((item) => [item.id, item]));
-      setModule({
-        ...cachedModule.data,
-        items: cachedModule.data.items.map((item) => ({ ...item, ...itemMap.get(item.id) })),
-      });
-    } else {
-      setModule(cachedHeader(moduleId));
-      setExpandedItem(null);
+    if (!identifier) {
+      setError('Lesson not found.');
+      setLoading(false);
+      return;
     }
-    setLoading(!(cachedModule && cachedItems));
+    const request = ++sequence.current;
+    const cached = cachedOverview(identifier);
+    if (cached) {
+      setModuleData(cached);
+      setReadingProgress(cached.reading_progress);
+    }
+    setLoading(!cached);
     setError('');
 
     try {
-      const [summaryRes, itemsRes] = await Promise.all([
-        readGet<ModuleDetail>(`/modules/${moduleId}/student-summary/`),
-        readGet<LessonItem[]>(`/items/?module=${moduleId}`),
-      ]);
+      const { data } = await readGet<LibraryModule>(
+        `/library/modules/${encodeURIComponent(identifier)}/`,
+        { force: true },
+      );
+      if (request !== sequence.current) return;
 
-      const mod = summaryRes.data;
-      if (!mod) throw new Error('Module not found.');
+      // Merge local saved page if newer/higher when offline changes occurred
+      const local = await getLocalReadingProgress(data.package_id);
+      if (request !== sequence.current) return;
 
-      const itemMap = new Map(itemsRes.data.map((i) => [i.id, i]));
-      if (request === sequence.current) {
-        setModule({ ...mod, items: mod.items.map((i) => ({ ...i, ...(itemMap.get(i.id) ?? {}) })) });
-      }
+      const mergedProgress: ModuleReadingProgress = {
+        ...data.reading_progress,
+        last_page:
+          local?.last_page && !data.reading_progress.has_started
+            ? local.last_page
+            : data.reading_progress.last_page,
+        is_read: data.reading_progress.is_read || Boolean(local?.is_read),
+      };
+
+      setModuleData(data);
+      setReadingProgress(mergedProgress);
     } catch (e: any) {
-      if (request === sequence.current) setError(apiErrorMessage(e, 'Could not load module.'));
+      if (request === sequence.current) {
+        setError(apiErrorMessage(e, 'Could not load this lesson overview.'));
+      }
     } finally {
-      if (request === sequence.current) setLoading(false);
+      if (request === sequence.current) {
+        setLoading(false);
+      }
     }
-  }, [moduleId]);
+  }, [identifier]);
 
   useReadRefresh(
     useCallback(() => {
       void load();
       return () => {
         sequence.current += 1;
+        if (pageSaveTimer.current) {
+          clearTimeout(pageSaveTimer.current);
+          pageSaveTimer.current = null;
+        }
       };
     }, [load]),
   );
 
-  const handleItemPress = async (item: LessonItem) => {
-    if (loading || error) return;
-    switch (item.type) {
-      case 'note':
-      case 'ai_lesson':
-        router.push({
-          pathname: '/quest/lesson',
-          params: { itemId: item.id },
-        } as any);
-        break;
+  useEffect(() => {
+    return () => {
+      if (pageSaveTimer.current) clearTimeout(pageSaveTimer.current);
+    };
+  }, []);
 
-      case 'activity':
-        if (item.quest_id && module) {
-          router.push({
-              pathname: '/quest/topic',
-              params: { skillId: module.skill_id },
-          } as any);
-        } else {
-          Alert.alert('Coming soon', 'This activity has no linked quest yet.');
-        }
-        break;
+  // Persist last-read page as the student navigates — NEVER auto-marks lesson finished.
+  const handlePageChange = useCallback(
+    (page: number) => {
+      if (!moduleData) return;
+      const totalPages = moduleData.pdf.page_count || 0;
+      setReadingProgress((prev) => ({
+        last_page: page,
+        max_page_reached: Math.max(prev?.max_page_reached || page, page),
+        total_pages: totalPages || prev?.total_pages || 0,
+        is_read: Boolean(prev?.is_read),
+        read_completed_at: prev?.read_completed_at ?? null,
+        last_opened_at: new Date().toISOString(),
+        has_started: true,
+      }));
 
-      case 'resource':
-        if (item.has_document) {
-          try {
-            const { data } = await api.get(`/items/${item.id}/document/`);
-            await Linking.openURL(data.url);
-            markComplete(item.id);
-          } catch { Alert.alert('Document unavailable', 'Please reconnect and try again.'); }
-          break;
-        }
-        if (item.resource_url) {
-          await Linking.openURL(item.resource_url);
-          markComplete(item.id);
-        }
-        break;
+      if (pageSaveTimer.current) clearTimeout(pageSaveTimer.current);
+      pageSaveTimer.current = setTimeout(() => {
+        void syncReadingProgress(api, moduleData.package_id, {
+          last_page: page,
+          total_pages: totalPages || undefined,
+        }).then((updated) => {
+          if (updated) setReadingProgress(updated);
+        });
+      }, 350);
+    },
+    [moduleData],
+  );
 
-      case 'poll':
-        setExpandedItem((prev) => (prev === item.id ? null : item.id));
-        break;
-    }
-  };
-
-  const markComplete = async (itemId: string) => {
+  // Explicit Mark as Read / Unmark action — completely independent of hidden quizzes.
+  const handleToggleRead = async () => {
+    if (!moduleData || savingRead) return;
+    const nextIsRead = !Boolean(readingProgress?.is_read);
+    const currentPage = readingProgress?.last_page || moduleData.pdf.start_page || 1;
+    setSavingRead(true);
     try {
-      const { data } = await api.post(`/items/${itemId}/complete/`);
-      load();
-      if (data.module_complete) {
-        Alert.alert('Module complete', `Your participation is recorded. ${data.xp_awarded ?? 0} XP awarded.`);
+      const updated = await syncReadingProgress(api, moduleData.package_id, {
+        last_page: currentPage,
+        total_pages: moduleData.pdf.page_count || undefined,
+        is_read: nextIsRead,
+      });
+      if (updated) {
+        setReadingProgress(updated);
+      } else {
+        setReadingProgress((prev) => ({
+          last_page: currentPage,
+          max_page_reached: Math.max(prev?.max_page_reached || currentPage, currentPage),
+          total_pages: moduleData.pdf.page_count || prev?.total_pages || 0,
+          is_read: nextIsRead,
+          read_completed_at: nextIsRead ? new Date().toISOString() : null,
+          last_opened_at: new Date().toISOString(),
+          has_started: true,
+        }));
       }
-    } catch {
-      Alert.alert('Completion not saved', 'Your participation could not be recorded. Connect and try again.');
+    } finally {
+      setSavingRead(false);
     }
   };
 
-  if (loading && !module) {
+  if (loading && !moduleData) {
     return (
       <Screen>
-        <AppHeader title="Lesson" onBack={() => router.back()} />
+        <AppHeader title="Lesson Overview" onBack={() => router.back()} />
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={colors.brand} />
-          <Text style={styles.loadingText}>Loading module details...</Text>
+          <Text style={styles.loadingText}>Loading lesson overview…</Text>
         </View>
       </Screen>
     );
   }
 
-  if (error || !module) {
+  if (error && !moduleData) {
     return (
       <Screen>
-        <AppHeader title="Lesson" onBack={() => router.back()} />
+        <AppHeader title="Lesson Overview" onBack={() => router.back()} />
         <View style={styles.centerBox}>
           <Feather name="alert-circle" size={48} color={colors.gold} />
-          <Text style={styles.errorText}>{error || 'Module not found'}</Text>
+          <Text style={styles.errorText}>{error}</Text>
           <ChunkyButton
             title="Try Again"
             variant="brand"
@@ -306,135 +216,162 @@ export default function ModuleDetailScreen() {
     );
   }
 
-  const pct = module.total_items > 0 ? Math.round((module.completed_items / module.total_items) * 100) : 0;
-  const nextItem = module.items.find((i) => !i.is_completed);
+  if (!moduleData) return null;
+
+  const isPdfReady = Boolean(moduleData.pdf?.available);
+  const isReview = moduleData.placement_status === 'needs_review';
+  const progress = readingProgress || moduleData.reading_progress;
+  const isRead = Boolean(progress?.is_read);
+  const currentPage = progress?.last_page || moduleData.pdf.start_page || 1;
+  const totalPages = moduleData.pdf.page_count || progress?.total_pages || 0;
+  const pagePct =
+    totalPages > 0 ? Math.min(100, Math.round(((progress?.max_page_reached || currentPage) / totalPages) * 100)) : 0;
+
+  const attr = moduleData.attribution;
+  const sourceGradeQuarter = [
+    attr.original_grade ? `Grade ${attr.original_grade}` : null,
+    attr.original_quarter || null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Screen refreshing={loading} onRefresh={load}>
-      {/* App Header with Back button */}
       <AppHeader
-        title="Lesson overview"
-        subtitle={module.skill_name || 'Mathematics'}
+        title="Lesson Overview"
+        subtitle={`Grade ${moduleData.sinag_grade} · ${moduleData.term_label}`}
         onBack={() => router.back()}
       />
 
-      {/* Hero Module Status Card */}
+      {error ? (
+        <View style={styles.inlineWarning}>
+          <Feather name="alert-circle" size={14} color="#B45309" />
+          <Text style={styles.inlineWarningText}>{error}</Text>
+        </View>
+      ) : null}
+
+      {/* Lesson Identity & Curriculum Placement Card */}
       <Card variant="elevated" style={styles.heroCard}>
-        <View style={styles.heroTop}>
-          <Text style={styles.heroSkillBadge}>
-            {module.skill_name?.toUpperCase() || 'CURRICULUM'}
-          </Text>
-          <Text style={styles.heroTitle}>
-            {lessonTitle(module.title)}
-          </Text>
-          {module.description ? (
-            <Text style={styles.heroDesc}>
-              {module.description}
+        <View style={styles.badgesRow}>
+          <View style={styles.gradeTermBadge}>
+            <Text style={styles.gradeTermText}>
+              Grade {moduleData.sinag_grade} · {moduleData.term_label}
             </Text>
+          </View>
+          <View style={[styles.weekBadge, isReview && styles.weekBadgeReview]}>
+            <Feather
+              name={isReview ? 'alert-triangle' : 'calendar'}
+              size={12}
+              color={isReview ? '#B45309' : '#7A304A'}
+            />
+            <Text style={[styles.weekBadgeText, isReview && styles.weekBadgeTextReview]}>
+              {moduleData.week_label}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.heroTitle}>{moduleData.title}</Text>
+
+        <View style={styles.materialTagRow}>
+          <MaterialIcons name="menu-book" size={15} color="#7A304A" />
+          <Text style={styles.materialTagText}>{moduleData.material_label}</Text>
+        </View>
+
+        {isReview && moduleData.placement_review_note ? (
+          <View style={styles.reviewBanner}>
+            <Feather name="info" size={14} color="#B45309" />
+            <Text style={styles.reviewBannerText}>{moduleData.placement_review_note}</Text>
+          </View>
+        ) : null}
+
+        {/* DepEd Source Attribution */}
+        <View style={styles.attributionCard}>
+          <Text style={styles.attributionHeading}>ORIGINAL SOURCE & DEPED ATTRIBUTION</Text>
+          <Text style={styles.attributionTitle}>{attr.original_title}</Text>
+          {sourceGradeQuarter ? (
+            <Text style={styles.attributionMeta}>Original Placement: {sourceGradeQuarter}</Text>
           ) : null}
+          {attr.original_edition ? (
+            <Text style={styles.attributionMeta}>{attr.original_edition}</Text>
+          ) : null}
+          {attr.issuer ? <Text style={styles.attributionMeta}>{attr.issuer}</Text> : null}
         </View>
 
-        <Text style={styles.heroDesc}>Activity completion is separate from skill mastery.</Text>
-
-        {/* Progress bar */}
-        <View style={styles.heroProgress}>
-          <View style={styles.pbTrack}>
-            <View style={[styles.pbFill, { width: `${pct}%` }]} />
+        {/* Independent Reading Progress Row */}
+        {isPdfReady ? (
+          <View style={styles.readingBarBox}>
+            <View style={styles.readingBarHeader}>
+              <Text style={styles.readingBarLabel}>
+                {isRead
+                  ? 'Marked as read'
+                  : progress?.has_started
+                    ? `Reading progress · Page ${currentPage} of ${totalPages}`
+                    : `Ready to read · ${totalPages} pages`}
+              </Text>
+              <Text style={styles.readingBarPct}>{pagePct}%</Text>
+            </View>
+            <View style={styles.pbTrack}>
+              <View
+                style={[
+                  styles.pbFill,
+                  {
+                    width: `${isRead ? 100 : pagePct}%`,
+                    backgroundColor: isRead ? '#16A34A' : '#7A304A',
+                  },
+                ]}
+              />
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={isRead ? 'Marked as read' : 'Mark lesson as read'}
+              disabled={savingRead}
+              onPress={handleToggleRead}
+              style={[styles.readToggleBtn, isRead && styles.readToggleBtnDone]}
+            >
+              {savingRead ? (
+                <ActivityIndicator size="small" color={isRead ? '#15803D' : '#FFFFFF'} />
+              ) : (
+                <Feather
+                  name={isRead ? 'check-circle' : 'book-open'}
+                  size={15}
+                  color={isRead ? '#15803D' : '#FFFFFF'}
+                />
+              )}
+              <Text style={[styles.readToggleText, isRead && styles.readToggleTextDone]}>
+                {isRead ? 'Marked as Read (Tap to undo)' : 'Mark as Read'}
+              </Text>
+            </TouchableOpacity>
           </View>
-          <View style={styles.pbLabelRow}>
-            <Text style={styles.pbLabel}>
-              {module.completed_items} of {module.total_items} activities completed
-            </Text>
-            <Text style={styles.pbPctText}>{pct}%</Text>
-          </View>
-        </View>
-
-        {module.is_complete ? (
-          <View style={styles.completeBanner}>
-            <Feather name="check-circle" size={18} color={colors.success} />
-            <Text style={styles.completeBannerText}>All lesson activities completed!</Text>
-          </View>
-        ) : nextItem ? (
-          <ChunkyButton
-            title={nextItem.type === 'activity' ? 'Start quiz' : nextItem.type === 'note' || nextItem.type === 'ai_lesson' ? 'Read lesson' : 'Continue activity'}
-            variant="primary"
-            size="lg"
-            icon="play"
-            fullWidth
-            onPress={() => handleItemPress(nextItem)}
-            style={{ marginTop: space.md }}
-          />
         ) : null}
       </Card>
 
-      {/* Module Items Section */}
-      <View style={styles.sectionWrap}>
-        <Text style={styles.sectionTitle}>
-          Activities in this lesson ({module.items.length})
-        </Text>
-
-        <View style={styles.itemList}>
-          {module.items.map((item, idx) => {
-            const cfg = ITEM_CFG[item.type];
-            const isCompleted = item.is_completed;
-            const isExpanded = expandedItem === item.id;
-
-            return (
-              <View key={item.id}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={() => handleItemPress(item)}
-                  style={[
-                    styles.itemCard,
-                    isCompleted && styles.itemCardCompleted,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.itemIconCircle,
-                      { backgroundColor: isCompleted ? colors.successSoft : cfg.bg },
-                    ]}
-                  >
-                    <Feather
-                      name={isCompleted ? 'check' : cfg.icon}
-                      size={20}
-                      color={isCompleted ? colors.success : cfg.color}
-                    />
-                  </View>
-
-                  <View style={styles.itemTextBox}>
-                    <Text numberOfLines={2} style={styles.itemTitle}>
-                      {idx + 1}. {item.type === 'note' ? 'Read the lesson guide' : item.type === 'activity' ? 'Answer the quiz' : item.type === 'ai_lesson' ? 'Explore the lesson' : item.title}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.itemTypeBadge,
-                        { color: isCompleted ? colors.success : cfg.color },
-                      ]}
-                    >
-                      {cfg.label} · {isCompleted ? (item.type === 'activity' ? 'Completed · View Results' : 'Completed') : 'Tap to open'}
-                    </Text>
-                  </View>
-
-                  <View style={styles.itemActionIndicator}>
-                    {isCompleted ? (
-                      <Feather name="check-circle" size={20} color={colors.success} />
-                    ) : (
-                      <Feather name="chevron-right" size={20} color={colors.muted} />
-                    )}
-                  </View>
-                </TouchableOpacity>
-
-                {/* Inline Expanded Content for Poll */}
-                {isExpanded && item.type === 'poll' && (
-                  <View style={styles.expandedBox}>
-                    <PollWidget item={item} onComplete={load} />
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
+      {/* PDF Pop-Up Launcher & Modal Reader OR Honest Unavailable Notice (Never Substitutes Lecture Notes) */}
+      <View style={styles.readerSection}>
+        {isPdfReady ? (
+          <PdfMaterialReader
+            packageId={moduleData.package_id}
+            title={moduleData.title}
+            pdf={moduleData.pdf}
+            initialPage={currentPage}
+            onPageChange={handlePageChange}
+            moduleData={moduleData}
+            isRead={isRead}
+            savingRead={savingRead}
+            onToggleRead={handleToggleRead}
+          />
+        ) : (
+          <Card style={styles.missingPdfCard}>
+            <View style={styles.missingPdfIcon}>
+              <MaterialIcons name="picture-as-pdf" size={34} color="#8A675C" />
+            </View>
+            <Text style={styles.missingPdfTitle}>PDF not yet available.</Text>
+            <Text style={styles.missingPdfBody}>
+              A verified Unified Supplementary Learning Material PDF has not been attached to this
+              inventory lesson yet. Once the official source PDF is verified and added, it will open
+              directly here for reading and offline download.
+            </Text>
+          </Card>
+        )}
       </View>
     </Screen>
   );
@@ -457,35 +394,152 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: space.xs,
   },
+  inlineWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: space.xs,
+  },
+  inlineWarningText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#92400E',
+    flex: 1,
+  },
   heroCard: {
     backgroundColor: colors.surface,
     padding: space.md,
     marginTop: space.xs,
+    gap: 10,
   },
-  heroTop: {
-    gap: 4,
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
-  heroSkillBadge: {
-    ...typography.caption,
-    fontSize: 11,
+  gradeTermBadge: {
+    backgroundColor: '#F8E2E5',
+    borderWidth: 1,
+    borderColor: '#DDA7B5',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  gradeTermText: {
+    fontSize: 11.5,
     fontWeight: '800',
-    color: colors.brand,
-    letterSpacing: 0.8,
+    color: '#7A304A',
+  },
+  weekBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFE9CF',
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  weekBadgeReview: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  weekBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#7A304A',
+  },
+  weekBadgeTextReview: {
+    color: '#B45309',
   },
   heroTitle: {
     ...typography.title,
-    fontSize: 20,
+    fontSize: 21,
     color: colors.ink,
+    lineHeight: 27,
   },
-  heroDesc: {
-    ...typography.bodySm,
-    color: colors.inkSecondary,
-    marginTop: 2,
-    lineHeight: 20,
-  },
-  heroProgress: {
-    marginTop: space.md,
+  materialTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
+  },
+  materialTagText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#7A304A',
+  },
+  reviewBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 12,
+    padding: 10,
+  },
+  reviewBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#92400E',
+    lineHeight: 17,
+  },
+  attributionCard: {
+    backgroundColor: '#FFF9EC',
+    borderWidth: 1,
+    borderColor: '#EED9AC',
+    borderRadius: radius.md,
+    padding: 12,
+    gap: 3,
+  },
+  attributionHeading: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: '#8A675C',
+    marginBottom: 2,
+  },
+  attributionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#3D2230',
+  },
+  attributionMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6E5A4F',
+    lineHeight: 17,
+  },
+  readingBarBox: {
+    gap: 8,
+    marginTop: 2,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#EFE0BE',
+  },
+  readingBarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  readingBarLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#542E43',
+  },
+  readingBarPct: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#7A304A',
   },
   pbTrack: {
     height: 8,
@@ -495,209 +549,62 @@ const styles = StyleSheet.create({
   },
   pbFill: {
     height: '100%',
-    backgroundColor: colors.brand,
     borderRadius: 4,
   },
-  pbLabelRow: {
+  readToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#7A304A',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
-  pbLabel: {
-    ...typography.caption,
-    color: colors.muted,
-  },
-  pbPctText: {
-    ...typography.caption,
-    fontWeight: '800',
-    color: colors.brand,
-    ...typography.tabular,
-  },
-  completeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    backgroundColor: colors.successSoft,
+  readToggleBtnDone: {
+    backgroundColor: '#DCFCE7',
     borderWidth: 1,
     borderColor: '#86EFAC',
-    borderRadius: radius.md,
-    padding: space.sm,
+  },
+  readToggleText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  readToggleTextDone: {
+    color: '#15803D',
+  },
+  readerSection: {
     marginTop: space.md,
+    marginBottom: space.lg,
   },
-  completeBannerText: {
-    ...typography.label,
-    fontSize: 13,
-    color: colors.success,
+  missingPdfCard: {
+    backgroundColor: '#FFFDF8',
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+    padding: 24,
+    alignItems: 'center',
+    gap: 10,
   },
-  sectionWrap: {
-    marginTop: space.lg,
+  missingPdfIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    backgroundColor: '#F5E8D0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  sectionTitle: {
-    ...typography.heading,
+  missingPdfTitle: {
     fontSize: 17,
-    color: colors.ink,
-    marginBottom: space.xs + 2,
+    fontWeight: '900',
+    color: '#3D2230',
+    textAlign: 'center',
   },
-  itemList: {
-    gap: space.xs + 2,
-  },
-  itemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    borderBottomWidth: 3,
-    borderBottomColor: colors.lineStrong,
-    padding: space.sm,
-    gap: space.sm,
-  },
-  itemCardCompleted: {
-    backgroundColor: '#F3FAF5',
-    borderColor: '#A7F3D0',
-    borderBottomColor: '#6EE7B7',
-  },
-  itemIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  itemTextBox: {
-    flex: 1,
-    minWidth: 0,
-  },
-  itemTitle: {
-    ...typography.label,
-    fontSize: 14,
-    color: colors.ink,
-  },
-  itemTypeBadge: {
-    ...typography.caption,
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  itemActionIndicator: {
-    flexShrink: 0,
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  expandedBox: {
-    backgroundColor: colors.surfaceWhite,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    padding: space.md,
-    marginTop: 2,
-    marginBottom: space.xs,
-  },
-  pollForm: {
-    gap: space.xs,
-  },
-  pollQuestion: {
-    ...typography.heading,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: space.xs,
-  },
-  pollOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs + 2,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    borderRadius: radius.md,
-    padding: space.sm,
-    minHeight: 46,
-  },
-  pollOptionSelected: {
-    backgroundColor: colors.brandSoft,
-    borderColor: colors.brand,
-  },
-  pollRadio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pollRadioSelected: {
-    borderColor: colors.brand,
-  },
-  pollRadioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.brand,
-  },
-  pollOptionText: {
-    ...typography.bodySm,
-    color: colors.ink,
-    flex: 1,
-  },
-  pollOptionTextSelected: {
-    color: colors.brand,
-    fontWeight: '800',
-  },
-  pollResults: {
-    gap: space.xs,
-  },
-  pollResultsTitle: {
-    ...typography.heading,
-    fontSize: 15,
-    color: colors.ink,
-    marginBottom: space.xs,
-  },
-  pollResultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    marginBottom: 6,
-  },
-  pollResultLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: 120,
-    flexShrink: 0,
-  },
-  pollResultText: {
-    ...typography.caption,
-    color: colors.ink,
-  },
-  pollResultTextYours: {
-    color: colors.brand,
-    fontWeight: '800',
-  },
-  pollBarTrack: {
-    flex: 1,
-    height: 8,
-    backgroundColor: '#EFE7D8',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  pollBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  pollPct: {
-    ...typography.caption,
-    fontWeight: '800',
-    color: colors.muted,
-    width: 36,
-    textAlign: 'right',
-    ...typography.tabular,
-  },
-  pollTotal: {
-    ...typography.caption,
-    color: colors.muted,
-    marginTop: space.xs,
+  missingPdfBody: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6E5A4F',
+    textAlign: 'center',
+    lineHeight: 19,
   },
 });

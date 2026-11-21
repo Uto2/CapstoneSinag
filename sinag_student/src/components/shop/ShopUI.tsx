@@ -1,4 +1,3 @@
-import { NAME_COLORS } from '../../lib/nameStyles';
 import React from 'react';
 import {
   ActivityIndicator, Image, Text, TouchableOpacity, View,
@@ -73,11 +72,6 @@ export function ShopTabs({
 
 /** Give known cosmetics a recognizable thumbnail instead of a generic icon. */
 function CosmeticArtwork({ item, size }: { item: ShopItem; size: number }) {
-  if (NAME_COLORS[item.asset_key]) {
-    return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF7E8', borderRadius: 12 }}>
-      <Text style={{ color: NAME_COLORS[item.asset_key], fontSize: size * 0.6, fontWeight: '900' }}>Aa</Text>
-    </View>;
-  }
   const shopAvatar = item.asset_key.match(/^shop-avatar-(\d{1,2})$/);
   if (shopAvatar) {
     return <StudentAvatarPortrait avatarId={Number(shopAvatar[1])} size={size} />;

@@ -263,6 +263,29 @@ class LessonItemProgress(models.Model):
         return f"{self.student.username} completed {self.item.title}"
 
 
+class LessonReadingProgress(models.Model):
+    """Tracks PDF reading position and reading status separately from quiz completion."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='reading_progress')
+    package_id = models.CharField(max_length=120, db_index=True)
+    module = models.ForeignKey(LessonModule, on_delete=models.SET_NULL, null=True, blank=True, related_name='reading_progress')
+    last_page = models.PositiveIntegerField(default=1)
+    max_page_reached = models.PositiveIntegerField(default=1)
+    total_pages = models.PositiveIntegerField(default=0)
+    is_read = models.BooleanField(default=False)
+    read_completed_at = models.DateTimeField(null=True, blank=True)
+    last_opened_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'LESSON_READING_PROGRESS'
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'package_id'], name='unique_student_package_reading'),
+        ]
+
+    def __str__(self):
+        return f"{self.student.username} reading {self.package_id} (p.{self.last_page})"
+
 
 class QuestLine(models.Model):
     def save(self, *args, **kwargs):

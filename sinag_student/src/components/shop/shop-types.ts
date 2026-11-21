@@ -19,11 +19,10 @@ export function shopItemName(item: ShopItem): string {
   return item.name;
 }
 
-export type ShopCategory = 'frames' | 'banners' | 'avatar' | 'styles';
+export type ShopCategory = 'frames' | 'banners' | 'avatar';
 
 export const SHOP_CATEGORIES: { value: ShopCategory; label: string }[] = [
   { value: 'frames', label: 'Frames' },
   { value: 'banners', label: 'Banners' },
   { value: 'avatar', label: 'Avatars' },
-  { value: 'styles', label: 'Styles' },
 ];

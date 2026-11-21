@@ -1,4 +1,3 @@
-from .name_styles import NAME_COLORS
 from .mastery import MASTERY_THRESHOLD
 from .retired_cosmetics import RETIRED_ASSET_KEYS
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -87,9 +86,6 @@ class BuyItemView(APIView):
                     post_reward(user, f'purchase:{item.pk}', -item.xp_cost, 'purchase')
                 is_frame = item.asset_key.startswith('avatar-border-')
                 is_avatar = item.asset_key.startswith('shop-avatar-')
-                is_name_color = item.asset_key in NAME_COLORS
-                if is_name_color:
-                    UserInventory.objects.filter(user=user, is_equipped=True, item__asset_key__in=NAME_COLORS).update(is_equipped=False)
                 if is_frame:
                     UserInventory.objects.filter(
                         user=user, is_equipped=True, item__asset_key__startswith='avatar-border-'
@@ -100,7 +96,7 @@ class BuyItemView(APIView):
                     ).update(is_equipped=False)
                     user.avatar_id = int(item.asset_key.removeprefix('shop-avatar-'))
                     user.save(update_fields=['avatar_id'])
-                UserInventory.objects.create(user=user, item=item, is_equipped=is_frame or is_avatar or is_name_color)
+                UserInventory.objects.create(user=user, item=item, is_equipped=is_frame or is_avatar)
                 request.user.current_xp = user.current_xp
         except IntegrityError:
             return Response({"error": "You already own this item."}, status=status.HTTP_400_BAD_REQUEST)
@@ -120,13 +116,6 @@ class InventoryViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'])
     def equip(self, request, pk=None):
         inventory = self.get_object()
-        if inventory.item.asset_key in NAME_COLORS:
-            with transaction.atomic():
-                SinagUser.objects.select_for_update().get(pk=request.user.pk)
-                UserInventory.objects.filter(user=request.user, is_equipped=True, item__asset_key__in=NAME_COLORS).update(is_equipped=False)
-                inventory.is_equipped = True
-                inventory.save(update_fields=['is_equipped'])
-            return Response({'name_color': NAME_COLORS[inventory.item.asset_key], 'is_equipped': True})
         if inventory.item.asset_key.startswith('shop-avatar-'):
             avatar_id = int(inventory.item.asset_key.removeprefix('shop-avatar-'))
             with transaction.atomic():

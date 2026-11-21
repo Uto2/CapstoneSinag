@@ -1,6 +1,3 @@
-import { topicTitle } from '../../lib/topicTitle';
-import { AppAlert as Alert, LightArt } from '../../../../sinag_shared/mobileUI';
-import TermStrip, { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,359 +9,173 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import StudentScreen from '../../components/StudentScreen';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { readGet } from '../../lib/api';
+import StudentScreen from '../../components/StudentScreen';
+import { ModulePdfPopupModal } from '../../components/PdfMaterialReader';
+import api, { readGet } from '../../lib/api';
 import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
-import { Availability, availabilityMessage } from '../../lib/availability';
-import { RemediationPlan, canOpenAssignment, remediationRoute, outcomeText } from '../../lib/remediation';
+import {
+  LibraryModule,
+  ModuleReadingProgress,
+  StudentModuleLibraryResponse,
+  getLocalReadingProgress,
+  syncReadingProgress,
+} from '../../lib/pdfLibrary';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-type ItemType = 'note' | 'ai_lesson' | 'activity' | 'resource' | 'poll';
+const DEFAULT_TERMS = [
+  { term_number: 1, label: 'First Term', module_count: 0 },
+  { term_number: 2, label: 'Second Term', module_count: 0 },
+  { term_number: 3, label: 'Third Term', module_count: 0 },
+];
 
-type LessonItem = {
-  id: string;
-  title: string;
-  type: ItemType;
-  order: number;
-  resource_url: string;
-  quest_id: string | null;
-  is_completed: boolean;
-};
+function LibraryModuleCard({
+  module,
+  onOpen,
+}: {
+  module: LibraryModule;
+  onOpen: () => void;
+}) {
+  const isPdfReady = Boolean(module.pdf?.available);
+  const isReview = module.placement_status === 'needs_review';
+  const progress = module.reading_progress;
+  const isRead = Boolean(progress?.is_read);
+  const canResume = Boolean(!isRead && progress?.has_started && (progress?.last_page || 1) > 1);
 
-type LessonModule = {
-  id: string;
-  title: string;
-  description: string;
-  order: number;
-  skill_id?: string;
-  skill_name: string;
-  term_number?: number;
-  unlock_at: string | null;
-  prerequisite_id: string | null;
-  is_locked: boolean;
-  lock_reason: string | null;
-  availability?: Availability;
-  total_items: number;
-  completed_items: number;
-  is_complete: boolean;
-  items: LessonItem[];
-};
-
-type ModuleLibrary = {
-  terms?: TermRelease[];
-  class_id: string;
-  class_name: string;
-  grade_level: number;
-  modules: LessonModule[];
-};
-
-type Homework = {
-  id: string;
-  name: string;
-  skill_name: string;
-  due_date: string | null;
-  completion_item_id: string | null;
-  assignment_id?: string;
-  availability?: Availability;
-  progress: { status: 'pending' | 'overdue' | 'completed' }[];
-};
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const ITEM_ICONS: Record<ItemType, { name: string; label: string; color: string; bg: string }> = {
-  note: { name: 'menu-book', label: 'Note', color: '#7A304A', bg: '#FFE9CF' },
-  ai_lesson: { name: 'auto-awesome', label: 'AI Lesson', color: '#9A4260', bg: '#F8E2E5' },
-  activity: { name: 'sports-esports', label: 'Quest', color: '#C2410C', bg: '#FFEDD5' },
-  resource: { name: 'link', label: 'Link', color: '#047857', bg: '#D1FAE5' },
-  poll: { name: 'poll', label: 'Poll', color: '#B45309', bg: '#FEF3C7' },
-};
-
-function SvgProgressRing({ pct }: { pct: number }) {
-  const size = 48;
-  const stroke = 4.5;
-  const r = (size - stroke) / 2;
-  const circ = 2 * Math.PI * r;
-  const clamped = Math.min(1, Math.max(0, pct));
-  const offset = circ * (1 - clamped);
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke="#F2DFBE"
-          strokeWidth={stroke}
-          fill="none"
-        />
-        {clamped > 0 && (
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            stroke="#7A304A"
-            strokeWidth={stroke}
-            strokeDasharray={`${circ} ${circ}`}
-            strokeDashoffset={offset}
-            strokeLinecap="round"
-            fill="none"
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+    <View style={[styles.card, isRead && styles.cardRead]}>
+      {/* Top row: Week badge + Reading status */}
+      <View style={styles.cardTopRow}>
+        <View style={[styles.weekPill, isReview && styles.weekPillReview]}>
+          <Feather
+            name={isReview ? 'alert-triangle' : 'calendar'}
+            size={12}
+            color={isReview ? '#B45309' : '#7A304A'}
           />
-        )}
-      </Svg>
-      <Text style={{ fontSize: 11, fontWeight: '900', color: '#7A304A' }}>
-        {Math.round(clamped * 100)}%
-      </Text>
+          <Text style={[styles.weekPillText, isReview && styles.weekPillTextReview]}>
+            {module.week_label}
+          </Text>
+        </View>
+
+        {isRead ? (
+          <View style={styles.readStatusPill}>
+            <Feather name="check-circle" size={12} color="#15803D" />
+            <Text style={styles.readStatusText}>Read</Text>
+          </View>
+        ) : canResume ? (
+          <View style={styles.resumePill}>
+            <Feather name="bookmark" size={12} color="#7A304A" />
+            <Text style={styles.resumePillText}>Resume · p. {progress.last_page}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Lesson title */}
+      <Text style={styles.cardTitle}>{module.title}</Text>
+
+      {/* Unified Supplementary Learning Material & PDF availability */}
+      <View style={styles.materialBlock}>
+        <View style={styles.pdfStatusRow}>
+          <MaterialIcons
+            name={isPdfReady ? 'picture-as-pdf' : 'schedule'}
+            size={15}
+            color={isPdfReady ? '#15803D' : '#8A675C'}
+          />
+          <Text
+            style={[
+              styles.pdfStatusText,
+              isPdfReady ? styles.pdfStatusAvailable : styles.pdfStatusMissing,
+            ]}
+          >
+            {isPdfReady ? 'PDF' : 'PDF not yet available.'}
+          </Text>
+          {isPdfReady && module.pdf.page_count > 0 ? (
+            <Text style={styles.pdfPagesMeta}>· {module.pdf.page_count} pages</Text>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Explicit placement review banner for unmatched curriculum entries */}
+      {isReview && module.placement_review_note ? (
+        <View style={styles.reviewNotice}>
+          <Feather name="info" size={13} color="#B45309" />
+          <Text style={styles.reviewNoticeText}>{module.placement_review_note}</Text>
+        </View>
+      ) : null}
+
+      {/* Primary Open Module action */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Open Module: ${module.title}`}
+        activeOpacity={0.85}
+        onPress={onOpen}
+        style={[styles.openBtn, !isPdfReady && styles.openBtnSecondary]}
+      >
+        <Feather
+          name={isPdfReady ? 'book-open' : 'file-text'}
+          size={15}
+          color={isPdfReady ? '#FFFFFF' : '#7A304A'}
+        />
+        <Text style={[styles.openBtnText, !isPdfReady && styles.openBtnTextSecondary]}>
+          {canResume ? 'Resume' : 'Open PDF'}
+        </Text>
+        <Feather
+          name="chevron-right"
+          size={16}
+          color={isPdfReady ? '#FFFFFF' : '#7A304A'}
+        />
+      </TouchableOpacity>
     </View>
   );
 }
 
-function formatDueRelative(iso: string | null): { label: string; urgent: boolean } {
-  if (!iso) return { label: 'Flexible due date', urgent: false };
-  const dueMs = new Date(iso).getTime();
-  const diff = dueMs - Date.now();
-  if (diff <= 0) {
-    return { label: `Due ${new Date(iso).toLocaleDateString()}`, urgent: true };
-  }
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff % 86400000) / 3600000);
-  if (days === 0) return { label: `Due in ${Math.max(1, hours)}h`, urgent: true };
-  if (days <= 2) return { label: `Due in ${days}d ${hours}h`, urgent: true };
-  return { label: `Due ${new Date(iso).toLocaleDateString()}`, urgent: false };
-}
-
-// ── Module Card ───────────────────────────────────────────────────────────────
-function ModuleCard({ module, onPress }: { module: LessonModule; onPress: () => void }) {
-  const pct = module.total_items > 0 ? module.completed_items / module.total_items : 0;
-
-  if (module.is_locked) {
-    const lockMsg = availabilityMessage(module.availability);
-    return (
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => Alert.alert('Module locked', lockMsg)}
-        style={styles.cardLocked}
-      >
-        <View style={styles.lockIcon}>
-          <Feather
-            name={module.lock_reason === 'scheduled_release' ? 'clock' : 'lock'}
-            size={20}
-            color="#8A675C"
-          />
-        </View>
-        <View style={styles.cardBody}>
-          <View style={styles.cardTopMeta}>
-            {module.term_number ? (
-              <Text style={styles.termTag}>TERM {module.term_number}</Text>
-            ) : null}
-          </View>
-          <Text style={[styles.cardTitle, { color: '#6E5A4F' }]} numberOfLines={2}>
-            {topicTitle(module.title)}
-          </Text>
-          {module.description ? (
-            <Text style={styles.cardDesc} numberOfLines={1}>
-              {module.description}
-            </Text>
-          ) : null}
-          <View style={styles.lockBadge}>
-            <MaterialIcons
-              name={module.lock_reason === 'scheduled_release' ? 'schedule' : 'lock-outline'}
-              size={12}
-              color="#8A675C"
-            />
-            <Text style={styles.lockBadgeText} numberOfLines={2}>
-              {lockMsg}
-            </Text>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  }
-
-  return (
-    <TouchableOpacity
-      style={[styles.card, module.is_complete && styles.cardComplete]}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      {module.is_complete ? (
-        <View style={[styles.progressArea, { backgroundColor: '#DCFCE7' }]}>
-          <MaterialIcons name="check-circle" size={28} color="#16A34A" />
-        </View>
-      ) : (
-        <View style={styles.progressArea}>
-          <SvgProgressRing pct={pct} />
-        </View>
-      )}
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle} numberOfLines={2}>
-          {topicTitle(module.title)}
-        </Text>
-        {module.description ? (
-          <Text style={styles.cardDesc} numberOfLines={1}>
-            {module.description}
-          </Text>
-        ) : null}
-
-        {/* Mini horizontal progress bar */}
-        {module.total_items > 0 && (
-          <View style={styles.inlineBarWrap}>
-            <View style={styles.inlineBarTrack}>
-              <View
-                style={[
-                  styles.inlineBarFill,
-                  {
-                    width: `${Math.min(100, Math.round(pct * 100))}%`,
-                    backgroundColor: module.is_complete ? '#16A34A' : '#7A304A',
-                  },
-                ]}
-              />
-            </View>
-            <Text style={styles.itemCount}>
-              {module.completed_items}/{module.total_items}
-            </Text>
-          </View>
-        )}
-
-        {module.items.some(i => i.type === 'ai_lesson') && (
-          <View style={styles.aiModuleBadge}>
-            <MaterialIcons name="auto-awesome" size={12} color="#7E22CE" />
-            <Text style={styles.aiModuleBadgeText}>AI Remedial Lesson Included</Text>
-          </View>
-        )}
-        <View style={styles.itemMeta}>
-          {module.total_items === 0 && (
-            <Text style={styles.itemCountMuted}>No published activities yet</Text>
-          )}
-          <View style={styles.typeBadges}>
-            {(['note', 'ai_lesson', 'activity', 'resource', 'poll'] as ItemType[])
-              .filter(t => module.items.some(i => i.type === t))
-              .map(t => {
-                const cfg = ITEM_ICONS[t];
-                const count = module.items.filter(i => i.type === t).length;
-                return (
-                  <View key={t} style={[styles.typeBadge, { backgroundColor: cfg.bg }]}>
-                    <MaterialIcons name={cfg.name as any} size={11} color={cfg.color} />
-                    <Text style={[styles.typeBadgeLabel, { color: cfg.color }]}>
-                      {count > 1 ? `${count} ${cfg.label}s` : cfg.label}
-                    </Text>
-                  </View>
-                );
-              })}
-          </View>
-        </View>
-      </View>
-      <View style={styles.chevronCircle}>
-        <MaterialIcons
-          name="chevron-right"
-          size={20}
-          color={module.is_complete ? '#15803D' : '#7A304A'}
-        />
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-// ── Screen ────────────────────────────────────────────────────────────────────
 export default function LibraryScreen() {
   const router = useRouter();
-  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(() => new Set());
-  const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'modules' | 'homework' | 'remedial'>('modules');
+  const { term } = useLocalSearchParams<{ term?: string }>();
+
+  const [selectedTerm, setSelectedTerm] = useState<number>(() =>
+    ['1', '2', '3'].includes(term ?? '') ? Number(term) : 1,
+  );
   const [searchQuery, setSearchQuery] = useState('');
-  const { term, tab } = useLocalSearchParams<{ term?: string; tab?: string }>();
 
   useEffect(() => {
-    if (tab === 'homework' || tab === 'modules' || tab === 'remedial') {
-      setActiveTab(tab);
+    if (['1', '2', '3'].includes(term ?? '')) {
+      setSelectedTerm(Number(term));
     }
-  }, [tab]);
-
-  const [remediations, setRemediations] = useState<RemediationPlan[]>([]);
-  const [remediationsLoading, setRemediationsLoading] = useState(false);
-
-  useEffect(() => {
-    setSelectedTerm(['1', '2', '3'].includes(term ?? '') ? Number(term) : null);
   }, [term]);
 
-  const [library, setLibrary] = useState<ModuleLibrary | null>(
-    () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
+  const [library, setLibrary] = useState<StudentModuleLibraryResponse | null>(
+    () => studentReads.peek<StudentModuleLibraryResponse>('/library/modules/')?.data ?? null,
   );
-  const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
+  const [loading, setLoading] = useState(() => !studentReads.peek('/library/modules/'));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [homework, setHomework] = useState<Homework[]>(
-    () => studentReads.peek<{ modules: Homework[] }>('/classes/my-modules/?summary=1')?.data.modules ?? [],
-  );
-  const [homeworkError, setHomeworkError] = useState('');
-  const [homeworkLoading, setHomeworkLoading] = useState(
-    () => !studentReads.peek('/classes/my-modules/?summary=1'),
-  );
 
   const requestSequence = useRef(0);
   const load = useCallback(async (refresh = false) => {
     const sequence = ++requestSequence.current;
     const current = () => sequence === requestSequence.current;
-    const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
-    const cachedHomework = studentReads.peek<{ modules: Homework[] }>('/classes/my-modules/?summary=1');
+    const cached = studentReads.peek<StudentModuleLibraryResponse>('/library/modules/');
     if (cached) setLibrary(cached.data);
-    if (cachedHomework) setHomework(cachedHomework.data.modules);
-    setHomeworkLoading(!cachedHomework);
     refresh ? setRefreshing(true) : setLoading(!cached);
     setError('');
-    setHomeworkError('');
     try {
-      await Promise.all([
-        readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force: refresh })
-          .then(({ data }) => {
-            if (current()) {
-              setLibrary(data);
-              setLoading(false);
-            }
-          })
-          .catch(err => {
-            if (!current()) return;
-            setError(err.response?.data?.error || 'Unable to refresh your curriculum.');
-            if (!cached || [401, 403, 404].includes(err.response?.status)) setLibrary(null);
-            setLoading(false);
-          }),
-        readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force: refresh })
-          .then(({ data }) => {
-            if (current()) {
-              setHomework(data.modules);
-              setHomeworkLoading(false);
-            }
-          })
-          .catch(() => {
-            if (current()) {
-              setHomework([]);
-              setHomeworkLoading(false);
-              setHomeworkError('Homework could not be loaded. Pull down to retry.');
-            }
-          }),
-        readGet<RemediationPlan[]>('/remediations/', { force: refresh })
-          .then(({ data }) => {
-            if (current()) {
-              const released = (Array.isArray(data) ? data : []).filter(
-                (p) => p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
-              );
-              setRemediations(released);
-              setRemediationsLoading(false);
-            }
-          })
-          .catch(() => {
-            if (current()) {
-              setRemediations([]);
-              setRemediationsLoading(false);
-            }
-          }),
-      ]);
+      const { data } = await readGet<StudentModuleLibraryResponse>('/library/modules/', {
+        force: refresh,
+      });
+      if (current()) {
+        setLibrary(data);
+        setLoading(false);
+      }
     } catch (e: any) {
-      if (current()) setError(e.response?.data?.error || 'Unable to load your curriculum.');
+      if (!current()) return;
+      setError(e?.response?.data?.error || 'Unable to load your Module Library.');
+      if (!cached || [401, 403, 404].includes(e?.response?.status)) {
+        setLibrary(null);
+      }
+      setLoading(false);
     } finally {
       if (current()) {
         setLoading(false);
@@ -382,192 +193,221 @@ export default function LibraryScreen() {
     }, [load]),
   );
 
-  const total = library?.modules.length ?? 0;
-  const completed = library?.modules.filter(m => m.is_complete).length ?? 0;
+  const [activeModule, setActiveModule] = useState<LibraryModule | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [savingRead, setSavingRead] = useState(false);
+  const detailSequence = useRef(0);
 
-  // Filtered modules by term + search query, grouped by skill topic
-  const filteredModules = useMemo(() => {
-    const list = library?.modules ?? [];
+  const patchModuleProgress = useCallback(
+    (packageId: string, nextProgress: ModuleReadingProgress) => {
+      setActiveModule((prev) =>
+        prev && prev.package_id === packageId
+          ? { ...prev, reading_progress: nextProgress }
+          : prev,
+      );
+      setLibrary((prev) => {
+        if (!prev) return prev;
+        const nextModules = prev.modules.map((m) =>
+          m.package_id === packageId ? { ...m, reading_progress: nextProgress } : m,
+        );
+        return {
+          ...prev,
+          modules: nextModules,
+          read_modules: nextModules.filter((m) => m.reading_progress?.is_read).length,
+        };
+      });
+    },
+    [],
+  );
+
+  const handleOpenModule = useCallback(async (mod: LibraryModule) => {
+    const seq = ++detailSequence.current;
+    setActiveModule(mod);
+    setLoadingDetail(true);
+    try {
+      const { data } = await readGet<LibraryModule>(
+        `/library/modules/${encodeURIComponent(mod.package_id)}/`,
+        { force: true },
+      );
+      if (seq !== detailSequence.current) return;
+      const local = await getLocalReadingProgress(data.package_id);
+      if (seq !== detailSequence.current) return;
+      const mergedProgress: ModuleReadingProgress = {
+        ...data.reading_progress,
+        last_page:
+          local?.last_page && !data.reading_progress.has_started
+            ? local.last_page
+            : data.reading_progress.last_page,
+        is_read: data.reading_progress.is_read || Boolean(local?.is_read),
+      };
+      setActiveModule({ ...data, reading_progress: mergedProgress });
+    } catch {
+      // Keep the list item open in the modal even if offline or detail fetch fails
+    } finally {
+      if (seq === detailSequence.current) {
+        setLoadingDetail(false);
+      }
+    }
+  }, []);
+
+  const handleClosePopup = useCallback(() => {
+    detailSequence.current += 1;
+    setActiveModule(null);
+    setLoadingDetail(false);
+  }, []);
+
+  const handlePdfOpened = useCallback(
+    (startPage: number) => {
+      if (!activeModule) return;
+      const pkgId = activeModule.package_id;
+      const totalPages = activeModule.pdf?.page_count || undefined;
+      void syncReadingProgress(api, pkgId, {
+        last_page: startPage,
+        total_pages: totalPages,
+      }).then((updated) => {
+        if (updated) patchModuleProgress(pkgId, updated);
+      });
+    },
+    [activeModule, patchModuleProgress],
+  );
+
+  const handleToggleRead = useCallback(async () => {
+    if (!activeModule || savingRead) return;
+    const pkgId = activeModule.package_id;
+    const nextIsRead = !Boolean(activeModule.reading_progress?.is_read);
+    const currentPage =
+      activeModule.reading_progress?.last_page || activeModule.pdf?.start_page || 1;
+    setSavingRead(true);
+    try {
+      const updated = await syncReadingProgress(api, pkgId, {
+        last_page: currentPage,
+        total_pages: activeModule.pdf?.page_count || undefined,
+        is_read: nextIsRead,
+      });
+      if (updated) {
+        patchModuleProgress(pkgId, updated);
+      } else {
+        patchModuleProgress(pkgId, {
+          last_page: currentPage,
+          max_page_reached: Math.max(
+            activeModule.reading_progress?.max_page_reached || currentPage,
+            currentPage,
+          ),
+          total_pages: activeModule.pdf?.page_count || activeModule.reading_progress?.total_pages || 0,
+          is_read: nextIsRead,
+          read_completed_at: nextIsRead ? new Date().toISOString() : null,
+          last_opened_at: new Date().toISOString(),
+          has_started: true,
+        });
+      }
+    } finally {
+      setSavingRead(false);
+    }
+  }, [activeModule, savingRead, patchModuleProgress]);
+
+  const terms = library?.terms?.length ? library.terms : DEFAULT_TERMS;
+
+  // Preserve the exact backend curriculum sequence while filtering by selected term & search
+  const visibleModules = useMemo(() => {
+    const all = library?.modules ?? [];
     const q = searchQuery.trim().toLowerCase();
-    return list.filter(mod => {
-      if (selectedTerm === null && library?.terms?.some(term => term.term_number === mod.term_number && term.is_locked)) return false;
-      if (selectedTerm !== null && mod.term_number !== selectedTerm) return false;
+    return all.filter((mod) => {
+      if (mod.sinag_term !== selectedTerm) return false;
       if (!q) return true;
       return (
         mod.title.toLowerCase().includes(q) ||
-        mod.skill_name.toLowerCase().includes(q) ||
-        (mod.description && mod.description.toLowerCase().includes(q))
+        mod.topic.toLowerCase().includes(q) ||
+        mod.week_label.toLowerCase().includes(q) ||
+        (mod.attribution?.original_title || '').toLowerCase().includes(q)
       );
     });
-  }, [library?.modules, library?.terms, selectedTerm, searchQuery]);
+  }, [library?.modules, selectedTerm, searchQuery]);
 
-  const groupedBySkill = useMemo(() => {
-    const groups = new Map<string, { key: string; skillName: string; termNumber?: number; modules: LessonModule[] }>();
-    for (const mod of filteredModules) {
-      const name = topicTitle(mod.skill_name);
-      const key = String(mod.term_number ?? 0) + ':' + name;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.modules.push(mod);
-      } else {
-        groups.set(key, {
-          key,
-          skillName: name,
-          termNumber: mod.term_number,
-          modules: [mod],
-        });
-      }
-    }
-    return [...groups.values()];
-  }, [filteredModules]);
-
-  const pendingHomework = useMemo(
-    () => homework.filter(h => (h.progress[0]?.status || 'pending') !== 'completed'),
-    [homework],
-  );
-  const completedHomework = useMemo(
-    () => homework.filter(h => h.progress[0]?.status === 'completed'),
-    [homework],
-  );
+  const totalModules = library?.total_modules ?? 0;
+  const readModules = library?.read_modules ?? 0;
+  const activeTermObj = terms.find((t) => t.term_number === selectedTerm);
 
   useJourneyReady('student.library', !loading && !!library && !error);
 
   return (
     <StudentScreen style={styles.screen} edges={['top', 'left', 'right']}>
-      {/* Top Header Card with Offline Pill + Progress Badge */}
+      {/* Top Header */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>Study Library</Text>
+          <Text style={styles.headerTitle}>Module Library</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {library ? `Grade ${library.grade_level} · ${library.class_name}` : 'Modules & Homework Quests'}
+            {library
+              ? `Grade ${library.grade_level} · ${library.subject} · ${library.class_name}`
+              : 'Unified Supplementary Learning Materials'}
           </Text>
         </View>
 
         <View style={styles.headerRight}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Offline learning and saved work"
+            accessibilityLabel="Offline learning and saved PDFs"
             onPress={() => router.push('/offline' as any)}
-            style={styles.offlineBtn}
+            style={styles.headerBtn}
           >
             <Feather name="download-cloud" size={14} color="#7A304A" />
-            <Text style={styles.offlineBtnText}>Offline</Text>
+            <Text style={styles.headerBtnText}>Offline</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Explore math tools, not graded" onPress={()=>router.push('/math-tools' as any)} style={styles.offlineBtn}><MaterialIcons name="architecture" size={17} color="#7A304A"/><Text style={styles.offlineBtnText}>Math studio</Text></TouchableOpacity>
 
-          {library && (
-            <View style={styles.overallBadge}>
-              <Text style={styles.overallNum}>
-                {completed}/{total}
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Explore math tools, not graded"
+            onPress={() => router.push('/math-tools' as any)}
+            style={styles.headerBtn}
+          >
+            <MaterialIcons name="architecture" size={16} color="#7A304A" />
+            <Text style={styles.headerBtnText}>Math studio</Text>
+          </TouchableOpacity>
+
+          {library ? (
+            <View style={styles.readBadge}>
+              <Text style={styles.readBadgeNum}>
+                {readModules}/{totalModules}
               </Text>
-              <Text style={styles.overallLabel}>DONE</Text>
+              <Text style={styles.readBadgeLabel}>READ</Text>
             </View>
-          )}
+          ) : null}
         </View>
       </View>
 
-      {/* Segmented Switcher: Modules, Homework & Remedial */}
-      <View style={styles.segmentContainer}>
-        <TouchableOpacity
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'modules' }}
-          onPress={() => setActiveTab('modules')}
-          style={[styles.segmentTab, activeTab === 'modules' && styles.segmentTabActive]}
-        >
-          <MaterialIcons
-            name="menu-book"
-            size={16}
-            color={activeTab === 'modules' ? '#FFFFFF' : '#542E43'}
-          />
-          <Text style={[styles.segmentText, activeTab === 'modules' && styles.segmentTextActive]}>
-            Modules ({total})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'homework' }}
-          onPress={() => setActiveTab('homework')}
-          style={[styles.segmentTab, activeTab === 'homework' && styles.segmentTabActive]}
-        >
-          <MaterialIcons
-            name="assignment"
-            size={16}
-            color={activeTab === 'homework' ? '#FFFFFF' : '#542E43'}
-          />
-          <Text style={[styles.segmentText, activeTab === 'homework' && styles.segmentTextActive]}>
-            Homework
-          </Text>
-          {pendingHomework.length > 0 && (
-            <View
-              style={[
-                styles.homeworkCountPill,
-                activeTab === 'homework' && { backgroundColor: '#FDE68A' },
-              ]}
+      {/* First Term | Second Term | Third Term Tabs */}
+      <View style={styles.termTabsRow}>
+        {terms.map((t) => {
+          const active = selectedTerm === t.term_number;
+          return (
+            <TouchableOpacity
+              key={t.term_number}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => setSelectedTerm(t.term_number)}
+              style={[styles.termTab, active && styles.termTabActive]}
             >
               <Text
-                style={[
-                  styles.homeworkCountText,
-                  activeTab === 'homework' && { color: '#78350F' },
-                ]}
+                style={[styles.termTabLabel, active && styles.termTabLabelActive]}
+                numberOfLines={1}
               >
-                {pendingHomework.length}
+                {t.label}
               </Text>
-            </View>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'remedial' }}
-          onPress={() => setActiveTab('remedial')}
-          style={[
-            styles.segmentTab,
-            activeTab === 'remedial' && { backgroundColor: '#7E22CE' },
-          ]}
-        >
-          <MaterialIcons
-            name="auto-awesome"
-            size={16}
-            color={activeTab === 'remedial' ? '#FFFFFF' : '#7E22CE'}
-          />
-          <Text
-            style={[
-              styles.segmentText,
-              { color: activeTab === 'remedial' ? '#FFFFFF' : '#7E22CE' },
-              activeTab === 'remedial' && styles.segmentTextActive,
-            ]}
-          >
-            Remedial
-          </Text>
-          {remediations.length > 0 && (
-            <View
-              style={[
-                styles.homeworkCountPill,
-                { backgroundColor: activeTab === 'remedial' ? '#F3E8FF' : '#7E22CE' },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.homeworkCountText,
-                  { color: activeTab === 'remedial' ? '#7E22CE' : '#FFFFFF' },
-                ]}
-              >
-                {remediations.length}
+              <Text style={[styles.termTabCount, active && styles.termTabCountActive]}>
+                {t.module_count} {t.module_count === 1 ? 'lesson' : 'lessons'}
               </Text>
-            </View>
-          )}
-        </TouchableOpacity>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#7A304A" />
-          <Text style={styles.loadingText}>Loading your study library…</Text>
+          <Text style={styles.loadingText}>Loading your Module Library…</Text>
         </View>
       ) : error && !library ? (
         <View style={styles.center}>
-          <MaterialIcons name="menu-book" size={64} color="#EFCB76" />
+          <MaterialIcons name="menu-book" size={60} color="#EFCB76" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => load(true)}>
             <Text style={styles.retryText}>Try Again</Text>
@@ -576,405 +416,83 @@ export default function LibraryScreen() {
       ) : (
         <ScrollView
           style={styles.list}
-          contentContainerStyle={{ paddingBottom: 32, paddingTop: 4 }}
+          contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
           showsVerticalScrollIndicator={false}
         >
-          {!!error && (
-            <Text accessibilityRole="alert" style={[styles.errorText, { marginHorizontal: 18, marginBottom: 8 }]}>
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.inlineError}>
               {error} Showing previously loaded content.
             </Text>
-          )}
+          ) : null}
 
-          {activeTab === 'modules' ? (
-            <>
-              {remediations.length > 0 && (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Open teacher remedial interventions"
-                  onPress={() => setActiveTab('remedial')}
-                  style={styles.remedialAlertBanner}
-                >
-                  <View style={styles.remedialAlertIcon}>
-                    <MaterialIcons name="auto-awesome" size={20} color="#7E22CE" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.remedialAlertTitle}>
-                      Teacher Remedial Intervention Ready ({remediations.length})
-                    </Text>
-                    <Text style={styles.remedialAlertSub} numberOfLines={1}>
-                      Practice assigned for: {remediations[0]?.skill_name || 'recorded gaps'}
-                    </Text>
-                  </View>
-                  <MaterialIcons name="chevron-right" size={22} color="#7E22CE" />
-                </TouchableOpacity>
-              )}
-              <TermStrip terms={library?.terms} selected={selectedTerm} onSelect={setSelectedTerm} />
+          {/* Search Bar */}
+          <View style={styles.searchBar}>
+            <Feather name="search" size={16} color="#8A675C" />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search lessons..."
+              placeholderTextColor="#9A8478"
+              style={styles.searchInput}
+            />
+            {searchQuery.length > 0 ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                onPress={() => setSearchQuery('')}
+              >
+                <MaterialIcons name="cancel" size={18} color="#8A675C" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
 
-              {/* Search Bar */}
-              <View style={styles.searchBar}>
-                <Feather name="search" size={16} color="#8A675C" />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Search modules or DepEd topics…"
-                  placeholderTextColor="#9A8478"
-                  style={styles.searchInput}
-                />
-                {searchQuery.length > 0 && (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear search"
-                    onPress={() => setSearchQuery('')}
-                  >
-                    <MaterialIcons name="cancel" size={18} color="#8A675C" />
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {library?.modules.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <MaterialIcons name="hourglass-empty" size={48} color="#E9BC58" />
-                  <Text style={styles.emptyTitle}>No modules published yet</Text>
-                  <Text style={styles.emptySub}>
-                    Your teacher hasn’t published any learning modules for this class yet.
-                  </Text>
-                </View>
-              ) : filteredModules.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <MaterialIcons name="filter-list-off" size={44} color="#E9BC58" />
-                  <Text style={styles.emptyTitle}>No matching modules</Text>
-                  <Text style={styles.emptySub}>
-                    Try clearing your search or selecting “All Terms” above.
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.groupsContainer}>
-                  {groupedBySkill.map(group => {
-                    const doneInGroup = group.modules.filter(m => m.is_complete).length;
-                    const expanded = expandedTopics.has(group.key) || !!searchQuery.trim();
-                    return (
-                      <View key={group.key} style={styles.skillGroup}>
-                        <TouchableOpacity style={styles.skillGroupHeader} accessibilityRole="button"
-                          accessibilityLabel={group.skillName} accessibilityState={{ expanded }}
-                          onPress={() => setExpandedTopics(current => {
-                            const next = new Set(current);
-                            if (next.has(group.key)) next.delete(group.key); else next.add(group.key);
-                            return next;
-                          })}>
-                          <View style={styles.skillGroupIcon}>
-                            <MaterialIcons name="auto-stories" size={15} color="#7A304A" />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.skillGroupTitle} numberOfLines={1}>
-                              {group.skillName}
-                            </Text>
-                            {group.termNumber ? (
-                              <Text style={styles.skillGroupSub}>Term {group.termNumber}</Text>
-                            ) : null}
-                          </View>
-                          <View style={styles.skillGroupPill}>
-                            <Text style={styles.skillGroupPillText}>
-                              {doneInGroup}/{group.modules.length} done
-                            </Text>
-                          </View>
-                          <MaterialIcons name={expanded ? "expand-less" : "expand-more"} size={22} color="#7A304A" />
-                        </TouchableOpacity>
-
-                        {expanded && <View style={styles.moduleList}>
-                          <TouchableOpacity accessibilityRole="button" style={styles.remedialActionBtn}
-                            onPress={() => router.push({ pathname: '/quest/topic', params: { skillId: group.modules[0].skill_id } } as any)}>
-                            <Text style={styles.remedialActionBtnText}>Open topic</Text>
-                          </TouchableOpacity>
-                          {group.modules.map(mod => (
-                            <ModuleCard
-                              key={mod.id}
-                              module={mod}
-                              onPress={() =>
-                                router.push({
-                                  pathname: '/curriculum/module/[moduleId]',
-                                  params: { moduleId: mod.id },
-                                } as any)
-                              }
-                            />
-                          ))}
-                        </View>}
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
-            </>
-          ) : activeTab === 'homework' ? (
-            <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
-              {/* Homework Hero Banner */}
-              <View style={styles.banner}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bannerLabel}>ASSIGNED QUESTS</Text>
-                  <Text style={styles.bannerGrade}>Continue your topics</Text>
-                  <Text style={styles.bannerClass}>
-                    Complete your teacher’s assigned quests to boost your BKT skill mastery and class rank.
-                  </Text>
-                </View>
-                <LightArt size={76} />
-              </View>
-
-              {homeworkLoading ? (
-                <View style={{ paddingVertical: 32, alignItems: 'center' }}>
-                  <ActivityIndicator accessibilityLabel="Loading homework" color="#7A304A" size="large" />
-                  <Text style={styles.loadingText}>Loading assigned homework…</Text>
-                </View>
-              ) : homeworkError ? (
-                <Text style={styles.errorText}>{homeworkError}</Text>
-              ) : homework.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <MaterialIcons name="assignment-turned-in" size={48} color="#E9BC58" />
-                  <Text style={styles.emptyTitle}>All caught up!</Text>
-                  <Text style={styles.emptySub}>
-                    No released homework quests for this class right now.
-                  </Text>
-                </View>
-              ) : (
-                <>
-                  {pendingHomework.length > 0 && (
-                    <View style={{ marginBottom: 18 }}>
-                      <Text style={styles.hwSectionTitle}>
-                        To Do ({pendingHomework.length})
-                      </Text>
-                      <View style={styles.moduleList}>
-                        {pendingHomework.map(quest => {
-                          const status = quest.progress[0]?.status || 'pending';
-                          const isLocked = quest.availability?.available === false;
-                          const dueInfo = formatDueRelative(quest.due_date);
-                          return (
-                            <TouchableOpacity
-                              key={quest.id}
-                              style={[
-                                styles.card,
-                                status === 'overdue' && { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
-                              ]}
-                              accessibilityLabel={`Open homework: ${quest.name}`}
-                              onPress={() =>
-                                isLocked
-                                  ? Alert.alert('Homework locked', availabilityMessage(quest.availability))
-                                  : router.push({
-                                      pathname: '/quest/splash',
-                                      params: {
-                                        questId: quest.id,
-                                        assignmentId: quest.assignment_id,
-                                        ...(quest.completion_item_id
-                                          ? { completionItemId: quest.completion_item_id }
-                                          : {}),
-                                      },
-                                    } as any)
-                              }
-                            >
-                              <View
-                                style={[
-                                  styles.hwIconBox,
-                                  status === 'overdue'
-                                    ? { backgroundColor: '#FEF3C7' }
-                                    : { backgroundColor: '#FFE9CF' },
-                                ]}
-                              >
-                                <MaterialIcons
-                                  name={
-                                    isLocked
-                                      ? 'lock'
-                                      : status === 'overdue'
-                                        ? 'Notification-important' as any
-                                        : 'sports-esports'
-                                  }
-                                  size={24}
-                                  color={status === 'overdue' ? '#D97706' : '#7A304A'}
-                                />
-                              </View>
-                              <View style={styles.cardBody}>
-                                <View style={styles.hwBadgeRow}>
-                                  <View
-                                    style={[
-                                      styles.hwStatusPill,
-                                      status === 'overdue'
-                                        ? { backgroundColor: '#FEF3C7' }
-                                        : { backgroundColor: '#F8E2E5' },
-                                    ]}
-                                  >
-                                    <Text
-                                      style={[
-                                        styles.hwStatusText,
-                                        status === 'overdue' && { color: '#B45309' },
-                                      ]}
-                                    >
-                                      {status === 'overdue'
-                                        ? 'OVERDUE · LATE ACCEPTED'
-                                        : 'PENDING QUEST'}
-                                    </Text>
-                                  </View>
-                                  {quest.due_date && (
-                                    <Text
-                                      style={[
-                                        styles.hwDueText,
-                                        dueInfo.urgent && { color: '#B45309', fontWeight: '800' },
-                                      ]}
-                                    >
-                                      {dueInfo.label}
-                                    </Text>
-                                  )}
-                                </View>
-                                <Text style={styles.cardTitle}>{quest.name}</Text>
-                                <Text style={styles.cardSkill}>{topicTitle(quest.skill_name)}</Text>
-                                {isLocked && (
-                                  <Text style={[styles.lockBadgeText, { marginTop: 4 }]}>
-                                    {availabilityMessage(quest.availability)}
-                                  </Text>
-                                )}
-                              </View>
-                              <View style={styles.chevronCircle}>
-                                <MaterialIcons name="play-arrow" size={20} color="#7A304A" />
-                              </View>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  )}
-
-                  {completedHomework.length > 0 && (
-                    <View>
-                      <Text style={styles.hwSectionTitle}>
-                        Submitted ({completedHomework.length})
-                      </Text>
-                      <View style={styles.moduleList}>
-                        {completedHomework.map(quest => (
-                          <TouchableOpacity
-                            key={quest.id}
-                            style={[styles.card, styles.cardComplete]}
-                            accessibilityLabel={`Open homework: ${quest.name}`}
-                            onPress={() =>
-                              quest.availability?.available === false
-                                ? Alert.alert('Homework locked', availabilityMessage(quest.availability))
-                                : router.push({
-                                    pathname: '/quest/splash',
-                                    params: {
-                                      questId: quest.id,
-                                      assignmentId: quest.assignment_id,
-                                      ...(quest.completion_item_id
-                                        ? { completionItemId: quest.completion_item_id }
-                                        : {}),
-                                    },
-                                  } as any)
-                            }
-                          >
-                            <View style={[styles.hwIconBox, { backgroundColor: '#DCFCE7' }]}>
-                              <MaterialIcons name="assignment-turned-in" size={24} color="#16A34A" />
-                            </View>
-                            <View style={styles.cardBody}>
-                              <View style={styles.hwBadgeRow}>
-                                <View style={[styles.hwStatusPill, { backgroundColor: '#DCFCE7' }]}>
-                                  <Text style={[styles.hwStatusText, { color: '#15803D' }]}>
-                                    SUBMITTED
-                                  </Text>
-                                </View>
-                              </View>
-                              <Text style={styles.cardTitle}>{quest.name}</Text>
-                              <Text style={styles.cardSkill}>{topicTitle(quest.skill_name)}</Text>
-                            </View>
-                            <MaterialIcons name="chevron-right" size={22} color="#15803D" />
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </>
-              )}
+          {visibleModules.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <MaterialIcons name="menu-book" size={44} color="#E9BC58" />
+              <Text style={styles.emptyTitle}>
+                {searchQuery.trim() ? 'No matching lessons' : 'No inventory lessons in this term'}
+              </Text>
+              <Text style={styles.emptySub}>
+                {searchQuery.trim()
+                  ? 'Try a different keyword or clear your search.'
+                  : 'Switch to another term tab above to browse your grade’s learning materials.'}
+              </Text>
             </View>
           ) : (
-            /* activeTab === 'remedial' */
-            <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
-              {/* Remedial Hero Banner */}
-              <View style={styles.remedialHeroBanner}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.bannerLabel, { color: '#7E22CE' }]}>TEACHER INTERVENTIONS</Text>
-                  <Text style={styles.bannerGrade}>Targeted Remedial Plans</Text>
-                  <Text style={styles.bannerClass}>
-                    Step-by-step practice and follow-up checks assigned by your teacher based on your quiz results.
-                  </Text>
-                </View>
-                <View style={styles.remedialSparkleBox}>
-                  <MaterialIcons name="auto-awesome" size={38} color="#7E22CE" />
-                </View>
-              </View>
-
-              {remediationsLoading ? (
-                <View style={{ paddingVertical: 32, alignItems: 'center' }}>
-                  <ActivityIndicator accessibilityLabel="Loading remedial plans" color="#7E22CE" size="large" />
-                  <Text style={styles.loadingText}>Loading assigned remedial plans…</Text>
-                </View>
-              ) : remediations.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <MaterialIcons name="verified" size={48} color="#16A34A" />
-                  <Text style={styles.emptyTitle}>All Skills on Track!</Text>
-                  <Text style={styles.emptySub}>
-                    No active remedial plans assigned by your teacher right now. Keep up the great work in your modules!
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.moduleList}>
-                  {remediations.map((plan) => {
-                    const practiceDone = Boolean(plan.practice_attempt_id && plan.state !== 'practice_ready');
-                    const followupDone = Boolean(plan.followup_attempt_id && plan.state === 'followup_complete');
-
-                    return (
-                      <View key={plan.id} style={styles.remedialCard}>
-                        {/* Header badge & release date */}
-                        <View style={styles.remedialCardTop}>
-                          <View style={styles.remedialSkillBadge}>
-                            <MaterialIcons name="auto-awesome" size={13} color="#7E22CE" />
-                            <Text style={styles.remedialSkillBadgeText}>
-                              TEACHER REMEDIAL
-                            </Text>
-                          </View>
-                          {plan.released_at && (
-                            <Text style={styles.remedialDate}>
-                              Released {new Date(plan.released_at).toLocaleDateString()}
-                            </Text>
-                          )}
-                        </View>
-
-                        {/* Skill title & micro-skill focus */}
-                        <Text style={styles.remedialTitle}>{topicTitle(plan.skill_name)}</Text>
-                        {plan.micro_skill_name && (
-                          <Text style={styles.remedialMicroSkill}>
-                            Focus: {plan.micro_skill_name}
-                          </Text>
-                        )}
-
-                        <Text style={styles.remedialStepSub}>{plan.released_at ? 'Continue this topic.' : 'Awaiting teacher approval.'}</Text>
-                        <TouchableOpacity accessibilityRole="button" style={styles.remedialActionBtn}
-                          onPress={() => router.push({ pathname: '/quest/topic', params: { skillId: plan.skill_id } } as any)}>
-                          <Text style={styles.remedialActionBtnText}>{plan.released_at ? 'Continue' : 'View status'}</Text>
-                        </TouchableOpacity>
-
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
+            <View style={styles.cardsWrap}>
+              {visibleModules.map((mod) => (
+                <LibraryModuleCard
+                  key={mod.package_id}
+                  module={mod}
+                  onOpen={() => void handleOpenModule(mod)}
+                />
+              ))}
             </View>
           )}
         </ScrollView>
       )}
+
+      <ModulePdfPopupModal
+        visible={Boolean(activeModule)}
+        module={activeModule}
+        loadingDetail={loadingDetail}
+        isRead={Boolean(activeModule?.reading_progress?.is_read)}
+        savingRead={savingRead}
+        onToggleRead={() => void handleToggleRead()}
+        onClose={handleClosePopup}
+        onPdfOpened={handlePdfOpened}
+      />
     </StudentScreen>
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFF4DD' },
   header: {
     flexDirection: 'column',
     alignItems: 'stretch',
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 18,
     paddingVertical: 14,
     backgroundColor: 'rgba(255, 250, 235, 0.96)',
@@ -986,7 +504,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     shadowColor: '#8C4A27',
     shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.11,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 3,
   },
@@ -994,7 +512,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 22, fontWeight: '900', color: '#3D2230', letterSpacing: -0.4 },
   headerSub: { fontSize: 12.5, color: '#6E5A4F', marginTop: 2, fontWeight: '600' },
   headerRight: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  offlineBtn: {
+  headerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1004,45 +522,42 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E9BC58',
-    minHeight: 38,
+    minHeight: 36,
   },
-  offlineBtnText: { color: '#7A304A', fontSize: 12, fontWeight: '800' },
-  overallBadge: {
+  headerBtnText: { color: '#7A304A', fontSize: 12, fontWeight: '800' },
+  readBadge: {
     marginLeft: 'auto',
     backgroundColor: '#F8E2E5',
     borderRadius: 12,
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingVertical: 5,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#DDA7B5',
   },
-  overallNum: { fontSize: 14, fontWeight: '900', color: '#7A304A' },
-  overallLabel: { fontSize: 9, fontWeight: '800', color: '#7A304A' },
+  readBadgeNum: { fontSize: 14, fontWeight: '900', color: '#7A304A' },
+  readBadgeLabel: { fontSize: 9, fontWeight: '800', color: '#7A304A' },
 
-  // Segmented Switcher
-  segmentContainer: {
+  termTabsRow: {
     flexDirection: 'row',
     gap: 8,
     marginHorizontal: 14,
-    marginBottom: 6,
+    marginBottom: 8,
     padding: 5,
     backgroundColor: '#F5E8D0',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E9BC58',
   },
-  segmentTab: {
+  termTab: {
     flex: 1,
-    minHeight: 42,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
     borderRadius: 12,
-    paddingHorizontal: 10,
   },
-  segmentTabActive: {
+  termTabActive: {
     backgroundColor: '#7A304A',
     shadowColor: '#541D31',
     shadowOffset: { width: 0, height: 2 },
@@ -1050,436 +565,218 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  segmentText: { color: '#542E43', fontSize: 12.5, fontWeight: '800' },
-  segmentTextActive: { color: '#FFFFFF' },
-  homeworkCountPill: {
-    backgroundColor: '#7A304A',
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    borderRadius: 999,
-  },
-  homeworkCountText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  termTabLabel: { fontSize: 12.5, fontWeight: '800', color: '#542E43' },
+  termTabLabelActive: { color: '#FFFFFF' },
+  termTabCount: { fontSize: 10.5, fontWeight: '600', color: '#8A675C', marginTop: 2 },
+  termTabCountActive: { color: '#FCE7F3' },
 
-  // Search Bar
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
+  loadingText: { fontSize: 13.5, fontWeight: '700', color: '#785A46' },
+  errorText: { fontSize: 14, fontWeight: '700', color: '#542E43', textAlign: 'center' },
+  inlineError: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#B45309',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  retryBtn: {
+    marginTop: 6,
+    backgroundColor: '#7A304A',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  retryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: 14, paddingBottom: 32, paddingTop: 4 },
+
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginHorizontal: 16,
-    marginBottom: 14,
-    paddingHorizontal: 14,
-    minHeight: 44,
     backgroundColor: '#FFFDF8',
-    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#E9BC58',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 44,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,
     fontSize: 13.5,
+    fontWeight: '600',
     color: '#3D2230',
-    paddingVertical: 8,
   },
 
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  loadingText: { marginTop: 12, color: '#6E5A4F', fontSize: 14, fontWeight: '600' },
-  errorText: { fontSize: 14, fontWeight: '700', color: '#593848', textAlign: 'center', marginTop: 12 },
-  retryBtn: {
-    marginTop: 16,
-    backgroundColor: '#7A304A',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 999,
-  },
-  retryText: { color: '#fff', fontWeight: '800' },
-
-  list: { flex: 1 },
-
-  // Skill Group
-  groupsContainer: { paddingHorizontal: 16, gap: 18 },
-  skillGroup: {
-    backgroundColor: 'rgba(255, 251, 240, 0.85)',
-    borderRadius: 20,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#EAD7B7',
-  },
-  skillGroupHeader: {
+  termSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    justifyContent: 'space-between',
     marginBottom: 10,
     paddingHorizontal: 4,
   },
-  skillGroupIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: '#FFE9CF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  skillGroupTitle: { color: '#3D2230', fontSize: 14, fontWeight: '900' },
-  skillGroupSub: { color: '#8C4A27', fontSize: 11, fontWeight: '700' },
-  skillGroupPill: {
-    backgroundColor: '#FFFDF8',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#E9BC58',
-  },
-  skillGroupPillText: { color: '#7A304A', fontSize: 10.5, fontWeight: '800' },
+  termSummaryTitle: { fontSize: 15, fontWeight: '900', color: '#3D2230' },
+  termSummaryMeta: { fontSize: 11.5, fontWeight: '700', color: '#8A675C' },
 
-  banner: {
-    marginBottom: 16,
+  cardsWrap: { gap: 12 },
+  card: {
     backgroundColor: '#FFFDF8',
+    borderRadius: 18,
     borderWidth: 1.5,
     borderColor: '#E9BC58',
-    borderRadius: 18,
     padding: 16,
+    gap: 10,
+    shadowColor: '#8C4A27',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  cardRead: {
+    borderColor: '#86EFAC',
+    backgroundColor: '#F7FEF9',
+  },
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
+    flexWrap: 'wrap',
   },
-  bannerLabel: { color: '#8C4A27', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  bannerGrade: { color: '#3D2230', fontSize: 18, fontWeight: '900', marginTop: 2 },
-  bannerClass: { color: '#6E5A4F', fontSize: 12.5, marginTop: 3, lineHeight: 17 },
-
-  emptyBox: {
-    marginHorizontal: 16,
-    backgroundColor: '#FFFDF8',
-    borderRadius: 20,
-    padding: 32,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#E9BC58',
-  },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: '#3D2230', marginTop: 12 },
-  emptySub: { fontSize: 13, color: '#6E5A4F', textAlign: 'center', marginTop: 6, lineHeight: 19 },
-
-  moduleList: { gap: 10 },
-
-  // Module Card
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFDF8',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: '#E9BC58',
-    shadowColor: '#8C4A27',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cardComplete: { borderColor: '#86EFAC', backgroundColor: '#F0FDF4' },
-  progressArea: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
-  cardBody: { flex: 1, marginLeft: 12, marginRight: 6 },
-  cardTopMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
-  termTag: { color: '#8C4A27', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: '#3D2230', lineHeight: 20 },
-  cardDesc: { fontSize: 12, color: '#6E5A4F', marginTop: 2 },
-  cardSkill: { fontSize: 12.5, color: '#6E5A4F', marginTop: 2, fontWeight: '600' },
-
-  inlineBarWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  inlineBarTrack: { flex: 1, height: 6, backgroundColor: '#F2E5CE', borderRadius: 3, overflow: 'hidden' },
-  inlineBarFill: { height: '100%', borderRadius: 3 },
-
-  itemMeta: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 },
-  itemCount: { fontSize: 11, fontWeight: '800', color: '#7A304A' },
-  itemCountMuted: { fontSize: 11, fontWeight: '600', color: '#8A675C' },
-  typeBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  typeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 7,
-  },
-  typeBadgeLabel: { fontSize: 10, fontWeight: '800' },
-  chevronCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#FFF2DC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Locked Card
-  cardLocked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F7F2E7',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: '#DDD4C5',
-  },
-  lockIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#EAE2D3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lockBadge: {
+  weekPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 7,
-    backgroundColor: '#EFE8DA',
-    borderRadius: 8,
-    paddingHorizontal: 8,
+    backgroundColor: '#FFE9CF',
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    alignSelf: 'flex-start',
+    borderRadius: 999,
   },
-  lockBadgeText: { fontSize: 11, fontWeight: '700', color: '#6E5A4F', flexShrink: 1 },
+  weekPillReview: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  weekPillText: { fontSize: 11.5, fontWeight: '800', color: '#7A304A' },
+  weekPillTextReview: { color: '#B45309' },
 
-  // Homework Section
-  hwSectionTitle: {
-    color: '#3D2230',
-    fontSize: 15,
-    fontWeight: '900',
-    marginBottom: 10,
-  },
-  hwIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hwBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    marginBottom: 4,
-    flexWrap: 'wrap',
-  },
-  hwStatusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  hwStatusText: { color: '#7A304A', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
-  hwDueText: { color: '#6E5A4F', fontSize: 11, fontWeight: '700' },
-  // AI Remedial Badge on Module Card
-  aiModuleBadge: {
+  readStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#DCFCE7',
     borderWidth: 1,
-    borderColor: '#D8B4FE',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    marginBottom: 2,
+    borderColor: '#86EFAC',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  aiModuleBadgeText: {
-    color: '#7E22CE',
-    fontSize: 10.5,
-    fontWeight: '800',
-  },
+  readStatusText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
 
-  // Alert banner on top of modules
-  remedialAlertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FAF5FF',
-    borderWidth: 1.5,
-    borderColor: '#C084FC',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginHorizontal: 16,
-    marginBottom: 12,
-  },
-  remedialAlertIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: '#F3E8FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  remedialAlertTitle: {
-    color: '#6B21A8',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  remedialAlertSub: {
-    color: '#7E22CE',
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-
-  // Remedial Hero Banner
-  remedialHeroBanner: {
-    marginBottom: 16,
-    backgroundColor: '#FAF5FF',
-    borderWidth: 1.5,
-    borderColor: '#D8B4FE',
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  remedialSparkleBox: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: '#F3E8FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Remedial Card
-  remedialCard: {
-    backgroundColor: '#FFFDF8',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#D8B4FE',
-    shadowColor: '#7E22CE',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 14,
-  },
-  remedialCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  remedialSkillBadge: {
+  resumePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F3E8FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
+    backgroundColor: '#F8E2E5',
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: '#DDA7B5',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  remedialSkillBadgeText: {
-    color: '#7E22CE',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  remedialDate: {
-    color: '#8A675C',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  remedialTitle: {
+  resumePillText: { fontSize: 11, fontWeight: '800', color: '#7A304A' },
+
+  cardTitle: {
     fontSize: 17,
     fontWeight: '900',
     color: '#3D2230',
     lineHeight: 22,
   },
-  remedialMicroSkill: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#7E22CE',
-    marginTop: 2,
-  },
-  remedialNoteBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 7,
-    backgroundColor: '#F5F3FF',
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 10,
+
+  materialBlock: {
+    backgroundColor: '#FFF8EA',
     borderWidth: 1,
-    borderColor: '#DDD6FE',
-  },
-  remedialNoteText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#5B21B6',
-    lineHeight: 17,
-    fontWeight: '600',
-  },
-  remedialStepBox: {
-    backgroundColor: '#FDFBF7',
+    borderColor: '#F1DFBA',
     borderRadius: 12,
-    padding: 10,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#EFE6D6',
-  },
-  remedialStepHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  remedialStepNum: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F3E8FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  remedialStepNumText: {
-    color: '#7E22CE',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  remedialStepTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#3D2230',
-  },
-  remedialStepSub: {
-    fontSize: 11,
-    color: '#786458',
-    marginTop: 1,
-  },
-  remedialActionBtn: {
-    backgroundColor: '#7E22CE',
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    marginLeft: 8,
+    paddingVertical: 9,
+    gap: 4,
   },
-  remedialActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11.5,
-    fontWeight: '900',
+  materialLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#542E43',
   },
-  remedialOutcomeBox: {
+  pdfStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#DCFCE7',
+    flexWrap: 'wrap',
+  },
+  pdfStatusText: { fontSize: 12.5, fontWeight: '700' },
+  pdfStatusAvailable: { color: '#15803D' },
+  pdfStatusMissing: { color: '#8A675C' },
+  pdfPagesMeta: { fontSize: 12, fontWeight: '600', color: '#785A46' },
+
+  attributionText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#785A46',
+  },
+
+  reviewNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
     borderRadius: 10,
-    padding: 10,
-    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  remedialOutcomeText: {
+  reviewNoticeText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#15803D',
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#92400E',
+    lineHeight: 16,
   },
+
+  openBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#7A304A',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    marginTop: 2,
+  },
+  openBtnSecondary: {
+    backgroundColor: '#FFE9CF',
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+  },
+  openBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  openBtnTextSecondary: { color: '#7A304A' },
+
+  emptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+    backgroundColor: '#FFFDF8',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: '#E9BC58',
+    gap: 8,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '900', color: '#3D2230' },
+  emptySub: { fontSize: 13, fontWeight: '600', color: '#785A46', textAlign: 'center' },
 });

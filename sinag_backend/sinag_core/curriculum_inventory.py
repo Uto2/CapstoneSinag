@@ -738,10 +738,14 @@ def public_source_metadata(package_id_or_code):
         _INVENTORY_BY_PACKAGE_ID.get(package_id_or_code)
         or _INVENTORY_BY_DEPED_CODE.get(package_id_or_code)
     )
-    if not entry and isinstance(package_id_or_code, str) and "-m" in package_id_or_code:
-        base_pkg = package_id_or_code.rsplit("-m", 1)[0]
-        entry = _INVENTORY_BY_PACKAGE_ID.get(base_pkg)
-        slot_override = _EXPANSION_SLOT_BY_PKG_ID.get(package_id_or_code)
+    if not entry and isinstance(package_id_or_code, str) and package_id_or_code in _EXPANSION_SLOT_BY_PKG_ID:
+        slot_override = _EXPANSION_SLOT_BY_PKG_ID[package_id_or_code]
+        parent_row = _EXPANSION_ROW_BY_SLOT_PKG_ID.get(package_id_or_code)
+        if parent_row:
+            entry = _INVENTORY_BY_DEPED_CODE.get(parent_row["deped_code"])
+        if not entry and "-m" in package_id_or_code:
+            base_pkg = package_id_or_code.rsplit("-m", 1)[0]
+            entry = _INVENTORY_BY_PACKAGE_ID.get(base_pkg)
     if not entry:
         from sinag_core.deped_trimester_bow_modules import DEPED_TRIMESTER_BOW_MODULES
 
@@ -999,6 +1003,11 @@ _EXPANSION_SLOT_BY_PKG_ID = {
     for row in FIVE_MODULE_COVERAGE_SHEET
     for slot in row["slots"]
 }
+_EXPANSION_ROW_BY_SLOT_PKG_ID = {
+    slot["package_id"]: row
+    for row in FIVE_MODULE_COVERAGE_SHEET
+    for slot in row["slots"]
+}
 
 
 def get_topic_coverage_for_deped_code(deped_code):
@@ -1052,3 +1061,220 @@ def validate_five_module_coverage_sheet():
             if slot.get("publication_status") != "published":
                 errors.append(f"Unpublished slot {pkg}")
     return errors
+
+
+# =============================================================================
+# Unified PDF Module Library Inventory (Grades 7-10)
+# =============================================================================
+import re as _re  # noqa: E402
+
+
+def _clean_display_title(raw_title):
+    """Strip catalog prefixes like 'Term 2 Module 2B:' while preserving math titles."""
+    if not raw_title:
+        return ""
+    return _re.sub(
+        r"^(?:Term|Trimester)\s+\d+\s+(?:Pilot\s+)?Module\s+\d*[A-Za-z]?\s*:\s*",
+        "",
+        str(raw_title),
+        flags=_re.IGNORECASE,
+    ).strip()
+
+
+def _infer_source_grade(entry, pdf_info):
+    """Preserve original source document grade separately from SINAG grade."""
+    doc_attr = (pdf_info or {}).get("document_attribution") or {}
+    if doc_attr.get("original_grade"):
+        return doc_attr["original_grade"]
+    cross_ref = entry.get("cross_grade_reference") or {}
+    if cross_ref.get("cited_source_grade"):
+        return cross_ref["cited_source_grade"]
+    return entry.get("sinag_grade")
+
+
+def _build_library_entry(
+    *,
+    package_id,
+    deped_code,
+    title,
+    topic,
+    competency,
+    sinag_grade,
+    sinag_term,
+    slot_number,
+    original_title,
+    original_edition,
+    original_quarter,
+    exact_pages,
+    issuer,
+    permitted_reuse,
+    cross_grade_reference=None,
+    domain="",
+    is_published=True,
+):
+    from sinag_core.curriculum_sequence import curriculum_sort_key, get_curriculum_placement
+    from sinag_core.learning_materials import MATERIAL_CATEGORY_LABEL, get_pdf_attachment
+
+    placement = get_curriculum_placement(
+        package_id,
+        sinag_grade=sinag_grade,
+        sinag_term=sinag_term,
+        domain=domain,
+    )
+    pdf_info = get_pdf_attachment(package_id)
+    doc_attr = pdf_info.get("document_attribution") or {}
+
+    resolved_original_title = doc_attr.get("original_title") or original_title
+    resolved_original_quarter = doc_attr.get("original_quarter") or original_quarter
+    resolved_original_edition = doc_attr.get("original_edition") or original_edition
+    resolved_issuer = doc_attr.get("issuer") or issuer
+    resolved_original_grade = _infer_source_grade(
+        {"sinag_grade": sinag_grade, "cross_grade_reference": cross_grade_reference},
+        pdf_info,
+    )
+
+    resolved_grade = placement.get("sinag_grade") or sinag_grade
+    resolved_term = placement.get("sinag_term") or sinag_term
+    resolved_title = placement.get("display_title") or _clean_display_title(title) or topic
+    resolved_competency = placement.get("display_competency") or competency
+
+    return {
+        "package_id": package_id,
+        "deped_code": deped_code,
+        "title": resolved_title,
+        "catalog_title": title,
+        "topic": topic,
+        "competency": resolved_competency,
+        "slot_number": slot_number,
+        "is_published": bool(is_published),
+        "sinag_grade": resolved_grade,
+        "sinag_term": resolved_term,
+        "term_label": placement["term_label"],
+        "week_start": placement["week_start"],
+        "week_end": placement["week_end"],
+        "week_label": placement["week_label"],
+        "competency_order": placement["competency_order"],
+        "related_module_order": placement["related_module_order"],
+        "domain": placement["domain"] or domain,
+        "placement_status": placement["placement_status"],
+        "placement_review_note": placement["placement_review_note"],
+        "material_label": MATERIAL_CATEGORY_LABEL,
+        "attribution": {
+            "original_title": resolved_original_title,
+            "original_grade": resolved_original_grade,
+            "original_quarter": resolved_original_quarter,
+            "original_edition": resolved_original_edition,
+            "issuer": resolved_issuer,
+            "exact_pages": doc_attr.get("relevant_pages") or exact_pages,
+            "source_url": doc_attr.get("source_url") or "",
+            "explanation_summary": doc_attr.get("explanation_summary") or "",
+            "permitted_reuse": permitted_reuse,
+            "cross_grade_reference": dict(cross_grade_reference) if cross_grade_reference else None,
+        },
+        "pdf": {
+            "available": pdf_info["available"],
+            "status_label": pdf_info["status_label"],
+            "document_id": pdf_info["document_id"],
+            "filename": pdf_info["filename"],
+            "page_count": pdf_info["page_count"],
+            "start_page": pdf_info["start_page"],
+            "end_page": pdf_info["end_page"],
+            "size_bytes": pdf_info["size_bytes"],
+            "sections": pdf_info["sections"],
+        },
+        "_sort_key": curriculum_sort_key(placement, package_id),
+    }
+
+
+def _collect_all_library_inventory_entries():
+    """Collect every inventory-listed lesson across starter, 5-slot expansion, and BOW entries."""
+    from sinag_core.deped_trimester_bow_modules import DEPED_TRIMESTER_BOW_MODULES
+
+    entries = []
+    seen = set()
+
+    # 1. Starter inventory + 5-slot expansion modules (70 modules across 14 topics)
+    for row in FIVE_MODULE_COVERAGE_SHEET:
+        base = _INVENTORY_BY_DEPED_CODE.get(row["deped_code"])
+        if not base:
+            continue
+        for slot in row["slots"]:
+            pkg_id = base["package_id"] if slot.get("slot_number") == 1 else slot["package_id"]
+            if pkg_id in seen:
+                continue
+            seen.add(pkg_id)
+            entries.append(
+                _build_library_entry(
+                    package_id=pkg_id,
+                    deped_code=base["deped_code"],
+                    title=slot.get("module_title") or base["topic"],
+                    topic=base["topic"],
+                    competency=slot.get("objective") or base["competency"],
+                    sinag_grade=base["sinag_grade"],
+                    sinag_term=base["sinag_term"],
+                    slot_number=slot.get("slot_number", 1),
+                    original_title=slot.get("source_title") or base["original_title"],
+                    original_edition=base["original_edition"],
+                    original_quarter=base["original_quarter"],
+                    exact_pages=slot.get("source_pages") or base["exact_pages"],
+                    issuer=base["issuer"],
+                    permitted_reuse=base["permitted_reuse"],
+                    cross_grade_reference=base.get("cross_grade_reference"),
+                    is_published=slot.get("publication_status", "published") == "published",
+                )
+            )
+
+    # 2. Trimester BOW inventory modules (45 topics)
+    for bow_spec in DEPED_TRIMESTER_BOW_MODULES:
+        pkg_id = bow_spec["package_id"]
+        if pkg_id in seen:
+            continue
+        seen.add(pkg_id)
+        entries.append(
+            _build_library_entry(
+                package_id=pkg_id,
+                deped_code=bow_spec["deped_code"],
+                title=bow_spec["skill_name"],
+                topic=bow_spec["skill_name"],
+                competency=bow_spec["module_description"],
+                sinag_grade=bow_spec["grade_level"],
+                sinag_term=bow_spec["term_number"],
+                slot_number=1,
+                original_title=bow_spec["source_title"],
+                original_edition="DepEd Self-Learning Module / Three-Term BOW Reference",
+                original_quarter=bow_spec["original_quarter"],
+                exact_pages=bow_spec["source_pages"],
+                issuer="Department of Education (DepEd) Central Office — Bureau of Learning Resources (BLR)",
+                permitted_reuse=DEPED_PERMITTED_REUSE,
+                domain=bow_spec.get("domain", ""),
+                is_published=True,
+            )
+        )
+
+    entries.sort(key=lambda item: item["_sort_key"])
+    for item in entries:
+        item.pop("_sort_key", None)
+    return entries
+
+
+def get_library_inventory_entries(grade_level=None, *, term_number=None, published_only=True):
+    """Return inventory-listed lessons filtered by SINAG grade/term in explicit curriculum order."""
+    items = _collect_all_library_inventory_entries()
+    if published_only:
+        items = [item for item in items if item["is_published"]]
+    if grade_level is not None:
+        items = [item for item in items if item["sinag_grade"] == int(grade_level)]
+    if term_number is not None:
+        items = [item for item in items if item["sinag_term"] == int(term_number)]
+    return items
+
+
+def get_library_inventory_entry(package_id):
+    """Return one inventory-listed library entry by package_id, or None."""
+    if not package_id:
+        return None
+    for item in _collect_all_library_inventory_entries():
+        if item["package_id"] == package_id:
+            return item
+    return None
+

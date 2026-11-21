@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Skull_Cave",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-1c09fafd-cfc6-49dc-b66f-489be0f0f2f3.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Skull_Cave.png"
+  },
+  {
+    "name": "Dinosaur_Bones",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-e547febc-a899-4272-8bde-7688688ba33a.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Dinosaur_Bones.png"
+  },
+  {
+    "name": "Medieval_Fortress",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-e8953750-e480-46b7-bbc9-8117d49580e8.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Medieval_Fortress.png"
+  },
+  {
+    "name": "Clockwork_Outpost",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-c3ff3820-2b3a-4520-9bb7-79c4ace8377c.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Clockwork_Outpost.png"
+  },
+  {
+    "name": "Funfair_Carnival",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-e55bc83d-49f7-4d67-9cbc-632be9d0f039.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Funfair_Carnival.png"
+  },
+  {
+    "name": "Coral_Reef_Sanctum",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-3eda6b8c-7e22-45fb-8cdd-182f4a36fbcf.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Coral_Reef_Sanctum.png"
+  },
+  {
+    "name": "Western_Outpost",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-ac20f89f-24e1-47ea-b2f8-59739c4a047e.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Western_Outpost.png"
+  },
+  {
+    "name": "Jungle_Swamp",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-9729b99c-7e59-4d36-9a86-6383e996126f.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Jungle_Swamp.png"
+  },
+  {
+    "name": "Dragons_Lair",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-d1d560bb-9849-44dd-afe7-b71dab2e33c6.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Dragons_Lair.png"
+  },
+  {
+    "name": "Ice_Igloo_Camp",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-95295c7d-f990-4e8d-b124-a24c879d5baf.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Ice_Igloo_Camp.png"
+  }
+]

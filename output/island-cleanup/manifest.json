@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Skull_Cave",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-1c09fafd-cfc6-49dc-b66f-489be0f0f2f3.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Skull_Cave.png"
+  },
+  {
+    "name": "Dinosaur_Bones",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-e547febc-a899-4272-8bde-7688688ba33a.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Dinosaur_Bones.png"
+  },
+  {
+    "name": "Medieval_Fortress",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-e8953750-e480-46b7-bbc9-8117d49580e8.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/output/island-cleanup/batch-2-no-water/Medieval_Fortress.png"
+  }
+]

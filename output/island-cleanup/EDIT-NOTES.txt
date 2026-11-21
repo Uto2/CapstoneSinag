@@ -1,0 +1,19 @@
+Batch 2: islands 11–20, Skull Cave through Ice Igloo Camp.
+
+Source: existing individual transparent PNGs from the project's Batch 2 ZIP.
+Method: built-in image_gen editing, followed by high-quality bicubic export.
+Original source ZIP and artwork files were not overwritten.
+
+Edit prompt specification:
+Remove only the external turquoise water and its white shoreline rim.
+Preserve existing objects, geometry, colors, low-poly texture, detail and
+isometric perspective. No added floating bases, decorations, glow, shadows,
+labels or effects. Preserve detached rocks, ice pieces, the existing ice
+platform, coral, and the internal Jungle Swamp pond.
+Center each complete island with transparent padding; preserve proportions.
+
+Exports: individual 1024 x 1024 RGBA PNGs; longest alpha-bounded dimension
+normalized to 778 pixels, approximately 12% minimum transparent padding.
+
+AI-assisted edits can change fine texture or edge details. These are edited
+variants, not guaranteed pixel-identical extractions from the reference sheet.

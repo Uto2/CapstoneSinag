@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Ancient Ruins",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-28c3ee46-e63d-4756-afe6-968bcb1080df.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/sinag_student/assets/images/island/04_ancient_ruins.png"
+  },
+  {
+    "name": "Candy wonderland",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-18449e2b-b6c1-41e3-9fda-98b40ccf73df.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/sinag_student/assets/images/island/09_candy_wonderland.png"
+  },
+  {
+    "name": "Cyrstal Cave",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-fe9a3c8a-fa82-4032-9b80-c5af886a5c0b.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/sinag_student/assets/images/island/07_crystal_cave.png"
+  },
+  {
+    "name": "Magical Acdemy",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-661eec33-6d88-46b9-acd4-16f0f3ad4f49.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/sinag_student/assets/images/island/02_magic_academy.png"
+  },
+  {
+    "name": "Mushroom Village",
+    "source": "C:\\Users\\honey\\.codex\\generated_images\\01a1fde8-1fd4-7651-b842-49ed8957bd73\\exec-c7d1dc83-4f7c-4b92-afc3-3e2c7ed4dfcf.png",
+    "destination": "C:/Users/honey/Desktop/SINAG_CODE/CapstoneSinag/sinag_student/assets/images/island/06_mushroom_village.png"
+  }
+]

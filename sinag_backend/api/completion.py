@@ -99,7 +99,7 @@ def attempt_timing(attempt):
     if attempt.adaptive_state:
         from bkt_engine.runtime import public_state
         extra['adaptive'] = public_state(attempt)
-    return {**extra, 'mode': 'assessment', 'state': attempt.state, 'expires_at': None, 'server_now': now.isoformat(),
+    return {**extra, 'mode': attempt.mode, 'state': attempt.state, 'expires_at': None, 'server_now': now.isoformat(),
             'expired': attempt.completed_at is None and deadline is not None and now >= deadline}
 
 
@@ -122,8 +122,10 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
     return attempt
 
 
-def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=False):
+def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=False, practice=False):
     classroom = require_quest_access(user, quest, item_id, assignment_id)
+    if practice and (not item_id or assignment_id or not LessonItemProgress.objects.filter(student=user, item_id=item_id, item__quest=quest).exists()):
+        raise ValidationError('Practice replay is available only after completing this curriculum quiz.')
     if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
         raise PermissionDenied('Adaptive learning is disabled for this class.')
     if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).filter(Q(target_student=user) | Q(target_student__isnull=True)).count() > 1:
@@ -166,26 +168,23 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         attempt = QuestAttempt.objects.filter(
             student=user, quest=quest, class_ref=classroom, item_id=item_id,
             completed_at__isnull=True, state__in=['in_progress', 'submitted', 'awaiting_validation'], started_at__gte=enrollment.enrolled_at,
+            mode='practice' if practice else 'assessment',
         ).order_by('-started_at').first()
         if attempt and attempt.step_ids != steps:
             raise ValidationError('This activity changed. Ask your teacher to review the unfinished run.')
         if attempt and attempt.content_version and attempt.content_version != version:
             raise ValidationError('The activity content changed during this run.')
-        if attempt and attempt.mode == 'practice':
-            attempt.mode = 'assessment'
-            attempt.expires_at = None
-            attempt.save(update_fields=['mode', 'expires_at'])
         if not attempt:
             from .mastery_followup import pending_activity
             pending = pending_activity(user, classroom, quest.skill)
-            if not topic_entry and pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
+            if not practice and not topic_entry and pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
                 raise PermissionDenied({'code': 'pending_remediation',
                     'detail': 'Continue your pending follow-up for this skill before starting a new quest.',
                     'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
-                content_version=version, mode='assessment',
+                content_version=version, mode='practice' if practice else 'assessment',
                 evidence_policy_version=classroom.mastery_evidence_policy,
             )
             attempt.expires_at = None

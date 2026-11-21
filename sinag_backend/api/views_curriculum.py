@@ -125,7 +125,7 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'], url_path='start')
     def start(self, request, pk=None):
         from .completion import start_attempt, attempt_timing
-        attempt = start_attempt(request.user, self.get_object(), request.data.get('completion_item_id'), request.data.get('assignment_id'))
+        attempt = start_attempt(request.user, self.get_object(), request.data.get('completion_item_id'), request.data.get('assignment_id'), practice=request.data.get('practice') is True)
         import uuid
         return Response({'attempt_id': str(attempt.pk), 'content_version': attempt.content_version,
                          'started_at': attempt.started_at.isoformat(),
@@ -824,6 +824,7 @@ class MyLessonModulesView(APIView):
                 skill_lookup[str(extra_sk.pk)] = extra_sk
 
         skills_tree = []
+        previous_topic_by_term = {}
         for sk in grade_skills:
             sk_id = str(sk.pk)
             sk_bow = get_skill_curriculum_placement(
@@ -834,8 +835,11 @@ class MyLessonModulesView(APIView):
             )
             prereq_state = prerequisite_status(request.user, classroom, sk, availability_context)
             term_locked = bool(getattr(classroom, f'term{sk.term_number}_locked', False))
-            is_locked = term_locked or not prereq_state['available']
-            lock_reason = 'term_locked' if term_locked else prereq_state['code']
+            previous_topic = previous_topic_by_term.get(sk.term_number)
+            sequence_locked = bool(previous_topic and not previous_topic['ready'])
+            is_locked = term_locked or not prereq_state['available'] or sequence_locked
+            lock_reason = ('term_locked' if term_locked else prereq_state['code'] if not prereq_state['available']
+                else 'previous_topic_incomplete' if sequence_locked else None)
             req_ids = prereq_map.get(sk_id, [])
             required_skills_detail = []
             for req_id in req_ids:
@@ -886,6 +890,21 @@ class MyLessonModulesView(APIView):
                 if parent_sk is not None
                 else None
             )
+            topic_modules = [module for module in modules if module.skill_id == sk.pk]
+            topic_complete = bool(topic_modules) and all(
+                availability_context.published_items.get(module.pk)
+                and all(item.pk in completed_item_ids for item in availability_context.published_items[module.pk])
+                for module in topic_modules
+            )
+            skill_mastered = sk_id in availability_context.mastered
+            sequence_state = (
+                avail_result(
+                    'previous_topic_incomplete',
+                    f"Complete {previous_topic['title']} before starting this island.",
+                    'Finish every published lesson in the previous island or reach mastery there.',
+                )
+                if sequence_locked else None
+            )
             skills_tree.append({
                 'id': sk_id,
                 'name': sk.name,
@@ -904,14 +923,19 @@ class MyLessonModulesView(APIView):
                 'mastery_p': round(availability_context.mastery_scores[sk_id], 4) if sk_id in availability_context.mastery_scores else None,
                 'mastery_status': ('not_assessed' if sk_id not in availability_context.mastery_scores
                     else 'mastered' if sk_id in availability_context.mastered else 'learning'),
-                'is_mastered': sk_id in availability_context.mastered,
+                'is_mastered': skill_mastered,
                 'is_locked': is_locked,
                 'lock_reason': lock_reason,
                 'availability': (
                     avail_result('term_locked', 'Your teacher has not released this term.', 'Wait for the term release or ask your teacher for access.')
-                    if term_locked else prereq_state
+                    if term_locked else prereq_state if not prereq_state['available'] else sequence_state or prereq_state
                 ),
             })
+            previous_topic_by_term[sk.term_number] = {
+                'id': sk_id,
+                'title': sk_bow['display_name'] or sk.name,
+                'ready': topic_complete or skill_mastered,
+            }
 
         return Response({
             'class_id': str(classroom.id),

@@ -57,6 +57,48 @@ class PhaseZeroBoundaryTests(APITestCase):
         self.assertEqual(self.client.patch(f'/api/v1/modules/{self.module.pk}/', {'class_ref': str(self.other_class.pk)}, format='json').status_code, 403)
         self.assertEqual(self.client.patch(f'/api/v1/items/{self.note.pk}/', {'title': 'Updated'}, format='json').status_code, 200)
 
+    def test_completed_curriculum_quiz_can_start_a_separate_practice_replay(self):
+        LessonItemProgress.objects.create(student=self.student, item=self.activity)
+        response = self.client.post(
+            f'/api/v1/quests/{self.quest.pk}/start/',
+            {'completion_item_id': str(self.activity.pk), 'practice': True},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['mode'], 'practice')
+        attempt = self.student.quest_attempts.get(pk=response.data['attempt_id'])
+        self.assertEqual(attempt.mode, 'practice')
+
+    def test_incomplete_curriculum_quiz_cannot_be_opened_as_practice(self):
+        response = self.client.post(
+            f'/api/v1/quests/{self.quest.pk}/start/',
+            {'completion_item_id': str(self.activity.pk), 'practice': True},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_next_island_locks_without_graying_its_internal_module_list(self):
+        next_skill = Skill.objects.create(name='Zeta geometry', grade_level=7, term_number=1)
+        next_module = LessonModule.objects.create(
+            class_ref=self.classroom, skill=next_skill, title='Next topic lesson', is_published=True,
+        )
+        LessonItem.objects.create(module=next_module, title='Next note', type='note', status='published')
+
+        curriculum = self.client.get('/api/v1/classes/my-lesson-modules/').data
+        next_island = next(row for row in curriculum['skills'] if row['id'] == str(next_skill.pk))
+        next_lesson = next(row for row in curriculum['modules'] if row['id'] == str(next_module.pk))
+        self.assertTrue(next_island['is_locked'])
+        self.assertEqual(next_island['lock_reason'], 'previous_topic_incomplete')
+        self.assertFalse(next_lesson['is_locked'])
+
+        for item in self.module.items.exclude(type='poll'):
+            LessonItemProgress.objects.get_or_create(student=self.student, item=item)
+        next_island = next(
+            row for row in self.client.get('/api/v1/classes/my-lesson-modules/').data['skills']
+            if row['id'] == str(next_skill.pk)
+        )
+        self.assertFalse(next_island['is_locked'])
+
     def test_school_admin_cannot_write_curriculum(self):
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.client.patch(f'/api/v1/modules/{self.module.pk}/', {'title': 'X'}, format='json').status_code, 403)

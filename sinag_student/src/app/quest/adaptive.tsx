@@ -35,14 +35,15 @@ import {
 } from '../../../../sinag_shared/ui';
 
 export default function AdaptiveQuest() {
-  const { questId, completionItemId, assignmentId, topicSessionId } = useLocalSearchParams<{
+  const { questId, completionItemId, assignmentId, topicSessionId, practice } = useLocalSearchParams<{
     questId: string;
     completionItemId?: string;
     assignmentId?: string;
     topicSessionId?: string;
+    practice?: string;
   }>();
   const router = useRouter();
-  const context = { questId, completionItemId, assignmentId };
+  const context = { questId, completionItemId, assignmentId, practice: practice === '1' };
 
   const [pack, setPack] = useState<AdaptivePack | null>(null);
   const [run, setRun] = useState<any>(null);
@@ -118,7 +119,7 @@ export default function AdaptiveQuest() {
     } finally {
       if (valid()) setBusy(false);
     }
-  }, [questId, completionItemId, assignmentId, topicSessionId]);
+  }, [questId, completionItemId, assignmentId, topicSessionId, practice]);
 
   useEffect(() => {
     mounted.current = true;
@@ -223,13 +224,13 @@ export default function AdaptiveQuest() {
         <View style={styles.headerTopRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Answer all current questions to finish"
-            disabled={!!topicSessionId || busy || pending}
-            onPress={() => topicSessionId ? router.replace({ pathname: '/quest/topic-summary', params: { sessionId: topicSessionId, finish: '1' } } as any) : router.back()}
+            accessibilityLabel="Leave quiz and keep submitted progress"
+            disabled={busy || pending}
+            onPress={() => topicSessionId ? router.replace('/(tabs)/skill-tree') : router.back()}
             style={styles.backButton}
           >
             <Feather name="arrow-left" size={18} color={colors.ink} />
-            <Text style={[styles.backButtonText, { opacity: topicSessionId ? 0.4 : 1 }]}>Finish</Text>
+            <Text style={styles.backButtonText}>Back</Text>
           </TouchableOpacity>
 
           <View style={styles.tierPill}>

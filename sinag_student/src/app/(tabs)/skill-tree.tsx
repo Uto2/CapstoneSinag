@@ -41,6 +41,14 @@ type LessonModule = {
   total_items: number;
   completed_items: number;
   is_complete: boolean;
+  items?: Array<{
+    id: string;
+    title: string;
+    type: string;
+    order: number;
+    quest_id: string | null;
+    is_completed: boolean;
+  }>;
 };
 
 type SkillRelationDetail = {
@@ -87,6 +95,8 @@ type ModuleLibrary = {
   skills?: SkillNodeData[];
 };
 
+type PlayerProfile = { current_xp?: number };
+
 type EnrichedSkillNode = SkillNodeData & {
   islandIndex: number;
   modules: LessonModule[];
@@ -120,6 +130,9 @@ export default function SkillTreeScreen() {
   const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [playerXp, setPlayerXp] = useState(
+    () => studentReads.peek<PlayerProfile>('/auth/profile/')?.data.current_xp ?? 0,
+  );
   const sequence = useRef(0);
   const load = useCallback(async (force = false) => {
     const request = ++sequence.current;
@@ -127,6 +140,11 @@ export default function SkillTreeScreen() {
     if (cached) setLibrary(cached.data);
     setLoading(!cached);
     setError('');
+    void readGet<PlayerProfile>('/auth/profile/', { force })
+      .then(({ data }) => {
+        if (request === sequence.current) setPlayerXp(data.current_xp ?? 0);
+      })
+      .catch(() => undefined);
     try {
       const { data } = await readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force });
       if (request === sequence.current) setLibrary(data);
@@ -258,11 +276,29 @@ export default function SkillTreeScreen() {
   ), [filteredSkills]);
 
   const playTopic = (topic: EnrichedSkillNode) => {
-    if (adventureAction(topic) === 'LOCKED') { setActiveSkill(topic); return; }
+    const action = adventureAction(topic);
+    if (action === 'LOCKED') { setActiveSkill(topic); return; }
     const lessons = [...topic.modules].sort((a, b) => a.order - b.order);
-    const next = lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
-    if (!next) { setActiveSkill(topic); return; }
-    router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: next.id } } as any);
+    const current = action === 'REPLAY'
+      ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
+      : lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
+    if (!current) { setActiveSkill(topic); return; }
+    const quizzes = [...(current.items ?? [])]
+      .filter(item => item.type === 'activity' && item.quest_id)
+      .sort((a, b) => a.order - b.order);
+    const quiz = action === 'REPLAY' ? quizzes[0] : quizzes.find(item => !item.is_completed) ?? quizzes[0];
+    if (!quiz?.quest_id) {
+      router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: current.id } } as any);
+      return;
+    }
+    router.push({
+      pathname: '/quest/quiz',
+      params: {
+        questId: quiz.quest_id,
+        completionItemId: quiz.id,
+        ...(action === 'REPLAY' ? { practice: '1' } : {}),
+      },
+    } as any);
   };
 
   useJourneyReady('student.skill-tree', !loading && !!library && !error);
@@ -286,6 +322,7 @@ export default function SkillTreeScreen() {
         <IslandAdventure
           topics={adventureTopics}
           grade={library?.grade_level}
+          xp={playerXp}
           terms={library?.terms}
           selectedTerm={selectedTerm}
           onTerm={setSelectedTerm}
@@ -467,9 +504,18 @@ export default function SkillTreeScreen() {
                         mod.total_items > 0
                           ? Math.round((mod.completed_items / mod.total_items) * 100)
                           : 0;
+                      const lockedMessage = mod.lock_reason === 'prerequisite_incomplete'
+                        ? `Complete Module ${index} first to unlock Module ${index + 1}.`
+                        : mod.lock_reason === 'prerequisite_not_mastered'
+                          ? 'More mastery is needed. Complete the prerequisite topic first.'
+                          : availabilityMessage(mod.availability);
                       return (
                         <TouchableOpacity
                           key={mod.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: mod.is_locked }}
+                          accessibilityLabel={`Module ${index + 1}: ${lessonTitle(mod.title)}. ${mod.is_locked ? lockedMessage : 'Available'}`}
+                          disabled={mod.is_locked}
                           style={[
                             styles.sheetModuleCard,
                             mod.is_complete && styles.sheetModuleComplete,
@@ -477,13 +523,6 @@ export default function SkillTreeScreen() {
                           ]}
                           activeOpacity={0.85}
                           onPress={() => {
-                            if (mod.is_locked) {
-                              AppAlert.alert(
-                                'Lesson locked',
-                                availabilityMessage(mod.availability),
-                              );
-                              return;
-                            }
                             setActiveSkill(null);
                             router.push({
                               pathname: '/curriculum/module/[moduleId]',
@@ -520,10 +559,10 @@ export default function SkillTreeScreen() {
                             />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.sheetModuleTitle}>Lesson {index + 1}: {lessonTitle(mod.title)}</Text>
-                            <Text style={styles.sheetModuleMeta}>
+                            <Text style={[styles.sheetModuleTitle, mod.is_locked && styles.sheetModuleTitleLocked]}>Module {index + 1}: {lessonTitle(mod.title)}</Text>
+                            <Text style={[styles.sheetModuleMeta, mod.is_locked && styles.sheetModuleMetaLocked]}>
                               {mod.is_locked
-                                ? availabilityMessage(mod.availability)
+                                ? lockedMessage
                                 : mod.total_items > 0
                                   ? `${mod.completed_items}/${mod.total_items} activities completed (${pct}%)`
                                   : 'Open lesson'}
@@ -532,7 +571,7 @@ export default function SkillTreeScreen() {
                           <MaterialIcons
                             name={mod.is_locked ? 'info-outline' : 'chevron-right'}
                             size={22}
-                            color="#7A304A"
+                            color={mod.is_locked ? '#9B948C' : '#7A304A'}
                           />
                         </TouchableOpacity>
                       );
@@ -694,7 +733,7 @@ const styles = StyleSheet.create({
     borderColor: '#E9BC58',
   },
   sheetModuleComplete: { backgroundColor: '#F0FDF4', borderColor: '#86EFAC' },
-  sheetModuleLocked: { backgroundColor: '#F5F1E8', borderColor: '#DDD4C5', opacity: 0.85 },
+  sheetModuleLocked: { backgroundColor: '#E7E7E7', borderColor: '#C9C9C9', opacity: 0.78 },
   sheetModuleIcon: {
     width: 42,
     height: 42,
@@ -703,5 +742,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetModuleTitle: { color: '#3D2230', fontSize: 14, fontWeight: '800' },
+  sheetModuleTitleLocked: { color: '#696969' },
   sheetModuleMeta: { color: '#6E5A4F', fontSize: 11.5, marginTop: 2 },
+  sheetModuleMetaLocked: { color: '#777' },
 });

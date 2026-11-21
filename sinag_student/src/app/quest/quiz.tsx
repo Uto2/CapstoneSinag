@@ -21,7 +21,8 @@ import { sessionScope, matchesSession } from '../../lib/sessionScope';
 
 export default function QuizScreen() {
   const router = useRouter();
-  const { questId, completionItemId, assignmentId, topicSessionId } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string; topicSessionId?: string }>();
+  const { questId, completionItemId, assignmentId, topicSessionId, practice } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string; topicSessionId?: string; practice?: string }>();
+  const practiceReplay = practice === '1';
   
   const [questions, setQuestions] = useState<any[]>([]);
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -95,7 +96,7 @@ export default function QuizScreen() {
     setIsLoading(true);
     try {
       const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
-      if (await cachedCoreGrant({questId,assignmentId,completionItemId})) {
+      if (!practiceReplay && await cachedCoreGrant({questId,assignmentId,completionItemId})) {
         if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId,topicSessionId}} as any);
         return;
       }
@@ -106,7 +107,7 @@ export default function QuizScreen() {
         const existingCompleted = (historyRes.data?.attempts || []).find(
           (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
         );
-        if (!topicSessionId && existingCompleted && matchesSession(scope.owner, scope.epoch)) {
+        if (!practiceReplay && !topicSessionId && existingCompleted && matchesSession(scope.owner, scope.epoch)) {
           router.replace({
             pathname: '/quest/analytics',
             params: { questId, attemptId: existingCompleted.attempt_id },
@@ -114,9 +115,9 @@ export default function QuizScreen() {
           return;
         }
       } catch {}
-      const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId });
+      const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId, practice: practiceReplay });
       if (!matchesSession(scope.owner, scope.epoch)) return;
-      if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId, topicSessionId } } as any); return; }
+      if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId, topicSessionId, ...(practiceReplay ? { practice: '1' } : {}) } } as any); return; }
       const { data } = loaded;
       setOfflineLoaded(loaded.offline);
       if (data && data.problems && data.problems.length > 0) {
@@ -126,8 +127,7 @@ export default function QuizScreen() {
         if (run.data.state === 'awaiting_validation' || run.data.state === 'submitted') throw new Error('This run is awaiting server validation. Ask your teacher to review it.');
         setAttemptId(run.data.attempt_id);
         eventIds.current = run.data.event_ids || [];
-        const practice = false;
-        setIsPractice(practice);
+        setIsPractice(loaded.run.mode === 'practice');
 
         setFailedTopics(run.data.failed_topics || []);
         setPendingValidation(false);
@@ -189,7 +189,7 @@ export default function QuizScreen() {
     } finally {
       if (matchesSession(scope.owner, scope.epoch)) setIsLoading(false);
     }
-  }, [questId, completionItemId, assignmentId, topicSessionId]);
+  }, [questId, completionItemId, assignmentId, topicSessionId, practiceReplay]);
 
   useEffect(() => {
     fetchQuest();
@@ -416,8 +416,8 @@ export default function QuizScreen() {
       {/* Header & Progress */}
       <View className="px-5 pt-4 pb-4 bg-light-card/95 shadow-sm z-10 border border-light-border rounded-2xl mx-3.5 mt-2.5">
         <View className="flex-row items-center justify-between mb-3">
-          <TouchableOpacity accessibilityLabel="Answer all current questions to finish" disabled={!!topicSessionId || isSubmitting || pendingValidation} accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => topicSessionId ? router.replace({ pathname: '/quest/topic-summary', params: { sessionId: topicSessionId, finish: '1' } } as any) : router.back()} className="p-2 -ml-2">
-            <Text style={{ opacity: topicSessionId ? 0.4 : 1 }} className="text-light-primary font-bold">Finish</Text>
+          <TouchableOpacity accessibilityLabel="Leave quiz and keep submitted progress" disabled={isSubmitting || pendingValidation} accessibilityRole="button" style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => topicSessionId ? router.replace('/(tabs)/skill-tree') : router.back()} className="p-2 -ml-2">
+            <Text className="text-light-primary font-bold">Back</Text>
           </TouchableOpacity>
           <View className="flex-row items-center bg-light-soft px-3 py-1 rounded-full border border-light-border">
             <MaterialIcons name="school" size={16} color={isPractice ? '#15803d' : '#ba1a1a'} />

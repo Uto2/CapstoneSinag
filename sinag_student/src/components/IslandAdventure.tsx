@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 import { useFocusEffect } from 'expo-router';
-import TermStrip, { TermRelease } from './TermStrip';
+import { TermRelease } from './TermStrip';
 import { topicTitle } from '../lib/topicTitle';
 import { masteryPresentation, MasteryStatus } from '../lib/masteryPresentation';
 import { TOPIC_ISLANDS } from '../lib/topicIslands';
@@ -24,25 +24,31 @@ export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'CONTINUE' 
   return 'PLAY';
 }
 
-export default function IslandAdventure<T extends Topic>({ topics, grade, terms, selectedTerm, onTerm, onDetails, onPlay, onRefresh, refreshing, error }: {
-  topics: T[]; grade?: number; terms?: TermRelease[]; selectedTerm: number | null;
+export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onRefresh, refreshing, error }: {
+  topics: T[]; grade?: number; xp?: number; terms?: TermRelease[]; selectedTerm: number | null;
   onTerm: (term: number | null) => void; onDetails: (topic: T) => void; onPlay: (topic: T) => void;
   onRefresh: () => void; refreshing: boolean; error: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [motion, setMotion] = useState(true);
+  const [soundEffects, setSoundEffects] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const float = useRef(new Animated.Value(0)).current;
   const [focused, setFocused] = useState(true);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const { height, width } = useWindowDimensions();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [headingHeight, setHeadingHeight] = useState(120);
+  const [cardHeight, setCardHeight] = useState(160);
+  // Reserve measured text space; scroll only when the minimum island cannot fit.
+  const stageHeight = Math.max(100, Math.min(520, width * 1.16,
+    (viewportHeight || height * 0.6) - headingHeight - cardHeight - 4));
   const index = Math.max(0, topics.findIndex(t => t.id === selectedId));
   const topic = topics[index];
   const chapter = topics.filter(t => t.term_number === topic?.term_number);
   const chapterIndex = chapter.findIndex(t => t.id === topic?.id);
   const progressStart = Math.max(0, Math.min(chapterIndex - 2, chapter.length - 5));
-  const earnedStars = topics.reduce((sum, t) => sum + t.stars, 0);
   const compact = height < 740;
   const navigate = (delta: number) => {
     const next = topics[index + delta];
@@ -78,15 +84,15 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, terms,
     </Svg>
     <View style={s.topBar}>
       <View style={s.brand}><MaterialIcons name="explore" size={20} color="#793750" /><Text style={s.brandText}>SINAG<Text style={s.grade}> / GRADE {grade ?? '—'}</Text></Text></View>
-      <View style={s.starWallet} accessibilityLabel={`${earnedStars} topic stars earned`}><MaterialIcons name="star" size={20} color="#B9790B" /><Text style={s.walletText}>{earnedStars}</Text></View>
+      <View style={s.starWallet} accessibilityLabel={`${xp} experience points`}><MaterialIcons name="stars" size={20} color="#865022" /><Text style={s.walletText}>{xp.toLocaleString()} XP</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Adventure settings" onPress={() => setSettings(true)} style={s.settings}><MaterialIcons name="settings" size={23} color="#FFF4DB" /></Pressable>
     </View>
-    <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+    <ScrollView style={s.scroller} onLayout={event => setViewportHeight(event.nativeEvent.layout.height)} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <View style={s.chapterHeader} onLayout={event => setHeadingHeight(event.nativeEvent.layout.height)}>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error} Showing saved progress.</Text>}
       {topic ? <>
-        <Text style={s.overline}>YOUR LEARNING ADVENTURE</Text>
-        <Text style={s.chapter}>CHAPTER {topic.term_number}</Text>
-        <View style={s.progressRow} accessibilityLabel={`Topic ${chapterIndex + 1} of ${chapter.length} in this trimester`}>
+        <Text style={s.chapter}>TERM {topic.term_number}</Text>
+        <View style={s.progressRow} accessibilityLabel={`Island ${chapterIndex + 1} of ${chapter.length} in this term`}>
           {progressStart > 0 && <Text style={s.ellipsis}>···</Text>}
           {chapter.slice(progressStart, progressStart + 5).map((node, i) => <React.Fragment key={node.id}>
             {i > 0 && <View style={s.connector} />}
@@ -96,9 +102,11 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, terms,
           </React.Fragment>)}
           {progressStart + 5 < chapter.length && <Text style={s.ellipsis}>···</Text>}
         </View>
-        <Text style={s.chapterMeta}>Trimester {topic.term_number} · Island {chapterIndex + 1} of {chapter.length}</Text>
-        <View style={[s.islandStage, { height: Math.min(compact ? 240 : 340, width * 0.82) }]} {...gesture.panHandlers}>
-          <View pointerEvents="none" style={s.islandShadow} />
+        <Text style={s.chapterMeta}>Island {chapterIndex + 1} of {chapter.length}</Text>
+      </> : null}
+      </View>
+      {topic ? <>
+        <View style={[s.islandStage, { height: stageHeight }]} {...gesture.panHandlers}>
           <Animated.View pointerEvents="none" style={[s.sparkle, { left: '17%', top: '15%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]}><MaterialIcons name="auto-awesome" size={25} color="#FFF3AC" /></Animated.View>
           <Animated.View pointerEvents="none" style={[s.sparkle, { right: '14%', bottom: '23%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] }) }]}><MaterialIcons name="auto-awesome" size={18} color="#FFF9D7" /></Animated.View>
           <Animated.View style={[s.islandArt, { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) }] }]}>
@@ -107,22 +115,25 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, terms,
           <Pressable accessibilityRole="button" accessibilityLabel="Previous island" disabled={index === 0} accessibilityState={{ disabled: index === 0 }} onPress={() => navigate(-1)} style={[s.arrow, { left: 0 }, index === 0 && s.disabled]}><MaterialIcons name="chevron-left" size={32} color="#FFF4DB" /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Next island" disabled={index === topics.length - 1} accessibilityState={{ disabled: index === topics.length - 1 }} onPress={() => navigate(1)} style={[s.arrow, { right: 0 }, index === topics.length - 1 && s.disabled]}><MaterialIcons name="chevron-right" size={32} color="#FFF4DB" /></Pressable>
         </View>
-        <View style={s.topicCard} accessibilityLiveRegion="polite">
-          <Text style={s.week}>{topic.week_label || (topic.week_start ? `Week ${topic.week_start}` : `Topic ${chapterIndex + 1}`)}</Text>
-          <Text style={[s.topicTitle, compact && { fontSize: 19 }]}>{topicTitle(topic.display_name || topic.name)}</Text>
-          <View style={s.stars} accessibilityLabel={`${topic.stars} of 3 stars`}>
-            {[1, 2, 3].map(n => <MaterialIcons key={n} name={topic.stars >= n ? 'star' : 'star-border'} size={n === 2 ? 29 : 24} color={topic.stars >= n ? '#EBA51A' : '#BFA77C'} />)}
+        <View onLayout={event => setCardHeight(event.nativeEvent.layout.height)} style={s.topicCard} accessibilityLiveRegion="polite">
+          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery`}>
+            <Text style={s.masteryValue}>{topic.mastery_p === null ? '--' : `${Math.round(topic.mastery_p * 100)}%`}</Text>
+            <Text style={s.masteryLabel}>mastery</Text>
           </View>
-          <View style={s.metrics}>
-            <Text style={s.metric}><MaterialIcons name="menu-book" size={15} /> {topic.completedModules}/{topic.totalModules} lessons</Text>
-            <Text style={s.metric}>{masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery</Text>
+          <View style={s.cardHeading}>
+            <Text numberOfLines={2} style={[s.topicTitle, s.cardTitle]}>{topicTitle(topic.display_name || topic.name)}</Text>
+            <View style={s.cardStats}>
+              <View style={s.stars} accessibilityLabel={`${topic.stars} of 3 stars`}>
+                {[1, 2, 3].map(n => <MaterialIcons key={n} name={topic.stars >= n ? 'star' : 'star-border'} size={18} color={topic.stars >= n ? '#EBA51A' : '#BFA77C'} />)}
+              </View>
+              <Text style={s.metric}><MaterialIcons name="menu-book" size={12} /> {topic.completedModules}/{topic.totalModules} lessons</Text>
+            </View>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => onDetails(topic)} style={s.details}><Text style={s.detailsText}>Lessons & requirements <MaterialIcons name="chevron-right" size={14} /></Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="View lessons and requirements" onPress={() => onDetails(topic)} style={s.cardArrow}><MaterialIcons name="chevron-right" size={28} color="#FFF4DB" /></Pressable>
         </View>
-      </> : <View style={s.empty}><MaterialIcons name="explore" size={64} color="#793750" /><Text style={s.topicTitle}>New adventures ahead</Text><Text style={s.chapterMeta}>No topics in this trimester yet. Choose another chapter in settings.</Text></View>}
+      </> : <View style={s.empty}><MaterialIcons name="explore" size={64} color="#793750" /><Text style={s.topicTitle}>New adventures ahead</Text><Text style={s.chapterMeta}>No topics in this term yet. Choose another term in settings.</Text></View>}
     </ScrollView>
     <View style={s.footer}>
-      <Text style={s.hint}>{topic ? 'Swipe the island or use the arrows to explore' : 'Your next learning adventure starts here'}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${adventureAction(topic)}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || adventureAction(topic) === 'LOCKED' }} disabled={!topic || adventureAction(topic) === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || adventureAction(topic) === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
         <LinearGradient colors={topic && adventureAction(topic) !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
           <View style={s.buttonShine} />
@@ -135,11 +146,20 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, terms,
       <View style={s.modalBackdrop}>
         <Pressable accessibilityLabel="Close settings" onPress={() => setSettings(false)} style={StyleSheet.absoluteFill} />
         <View style={s.modalCard}>
-          <View style={s.modalHeader}><Text style={s.topicTitle}>Adventure settings</Text><Pressable accessibilityRole="button" accessibilityLabel="Close settings" onPress={() => setSettings(false)} style={s.close}><MaterialIcons name="close" size={24} color="#65334E" /></Pressable></View>
-          <TermStrip terms={terms} selected={selectedTerm} onSelect={term => { setSelectedId(null); onTerm(term); setSettings(false); }} />
-          <View style={s.modalHeader}><Text style={s.metric}>Island animations</Text><Switch accessibilityLabel="Island animations" value={motion && !reducedMotion} disabled={reducedMotion} onValueChange={setMotion} trackColor={{ true: '#7A4265' }} /></View>
-          {reducedMotion && <Text style={s.hint}>Reduced motion follows your device settings.</Text>}
-          <Pressable accessibilityRole="button" disabled={refreshing} onPress={onRefresh} style={s.refresh}><Text style={s.detailsText}>{refreshing ? 'Refreshing…' : 'Refresh learning progress'}</Text></Pressable>
+          <View style={s.sheetHandle} />
+          <View style={s.modalHeader}><Text style={s.settingsTitle}>Settings</Text><Pressable accessibilityRole="button" accessibilityLabel="Close settings" onPress={() => setSettings(false)} style={s.close}><MaterialIcons name="close" size={20} color="#9A6A62" /></Pressable></View>
+          <Text style={s.settingLabel}>Term</Text>
+          <View style={s.termSelector}>
+            {[null, 1, 2, 3].map(term => {
+              const locked = Boolean(term !== null && terms?.find(item => item.term_number === term)?.is_locked);
+              const active = selectedTerm === term;
+              return <Pressable key={term ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: active, disabled: locked }} disabled={locked} onPress={() => { setSelectedId(null); onTerm(term); }} style={[s.termOption, active && s.termOptionActive, locked && s.termOptionLocked]}><Text style={[s.termOptionText, active && s.termOptionTextActive]}>{term === null ? 'All' : `Term ${term}`}</Text></Pressable>;
+            })}
+          </View>
+          <View style={s.settingRow}><Text style={s.settingText}>Island animations</Text><View style={s.switchSlot}><Switch accessibilityLabel="Island animations" value={motion && !reducedMotion} disabled={reducedMotion} onValueChange={setMotion} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
+          <View style={s.settingRow}><Text style={s.settingText}>Sound effects</Text><View style={s.switchSlot}><Switch accessibilityLabel="Sound effects" value={soundEffects} onValueChange={setSoundEffects} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
+          {reducedMotion && <Text style={s.motionNote}>Reduced motion follows your device settings.</Text>}
+          <Pressable accessibilityRole="button" disabled={refreshing} onPress={onRefresh} style={s.refresh}><Text style={s.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh progress'}</Text></Pressable>
         </View>
       </View>
     </Modal>
@@ -149,12 +169,14 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, terms,
 const s = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  brand: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center' },
-  brandText: { color: '#66324D', fontWeight: '900', fontSize: 17 }, grade: { fontSize: 10, letterSpacing: 1 },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  brandText: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 16 }, grade: { fontSize: 10, letterSpacing: 0.5 },
   starWallet: { flexDirection: 'row', gap: 4, alignItems: 'center', backgroundColor: '#FFF2CF', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 2, borderColor: '#EBC775' },
   walletText: { color: '#713345', fontWeight: '900', fontSize: 16 },
   settings: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#78466A', borderWidth: 2, borderColor: '#A67B9C', alignItems: 'center', justifyContent: 'center' },
-  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 10 },
+  scroller: { flex: 1, minHeight: 0 },
+  chapterHeader: { width: '100%', alignItems: 'center' },
+  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 10 },
   overline: { fontSize: 10, fontWeight: '800', letterSpacing: 2, color: '#477C87', marginTop: 4 },
   chapter: { fontSize: 28, fontWeight: '900', color: '#63334E', letterSpacing: 1, textShadowColor: '#FFF8E3', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   progressRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
@@ -163,31 +185,52 @@ const s = StyleSheet.create({
   dotComplete: { backgroundColor: '#56AC97', borderColor: '#308F80' }, dotText: { color: '#63334E', fontWeight: '900' },
   connector: { width: 16, height: 5, backgroundColor: '#9B8DB1' }, ellipsis: { color: '#78466A', paddingHorizontal: 6 },
   chapterMeta: { fontSize: 11, color: '#3F6A73', marginTop: 7, textAlign: 'center', fontWeight: '600' },
-  islandStage: { width: '100%', maxWidth: 520, justifyContent: 'center', alignItems: 'center', marginVertical: 5 },
-  islandArt: { width: '86%', height: '100%' }, image: { width: '100%', height: '100%' },
-  islandShadow: { position: 'absolute', bottom: '3%', width: '58%', height: 24, borderRadius: 100, backgroundColor: '#387D8C', opacity: 0.16 },
+  islandStage: { width: '100%', maxWidth: 520, justifyContent: 'center', alignItems: 'center' },
+  islandArt: { width: '108%', height: '100%' }, image: { width: '100%', height: '100%' },
   sparkle: { position: 'absolute' },
   arrow: { position: 'absolute', top: '45%', width: 44, height: 48, backgroundColor: '#86557C', borderWidth: 2, borderColor: '#B998B2', borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5 },
   disabled: { opacity: 0.3 },
-  topicCard: { width: '100%', maxWidth: 480, backgroundColor: '#FFFAEB', borderRadius: 25, borderWidth: 2, borderColor: '#ECC777', paddingHorizontal: 18, paddingTop: 12, paddingBottom: 5, shadowColor: '#427E7F', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 3 },
+  topicCard: { width: '100%', maxWidth: 480, minHeight: 104, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFAEB', borderRadius: 22, borderWidth: 2, borderColor: '#ECC777', paddingHorizontal: 14, paddingVertical: 12 },
+  masteryRing: { width: 68, height: 68, borderRadius: 34, borderWidth: 5, borderColor: '#873B58', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFDF4' },
+  masteryValue: { color: '#713345', fontSize: 17, fontWeight: '900', lineHeight: 18 },
+  masteryLabel: { color: '#965D69', fontSize: 8, fontWeight: '800' },
+  cardHeading: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  cardWeek: { textAlign: 'left', fontSize: 10 },
+  cardTitle: { textAlign: 'left', fontSize: 18, lineHeight: 21, marginTop: 1 },
   week: { fontSize: 11, color: '#965D69', fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
-  topicTitle: { fontSize: 22, fontWeight: '900', color: '#582D43', textAlign: 'center', marginTop: 4 },
-  stars: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginVertical: 5 },
+  topicTitle: { fontSize: 20, fontWeight: '900', color: '#582D43', textAlign: 'center', marginTop: 4 },
+  cardStats: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 4 },
+  stars: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  cardArrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#873B58', alignItems: 'center', justifyContent: 'center' },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, justifyContent: 'center' },
-  metric: { color: '#75415A', fontSize: 12, fontWeight: '700' },
+  metric: { flexShrink: 1, textAlign: 'center', color: '#75415A', fontSize: 13, fontWeight: '700' },
   details: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' }, detailsText: { color: '#7C4968', fontSize: 12, fontWeight: '800' },
-  footer: { paddingHorizontal: 28, paddingBottom: 14, paddingTop: 5, alignItems: 'center' },
+  footer: { paddingHorizontal: 28, paddingBottom: 8, paddingTop: 0, alignItems: 'center' },
   hint: { color: '#526F75', fontSize: 10, textAlign: 'center', marginBottom: 8 },
   playBorder: { width: '100%', maxWidth: 420, borderRadius: 22, borderWidth: 4, borderBottomWidth: 8, borderColor: '#744D8D', backgroundColor: '#744D8D', shadowColor: '#4B305C', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.28, shadowRadius: 0, elevation: 5 },
   playLocked: { borderColor: '#907F95' },
-  playFace: { minHeight: 60, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderColor: '#FFDF75' },
+  playFace: { minHeight: 50, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderColor: '#FFDF75' },
   playText: { fontSize: 28, color: '#713345', fontWeight: '900', letterSpacing: 1, textShadowColor: '#FFF8C9', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   buttonShine: { position: 'absolute', top: 6, left: 10, height: 6, width: 22, borderRadius: 5, backgroundColor: '#FFF9C5' },
   error: { color: '#7A304A', backgroundColor: '#FFF4DB', padding: 10, borderRadius: 10, fontSize: 12 },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  modalBackdrop: { flex: 1, backgroundColor: '#2C203A88', justifyContent: 'center', padding: 18 },
-  modalCard: { backgroundColor: '#FFFAEB', borderRadius: 24, padding: 14, borderWidth: 2, borderColor: '#EBC775', maxWidth: 520, width: '100%', alignSelf: 'center' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  refresh: { alignItems: 'center', padding: 16, backgroundColor: '#F3E5CD', borderRadius: 14, marginTop: 12 },
+  modalBackdrop: { flex: 1, backgroundColor: '#302A2A66', justifyContent: 'flex-end' },
+  modalCard: { backgroundColor: '#FFFCF6', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 26, width: '100%', maxWidth: 520, alignSelf: 'center', shadowColor: '#382A30', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 12 },
+  sheetHandle: { width: 42, height: 4, borderRadius: 2, backgroundColor: '#D7C7B8', alignSelf: 'center', marginBottom: 8 },
+  modalHeader: { minHeight: 40, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  settingsTitle: { color: '#3D2230', fontSize: 22, fontWeight: '900' },
+  close: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  settingLabel: { color: '#72584E', fontSize: 13, fontWeight: '800', marginTop: 0, marginBottom: 8 },
+  termSelector: { flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: '#F5EBD7', marginBottom: 14 },
+  termOption: { flex: 1, minHeight: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  termOptionActive: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E5D2BE', shadowColor: '#6B3D4B', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
+  termOptionLocked: { opacity: 0.38 },
+  termOptionText: { color: '#704553', fontSize: 13, fontWeight: '800' },
+  termOptionTextActive: { color: '#873B58', fontWeight: '900' },
+  settingRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  settingText: { flex: 1, color: '#3D2230', fontSize: 16, lineHeight: 22, fontWeight: '800' },
+  switchSlot: { width: 56, height: 44, alignItems: 'center', justifyContent: 'center' },
+  motionNote: { color: '#806C62', fontSize: 10, marginBottom: 8 },
+  refresh: { minHeight: 54, alignItems: 'center', justifyContent: 'center', backgroundColor: '#9C3459', borderRadius: 16, marginTop: 16 },
+  refreshText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
 });

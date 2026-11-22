@@ -9,6 +9,7 @@ env/
 # Node Modules
 node_modules/
 dist/
+dist_web/
 build/
 .expo/
 *.apk

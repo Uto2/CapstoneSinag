@@ -1,7 +1,15 @@
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import path, include
 
+
+def health_check(_request):
+    return JsonResponse({'status': 'ok', 'service': 'sinag-backend'})
+
+
 urlpatterns = [
+    path('', health_check, name='root-health'),
+    path('health/', health_check, name='health-check'),
     path('admin/', admin.site.urls),
     
     # Main Endpoints (Classroom & Gamification & Auth)

@@ -30,7 +30,7 @@ def lease_job(kind=None):
 
 def safe_error_type(error):
     # Never persist provider messages, request bodies, keys or URLs.
-    if type(error).__module__.startswith('google.genai'):
+    if type(error).__module__.startswith('google.genai') or type(error).__name__ == 'HTTPError':
         return {400:'ProviderRequestRejected',401:'ProviderAuthenticationError',403:'ProviderPermissionError',
                 404:'ProviderModelUnavailable',408:'ProviderTimeoutError',429:'ProviderQuotaError',500:'ProviderTemporaryError',
                 503:'ProviderTemporaryError',504:'ProviderTimeoutError'}.get(getattr(error,'code',None),type(error).__name__)

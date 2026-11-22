@@ -43,7 +43,7 @@ import './style.css';
 
 const tokenKey = 'sinag_appadmin_token';
 const themeKey = 'sinag_appadmin_theme';
-const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const base = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 // ============================================================================
 // RICH SHOWCASE DATA (PILLARS, MATATAG GRADES 7-10, ONBOARDING STEPS)

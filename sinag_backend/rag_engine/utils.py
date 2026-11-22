@@ -5,7 +5,10 @@ import math
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 from contextlib import closing
+from types import SimpleNamespace
 from google import genai
 from django.db import transaction
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -239,9 +242,73 @@ def _json(text, limit=30000):
         raise
 
 
+def _openrouter_generate(endpoint, prompt, *, json_output=False, response_schema=None):
+    api_key = (os.getenv('OPENROUTER_API_KEY') or '').strip()
+    model = (os.getenv('SINAG_OPENROUTER_MODEL') or 'google/gemini-2.5-flash').strip()
+    timeout_s = max(30, min(int(os.getenv('SINAG_AI_TIMEOUT_MS', '90000')) // 1000, 180))
+    url = (os.getenv('OPENROUTER_BASE_URL') or 'https://openrouter.ai/api/v1/chat/completions').strip()
+    headers = {
+        'Authorization': f'Bearer {api_key}',
+        'Content-Type': 'application/json',
+        'HTTP-Referer': (os.getenv('ADMIN_WEB_URL') or 'https://sinagedu.app').strip(),
+        'X-Title': 'SINAG Adaptive Learning',
+    }
+    base_body = {
+        'model': model,
+        'messages': [
+            {'role': 'system', 'content': MATH_CONTENT_INSTRUCTIONS},
+            {'role': 'user', 'content': prompt},
+        ],
+    }
+
+    def send(response_format=None):
+        payload = dict(base_body)
+        if response_format is not None:
+            payload['response_format'] = response_format
+        req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers=headers, method='POST')
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+
+    fmt = None
+    if response_schema is not None:
+        fmt = {'type': 'json_schema', 'json_schema': {'name': endpoint, 'strict': False, 'schema': response_schema}}
+    elif json_output:
+        fmt = {'type': 'json_object'}
+
+    try:
+        data = send(fmt)
+    except urllib.error.HTTPError as err:
+        if err.code == 400 and response_schema is not None:
+            data = send({'type': 'json_object'})
+        else:
+            raise
+
+    choices = data.get('choices') or []
+    message = (choices[0].get('message') if choices and isinstance(choices[0], dict) else {}) or {}
+    content = message.get('content', '')
+    if isinstance(content, list):
+        content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
+    usage = data.get('usage') or {}
+    prompt_tokens = usage.get('prompt_tokens')
+    completion_tokens = usage.get('completion_tokens')
+    total_tokens = usage.get('total_tokens')
+    if total_tokens is None and isinstance(prompt_tokens, int) and isinstance(completion_tokens, int):
+        total_tokens = prompt_tokens + completion_tokens
+    usage_meta = SimpleNamespace(
+        prompt_token_count=prompt_tokens,
+        candidates_token_count=completion_tokens,
+        thoughts_token_count=0,
+        cached_content_token_count=0,
+        total_token_count=total_tokens,
+    )
+    return SimpleNamespace(text=content, usage_metadata=usage_meta), model
+
+
 def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output=False, response_schema=None):
     from api.telemetry import usage_fields
     started = time.monotonic()
+    use_openrouter = bool((os.getenv('OPENROUTER_API_KEY') or '').strip())
+    active_model = (os.getenv('SINAG_OPENROUTER_MODEL') or 'google/gemini-2.5-flash').strip() if use_openrouter else GENERATION_MODEL
     gen_config = {'automatic_function_calling': {'disable': True},
                   'system_instruction': MATH_CONTENT_INSTRUCTIONS}
     if response_schema is not None:gen_config['response_json_schema']=response_schema
@@ -249,12 +316,17 @@ def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output
         gen_config['response_mime_type'] = 'application/json'
     try:
         stage = 'generation'
-        api_version = (os.getenv('SINAG_GEMINI_API_VERSION') or '').strip() or (
-            'v1beta' if 'preview' in GENERATION_MODEL.lower() else None
-        )
-        ai_client = client(api_version=api_version) if api_version else client()
-        with closing(ai_client) as ai:
-            response = ai.models.generate_content(model=GENERATION_MODEL, contents=prompt, config=gen_config)
+        if use_openrouter:
+            response, active_model = _openrouter_generate(
+                endpoint, prompt, json_output=json_output, response_schema=response_schema
+            )
+        else:
+            api_version = (os.getenv('SINAG_GEMINI_API_VERSION') or '').strip() or (
+                'v1beta' if 'preview' in GENERATION_MODEL.lower() else None
+            )
+            ai_client = client(api_version=api_version) if api_version else client()
+            with closing(ai_client) as ai:
+                response = ai.models.generate_content(model=GENERATION_MODEL, contents=prompt, config=gen_config)
         stage = 'parsing'
         value = parse(response.text)
     except Exception as error:
@@ -264,13 +336,13 @@ def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output
             except AttributeError:
                 pass
         TelemetryLog.objects.create(endpoint_name=endpoint, latency_ms=int((time.monotonic()-started)*1000),
-            is_success=False, error_message=type(error).__name__, **usage_fields(model_name=GENERATION_MODEL))
+            is_success=False, error_message=type(error).__name__, **usage_fields(model_name=active_model))
         raise
     TelemetryLog.objects.create(endpoint_name=endpoint, latency_ms=int((time.monotonic()-started)*1000),
         token_count=getattr(getattr(response, 'usage_metadata', None), 'total_token_count', 0) or 0, is_success=True,
-        **usage_fields(response, GENERATION_MODEL))
+        **usage_fields(response, active_model))
     extra_meta = getattr(value, 'metadata', {}) if isinstance(value, (GeneratedQuiz, GeneratedText)) else {}
-    metadata = {**getattr(context, 'metadata', {}), **extra_meta, 'config_version': CONFIG_VERSION, 'generation_model': GENERATION_MODEL}
+    metadata = {**getattr(context, 'metadata', {}), **extra_meta, 'config_version': CONFIG_VERSION, 'generation_model': active_model}
     return GeneratedQuiz(value, metadata) if isinstance(value, dict) else GeneratedText(value, metadata)
 
 

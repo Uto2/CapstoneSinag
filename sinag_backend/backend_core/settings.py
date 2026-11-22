@@ -41,6 +41,9 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = ['*'] if DEBUG else [
     host.strip() for host in os.getenv('ALLOWED_HOSTS', '').split(',') if host.strip()
 ]
+_azure_hostname = (os.getenv('WEBSITE_HOSTNAME') or '').strip()
+if not DEBUG and _azure_hostname and _azure_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_azure_hostname)
 
 
 # Application definition
@@ -239,6 +242,10 @@ SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', str(not DEBUG)).lower() =
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
+if not DEBUG and _azure_hostname:
+    _azure_origin = f'https://{_azure_hostname}'
+    if _azure_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_azure_origin)
 # Enable only behind a trusted proxy which strips incoming X-Forwarded-Proto.
 if os.getenv('SINAG_TRUST_PROXY_PROTO', 'False').lower() == 'true':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

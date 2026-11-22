@@ -4,11 +4,25 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Locate and activate Azure App Service (Oryx) virtual environment if not already on PATH
+if ! command -v gunicorn >/dev/null 2>&1; then
+  for venv_activate in /antenv/bin/activate /home/site/wwwroot/antenv/bin/activate /tmp/*/antenv/bin/activate; do
+    if [ -f "$venv_activate" ]; then
+      echo "[SINAG Startup] Activating virtual environment: $venv_activate"
+      # shellcheck disable=SC1090
+      source "$venv_activate"
+      break
+    fi
+  done
+fi
+
+echo "[SINAG Startup] Python: $(command -v python || true) | Gunicorn: $(command -v gunicorn || true)"
+
 echo "[SINAG Startup] Running collectstatic..."
-python manage.py collectstatic --noinput || echo "[SINAG Startup] collectstatic skipped."
+python manage.py collectstatic --noinput || echo "[SINAG Startup] collectstatic warning (continuing)."
 
 echo "[SINAG Startup] Running database migrations..."
-python manage.py migrate --noinput
+python manage.py migrate --noinput || echo "[SINAG Startup] migrate warning (check DB env vars / logs)."
 
 if [ "${SINAG_RUN_AI_WORKER:-true}" = "true" ]; then
   echo "[SINAG Startup] Launching background AI worker (watch_ai_jobs)..."

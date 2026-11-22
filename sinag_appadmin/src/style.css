@@ -140,21 +140,19 @@ body {
   position: relative;
   width: 42px;
   height: 42px;
-  border-radius: 50%;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.25), rgba(245, 158, 11, 0.15));
-  box-shadow:
-    0 0 18px rgba(56, 189, 248, 0.4),
-    0 0 28px rgba(245, 158, 11, 0.22);
+  background: transparent;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.28);
 }
 
 .brand-logo-img {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
-  border-radius: 50%;
+  border-radius: 10px;
   display: block;
 }
 
@@ -799,19 +797,20 @@ body {
   line-height: 1.4;
 }
 .application-icon {
-  width: 39px;
-  height: 39px;
+  width: 42px;
+  height: 42px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 10px;
   color: #ffb10d;
-  background: #292725;
+  background: transparent;
 }
 .application-icon img {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
+  border-radius: 20%;
 }
 .application-modal .modal-close-btn {
   align-self: flex-start;
@@ -960,7 +959,7 @@ html[data-theme='light'] .application-modal {
 }
 html[data-theme='light'] .application-modal .card-subtitle,
 html[data-theme='light'] .application-modal .school-location-notice { color: #52657e; }
-html[data-theme='light'] .application-icon { background: #fff4da; }
+html[data-theme='light'] .application-icon { background: transparent; }
 html[data-theme='light'] .application-modal .modal-close-btn {
   color: #52657e;
   background: #f1f5f9;
@@ -1493,18 +1492,15 @@ footer {
   }
 }
 
-/* Transparent symbol framing preserves the sun/book artwork without its wordmark. */
+/* Transparent symbol framing preserves the rounded-square SINAG emblem cleanly. */
 img.sinag-brand-image {
   box-sizing: border-box;
   object-fit: contain;
   object-position: center;
-  border-radius: 50%;
+  border-radius: 20%;
   background-color: transparent;
   padding: 0;
-}
-img.sinag-brand-image {
-  border-radius: 0;
-  filter: drop-shadow(0 0 3px rgba(99, 179, 237, 0.55));
+  filter: drop-shadow(0 2px 6px rgba(245, 158, 11, 0.24));
 }
 
 /* Public landing page */

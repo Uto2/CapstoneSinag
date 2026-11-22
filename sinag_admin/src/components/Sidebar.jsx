@@ -79,10 +79,10 @@ export default function Sidebar({ isOpen = false, onClose }) {
         <motion.div
           className="brand-orb-badge"
           style={{ width: 38, height: 38 }}
-          whileHover={{ scale: 1.12, rotate: 6 }}
+          whileHover={{ scale: 1.08, rotate: 4 }}
           transition={{ type: 'spring', damping: 15 }}
         >
-          <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
+          <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: '100%', height: '100%' }} />
         </motion.div>
         <div style={{ minWidth: 0 }}>
           <div className="sidebar-logo-text" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

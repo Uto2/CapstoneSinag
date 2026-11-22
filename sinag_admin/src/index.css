@@ -360,16 +360,16 @@ html[data-theme='light'] .ambient-orb-watermark {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.24) 0%, rgba(56, 189, 248, 0.14) 70%, transparent 100%);
-  border: 1px solid var(--accent-border);
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22);
+  background: transparent;
+  border: none;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.24);
   flex-shrink: 0;
   overflow: hidden;
 }
 
 .brand-orb-badge img {
-  width: 26px;
-  height: 26px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
@@ -1571,14 +1571,15 @@ input[type="date"] {
   }
 }
 
-/* Transparent symbol framing preserves the sun/book artwork without its wordmark. */
+/* Transparent symbol framing preserves the rounded-square SINAG emblem cleanly. */
 img.sinag-brand-image {
   box-sizing: border-box;
   object-fit: contain;
   object-position: center;
-  border-radius: 50%;
+  border-radius: 20%;
   background-color: transparent;
   padding: 0;
+  filter: drop-shadow(0 2px 6px rgba(245, 158, 11, 0.24));
 }
 img.sinag-brand-image.hero-orb-img {
   padding: 0;
@@ -1590,10 +1591,6 @@ img.sinag-brand-image.hero-orb-img {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-}
-img.sinag-brand-image {
-  border-radius: 0;
-  filter: drop-shadow(0 0 3px rgba(99, 179, 237, 0.55));
 }
 
 /* ============================================================================

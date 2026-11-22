@@ -1230,7 +1230,7 @@ function App() {
               <img className="sinag-brand-image"
                 src={sinagLogo}
                 alt=""
-                style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'contain' }}
+                style={{ width: 22, height: 22, borderRadius: 5, objectFit: 'contain' }}
               />
               <span>SINAG · Adaptive math practice</span>
             </div>

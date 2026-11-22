@@ -98,7 +98,7 @@ export default function AcceptInvitationPage() {
         <div className="auth-topbar">
           <div className="auth-brand">
             <div className="brand-orb-badge" style={{ width: 38, height: 38 }}>
-              <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
+              <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: '100%', height: '100%' }} />
             </div>
             <div>
               <div className="auth-brand-title">

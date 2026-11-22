@@ -20,7 +20,7 @@ export default function Layout({ children }) {
 
   return (
     <div className="app-layout" style={{ position: 'relative', overflowX: 'clip' }}>
-      {/* Ambient subtle volumetric solar rays & floating crystal orb watermark */}
+      {/* Ambient subtle volumetric solar light backdrop */}
       <SinagSolarBackdrop subtle={true} />
 
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />

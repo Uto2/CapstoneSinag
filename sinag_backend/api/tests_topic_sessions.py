@@ -64,6 +64,34 @@ class TopicSessionTests(APITestCase):
         self.assertEqual(next_run['quest_id'], str(quest.pk))
         self.assertEqual(TopicSession.objects.get(pk=session).attempts.count(), 2)
 
+    def test_continue_skips_same_questions_under_a_different_quest(self):
+        session = self.session(); run = self.next(session); self.answer(run)
+        fresh = QuestLine.objects.create(skill=self.skill, name='Fresh set', created_by=self.teacher)
+        problem = Problem.objects.create(quest=fresh, text='2 + 0')
+        ScaffoldedStep.objects.create(problem=problem, skill=self.skill, step_order=1, expected_regex='2')
+        QuestAssignment.objects.create(quest=fresh, class_ref=self.classroom, target_student=self.student)
+        duplicate = QuestLine.objects.create(skill=self.skill, name='Duplicate set', created_by=self.teacher)
+        problem = Problem.objects.create(quest=duplicate, text=self.problem.text)
+        ScaffoldedStep.objects.create(problem=problem, skill=self.skill, step_order=1, expected_regex='2')
+        QuestAssignment.objects.create(quest=duplicate, class_ref=self.classroom, target_student=self.student)
+
+        next_run = self.next(session)
+
+        self.assertEqual(next_run['status'], 'ready')
+        self.assertEqual(next_run['quest_id'], str(fresh.pk))
+
+    def test_continue_waits_instead_of_repeating_completed_questions(self):
+        session = self.session(); run = self.next(session); self.answer(run)
+        duplicate = QuestLine.objects.create(skill=self.skill, name='Duplicate set', created_by=self.teacher)
+        problem = Problem.objects.create(quest=duplicate, text=self.problem.text)
+        ScaffoldedStep.objects.create(problem=problem, skill=self.skill, step_order=1, expected_regex='2')
+        QuestAssignment.objects.create(quest=duplicate, class_ref=self.classroom, target_student=self.student)
+
+        response = self.next(session)
+
+        self.assertEqual(response['status'], 'ended')
+        self.assertEqual(TopicSession.objects.get(pk=session).end_reason, 'awaiting_teacher')
+
     def test_no_content_ends_with_teacher_wait_and_does_not_generate_in_request(self):
         session = self.session(); self.answer(self.next(session))
         self.assertEqual(self.next(session)['status'], 'ended')

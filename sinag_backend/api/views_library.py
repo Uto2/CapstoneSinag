@@ -499,6 +499,9 @@ class StudentLibraryReadingProgressView(APIView):
             update_fields.extend(["is_read", "read_completed_at"])
 
         record.save(update_fields=list(dict.fromkeys(update_fields)))
+        if explicit_is_read is True:
+            from .achievements import evaluate_badges
+            evaluate_badges(request.user)
         return Response(
             {
                 "package_id": entry["package_id"],

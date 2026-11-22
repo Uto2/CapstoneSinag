@@ -143,11 +143,12 @@ def pending_activity(user, classroom, skill):
         purpose = 'followup' if plan.practice_attempt_id and plan.practice_attempt.completed_at else 'practice'
         assignment = getattr(plan, f'{purpose}_assignment')
         if plan.released_at and assignment and assignment.is_active:
-            return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk), 'route': '/quest/quiz'}
+            return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
+                'route': '/quest/quiz', 'support_kind': 'remedial'}
         # Unreleased drafts are visible in the student's targeted review.
         if not plan.released_at:
             return {'quest_id': str(plan.source_attempt.quest_id), 'attempt_id': str(plan.source_attempt_id),
-                'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox'}
+                'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox', 'support_kind': 'remedial'}
     for job in AIDraftJob.objects.filter(kind=KIND, source_attempt__student=user,
             source_attempt__class_ref=classroom, source_attempt__quest__skill=skill).exclude(
                 status='cancelled').select_related('source_attempt').order_by('source_attempt__started_at'):
@@ -155,9 +156,9 @@ def pending_activity(user, classroom, skill):
         if followup['status'] == 'completed':
             continue
         if followup['status'] == 'ready':
-            return {**followup, 'route': '/quest/quiz'}
+            return {**followup, 'route': '/quest/quiz', 'support_kind': 'followup'}
         return {'quest_id': str(job.source_attempt.quest_id), 'attempt_id': str(job.source_attempt_id),
-            'route': '/quest/victory'}
+            'route': '/quest/victory', 'support_kind': 'followup'}
     return None
 
 

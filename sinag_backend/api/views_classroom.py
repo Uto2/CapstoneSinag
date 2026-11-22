@@ -447,7 +447,7 @@ class JoinClassView(APIView):
 
 
 class MyClassLeaderboardView(APIView):
-    """Rank students by XP in the current class or the student's school."""
+    """Rank students by XP in their class or school-wide grade cohort."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -478,6 +478,7 @@ class MyClassLeaderboardView(APIView):
         }
         if scope == 'school':
             student_filter['school'] = school
+            student_filter['enrollments__enrolled_class__grade_level'] = enrollment.enrolled_class.grade_level
         else:
             student_filter['enrollments__enrolled_class'] = enrollment.enrolled_class
 
@@ -520,6 +521,7 @@ class MyClassLeaderboardView(APIView):
             "class_name": enrollment.enrolled_class.name,
             "school_id": str(school.id) if school else None,
             "school_name": school.name if school else None,
+            "grade_level": enrollment.enrolled_class.grade_level,
             "scope": scope,
             "rankings": rankings,
         })

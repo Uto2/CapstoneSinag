@@ -17,7 +17,8 @@ const base = { name: 'Polygons', term_number: 1, islandIndex: 0, stars: 0, maste
 const topics = [
   { ...base, id: 'new' },
   { ...base, id: 'started', name: 'Angles', modules: [{ is_locked: false, is_complete: false, completed_items: 2 }] },
-  { ...base, id: 'done', completedModules: 1, modules: [{ is_locked: false, is_complete: true, completed_items: 5 }] },
+  { ...base, id: 'done', mastery_p: .88, mastery_status: 'learning', completedModules: 1, modules: [{ is_locked: false, is_complete: true, completed_items: 5 }] },
+  { ...base, id: 'mastered', mastery_p: .95, mastery_status: 'mastered', completedModules: 1, modules: [{ is_locked: false, is_complete: true, completed_items: 5 }] },
   { ...base, id: 'locked', is_locked: true },
   { ...base, id: 'lessons-locked', modules: [{ is_locked: true, is_complete: false, completed_items: 0 }] },
 ];
@@ -35,7 +36,7 @@ const h = harness(path.join(__dirname, '../src/components/IslandAdventure.tsx'),
   'react-native-svg': { __esModule: true, default: 'Svg', Ellipse: 'Ellipse', Path: 'Path' },
   './TermStrip': { __esModule: true, default: 'TermStrip' },
   '../lib/topicTitle': { topicTitle: value => value },
-  '../lib/masteryPresentation': { masteryPresentation: () => ({ label: 'Not assessed' }) },
+  '../lib/masteryPresentation': { masteryPresentation: (_score, status) => ({ label: 'Not assessed', percent: null, mastered: status === 'mastered' }) },
   '../lib/topicIslands': { TOPIC_ISLANDS: Array.from({ length: 30 }, (_, i) => i) },
 });
 let played;
@@ -53,6 +54,8 @@ button('Next island').props.onPress(); render();
 assert.ok(action('CONTINUE'));
 const stage = all(tree).find(n => n.props?.onPanResponderRelease);
 stage.props.onPanResponderRelease(null, { dx: -80 }); render();
+assert.ok(action('CONTINUE'));
+button('Next island').props.onPress(); render();
 assert.ok(action('REPLAY'));
 button('Next island').props.onPress(); render();
 assert.equal(action('LOCKED').props.disabled, true);

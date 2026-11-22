@@ -278,6 +278,10 @@ export default function SkillTreeScreen() {
   const playTopic = (topic: EnrichedSkillNode) => {
     const action = adventureAction(topic);
     if (action === 'LOCKED') { setActiveSkill(topic); return; }
+    if (action === 'IMPROVE') {
+      router.push({ pathname: '/quest/topic', params: { skillId: topic.id } } as any);
+      return;
+    }
     const lessons = [...topic.modules].sort((a, b) => a.order - b.order);
     const current = action === 'REPLAY'
       ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
@@ -397,12 +401,32 @@ export default function SkillTreeScreen() {
                 </View>
 
                 <ScrollView
-                  style={{ maxHeight: 420 }}
-                  contentContainerStyle={{ paddingBottom: 16 }}
+                  key={activeSkill.id}
+                  style={styles.sheetScroll}
+                  contentContainerStyle={styles.sheetScrollContent}
                   showsVerticalScrollIndicator={false}
                 >
                   {/* Mastery & Progress Meters */}
-                  <RecommendationCard skillId={activeSkill.id} />
+                  {!activeSkill.is_locked && <RecommendationCard skillId={activeSkill.id} />}
+
+                  {activeSkill.is_locked && (
+                    <View style={styles.lockAlert}>
+                      <View style={styles.lockAlertIcon}>
+                        <MaterialIcons name="lock-outline" size={20} color="#9A3412" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.lockAlertEyebrow}>HOW TO UNLOCK</Text>
+                        <Text style={styles.lockAlertTitle}>
+                          {activeSkill.availability?.code === 'previous_term_not_mastered'
+                            ? 'Complete the previous term'
+                            : 'Master the previous topic'}
+                        </Text>
+                        <Text style={styles.lockAlertBody}>
+                          {activeSkill.availability?.detail || availabilityMessage(activeSkill.availability)}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
                   <View style={styles.masteryPanel}>
                     <View style={styles.masteryRow}>
                       <View>
@@ -439,19 +463,6 @@ export default function SkillTreeScreen() {
                       />
                     </View>
                   </View>
-
-                  {/* Lock or Prerequisite Notice */}
-                  {activeSkill.is_locked && (
-                    <View style={styles.lockAlert}>
-                      <MaterialIcons name="lock-outline" size={18} color="#9A3412" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.lockAlertTitle}>Topic Gate Locked</Text>
-                        <Text style={styles.lockAlertBody}>
-                          {availabilityMessage(activeSkill.availability)}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
 
                   {activeSkill.prereqNames.length > 0 && (
                     <View style={styles.prereqBox}>
@@ -562,14 +573,14 @@ export default function SkillTreeScreen() {
                             <Text style={[styles.sheetModuleTitle, mod.is_locked && styles.sheetModuleTitleLocked]}>Module {index + 1}: {lessonTitle(mod.title)}</Text>
                             <Text style={[styles.sheetModuleMeta, mod.is_locked && styles.sheetModuleMetaLocked]}>
                               {mod.is_locked
-                                ? lockedMessage
+                                ? 'Unlock this topic to access the lesson.'
                                 : mod.total_items > 0
                                   ? `${mod.completed_items}/${mod.total_items} activities completed (${pct}%)`
                                   : 'Open lesson'}
                             </Text>
                           </View>
                           <MaterialIcons
-                            name={mod.is_locked ? 'info-outline' : 'chevron-right'}
+                            name={mod.is_locked ? 'lock-outline' : 'chevron-right'}
                             size={22}
                             color={mod.is_locked ? '#9B948C' : '#7A304A'}
                           />
@@ -609,16 +620,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(28, 25, 23, 0.52)',
     justifyContent: 'flex-end',
   },
-  sheetSafe: { width: '100%' },
+  sheetSafe: {
+    width: '100%',
+    maxHeight: '88%',
+    backgroundColor: '#FFFDF8',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderTopWidth: 2,
+    borderColor: '#E9BC58',
+    overflow: 'hidden',
+  },
   sheetCard: {
     backgroundColor: '#FFFDF8',
+    flexShrink: 1,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 20,
-    borderTopWidth: 2,
-    borderColor: '#E9BC58',
+    paddingBottom: 10,
   },
   sheetHandle: {
     width: 42,
@@ -629,6 +648,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  sheetScroll: { flexShrink: 1 },
+  sheetScrollContent: { paddingTop: 2, paddingBottom: 18 },
   sheetIconBox: {
     width: 52,
     height: 52,
@@ -678,16 +699,25 @@ const styles = StyleSheet.create({
   lockAlert: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FECDD3',
+    gap: 12,
+    backgroundColor: '#FFF7ED',
+    borderColor: '#FED7AA',
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 16,
+    padding: 14,
     marginBottom: 12,
   },
-  lockAlertTitle: { color: '#9A3412', fontSize: 12.5, fontWeight: '800' },
-  lockAlertBody: { color: '#7C2D12', fontSize: 12, marginTop: 2, lineHeight: 17 },
+  lockAlertIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#FFEDD5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockAlertEyebrow: { color: '#C2410C', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.8 },
+  lockAlertTitle: { color: '#7C2D12', fontSize: 14, fontWeight: '900', marginTop: 2 },
+  lockAlertBody: { color: '#9A3412', fontSize: 12, marginTop: 4, lineHeight: 17 },
 
   prereqBox: { marginBottom: 12 },
   sectionHeader: {
@@ -733,7 +763,7 @@ const styles = StyleSheet.create({
     borderColor: '#E9BC58',
   },
   sheetModuleComplete: { backgroundColor: '#F0FDF4', borderColor: '#86EFAC' },
-  sheetModuleLocked: { backgroundColor: '#E7E7E7', borderColor: '#C9C9C9', opacity: 0.78 },
+  sheetModuleLocked: { backgroundColor: '#F5F2EC', borderColor: '#DDD6CC' },
   sheetModuleIcon: {
     width: 42,
     height: 42,
@@ -742,7 +772,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetModuleTitle: { color: '#3D2230', fontSize: 14, fontWeight: '800' },
-  sheetModuleTitleLocked: { color: '#696969' },
+  sheetModuleTitleLocked: { color: '#625B55' },
   sheetModuleMeta: { color: '#6E5A4F', fontSize: 11.5, marginTop: 2 },
-  sheetModuleMetaLocked: { color: '#777' },
+  sheetModuleMetaLocked: { color: '#8A817A' },
 });

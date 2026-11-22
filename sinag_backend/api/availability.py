@@ -1,6 +1,6 @@
 """One server-side policy for summaries, reads, grading and completion."""
 from django.utils import timezone
-from sinag_core.models import Enrollment, LessonItemProgress, UserMastery, LearningAccessOverride
+from sinag_core.models import Enrollment, LessonItemProgress, UserMastery, LearningAccessOverride, Skill
 from .mastery import MASTERY_THRESHOLD, mastered_filter
 
 OVERRIDABLE_GATES = {'term_locked', 'scheduled_release', 'prerequisite_incomplete', 'prerequisite_not_mastered'}
@@ -23,6 +23,12 @@ class ModuleAvailabilityContext:
         records = list(UserMastery.objects.filter(user=user))
         self.mastery_scores = {str(m.skill_id): float(m.p_l) for m in records}
         self.mastered = {str(m.skill_id) for m in records if mastery_state(m)['is_mastered']}
+        from .topic_progression import ordered_topics, previous_topics
+        self.topics = ordered_topics(classroom)
+        self.previous_topics = previous_topics(self.topics)
+        self.topic_targets = {str(module.skill_id) for module in modules
+            if module.is_published and any(item.type == 'activity' and item.quest_id
+                for item in module.items.all() if item.status == 'published')}
         self.overrides = {}
         self.quest_reviews = {}
         for grant in LearningAccessOverride.objects.filter(
@@ -102,6 +108,35 @@ def prerequisite_status(user, classroom, skill, context=None):
     mastered = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(mastered_filter(), user=user, skill_id__in=required).values_list('skill_id', flat=True)}
     if required - mastered:
         return result('prerequisite_not_mastered', 'A prerequisite skill has not yet been mastered.', 'Complete an independent assessment for the prerequisite skill or ask your teacher for access.')
+    return result()
+
+
+def topic_sequence_status(user, classroom, skill, context=None):
+    from .topic_progression import ordered_topics, previous_topics
+    topics = context.topics if context else ordered_topics(classroom)
+    mastered_skills = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(
+        mastered_filter(), user=user).values_list('skill_id', flat=True)}
+    if context:
+        target_ids = context.topic_targets
+    else:
+        target_ids = {str(pk) for pk in Skill.objects.filter(grade_level=classroom.grade_level,
+            modules__class_ref=classroom, modules__is_published=True,
+            modules__items__type='activity', modules__items__status='published',
+            modules__items__quest__isnull=False).values_list('pk', flat=True).distinct()}
+    earlier_terms = {str(topic.pk) for topic in topics
+        if topic.term_number < skill.term_number and str(topic.pk) in target_ids}
+    if earlier_terms - mastered_skills:
+        return result('previous_term_not_mastered',
+                      f'Master every quiz topic in Term {skill.term_number - 1} before starting Term {skill.term_number}.',
+                      'Return to the earlier term and reach 100% Mastery Progress in every quiz topic.')
+    previous = (context.previous_topics if context else previous_topics(topics)).get(str(skill.pk))
+    if previous is None:
+        return result()
+    mastered = str(previous.pk) in mastered_skills
+    if not mastered:
+        return result('previous_topic_not_mastered',
+                      f'Reach 100% Mastery Progress in {previous.name} before starting this topic.',
+                      'Complete independent assessments in the previous topic until the system confirms it as mastered.')
     return result()
 
 
@@ -188,6 +223,7 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
         if not complete:
             states.append(result('prerequisite_incomplete', 'Complete the prerequisite module first.', 'Complete every published item in the prerequisite module or ask your teacher for access.'))
     states.append(prerequisite_status(user, classroom, skill, context))
+    states.append(topic_sequence_status(user, classroom, skill, context))
     return apply_override(user, states, module=module, assignment=assignment, context=context)
 
 

@@ -34,6 +34,7 @@ type Profile = {
 };
 type Inventory = { id: string; is_equipped: boolean; item: { asset_key: string; name: string } };
 type Badge = { id: string; achievement: { badge_name: string; description: string } };
+type BadgeDefinition = { id: string; badge_name: string; description: string };
 
 const inventoryRows = (data: Inventory[] | { results?: Inventory[] }) =>
   Array.isArray(data) ? data : data.results || [];
@@ -45,6 +46,7 @@ export default function ProfileScreen() {
   const [focused, setFocused] = useState(false);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [badges, setBadges] = useState<Badge[]>([]);
+  const [badgeCatalog, setBadgeCatalog] = useState<BadgeDefinition[]>([]);
   const [badgesError, setBadgesError] = useState(false);
   const [profileError, setProfileError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -100,7 +102,13 @@ export default function ProfileScreen() {
         .catch(() => {
           if (active) setBadgesError(true);
         });
-      Promise.allSettled([profileRequest, inventoryRequest, badgesRequest]).then(() => {
+      const catalogRequest = api
+        .get<BadgeDefinition[] | { results: BadgeDefinition[] }>('/achievements/')
+        .then(({ data }) => {
+          if (active) setBadgeCatalog(Array.isArray(data) ? data : data.results || []);
+        })
+        .catch(() => {});
+      Promise.allSettled([profileRequest, inventoryRequest, badgesRequest, catalogRequest]).then(() => {
         if (active) setRefreshing(false);
       });
       return () => {
@@ -365,7 +373,7 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.count}>
                 <Text style={styles.countNumber}>{badges.length}</Text>
-                <Text style={styles.countLabel}>EARNED</Text>
+                <Text style={styles.countLabel}>OF {badgeCatalog.length || 12}</Text>
               </View>
             </View>
             {badgesError ? (
@@ -380,7 +388,7 @@ export default function ProfileScreen() {
                   detail={refreshing ? 'Retrying...' : 'Check your connection. Tap to retry.'}
                 />
               </TouchableOpacity>
-            ) : badges.length === 0 ? (
+            ) : badgeCatalog.length === 0 && badges.length === 0 ? (
               <Empty
                 icon="medal-outline"
                 title="Your collection starts here"
@@ -388,24 +396,39 @@ export default function ProfileScreen() {
               />
             ) : (
               <View style={styles.grid}>
-                {badges.map((item) => (
+                {(badgeCatalog.length ? badgeCatalog : badges.map(item => ({
+                  id: item.achievement.badge_name,
+                  badge_name: item.achievement.badge_name,
+                  description: item.achievement.description,
+                }))).map((definition) => {
+                  const earned = badges.some(item => item.achievement.badge_name === definition.badge_name);
+                  return (
                   <TouchableOpacity
-                    key={item.id}
-                    style={styles.badge}
+                    key={definition.id}
+                    style={[styles.badge, !earned && styles.badgeLocked]}
                     activeOpacity={0.75}
                     onPress={() =>
-                      Alert.alert(item.achievement.badge_name, item.achievement.description)
+                      Alert.alert(
+                        earned ? definition.badge_name : `Locked: ${definition.badge_name}`,
+                        definition.description,
+                      )
                     }
                   >
                     <View style={styles.badgeGlow}>
-                      <AchievementBadge name={item.achievement.badge_name} size={76} />
+                      <AchievementBadge name={definition.badge_name} size={76} />
+                      {!earned && (
+                        <View style={styles.badgeLockOverlay}>
+                          <MaterialCommunityIcons name="lock" size={24} color="#FFF" />
+                        </View>
+                      )}
                     </View>
                     <Text style={styles.badgeName} numberOfLines={2}>
-                      {item.achievement.badge_name}
+                      {definition.badge_name}
                     </Text>
-                    <Text style={styles.badgeHint}>Tap to view</Text>
+                    <Text style={styles.badgeHint}>{earned ? 'Earned · Tap to view' : 'Tap to learn how'}</Text>
                   </TouchableOpacity>
-                ))}
+                  );
+                })}
               </View>
             )}
           </View>
@@ -875,11 +898,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 9,
   },
+  badgeLocked: { backgroundColor: '#F3F0EA', borderColor: '#DDD6CC' },
   badgeGlow: {
     width: 82,
     height: 82,
     borderRadius: 41,
     backgroundColor: '#FFF3D5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  badgeLockOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(62, 53, 49, 0.58)',
     alignItems: 'center',
     justifyContent: 'center',
   },

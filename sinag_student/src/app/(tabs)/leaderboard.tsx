@@ -13,6 +13,7 @@ import RankingsBoard, { RankEntry, RankScope as Scope } from '../../components/r
 type LeaderboardResponse = {
   class_name: string;
   school_name: string | null;
+  grade_level: number;
   rankings: RankEntry[];
 };
 
@@ -84,6 +85,7 @@ export default function LeaderboardScreen() {
       scope={scope}
       select={select}
       rankings={data?.rankings ?? []}
+      gradeLevel={data?.grade_level}
       title={scope === 'class' ? data?.class_name : data?.school_name}
       loading={loading}
       refreshing={refreshing}

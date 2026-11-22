@@ -269,7 +269,7 @@ export default function VictoryScreen() {
             </Text>
           )}
           <Text style={styles.explanationSub}>
-            {pres.percent !== null ? `Mastery: ${pres.percent}% · ` : ''}Score and mastery are measured separately.
+            {pres.percent !== null ? `Mastery Progress: ${pres.percent}% · ` : ''}Score and mastery are measured separately.
           </Text>
           {report?.adaptive && !pres.mastered && (
             <Text style={styles.explanationSub}>

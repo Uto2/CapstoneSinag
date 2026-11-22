@@ -10,6 +10,7 @@ const badgeImages: Record<string, ImageSourcePropType> = {
   'quest starter': require('../../assets/images/badges/badge-quest-starter.png'),
   'bookworm': require('../../assets/images/badges/badge-bookworm.png'),
   'speed solver': require('../../assets/images/badges/badge-speed-solver.png'),
+  'skilled solver': require('../../assets/images/badges/badge-speed-solver.png'),
   'algebra ace': require('../../assets/images/badges/badge-algebra-ace.png'),
   'geometry guardian': require('../../assets/images/badges/badge-geometry-guardian.png'),
   'perfect week': require('../../assets/images/badges/badge-perfect-week.png'),

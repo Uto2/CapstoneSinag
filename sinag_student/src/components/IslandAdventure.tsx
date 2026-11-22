@@ -17,9 +17,11 @@ type Topic = {
   modules: { is_locked: boolean; is_complete: boolean; completed_items: number }[];
 };
 
-export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'CONTINUE' | 'PLAY' {
+export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'IMPROVE' | 'CONTINUE' | 'PLAY' {
   if (topic.is_locked || (topic.modules.length > 0 && topic.modules.every(m => m.is_locked))) return 'LOCKED';
-  if (topic.totalModules > 0 && topic.completedModules === topic.totalModules) return 'REPLAY';
+  if (topic.totalModules > 0 && topic.completedModules === topic.totalModules) {
+    return masteryPresentation(topic.mastery_p, topic.mastery_status).mastered ? 'REPLAY' : 'IMPROVE';
+  }
   if (topic.completedModules > 0 || topic.modules.some(m => m.completed_items > 0)) return 'CONTINUE';
   return 'PLAY';
 }
@@ -46,6 +48,8 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
     (viewportHeight || height * 0.6) - headingHeight - cardHeight - 4));
   const index = Math.max(0, topics.findIndex(t => t.id === selectedId));
   const topic = topics[index];
+  const topicAction = topic ? adventureAction(topic) : null;
+  const topicActionLabel = topicAction === 'IMPROVE' ? 'CONTINUE' : topicAction;
   const chapter = topics.filter(t => t.term_number === topic?.term_number);
   const chapterIndex = chapter.findIndex(t => t.id === topic?.id);
   const progressStart = Math.max(0, Math.min(chapterIndex - 2, chapter.length - 5));
@@ -116,9 +120,9 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
           <Pressable accessibilityRole="button" accessibilityLabel="Next island" disabled={index === topics.length - 1} accessibilityState={{ disabled: index === topics.length - 1 }} onPress={() => navigate(1)} style={[s.arrow, { right: 0 }, index === topics.length - 1 && s.disabled]}><MaterialIcons name="chevron-right" size={32} color="#FFF4DB" /></Pressable>
         </View>
         <View onLayout={event => setCardHeight(event.nativeEvent.layout.height)} style={s.topicCard} accessibilityLiveRegion="polite">
-          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery`}>
-            <Text style={s.masteryValue}>{topic.mastery_p === null ? '--' : `${Math.round(topic.mastery_p * 100)}%`}</Text>
-            <Text style={s.masteryLabel}>mastery</Text>
+          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery progress`}>
+            <Text style={s.masteryValue}>{masteryPresentation(topic.mastery_p, topic.mastery_status).percent === null ? '--' : `${masteryPresentation(topic.mastery_p, topic.mastery_status).percent}%`}</Text>
+            <Text style={s.masteryLabel}>progress</Text>
           </View>
           <View style={s.cardHeading}>
             <Text numberOfLines={2} style={[s.topicTitle, s.cardTitle]}>{topicTitle(topic.display_name || topic.name)}</Text>
@@ -134,11 +138,11 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
       </> : <View style={s.empty}><MaterialIcons name="explore" size={64} color="#793750" /><Text style={s.topicTitle}>New adventures ahead</Text><Text style={s.chapterMeta}>No topics in this term yet. Choose another term in settings.</Text></View>}
     </ScrollView>
     <View style={s.footer}>
-      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${adventureAction(topic)}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || adventureAction(topic) === 'LOCKED' }} disabled={!topic || adventureAction(topic) === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || adventureAction(topic) === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
-        <LinearGradient colors={topic && adventureAction(topic) !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
+      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${topicActionLabel}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || topicAction === 'LOCKED' }} disabled={!topic || topicAction === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || topicAction === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
+        <LinearGradient colors={topic && topicAction !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
           <View style={s.buttonShine} />
-          <MaterialIcons name={!topic || adventureAction(topic) === 'LOCKED' ? 'lock' : adventureAction(topic) === 'REPLAY' ? 'replay' : 'play-arrow'} size={30} color="#713345" />
-          <Text style={s.playText}>{topic ? adventureAction(topic) : 'PLAY'}</Text>
+          <MaterialIcons name={!topic || topicAction === 'LOCKED' ? 'lock' : topicAction === 'REPLAY' ? 'replay' : 'play-arrow'} size={30} color="#713345" />
+          <Text style={s.playText}>{topicActionLabel ?? 'PLAY'}</Text>
         </LinearGradient>
       </Pressable>
     </View>

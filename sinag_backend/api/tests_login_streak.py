@@ -25,13 +25,13 @@ class StudentLoginStreakTests(APITestCase):
         self.assertEqual(self.login_on(date(2026, 9, 20)).status_code, 200)
         self.student.refresh_from_db()
         self.assertEqual(self.student.login_streak, 1)
-        self.assertEqual(self.student.current_xp, 50)
-        self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 1)
+        self.assertEqual(self.student.current_xp, 0)
+        self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 0)
 
         self.assertEqual(self.login_on(date(2026, 9, 20)).status_code, 200)
         self.student.refresh_from_db()
         self.assertEqual(self.student.login_streak, 1)
-        self.assertEqual(self.student.current_xp, 50)
+        self.assertEqual(self.student.current_xp, 0)
 
         self.assertEqual(self.login_on(date(2026, 9, 21)).status_code, 200)
         self.student.refresh_from_db()
@@ -40,13 +40,13 @@ class StudentLoginStreakTests(APITestCase):
         self.assertEqual(self.login_on(date(2026, 9, 22)).status_code, 200)
         self.student.refresh_from_db()
         self.assertEqual(self.student.login_streak, 3)
-        self.assertEqual(self.student.current_xp, 200)
-        self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 2)
+        self.assertEqual(self.student.current_xp, 0)
+        self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 0)
 
         self.assertEqual(self.login_on(date(2026, 9, 24)).status_code, 200)
         self.student.refresh_from_db()
         self.assertEqual(self.student.login_streak, 1)
-        self.assertEqual(self.student.current_xp, 200)
+        self.assertEqual(self.student.current_xp, 0)
 
     def test_failed_login_does_not_change_streak(self):
         self.assertEqual(self.login_on(date(2026, 9, 20), password='wrong').status_code, 401)

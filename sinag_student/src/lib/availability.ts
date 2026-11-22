@@ -12,8 +12,8 @@ export function apiErrorMessage(error: any, fallback: string) {
   return typeof detail === 'string' ? [detail, body?.next_action].filter(Boolean).join(' ') : fallback;
 }
 
-export function feedbackAction(mode: 'assessment' | 'practice', isCorrect: boolean, expectedAnswer?: string | null) {
+export function feedbackAction(mode: 'assessment' | 'practice', isCorrect: boolean, _expectedAnswer?: string | null) {
   if (isCorrect) return { advance: true, message: 'Answer confirmed.' };
-  if (mode === 'practice') return { advance: false, message: expectedAnswer ? `The expected answer is ${expectedAnswer}. Try this step again.` : 'Try this step again or ask for a hint.' };
+  if (mode === 'practice') return { advance: false, message: 'Try again or ask for a hint. The solution will be explained after you finish.' };
   return { advance: true, message: 'Your response has been recorded. Review the answers after submitting the assessment.' };
 }

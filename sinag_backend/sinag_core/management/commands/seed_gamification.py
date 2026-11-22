@@ -6,36 +6,13 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         # 1. Seed Achievements
-        achievements = [
-            {
-                "badge_name": "First Steps",
-                "description": "Log into the SINAG app for the very first time.",
-                "xp_bonus": 50,
-                "icon_asset": "https://cdn-icons-png.flaticon.com/512/2111/2111307.png"
-            },
-            {
-                "badge_name": "Math Whiz",
-                "description": "Answer 10 math problems correctly.",
-                "xp_bonus": 100,
-                "icon_asset": "https://cdn-icons-png.flaticon.com/512/4774/4774062.png"
-            },
-            {
-                "badge_name": "Streak Master",
-                "description": "Log in for 3 consecutive days.",
-                "xp_bonus": 150,
-                "icon_asset": "https://cdn-icons-png.flaticon.com/512/1792/1792131.png"
-            },
-            {
-                "badge_name": "Flawless Victory",
-                "description": "Complete a quest with 100% accuracy.",
-                "xp_bonus": 200,
-                "icon_asset": "https://cdn-icons-png.flaticon.com/512/3135/3135695.png"
-            }
-        ]
+        from api.achievements import BADGES
+        achievements = [dict(badge_name=name, description=description, xp_bonus=xp, icon_asset=icon)
+            for name, (description, xp, icon) in BADGES.items()]
 
         self.stdout.write("🏆 Seeding Achievements...")
         for data in achievements:
-            obj, created = Achievement.objects.get_or_create(badge_name=data["badge_name"], defaults=data)
+            obj, created = Achievement.objects.update_or_create(badge_name=data["badge_name"], defaults=data)
             if created:
                 self.stdout.write(f"   [+] Created: {obj.badge_name}")
 

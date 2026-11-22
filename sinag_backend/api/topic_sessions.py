@@ -35,10 +35,30 @@ def destination(attempt):
         'attempt_id': str(attempt.pk), 'delivery_mode': attempt.quest.delivery_mode}
 
 
+def exposed_question_keys(user, skill):
+    """Question text, not only quest IDs, determines whether content is fresh."""
+    from .remediation import question_key
+    return {question_key(row.get('problem__text', ''))
+        for snapshot in QuestAttempt.objects.filter(student=user, quest__skill=skill).values_list(
+            'content_snapshot', flat=True)
+        for row in (snapshot or []) if row.get('problem__text')}
+
+
+def has_fresh_questions(quest, exposed):
+    from .completion import quest_snapshot
+    from .remediation import question_key
+    keys = {question_key(row.get('problem__text', '')) for row in quest_snapshot(quest)
+        if row.get('problem__text')}
+    return bool(keys) and not keys.intersection(exposed)
+
+
 def candidate(user, classroom, skill):
     # Resume unfinished evidence before allocating more questions.
+    finalized_quests = QuestAttempt.objects.filter(student=user, class_ref=classroom,
+        quest__skill=skill, completed_at__isnull=False).values_list('quest_id', flat=True)
     for attempt in QuestAttempt.objects.filter(student=user, class_ref=classroom, quest__skill=skill,
-            state='in_progress', completed_at__isnull=True).select_related('quest').order_by('started_at'):
+            state='in_progress', completed_at__isnull=True).exclude(quest_id__in=finalized_quests).select_related(
+                'quest').order_by('started_at'):
         try:
             require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
             return destination(attempt)
@@ -48,14 +68,19 @@ def candidate(user, classroom, skill):
     pending = pending_activity(user, classroom, skill)
     if pending and pending.get('assignment_id'):
         return pending
-    # A pending draft must not hide other approved content released by the teacher.
+    # A required remedial draft blocks other quizzes until the teacher releases it.
+    if pending and pending.get('support_kind') == 'remedial':
+        return None
     seen = set(QuestAttempt.objects.filter(student=user, quest__skill=skill).values_list('quest_id', flat=True))
+    exposed = exposed_question_keys(user, skill)
     for assignment in QuestAssignment.objects.filter(class_ref=classroom, is_active=True,
             quest__skill=skill).filter(Q(target_student=user) | Q(target_student__isnull=True)).exclude(
                 quest_id__in=seen).select_related('quest').order_by('-assigned_at'):
         item = assignment.quest.lesson_items.filter(module__class_ref=classroom, status='published').first()
         try:
             require_quest_access(user, assignment.quest, item.pk if item else None, assignment.pk)
+            if not has_fresh_questions(assignment.quest, exposed):
+                continue
             return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
                 'completion_item_id': str(item.pk) if item else None}
         except PermissionDenied:
@@ -64,6 +89,8 @@ def candidate(user, classroom, skill):
             type='activity', status='published', quest__isnull=False).exclude(quest_id__in=seen).select_related('quest'):
         try:
             require_quest_access(user, item.quest, item.pk)
+            if not has_fresh_questions(item.quest, exposed):
+                continue
             return {'quest_id': str(item.quest_id), 'completion_item_id': str(item.pk)}
         except PermissionDenied:
             continue

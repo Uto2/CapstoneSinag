@@ -55,17 +55,6 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
                     student.login_streak = student.login_streak + 1 if student.last_login_date == today - timedelta(days=1) else 1
                     student.last_login_date = today
                     student.save(update_fields=['login_streak', 'last_login_date'])
-                    bonus = 0
-                    for badge_name, earned in [('First Steps', True), ('Streak Master', student.login_streak >= 3)]:
-                        if earned:
-                            badge = Achievement.objects.filter(badge_name=badge_name).first()
-                            if badge:
-                                _, created = UserAchievement.objects.get_or_create(user=student, achievement=badge)
-                                if created:
-                                    bonus += badge.xp_bonus
-                    if bonus:
-                        from .rewards import post_reward
-                        post_reward(student, f'login-badges:{today.isoformat()}', bonus, 'achievement')
                         
         data['access'] = str(self.get_access_token(self.user))
         data['refresh'] = create_device_session(self.user)

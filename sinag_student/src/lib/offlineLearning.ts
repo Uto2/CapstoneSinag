@@ -199,6 +199,9 @@ export async function loadQuestRun(api: any, context: QuestContext) {
     await invalidateContext(context);
     throw new Error('Activity version could not be verified. Refresh online.');
   }
+  if (Array.isArray(response.data.problems)) {
+    data = { ...data, problems: response.data.problems };
+  }
   // Local storage or malformed-run errors remain visible instead of silently
   // loading an older run as though the connection had failed.
   const rows = await learningDownloads();

@@ -16,7 +16,7 @@ export const TOPIC_ISLANDS = [
   require('../../assets/images/island/17_western_outpost.png'),
   require('../../assets/images/island/19_dragons_lair.png'),
   require('../../assets/images/island/Gemini_Generated_Image_pgvei6pgvei6pgve__1_-removebg-preview.png'),
-  require('../../assets/images/island/Panda.png'),
+  require('../../assets/images/island/Library-removebg-preview.png'),
   require('../../assets/images/island/Treehouse-removebg-preview.png'),
   require('../../assets/images/island/Hive.png'),
   require('../../assets/images/island/MusicalValley-removebg-preview.png'),

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   RefreshControl,
@@ -102,8 +102,9 @@ export default function HomeDashboardScreen() {
   const gradeLevel = library?.grade_level ?? 7;
   const className = library?.class_name ?? 'Mathematics';
 
-  const loadData = useCallback(async (force = false) => {
-    if (force) setRefreshing(true);
+  const loadData = useCallback(async (force = false, showRefresh = force) => {
+    const request = ++reloadCount.current;
+    if (showRefresh) setRefreshing(true);
     if (user?.has_class === false) {
       setLibrary(null);
       setLibraryStatus('ready');
@@ -126,6 +127,7 @@ export default function HomeDashboardScreen() {
         user?.has_class === false ? null : readGet<any[]>('/remediations/', { force }).catch(() => null),
       ]);
 
+      if (request !== reloadCount.current) return false;
       if (profRes) setProfile(profRes.data);
       if (invRes) {
         const items = Array.isArray(invRes.data) ? invRes.data : invRes.data.results || [];
@@ -151,10 +153,34 @@ export default function HomeDashboardScreen() {
         );
         setRemediations(released);
       }
+      const accountReady = Boolean(profRes);
+      const learningReady = user?.has_class === false || Boolean(libRes || cached);
+      if (!learningReady) setLibraryStatus('error');
+      return accountReady && learningReady;
     } finally {
-      setRefreshing(false);
+      if (showRefresh) setRefreshing(false);
     }
   }, [user?.user_id, user?.has_class]);
+
+  // A restored login can become ready after the tab's first focus event. Tie
+  // the initial read to the restored account as well, so Home never requires a
+  // manual pull-to-refresh to replace its fallback profile.
+  useEffect(() => {
+    if (!user?.user_id) return;
+    let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    void loadData(true, false).then((ready) => {
+      if (!ready && active) {
+        retry = setTimeout(() => {
+          if (active) void loadData(true, false);
+        }, 750);
+      }
+    });
+    return () => {
+      active = false;
+      if (retry) clearTimeout(retry);
+    };
+  }, [user?.user_id, loadData]);
 
   useReadRefresh(
     useCallback(() => {

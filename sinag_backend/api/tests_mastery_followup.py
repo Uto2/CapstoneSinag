@@ -177,6 +177,10 @@ class MasteryFollowupTests(APITestCase):
         self.assertEqual(response.data['code'], 'pending_remediation')
         self.assertEqual(response.data['pending_activity']['attempt_id'], str(attempt.pk))
         self.assertEqual(AIDraftJob.objects.filter(kind=KIND).count(), 1)
+        replay = self.client.post(f'/api/v1/quests/{self.quest.pk}/start/',
+            {'completion_item_id': str(self.activity.pk), 'practice': True}, format='json')
+        self.assertEqual(replay.status_code, 403)
+        self.assertEqual(replay.data['code'], 'pending_remediation')
 
     def second_student(self):
         self.outsider.school = self.school

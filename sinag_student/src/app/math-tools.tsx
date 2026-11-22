@@ -57,11 +57,7 @@ export default function MathTools() {
           <Text style={styles.backText}>Back</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>INTERACTIVE SANDBOX</Text>
           <Text style={styles.title}>Math Studio</Text>
-        </View>
-        <View style={styles.badgePill}>
-          <Text style={styles.badgePillText}>UNGRADED</Text>
         </View>
       </View>
 
@@ -73,24 +69,24 @@ export default function MathTools() {
       >
         <View style={styles.workspaceCard}>
           <CompactChoiceField
-            label="ACTIVE EXPLORATION TOOL"
+            label="TOOL"
             value={tool}
             options={toolOptions}
             onChange={setTool}
-            actionLabel="Change tool"
-            sheetTitle="Choose Math Studio Tool"
-            sheetSubtitle="Grouped by graphs, geometry/measurement, and probability/sets. Your work in each tool is preserved."
+            actionLabel="Change"
+            sheetTitle="Choose a tool"
+            sheetSubtitle="Choose a category or search."
             searchPlaceholder="Search tools (e.g. number line, angles, Venn)…"
             tone="student"
           />
 
           <View style={styles.workspaceHeader}>
-            <View style={{ flex: 1 }}>
+            {false && <View style={styles.workspaceCopy}>
               <Text style={styles.workspaceTitle}>{activeLabel}</Text>
               <Text style={styles.muted}>
                 Demonstration sandbox — nothing here is graded. Drag on the full-screen canvas or enter values below.
               </Text>
-            </View>
+            </View>}
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -99,7 +95,7 @@ export default function MathTools() {
               }}
               style={styles.resetBtn}
             >
-              <Text style={styles.resetBtnText}>Reset this tool</Text>
+              <Text style={styles.resetBtnText}>Reset</Text>
             </Pressable>
           </View>
 
@@ -109,7 +105,7 @@ export default function MathTools() {
             onPress={() => setCanvasOpen(true)}
             style={styles.openCanvas}
           >
-            <Text style={styles.openCanvasText}>Open interactive canvas</Text>
+            <Text style={styles.openCanvasText}>Full screen</Text>
             <Text style={styles.openCanvasHint}>Full-screen workspace · drag without moving the page</Text>
           </Pressable>
 
@@ -165,10 +161,10 @@ export default function MathTools() {
 const styles = StyleSheet.create({
   canvasScreen: { flex: 1, backgroundColor: '#FFF9EC' },
   canvasHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  canvasHint: { paddingHorizontal: 16, paddingBottom: 12, fontSize: 13, lineHeight: 19, color: '#6E5A4F' },
+  canvasHint: { display: 'none' },
   openCanvas: { padding: 14, borderRadius: 14, backgroundColor: '#7A304A', gap: 4, minHeight: 48 },
   openCanvasText: { fontSize: 15, fontWeight: '800', color: '#fff' },
-  openCanvasHint: { fontSize: 12, lineHeight: 18, color: '#FFF0D9' },
+  openCanvasHint: { display: 'none' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -194,7 +190,7 @@ const styles = StyleSheet.create({
     borderColor: '#E9BC58',
   },
   backText: { color: '#7A304A', fontWeight: '800', fontSize: 13 },
-  eyebrow: { fontSize: 10, fontWeight: '900', color: '#8C4A27', letterSpacing: 0.7 },
+  eyebrow: { display: 'none' },
   title: { fontSize: 20, fontWeight: '900', color: '#3D2230' },
   badgePill: {
     paddingHorizontal: 10,
@@ -206,7 +202,7 @@ const styles = StyleSheet.create({
   },
   badgePillText: { fontSize: 10, fontWeight: '900', color: '#78350F', letterSpacing: 0.5 },
   scrollContent: { padding: 14, gap: 14, paddingBottom: 28 },
-  muted: { color: '#6E5A4F', fontSize: 12.5, lineHeight: 18, fontWeight: '600', marginTop: 2 },
+  muted: { display: 'none' },
   workspaceCard: {
     padding: 16,
     borderRadius: 18,
@@ -221,6 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  workspaceCopy: { display: 'none' },
   workspaceTitle: { fontSize: 17, fontWeight: '900', color: '#3D2230' },
   resetBtn: {
     paddingHorizontal: 12,

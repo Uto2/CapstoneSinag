@@ -1,13 +1,11 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import AcceptInvitationPage from './pages/AcceptInvitationPage';
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
 import AdminForgotPasswordPage from './pages/AdminForgotPasswordPage';
 import { ViewUserPage, EditUserPage, ArchiveUserPage } from './pages/crud/UserCrudPages';
 import { ViewProblemPage, EditProblemPage, DeleteProblemPage } from './pages/crud/ProblemCrudPages';
-import { clearAdminSession, hasAdminSession } from './api';
+import { clearAdminSession, hasAdminSession, redirectToLanding } from './api';
 import PageErrorBoundary from './components/PageErrorBoundary';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -19,10 +17,25 @@ const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
+function ExternalRedirectToLanding() {
+  useEffect(() => {
+    redirectToLanding();
+  }, []);
+  return null;
+}
+
+function SchoolEntryRoute() {
+  if (hasAdminSession()) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  clearAdminSession();
+  return <ExternalRedirectToLanding />;
+}
+
 function PrivateRoute({ children }) {
   if (!hasAdminSession()) {
     clearAdminSession();
-    return <Navigate to="/login" replace />;
+    return <ExternalRedirectToLanding />;
   }
   return children;
 }
@@ -35,8 +48,8 @@ export default function App() {
       <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading...</div>}>
         <Routes>
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<SchoolEntryRoute />} />
+          <Route path="/login" element={<SchoolEntryRoute />} />
           <Route path="/forgot-password" element={<AdminForgotPasswordPage />} />
           <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
           <Route path="/users" element={<PrivateRoute><ManageUsersPage /></PrivateRoute>} />
@@ -58,7 +71,7 @@ export default function App() {
           <Route path="/questions/:id/delete" element={<PrivateRoute><DeleteProblemPage /></PrivateRoute>} />
 
           {/* Catch-all */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<SchoolEntryRoute />} />
         </Routes>
       </Suspense>
       </PageErrorBoundary>

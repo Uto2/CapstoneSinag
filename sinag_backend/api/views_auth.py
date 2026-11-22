@@ -137,6 +137,27 @@ class ChangePasswordView(APIView):
         return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
 
 
+def _find_password_reset_user(email, role):
+    """
+    Resolve a single user eligible for password reset in the given portal.
+    For the unified admin portal (role='admin'), accept both School Admins
+    (role='admin') and App Admins (is_superuser=True).
+    """
+    if role == 'mobile':
+        matches = SinagUser.objects.filter(
+            email__iexact=email,
+            role__in=(SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT),
+        )
+    elif role == SinagUser.ROLE_ADMIN:
+        matches = SinagUser.objects.filter(
+            Q(role=SinagUser.ROLE_ADMIN) | Q(is_superuser=True),
+            email__iexact=email,
+        )
+    else:
+        matches = SinagUser.objects.filter(email__iexact=email, role=role)
+    return matches.first() if matches.count() == 1 else None
+
+
 class RequestPasswordResetView(APIView):
     """
     POST /api/v1/auth/request-password-reset/
@@ -155,9 +176,7 @@ class RequestPasswordResetView(APIView):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Only the account type for the current portal may request a reset.
-        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
-        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
-        user = matches.first() if matches.count() == 1 else None
+        user = _find_password_reset_user(email, role)
         if not user:
             return Response({"error": "This email is not registered to a Student or Teacher account." if role == 'mobile' else f"This email is not registered to a {role} account."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -223,9 +242,7 @@ class VerifyPasswordResetCodeView(APIView):
         if role not in (SinagUser.ROLE_ADMIN, SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
-        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
-        user = matches.first() if matches.count() == 1 else None
+        user = _find_password_reset_user(email, role)
         if not user:
             return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -267,9 +284,7 @@ class ConfirmPasswordResetView(APIView):
         if role not in (SinagUser.ROLE_ADMIN, SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT, 'mobile'):
             return Response({"error": "A valid account type is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        roles = (SinagUser.ROLE_TEACHER, SinagUser.ROLE_STUDENT) if role == 'mobile' else (role,)
-        matches = SinagUser.objects.filter(email__iexact=email, role__in=roles)
-        user = matches.first() if matches.count() == 1 else None
+        user = _find_password_reset_user(email, role)
         if not user:
             return Response({"error": "Invalid OTP or email."}, status=status.HTTP_400_BAD_REQUEST)
 

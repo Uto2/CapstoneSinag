@@ -6,15 +6,15 @@ import Svg, { Circle, Path, Line, Rect } from 'react-native-svg';
 
 /** Opt-in learning/teacher design. Never applied to the student cosmetic or login screens. */
 export const light = {
-  background: '#F8F6F2',
+  background: '#FFF8EA',
   surface: '#FFFFFF',
-  ink: '#1C1917',
-  muted: '#57534E',
+  ink: '#3D2230',
+  muted: '#6E535F',
   student: '#7A304A',
-  teacher: '#8C4A27',
-  gold: '#F2BD50',
-  orange: '#EA9152',
-  border: '#E6DFD3',
+  teacher: '#7A304A',
+  gold: '#F5A514',
+  orange: '#F57431',
+  border: '#EED9B4',
   success: '#15803D',
   pending: '#B45309',
 };
@@ -128,15 +128,15 @@ export function NoticeProvider({ children, role = 'student' }: { children: React
   const dismiss = () => setQueue(q => q.slice(1));
   const cancel = () => { if (!notice || !notice.options?.cancelable) return; dismiss(); notice.options?.onDismiss?.(); };
   const buttons = notice?.buttons?.length ? notice.buttons : [{ text: 'Continue' }];
-  return <>{children}<Modal visible={!!notice} transparent animationType="none" onRequestClose={cancel}>
+  return <>{children}{notice ? <Modal visible transparent animationType="none" onRequestClose={cancel}>
     <View style={noticeStyles.backdrop}><View style={[noticeStyles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityViewIsModal>
       <View style={[noticeStyles.badge, { backgroundColor: colors.soft }]}><Feather name={buttons.some(b => b.style === 'destructive') ? 'alert-triangle' : 'info'} size={23} color={colors.accent} /></View>
-      <Text accessibilityRole="header" style={[noticeStyles.title, { color: colors.ink }]}>{notice?.title}</Text>
-      <ScrollView style={{ maxHeight: 280 }}><Text style={[noticeStyles.message, { color: colors.muted }]}>{notice?.message}</Text></ScrollView>
+      <Text accessibilityRole="header" style={[noticeStyles.title, { color: colors.ink }]}>{notice.title}</Text>
+      <ScrollView style={{ maxHeight: 280 }}><Text style={[noticeStyles.message, { color: colors.muted }]}>{notice.message}</Text></ScrollView>
       <View style={noticeStyles.actions}>{buttons.map((button, index) => <Pressable key={index} accessibilityRole="button" style={[noticeStyles.button, { backgroundColor: button.style === 'cancel' ? colors.soft : button.style === 'destructive' ? '#A33C36' : colors.accent }]} onPress={() => { dismiss(); button.onPress?.(); }}>
         <Text style={{ color: button.style === 'cancel' ? colors.ink : '#FFF', fontWeight: '700', textAlign: 'center', fontSize: 14 }}>{button.text ?? 'Continue'}</Text>
       </Pressable>)}</View>
     </View></View>
-  </Modal></>;
+  </Modal> : null}</>;
 }
 const noticeStyles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: '#25192280' }, card: { width: '100%', maxWidth: 440, alignSelf: 'center', padding: 22, backgroundColor: light.surface, borderWidth: 1, borderColor: light.border, borderRadius: 22 }, badge: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#F3EFE6', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }, title: { fontSize: 20, fontWeight: '700', color: light.ink, marginBottom: 10 }, message: { fontSize: 15, lineHeight: 23, color: light.muted }, actions: { gap: 8, marginTop: 20 }, button: { minHeight: 48, padding: 12, borderRadius: 14, justifyContent: 'center' } });

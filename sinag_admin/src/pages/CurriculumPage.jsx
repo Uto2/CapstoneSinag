@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Layout from '../components/Layout';
+import WebPaginationBar from '../../../sinag_shared/WebPaginationBar';
 import api from '../api';
 import toast from 'react-hot-toast';
 import {
@@ -21,6 +22,16 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function CurriculumPage() {
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState({ total_docs: 0, total_chunks: 0, grade_count: 0, domains: [] });
+  const [docSearch, setDocSearch] = useState('');
+  const [debouncedDocSearch, setDebouncedDocSearch] = useState('');
+  const [docGradeFilter, setDocGradeFilter] = useState('ALL');
+  const [docDomainFilter, setDocDomainFilter] = useState('ALL');
+  const [docSort, setDocSort] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalDocsFiltered, setTotalDocsFiltered] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [gradeLevel, setGradeLevel] = useState('7');
   const [domain, setDomain] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -45,18 +56,57 @@ export default function CurriculumPage() {
 
   const fileRef = useRef();
 
-  function loadDocs() {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedDocSearch(docSearch.trim());
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [docSearch]);
+
+  const loadDocs = useCallback(() => {
     setLoading(true);
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+      sort: docSort,
+    });
+    if (debouncedDocSearch) params.set('search', debouncedDocSearch);
+    if (docGradeFilter !== 'ALL') params.set('grade', docGradeFilter);
+    if (docDomainFilter !== 'ALL') params.set('domain', docDomainFilter);
+
     api
-      .get('/api/v1/admin/curriculum/')
-      .then((r) => setDocs(r.data))
-      .catch(() => setDocs([]))
+      .get(`/api/v1/admin/curriculum/?${params.toString()}`)
+      .then((r) => {
+        if (Array.isArray(r.data)) {
+          setDocs(r.data);
+          setTotalDocsFiltered(r.data.length);
+          setTotalPages(1);
+          setSummary({
+            total_docs: r.data.length,
+            total_chunks: r.data.reduce((a, d) => a + d.chunks, 0),
+            grade_count: [...new Set(r.data.map((d) => d.grade_level))].length,
+            domains: [...new Set(r.data.map((d) => d.domain).filter(Boolean))].sort(),
+          });
+        } else {
+          setDocs(r.data.results || []);
+          setTotalDocsFiltered(r.data.total ?? 0);
+          setTotalPages(r.data.total_pages ?? 1);
+          if (r.data.summary) setSummary(r.data.summary);
+          if (r.data.page && r.data.page !== page) setPage(r.data.page);
+        }
+      })
+      .catch(() => {
+        setDocs([]);
+        setTotalDocsFiltered(0);
+        setTotalPages(1);
+      })
       .finally(() => setLoading(false));
-  }
+  }, [page, pageSize, debouncedDocSearch, docGradeFilter, docDomainFilter, docSort]);
 
   useEffect(() => {
     loadDocs();
-  }, []);
+  }, [loadDocs]);
 
   async function uploadFile(file) {
     if (!file) return;
@@ -198,7 +248,7 @@ export default function CurriculumPage() {
                 <FileText size={15} />
               </span>
             </div>
-            <div className="kpi-value">{loading ? '—' : docs.length}</div>
+            <div className="kpi-value">{loading && summary.total_docs === 0 ? '—' : summary.total_docs}</div>
             <div className="kpi-trend info">Active source files in vector store</div>
           </div>
 
@@ -213,7 +263,7 @@ export default function CurriculumPage() {
               </span>
             </div>
             <div className="kpi-value">
-              {loading ? '—' : docs.reduce((a, d) => a + d.chunks, 0).toLocaleString()}
+              {loading && summary.total_chunks === 0 ? '—' : summary.total_chunks.toLocaleString()}
             </div>
             <div className="kpi-trend info">Embedded vector passages</div>
           </div>
@@ -229,22 +279,14 @@ export default function CurriculumPage() {
               </span>
             </div>
             <div className="kpi-value">
-              {loading ? '—' : [...new Set(docs.map((d) => d.grade_level))].length} / 4
+              {loading && summary.grade_count === 0 ? '—' : `${summary.grade_count} / 4`}
             </div>
             <div className="kpi-trend info">Grades 7–10 represented</div>
           </div>
         </div>
 
         {/* Aligned 2-Column Workspace */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1.35fr',
-            gap: 20,
-            marginBottom: 20,
-            alignItems: 'stretch',
-          }}
-        >
+        <div className="curriculum-workspace-grid">
           {/* Left: Upload Panel */}
           <div className="section-card" style={{ marginBottom: 0 }}>
             <div className="section-header" style={{ marginBottom: 16 }}>
@@ -299,7 +341,7 @@ export default function CurriculumPage() {
                     bottom: 0,
                     left: 0,
                     height: 4,
-                    background: 'var(--blue)',
+                    background: 'var(--accent)',
                     width: `${uploadProgress}%`,
                     transition: 'width 0.2s',
                   }}
@@ -357,8 +399,8 @@ export default function CurriculumPage() {
               <span className="badge badge-blue">Read-Only Check</span>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-              <div style={{ position: 'relative', flex: 1 }}>
+            <div className="rag-test-bar">
+              <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
                 <Search
                   size={15}
                   style={{
@@ -463,8 +505,89 @@ export default function CurriculumPage() {
             </div>
           </div>
 
+          <div className="toolbar">
+            <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 360 }}>
+              <Search
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                }}
+              />
+              <input
+                className="form-input"
+                placeholder="Search filename or domain..."
+                style={{ paddingLeft: 34, background: 'var(--bg-card)' }}
+                value={docSearch}
+                onChange={(e) => setDocSearch(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div className="segmented-tabs" style={{ background: 'var(--bg-card)' }}>
+                {[
+                  { key: 'ALL', label: 'All Grades' },
+                  { key: '7', label: 'G7' },
+                  { key: '8', label: 'G8' },
+                  { key: '9', label: 'G9' },
+                  { key: '10', label: 'G10' },
+                ].map((g) => (
+                  <button
+                    key={g.key}
+                    type="button"
+                    className={`segmented-tab${docGradeFilter === g.key ? ' active' : ''}`}
+                    onClick={() => {
+                      setDocGradeFilter(g.key);
+                      setPage(1);
+                    }}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                className="form-select toolbar-select"
+                value={docDomainFilter}
+                onChange={(e) => {
+                  setDocDomainFilter(e.target.value);
+                  setPage(1);
+                }}
+                style={{ width: 200, background: 'var(--bg-card)', padding: '7px 12px' }}
+                aria-label="Filter indexed files by domain"
+              >
+                <option value="ALL">All Domains</option>
+                {summary.domains.map((dom) => (
+                  <option key={dom} value={dom}>
+                    {dom}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="form-select toolbar-select"
+                value={docSort}
+                onChange={(e) => {
+                  setDocSort(e.target.value);
+                  setPage(1);
+                }}
+                style={{ width: 175, background: 'var(--bg-card)', padding: '7px 12px' }}
+                aria-label="Sort indexed curriculum files"
+              >
+                <option value="newest">Newest Uploaded</option>
+                <option value="oldest">Oldest Uploaded</option>
+                <option value="grade">Grade &amp; Domain</option>
+                <option value="filename">Filename (A–Z)</option>
+                <option value="chunks">Most Chunks</option>
+              </select>
+            </div>
+          </div>
+
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table responsive-table">
               <thead>
                 <tr>
                   <th>Filename</th>
@@ -478,7 +601,7 @@ export default function CurriculumPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 40 }}>
+                    <td colSpan={6} className="mobile-empty-cell" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 40 }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                         <span className="spinner" />
                         <span>Loading indexed documents...</span>
@@ -488,44 +611,56 @@ export default function CurriculumPage() {
                 )}
                 {!loading && docs.length === 0 && (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={6} className="mobile-empty-cell">
                       <div className="empty-state">
                         <div className="empty-state-icon">
                           <FileText size={38} />
                         </div>
-                        <div className="empty-state-title">No curriculum documents uploaded yet</div>
+                        <div className="empty-state-title">
+                          {summary.total_docs > 0 ? 'No files match your filters' : 'No curriculum documents uploaded yet'}
+                        </div>
                         <p style={{ fontSize: 13 }}>
-                          Upload a PDF, Markdown, or text file above to populate the RAG knowledge base.
+                          {summary.total_docs > 0
+                            ? 'Try clearing your search, grade, or domain filter.'
+                            : 'Upload a PDF, Markdown, or text file above to populate the RAG knowledge base.'}
                         </p>
                       </div>
                     </td>
                   </tr>
                 )}
-                {docs.map((d, i) => (
-                  <tr key={i}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                {!loading && docs.map((d) => (
+                  <tr key={d.filename}>
+                    <td data-label="Filename" className="mobile-primary-cell">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                         <FileText size={15} style={{ color: 'var(--cyan)', flexShrink: 0 }} />
-                        <code style={{ fontSize: 12.5, color: 'var(--cyan)', fontWeight: 600 }}>
+                        <code style={{ fontSize: 12.5, color: 'var(--cyan)', fontWeight: 600, overflowWrap: 'anywhere' }}>
                           {d.filename}
                         </code>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Grade Level">
                       <span className="chip">Grade {d.grade_level}</span>
                     </td>
-                    <td>
+                    <td data-label="Domain">
                       {d.domain ? (
                         <span className="chip chip-purple">{d.domain}</span>
                       ) : (
                         <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>All Domains</span>
                       )}
                     </td>
-                    <td style={{ fontWeight: 600 }}>{d.chunks} chunks</td>
-                    <td style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
-                      {d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : '—'}
+                    <td data-label="Indexed Chunks" style={{ fontWeight: 600 }}>{d.chunks} chunks</td>
+                    <td data-label="Uploaded" style={{ color: 'var(--text-secondary)', fontSize: 12.5, whiteSpace: 'nowrap' }}>
+                      {d.uploaded_at
+                        ? new Date(d.uploaded_at).toLocaleString('en-PH', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })
+                        : '—'}
                     </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td data-label="Actions" className="mobile-actions-cell" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: 6 }}>
                         <button
                           type="button"
@@ -548,6 +683,21 @@ export default function CurriculumPage() {
               </tbody>
             </table>
           </div>
+
+          <WebPaginationBar
+            page={page}
+            pageSize={pageSize}
+            total={totalDocsFiltered}
+            totalPages={totalPages}
+            loading={loading}
+            pageSizeOptions={[10, 20, 50]}
+            itemLabel="documents"
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </div>
       </Layout>
 

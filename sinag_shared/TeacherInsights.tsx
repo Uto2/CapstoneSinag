@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import Svg, { Circle, G } from 'react-native-svg';
 import {
   accuracyText,
   ClassInsight,
@@ -154,6 +155,46 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
       })
       .sort((a, b) => classifyLearnerTier(b).priorityRank - classifyLearnerTier(a).priorityRank);
   }, [data?.students, searchQuery, studentFilter]);
+
+  const pulseStats = useMemo(() => {
+    const students = data?.students ?? [];
+    let needsHelp = 0;
+    let mid = 0;
+    let onTrack = 0;
+    const skillBuckets = new Map<string, { name: string; totalPct: number; count: number }>();
+
+    for (const s of students) {
+      const tier = classifyLearnerTier(s).tier;
+      if (tier === 'needs_help') needsHelp += 1;
+      else if (tier === 'mid') mid += 1;
+      else onTrack += 1;
+
+      for (const sk of s.skill_insights || []) {
+        if (sk.observation_count > 0 || (typeof sk.p_l === 'number' && Number.isFinite(sk.p_l))) {
+          const pct = numericPercent(sk.p_l);
+          const existing = skillBuckets.get(sk.skill_id);
+          if (existing) {
+            existing.totalPct += pct;
+            existing.count += 1;
+          } else {
+            skillBuckets.set(sk.skill_id, { name: sk.skill_name, totalPct: pct, count: 1 });
+          }
+        }
+      }
+    }
+
+    const focusSkills = Array.from(skillBuckets.entries())
+      .map(([id, entry]) => ({
+        id,
+        name: entry.name,
+        avgPct: Math.round(entry.totalPct / Math.max(1, entry.count)),
+        learners: entry.count,
+      }))
+      .sort((a, b) => a.avgPct - b.avgPct)
+      .slice(0, 4);
+
+    return { total: students.length, needsHelp, mid, onTrack, focusSkills };
+  }, [data?.students]);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -317,31 +358,138 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
           {/* 3 Visual KPI Summary Cards */}
           <View style={styles.kpiGrid}>
             <StudioKpiCard
-              label="Homework Completion"
+              label="Homework Done"
               value={
                 data.class_stats.homework_completion === null
-                  ? 'Unavailable'
+                  ? '—'
                   : `${Math.round(data.class_stats.homework_completion)}%`
               }
-              subtitle={`${data.class_stats.completed_assignment_pairs}/${data.class_stats.assignment_denominator} student assignments`}
+              subtitle={`${data.class_stats.completed_assignment_pairs}/${data.class_stats.assignment_denominator} submitted`}
               icon="assignment-turned-in"
               tone="success"
             />
             <StudioKpiCard
-              label="Check Engagement"
+              label="Check-in Needed"
               value={data.class_stats.at_risk_count}
-              subtitle={`${data.class_stats.engagement_unknown_count} unknown recency`}
+              subtitle={`${data.class_stats.engagement_unknown_count} unknown`}
               icon="notifications-active"
               tone={data.class_stats.at_risk_count > 0 ? 'warning' : 'neutral'}
             />
             <StudioKpiCard
               label="Review Suggested"
               value={data.class_stats.review_suggested_count}
-              subtitle="From independent errors"
+              subtitle="Independent gaps"
               icon="psychology"
               tone={data.class_stats.review_suggested_count > 0 ? 'danger' : 'neutral'}
             />
           </View>
+
+          {/* Visual Class Mastery Pulse Donut + Top Focus Skills */}
+          {pulseStats.total > 0 && (() => {
+            const radius = 38;
+            const strokeWidth = 11;
+            const circumference = 2 * Math.PI * radius;
+            const segments = [
+              { key: 'on_track' as const, label: 'On Track', count: pulseStats.onTrack, color: teacherColors.success },
+              { key: 'mid' as const, label: 'Developing', count: pulseStats.mid, color: teacherColors.gold },
+              { key: 'review' as const, label: 'Needs Help', count: pulseStats.needsHelp, color: teacherColors.danger },
+            ];
+            let cumulative = 0;
+
+            return (
+              <View style={styles.pulseCard}>
+                <View style={styles.pulseHeaderRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.pulseTitle}>Class Mastery Pulse</Text>
+                    <Text style={styles.pulseSubtitle}>Tap any tier to filter learners below</Text>
+                  </View>
+                  <StudioBadge label={`${pulseStats.total} LEARNERS`} tone="primary" icon="pie-chart" />
+                </View>
+
+                <View style={styles.pulseBodyRow}>
+                  <View style={styles.donutWrap}>
+                    <Svg width={104} height={104} viewBox="0 0 104 104">
+                      <Circle
+                        cx={52}
+                        cy={52}
+                        r={radius}
+                        stroke={teacherColors.surfaceMuted}
+                        strokeWidth={strokeWidth}
+                        fill="none"
+                      />
+                      <G rotation={-90} origin="52, 52">
+                        {segments.map((seg) => {
+                          if (seg.count <= 0) return null;
+                          const ratio = seg.count / pulseStats.total;
+                          const segLength = ratio * circumference;
+                          const offset = circumference - cumulative;
+                          cumulative += segLength;
+                          return (
+                            <Circle
+                              key={seg.key}
+                              cx={52}
+                              cy={52}
+                              r={radius}
+                              stroke={seg.color}
+                              strokeWidth={strokeWidth}
+                              strokeDasharray={`${Math.max(2, segLength - 2)} ${circumference}`}
+                              strokeDashoffset={offset}
+                              strokeLinecap="butt"
+                              fill="none"
+                            />
+                          );
+                        })}
+                      </G>
+                    </Svg>
+                    <View style={styles.donutCenter}>
+                      <Text style={styles.donutCenterValue}>{pulseStats.total}</Text>
+                      <Text style={styles.donutCenterLabel}>Total</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.pulseLegendCol}>
+                    {segments.map((seg) => {
+                      const pct = Math.round((seg.count / pulseStats.total) * 100);
+                      const selected = studentFilter === seg.key;
+                      return (
+                        <Pressable
+                          key={seg.key}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          onPress={() => setStudentFilter(selected ? 'all' : seg.key)}
+                          style={[styles.legendRow, selected && styles.legendRowSelected]}
+                        >
+                          <View style={[styles.legendDot, { backgroundColor: seg.color }]} />
+                          <Text style={styles.legendLabel} numberOfLines={1}>{seg.label}</Text>
+                          <Text style={styles.legendCount}>{seg.count}</Text>
+                          <Text style={styles.legendPct}>{pct}%</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {pulseStats.focusSkills.length > 0 && (
+                  <View style={styles.focusSkillsWrap}>
+                    <Text style={styles.focusSkillsHeading}>LOWEST AVERAGE BKT SKILLS</Text>
+                    {pulseStats.focusSkills.map((sk) => (
+                      <View key={sk.id} style={styles.focusSkillRow}>
+                        <View style={styles.focusSkillTop}>
+                          <Text style={styles.focusSkillName} numberOfLines={1}>{sk.name}</Text>
+                          <Text style={styles.focusSkillPct}>{sk.avgPct}%</Text>
+                        </View>
+                        <StudioProgressBar
+                          value={sk.avgPct}
+                          tone={sk.avgPct >= 80 ? 'success' : sk.avgPct >= 55 ? 'warning' : 'danger'}
+                          height={6}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            );
+          })()}
 
           {/* Student Filter & Search Bar */}
           {data.students.length > 0 && (
@@ -459,9 +607,15 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
             const learnerTier = classifyLearnerTier(student);
             const mathTone = learnerTier.tone;
             const mathLabel = learnerTier.label;
+            const tierAccentColor =
+              learnerTier.tier === 'needs_help'
+                ? teacherColors.danger
+                : learnerTier.tier === 'mid'
+                  ? teacherColors.gold
+                  : teacherColors.success;
 
             return (
-              <View key={student.id} style={styles.studentCard}>
+              <View key={student.id} style={[styles.studentCard, { borderLeftWidth: 4, borderLeftColor: tierAccentColor }]}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`View insights for ${student.username}`}
@@ -936,6 +1090,136 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  pulseCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 14,
+    ...teacherCardShadow,
+  },
+  pulseHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  pulseTitle: {
+    color: teacherColors.ink,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  pulseSubtitle: {
+    color: teacherColors.inkMuted,
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  pulseBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  donutWrap: {
+    width: 104,
+    height: 104,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  donutCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donutCenterValue: {
+    color: teacherColors.ink,
+    fontSize: 20,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  donutCenterLabel: {
+    color: teacherColors.inkMuted,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  pulseLegendCol: {
+    flex: 1,
+    gap: 7,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+  },
+  legendRowSelected: {
+    backgroundColor: teacherColors.primarySoft,
+    borderColor: teacherColors.primary,
+  },
+  legendDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  legendLabel: {
+    flex: 1,
+    color: teacherColors.ink,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  legendCount: {
+    color: teacherColors.ink,
+    fontSize: 12.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  legendPct: {
+    color: teacherColors.inkMuted,
+    fontSize: 11.5,
+    fontWeight: '700',
+    minWidth: 32,
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
+  focusSkillsWrap: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.borderSubtle,
+    gap: 9,
+  },
+  focusSkillsHeading: {
+    color: teacherColors.inkMuted,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  focusSkillRow: {
+    gap: 5,
+  },
+  focusSkillTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  focusSkillName: {
+    flex: 1,
+    color: teacherColors.ink,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  focusSkillPct: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
   studentFilterWrap: {
     gap: 10,
   },
@@ -953,8 +1237,8 @@ const styles = StyleSheet.create({
     borderColor: teacherColors.border,
   },
   studentFilterPillActive: {
-    backgroundColor: teacherColors.ink,
-    borderColor: teacherColors.ink,
+    backgroundColor: teacherColors.primary,
+    borderColor: teacherColors.primary,
   },
   studentFilterPillText: {
     color: teacherColors.inkSecondary,

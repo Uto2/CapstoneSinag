@@ -75,8 +75,15 @@ def mastery_insights(user, people, params):
     result = []
     for student in students:
         uid = str(student.pk)
-        row = {'id': uid, 'name': student.get_full_name() or student.username, 'school': student.school.name if student.school else 'Unassigned',
-            'mastery': {}, 'mastery_status': {}, 'evidence': {}}
+        row = {
+            'id': uid,
+            'username': student.username,
+            'name': student.get_full_name() or student.username,
+            'school': student.school.name if student.school else 'Unassigned',
+            'mastery': {},
+            'mastery_status': {},
+            'evidence': {},
+        }
         for skill in skills:
             sid = str(skill.pk); group = groups[(uid, sid)]; estimate = current.get((uid, sid))
             # For a bounded period, show the last confirmed saved estimate in
@@ -90,7 +97,19 @@ def mastery_insights(user, people, params):
             row['evidence'][sid] = {'observation_count': len(group['confirmed']), 'independent_accuracy': accuracy(group['independent']),
                 'last_received_at': max((r.timestamp for r in group['confirmed']), default=None)}
         result.append(row)
-    return {'skills': [{'id': str(s.pk), 'name': s.name} for s in skills], 'students': result,
+    return {
+        'skills': [
+            {
+                'id': str(s.pk),
+                'name': s.name,
+                'grade_level': s.grade_level,
+                'term_number': s.term_number,
+                'domain': s.domain or 'General Mathematics',
+                'deped_code': s.deped_code or '',
+            }
+            for s in skills
+        ],
+        'students': result,
         'mastery_threshold': MASTERY_THRESHOLD, 'period': period.data(), 'generated_at': timezone.now().isoformat(),
         'scope': 'platform' if user.is_superuser else 'school', 'definitions': {**DEFINITIONS,
             'mastery': 'ALL shows current learner-wide estimate; a bounded period shows last confirmed saved estimate accepted in the authorized period. Neither is an exam grade.'}}

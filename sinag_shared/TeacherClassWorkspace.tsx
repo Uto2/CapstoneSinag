@@ -1,16 +1,16 @@
 import MathEngineView from './visual/MathEngineView';
 import { validWidget, type WidgetConfig } from './visual/bridge';
-import { FormSheet, learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
+import { FormSheet, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Platform, FlatList, SectionList, Modal, Pressable, RefreshControl,
-  ScrollView, Share, Text, TextInput, View,
+  ScrollView, Share, StyleSheet, Text, TextInput, View,
 } from 'react-native';
-import type { TeacherClassroom as Classroom, TeacherApi } from './teacherApi';
+import { AI_REQUEST_TIMEOUT_MS, formatCreatedAt, formatRelativeAge, type TeacherClassroom as Classroom, type TeacherApi } from './teacherApi';
 import TeacherTieredPool from './TeacherTieredPool';
-import { CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
+import { ChoiceSheetHostModal, CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
 import TeacherInsights from './TeacherInsights';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
 import { workspaceTab, type WorkspaceTab } from './teacherWorkspace';
@@ -64,6 +64,8 @@ export default function TeacherClassWorkspace({
   const [classroom, setClassroom] = useState<Classroom | null>(null);
   const [roster, setRoster] = useState<Enrollment[]>([]);
   const [rosterSearch, setRosterSearch] = useState('');
+  const [rosterFilter, setRosterFilter] = useState<'all' | 'active' | 'checkin'>('all');
+  const [itemActionTarget, setItemActionTarget] = useState<{ moduleId: string; item: any } | null>(null);
   const [eligible, setEligible] = useState<Student[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -133,12 +135,19 @@ export default function TeacherClassWorkspace({
 
   const filteredRoster = useMemo(() => {
     const q = rosterSearch.trim().toLowerCase();
-    if (!q) return roster;
     return roster.filter((item) => {
       const s = item.student;
+      if (rosterFilter !== 'all') {
+        const daysSince = s.last_login_date
+          ? Math.floor((Date.now() - new Date(s.last_login_date).getTime()) / (1000 * 3600 * 24))
+          : 999;
+        if (rosterFilter === 'active' && daysSince > 2) return false;
+        if (rosterFilter === 'checkin' && daysSince <= 2) return false;
+      }
+      if (!q) return true;
       return `${s.first_name} ${s.last_name} ${s.username} ${s.student_id_number ?? ''}`.toLowerCase().includes(q);
     });
-  }, [roster, rosterSearch]);
+  }, [roster, rosterSearch, rosterFilter]);
 
   // Create / Rename Module
   const [showAddModule, setShowAddModule] = useState(false);
@@ -595,7 +604,7 @@ export default function TeacherClassWorkspace({
         item_id: editingNoteItem.id,
         instruction,
         clone_as_draft: true,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       setShowNoteEditor(false);
       setEditingNoteItem(null);
       setNoteAiPrompt('');
@@ -620,7 +629,7 @@ export default function TeacherClassWorkspace({
       const { data } = await api.post('/rag/generate-module-lesson/', {
         module_id: addItemModuleId,
         focus_context: aiLessonFocus,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       setShowAILessonModal(false);
       setAiLessonFocus('');
       await loadWorkspace(true);
@@ -667,7 +676,7 @@ export default function TeacherClassWorkspace({
       const { data } = await api.post('/rag/refine-module-lesson/', {
         item_id: reviewItem.id,
         instruction,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       const updated = data.item;
       setReviewItem(updated);
       setReviewTitle(updated.title || '');
@@ -925,7 +934,7 @@ export default function TeacherClassWorkspace({
         question_format: quizFormat,
         difficulty: quizDifficulty,
         focus_context: quizFocus.trim() || undefined,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       setShowGenerateModal(false);
       setTopicChangeNotice('');
       if (!quizTargetModule) {
@@ -936,14 +945,17 @@ export default function TeacherClassWorkspace({
       const destinationNote = quizTargetModule
         ? `Once you approve it in the AI Review Queue, it will publish directly inside "${quizTargetModule.title}".`
         : 'Review, adjust with AI Co-Pilot, and approve it in your AI Review Queue before assigning to students.';
-      if (reviewQueueRoute) {
-        Alert.alert('Quiz Draft Sent for Teacher Approval', destinationNote, [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Review & Chat Now', onPress: () => router.push(reviewQueueRoute as any) },
-        ]);
-      } else {
-        Alert.alert('Quiz Draft Ready for Review', destinationNote);
-      }
+      const showDraftReadyAlert = () => {
+        if (reviewQueueRoute) {
+          Alert.alert('Quiz Draft Sent for Teacher Approval', destinationNote, [
+            { text: 'Later', style: 'cancel' },
+            { text: 'Review & Chat Now', onPress: () => router.push(reviewQueueRoute as any) },
+          ]);
+        } else {
+          Alert.alert('Quiz Draft Ready for Review', destinationNote);
+        }
+      };
+      setTimeout(showDraftReadyAlert, 180);
     } catch (error: any) {
       Alert.alert('Generation failed', formatTeacherError(error, 'Please try again.'));
     } finally {
@@ -1047,10 +1059,10 @@ export default function TeacherClassWorkspace({
 
   return (
     <SafeAreaView style={styles.screen}>
-      {/* Modern Studio Header */}
+      {/* Clean Studio Class Header */}
       <View style={styles.topbar}>
         <Pressable onPress={() => router.back()} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Back to classes">
-          <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
+          <MaterialIcons name="arrow-back" size={21} color={teacherColors.ink} />
         </Pressable>
         <View style={styles.topbarCopy}>
           <Text numberOfLines={1} style={styles.className}>{classroom.name}</Text>
@@ -1061,62 +1073,82 @@ export default function TeacherClassWorkspace({
             <Text style={styles.grade}>{roster.length || classroom.student_count || 0} Learners</Text>
           </View>
         </View>
-        <Pressable onPress={openAddStudents} style={styles.addButton} accessibilityRole="button" accessibilityLabel="Add students">
-          <MaterialIcons name="person-add" size={18} color="#FFFFFF" />
+        <Pressable onPress={openAddStudents} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Add students">
+          <MaterialIcons name="person-add" size={17} color="#FFFFFF" />
           <Text style={styles.addText}>Add</Text>
         </Pressable>
       </View>
 
-      {/* Compact Invite Code & AI Queue Strip */}
+      {/* Compact Single-Row Utility Strip: Invite Code + AI Queue */}
       <View style={styles.headerStripRow}>
         <View style={styles.inviteBar}>
-          <Pressable onPress={shareInviteCode} style={styles.inviteBarMain}>
+          <Pressable
+            onPress={shareInviteCode}
+            accessibilityRole="button"
+            accessibilityLabel={`Share invite code ${classroom.invite_code}`}
+            style={styles.inviteBarMain}
+          >
             <View style={styles.inviteKeyBadge}>
-              <MaterialIcons name="vpn-key" size={15} color={teacherColors.primary} />
+              <MaterialIcons name="vpn-key" size={14} color={teacherColors.primary} />
             </View>
-            <View>
-              <Text style={styles.inviteLabel}>CLASS INVITE CODE</Text>
-              <Text selectable style={styles.inviteCode}>{classroom.invite_code}</Text>
+            <View style={{ minWidth: 0, flexShrink: 1 }}>
+              <Text style={styles.inviteLabel}>INVITE CODE</Text>
+              <Text selectable numberOfLines={1} style={styles.inviteCode}>{classroom.invite_code}</Text>
             </View>
           </Pressable>
-          <Pressable onPress={regenerateCode} style={styles.regenerateBtn} accessibilityRole="button" accessibilityLabel="Generate new invite code">
+          <Pressable
+            onPress={regenerateCode}
+            style={styles.regenerateBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Generate new invite code"
+          >
             <MaterialIcons name="refresh" size={15} color={teacherColors.primary} />
-            <Text style={styles.regenerateText}>New code</Text>
           </Pressable>
         </View>
 
         {reviewQueueRoute && (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Open AI Review Queue"
             onPress={() => router.push(reviewQueueRoute as any)}
-            style={[styles.aiBannerBtn, pendingReviewCount > 0 && styles.aiBannerBtnActive]}
+            style={({ pressed }) => [
+              styles.aiBannerBtn,
+              pendingReviewCount > 0 && styles.aiBannerBtnActive,
+              pressed && styles.pressed,
+            ]}
           >
             <MaterialIcons name="auto-awesome" size={16} color={teacherColors.aiViolet} />
             <Text style={styles.aiBannerText} numberOfLines={1}>
-              AI Review Queue {pendingReviewCount > 0 ? `(${pendingReviewCount} pending)` : ''}
+              AI Queue
             </Text>
-            <MaterialIcons name="chevron-right" size={18} color={teacherColors.aiViolet} />
+            {pendingReviewCount > 0 && (
+              <View style={styles.aiCountBadge}>
+                <Text style={styles.aiCountBadgeText}>
+                  {pendingReviewCount > 99 ? '99+' : pendingReviewCount}
+                </Text>
+              </View>
+            )}
           </Pressable>
         )}
       </View>
 
-      {/* 4-Tab Segmented Workspace Navigation with Icons */}
+      {/* 4-Tab Segmented Workspace Navigation */}
       <View style={styles.tabs}>
-        <Pressable onPress={() => selectTab('roster')} style={[styles.tab, activeTab === 'roster' && styles.activeTab]}>
-          <MaterialIcons name="groups" size={16} color={activeTab === 'roster' ? teacherColors.primary : teacherColors.inkMuted} />
-          <Text style={activeTab === 'roster' ? styles.activeTabText : styles.tabText}>Students</Text>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'roster' }} onPress={() => selectTab('roster')} style={[styles.tab, activeTab === 'roster' && styles.activeTab]}>
+          <MaterialIcons name="groups" size={15} color={activeTab === 'roster' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'roster' ? styles.activeTabText : styles.tabText}>Students</Text>
         </Pressable>
-        <Pressable onPress={() => selectTab('curriculum')} style={[styles.tab, activeTab === 'curriculum' && styles.activeTab]}>
-          <MaterialIcons name="menu-book" size={16} color={activeTab === 'curriculum' ? teacherColors.primary : teacherColors.inkMuted} />
-          <Text style={activeTab === 'curriculum' ? styles.activeTabText : styles.tabText}>Content</Text>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'curriculum' }} onPress={() => selectTab('curriculum')} style={[styles.tab, activeTab === 'curriculum' && styles.activeTab]}>
+          <MaterialIcons name="menu-book" size={15} color={activeTab === 'curriculum' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'curriculum' ? styles.activeTabText : styles.tabText}>Content</Text>
         </Pressable>
-        <Pressable onPress={() => selectTab('quests')} style={[styles.tab, activeTab === 'quests' && styles.activeTab]}>
-          <MaterialIcons name="assignment" size={16} color={activeTab === 'quests' ? teacherColors.primary : teacherColors.inkMuted} />
-          <Text style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Homework</Text>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'quests' }} onPress={() => selectTab('quests')} style={[styles.tab, activeTab === 'quests' && styles.activeTab]}>
+          <MaterialIcons name="assignment" size={15} color={activeTab === 'quests' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Homework</Text>
         </Pressable>
-        <Pressable onPress={() => selectTab('analytics')} style={[styles.tab, activeTab === 'analytics' && styles.activeTab]}>
-          <MaterialIcons name="insights" size={16} color={activeTab === 'analytics' ? teacherColors.primary : teacherColors.inkMuted} />
-          <Text style={activeTab === 'analytics' ? styles.activeTabText : styles.tabText}>Insights</Text>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'analytics' }} onPress={() => selectTab('analytics')} style={[styles.tab, activeTab === 'analytics' && styles.activeTab]}>
+          <MaterialIcons name="insights" size={15} color={activeTab === 'analytics' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'analytics' ? styles.activeTabText : styles.tabText}>Insights</Text>
         </Pressable>
       </View>
 
@@ -1135,81 +1167,105 @@ export default function TeacherClassWorkspace({
             <View style={styles.rosterHeading}>
               <View>
                 <Text style={styles.rosterTitle}>Class Roster</Text>
-                <Text style={styles.rosterCount}>{roster.length} {roster.length === 1 ? 'student' : 'students'} enrolled</Text>
+                <Text style={styles.rosterCount}>{roster.length} {roster.length === 1 ? 'learner' : 'learners'} enrolled</Text>
               </View>
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{roster.length}</Text>
               </View>
             </View>
             {roster.length > 0 && (
-              <View style={styles.rosterSearchRow}>
-                <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
-                <TextInput
-                  value={rosterSearch}
-                  onChangeText={setRosterSearch}
-                  placeholder="Filter roster by name, username, or LRN..."
-                  placeholderTextColor={teacherColors.inkSubtle}
-                  style={styles.rosterSearchInput}
-                />
-                {rosterSearch.length > 0 && (
-                  <Pressable onPress={() => setRosterSearch('')}>
-                    <MaterialIcons name="close" size={17} color={teacherColors.inkSubtle} />
-                  </Pressable>
-                )}
-              </View>
+              <>
+                <View style={styles.rosterFilterRow}>
+                  {([
+                    { id: 'all', label: 'All' },
+                    { id: 'active', label: 'Active' },
+                    { id: 'checkin', label: 'Needs Check-in' },
+                  ] as const).map((chip) => {
+                    const active = rosterFilter === chip.id;
+                    return (
+                      <Pressable
+                        key={chip.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setRosterFilter(chip.id)}
+                        style={[styles.rosterFilterPill, active && styles.rosterFilterPillActive]}
+                      >
+                        <Text style={[styles.rosterFilterText, active && styles.rosterFilterTextActive]}>
+                          {chip.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.rosterSearchRow}>
+                  <MaterialIcons name="search" size={18} color={teacherColors.inkMuted} />
+                  <TextInput
+                    value={rosterSearch}
+                    onChangeText={setRosterSearch}
+                    placeholder="Search name, username, or LRN..."
+                    placeholderTextColor={teacherColors.inkMuted}
+                    style={styles.rosterSearchInput}
+                  />
+                  {rosterSearch.length > 0 && (
+                    <Pressable onPress={() => setRosterSearch('')} hitSlop={8}>
+                      <MaterialIcons name="close" size={17} color={teacherColors.inkMuted} />
+                    </Pressable>
+                  )}
+                </View>
+              </>
             )}
           </View>
           <FlatList
             contentContainerStyle={filteredRoster.length ? styles.rosterList : styles.emptyList}
             data={filteredRoster}
             keyExtractor={(item) => item.id}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadWorkspace(true); }} />}
+            refreshControl={<RefreshControl refreshing={refreshing} tintColor={teacherColors.primary} onRefresh={() => { setRefreshing(true); loadWorkspace(true); }} />}
             renderItem={({ item }) => {
               const fullName = `${item.student.first_name} ${item.student.last_name}`.trim() || item.student.username;
               const initials = `${item.student.first_name?.[0] ?? ''}${item.student.last_name?.[0] ?? ''}` || item.student.username.slice(0, 2);
 
-              let statusColor: string = teacherColors.inkSubtle;
-              let statusText = 'Login not recorded';
+              let statusTone: 'success' | 'warning' | 'neutral' = 'neutral';
+              let statusText = 'No login yet';
               let daysSince = 999;
               if (item.student.last_login_date) {
                 const lastLogin = new Date(item.student.last_login_date);
-                const now = new Date();
-                daysSince = Math.floor((now.getTime() - lastLogin.getTime()) / (1000 * 3600 * 24));
+                daysSince = Math.floor((Date.now() - lastLogin.getTime()) / (1000 * 3600 * 24));
                 if (daysSince <= 2) {
-                  statusColor = teacherColors.success;
+                  statusTone = 'success';
                   statusText = 'Active';
                 } else if (daysSince <= 7) {
-                  statusColor = teacherColors.warning;
-                  statusText = 'No recent login';
+                  statusTone = 'warning';
+                  statusText = `${daysSince}d ago`;
                 } else {
-                  statusColor = teacherColors.warning;
-                  statusText = 'Check engagement';
+                  statusTone = 'warning';
+                  statusText = 'Check-in';
                 }
               }
 
               return (
-                <Pressable style={styles.studentRow} onPress={() => openStudentProfile(item.student.id)}>
+                <Pressable style={({ pressed }) => [styles.studentRow, pressed && styles.pressed]} onPress={() => openStudentProfile(item.student.id)}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>{initials.toUpperCase()}</Text>
                   </View>
                   <View style={styles.studentCopy}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statusColor }} />
-                      <Text style={styles.studentName}>{fullName}</Text>
-                      {daysSince > 7 && daysSince < 999 && <MaterialIcons name="warning" size={14} color={teacherColors.warning} />}
+                      <Text style={styles.studentName} numberOfLines={1}>{fullName}</Text>
+                      <StudioBadge label={statusText} tone={statusTone} />
                     </View>
-                    <Text style={styles.studentMeta}>
-                      @{item.student.username} {'·'} Lvl {item.student.level ?? 1} {'·'} {statusText} {daysSince < 999 ? `(${daysSince}d ago)` : ''}
+                    <Text style={styles.studentMeta} numberOfLines={1}>
+                      @{item.student.username} {'·'} Lvl {item.student.level ?? 1}
+                      {item.student.student_id_number ? ` · LRN ${item.student.student_id_number}` : ''}
                     </Text>
                   </View>
                   <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel={`Targeted practice for ${fullName}`}
                     onPress={() => router.push({ pathname: remediationRoute, params: { classId, studentId: item.student.id } } as any)}
                     style={styles.practiceShortcutBtn}
                   >
-                    <MaterialIcons name="healing" size={17} color={teacherColors.primary} />
+                    <MaterialIcons name="healing" size={18} color={teacherColors.primary} />
                   </Pressable>
-                  <Pressable accessibilityLabel={`Remove ${fullName}`} onPress={() => confirmRemove(item)} style={styles.remove}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${fullName}`} onPress={() => confirmRemove(item)} style={styles.remove}>
                     <MaterialIcons name="person-remove" size={18} color={teacherColors.danger} />
                   </Pressable>
                 </Pressable>
@@ -1218,12 +1274,12 @@ export default function TeacherClassWorkspace({
             ListEmptyComponent={
               <View style={styles.empty}>
                 <View style={styles.emptyIcon}>
-                  <MaterialIcons name="group-add" size={42} color={teacherColors.primary} />
+                  <MaterialIcons name="group-add" size={40} color={teacherColors.primary} />
                 </View>
-                <Text style={styles.emptyTitle}>{roster.length ? 'No matching students' : 'Build your class roster'}</Text>
+                <Text style={styles.emptyTitle}>{roster.length ? 'No matching learners' : 'Build your class roster'}</Text>
                 <Text style={styles.emptyText}>
                   {roster.length
-                    ? 'Try clearing your search filter.'
+                    ? 'Try clearing your filter or search query.'
                     : 'Add students from your school, or share the invite code above so they can join.'}
                 </Text>
                 {!roster.length && (
@@ -1254,46 +1310,45 @@ export default function TeacherClassWorkspace({
             <View style={{ marginBottom: 8 }}>
               <Text style={styles.workspaceTitle}>Curriculum & AI Co-Pilot</Text>
               <Text style={styles.workspaceSubtitle}>
-                Tap any lesson or poll to preview, edit, or refine with SINAG AI. All AI drafts require teacher approval.
+                Organize DepEd modules, refine lessons with SINAG AI, and control term releases.
               </Text>
 
-              {/* Quick Studio Tools Row */}
+              {/* Clean 2-Column Studio Tools Dock */}
               <View style={styles.studioQuickGrid}>
-                <Pressable
-                  onPress={() => router.push({ pathname: remediationRoute, params: { classId } } as any)}
-                  style={styles.studioQuickCard}
-                >
-                  <View style={styles.studioQuickIcon}>
-                    <MaterialIcons name="assignment-turned-in" size={20} color={teacherColors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.studioQuickTitle}>Targeted practice and follow-up</Text>
-                    <Text style={styles.studioQuickSub}>Remediation plans & mastery recovery</Text>
-                  </View>
-                  <MaterialIcons name="chevron-right" size={20} color={teacherColors.inkSubtle} />
-                </Pressable>
+                <View style={styles.studioQuickRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: remediationRoute, params: { classId } } as any)}
+                    style={({ pressed }) => [styles.studioQuickTile, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.primarySoft }]}>
+                      <MaterialIcons name="healing" size={19} color={teacherColors.primary} />
+                    </View>
+                    <Text style={styles.studioQuickTitle} numberOfLines={1}>Remediation</Text>
+                    <Text style={styles.studioQuickSub} numberOfLines={2}>Targeted practice & follow-up</Text>
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: accessRulesRoute, params: { classId } } as any)}
+                    style={({ pressed }) => [styles.studioQuickTile, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.goldSoft }]}>
+                      <MaterialIcons name="rule" size={19} color={teacherColors.accentGoldText} />
+                    </View>
+                    <Text style={styles.studioQuickTitle} numberOfLines={1}>Access Rules</Text>
+                    <Text style={styles.studioQuickSub} numberOfLines={2}>95% BKT gates & overrides</Text>
+                  </Pressable>
+                </View>
 
                 <Pressable
-                  onPress={() => router.push({ pathname: accessRulesRoute, params: { classId } } as any)}
-                  style={styles.studioQuickCard}
-                >
-                  <View style={styles.studioQuickIcon}>
-                    <MaterialIcons name="rule" size={20} color={teacherColors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.studioQuickTitle}>Prerequisites and individual access</Text>
-                    <Text style={styles.studioQuickSub}>95% BKT gates & temporary learner unlocks</Text>
-                  </View>
-                  <MaterialIcons name="chevron-right" size={20} color={teacherColors.inkSubtle} />
-                </Pressable>
-
-                <Pressable
+                  accessibilityRole="button"
                   disabled={loadingFiveModuleExpansion}
                   onPress={handleProvisionFiveModuleExpansion}
-                  style={styles.studioQuickCard}
+                  style={({ pressed }) => [styles.studioQuickCard, pressed && styles.pressed]}
                 >
-                  <View style={styles.studioQuickIcon}>
-                    <MaterialIcons name="library-books" size={20} color={teacherColors.primary} />
+                  <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.successSoft }]}>
+                    <MaterialIcons name="library-books" size={19} color={teacherColors.success} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.studioQuickTitle}>
@@ -1303,11 +1358,48 @@ export default function TeacherClassWorkspace({
                       Populate all 5 slots per topic (SLM notes, polls & 5-problem quizzes)
                     </Text>
                   </View>
-                  <MaterialIcons name="add-circle-outline" size={20} color={teacherColors.primary} />
+                  <MaterialIcons name="add-circle-outline" size={20} color={teacherColors.success} />
                 </Pressable>
+
+                {/* Clean Studio Calculator Policy Card */}
+                <View style={styles.policyCard}>
+                  <View style={styles.policyHeaderRow}>
+                    <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.surfaceSubtle }]}>
+                      <MaterialIcons name="calculate" size={19} color={teacherColors.ink} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.studioQuickTitle}>In-app assessment calculator</Text>
+                      <Text style={styles.studioQuickSub}>
+                        {savingCalculator
+                          ? 'Saving policy…'
+                          : classroom.calculator_enabled
+                            ? 'Enabled for assessments (offline 5-min TTL)'
+                            : 'Off by default · Does not block external calculators'}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="switch"
+                      accessibilityLabel="In-app assessment calculator"
+                      accessibilityState={{ checked: !!classroom.calculator_enabled, disabled: savingCalculator }}
+                      disabled={savingCalculator}
+                      onPress={toggleCalculator}
+                      style={[
+                        styles.toggleTrack,
+                        classroom.calculator_enabled && styles.toggleTrackOn,
+                        savingCalculator && { opacity: 0.5 },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          classroom.calculator_enabled && styles.toggleThumbOn,
+                        ]}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
               </View>
 
-              <View style={{paddingVertical:12,gap:8}}><Text style={styles.studioQuickTitle}>In-app assessment calculator</Text><Text style={styles.studioQuickSub}>Off by default. Offline permission expires after five minutes without a policy refresh. This does not prevent external calculator use.</Text><Pressable accessibilityRole="switch" accessibilityState={{checked:!!classroom.calculator_enabled,disabled:savingCalculator}} disabled={savingCalculator} onPress={toggleCalculator} style={styles.termFilterPill}><Text style={styles.termFilterPillText}>{savingCalculator?'Saving…':classroom.calculator_enabled?'Enabled — tap to disable':'Disabled — tap to enable'}</Text></Pressable></View>
               {/* Term Filter Pills */}
               <View style={styles.termFilterRow}>
                 {([
@@ -1320,6 +1412,8 @@ export default function TeacherClassWorkspace({
                   return (
                     <Pressable
                       key={String(t.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       onPress={() => setTermFilter(t.id)}
                       style={[styles.termFilterPill, active && styles.termFilterPillActive]}
                     >
@@ -1338,7 +1432,7 @@ export default function TeacherClassWorkspace({
                   <View style={[styles.termIcon, !locked && styles.termIconOpen]}>
                     <MaterialIcons
                       name={locked ? 'lock' : 'lock-open'}
-                      size={22}
+                      size={20}
                       color={locked ? teacherColors.warning : teacherColors.success}
                     />
                   </View>
@@ -1351,12 +1445,12 @@ export default function TeacherClassWorkspace({
                       />
                     </View>
                     <Text style={styles.termStatus}>
-                      {locked ? 'Locked for students' : `${section.data.length} DepEd curriculum competencies`}
+                      {locked ? 'Locked for students' : `${section.data.length} DepEd competencies`}
                     </Text>
                   </View>
                   <Pressable onPress={() => toggleTerm(term)} style={[styles.termButton, !locked && styles.termButtonLock]}>
                     <Text style={[styles.termButtonText, !locked && styles.termButtonTextLock]}>
-                      {locked ? 'UNLOCK TERM' : 'LOCK TERM'}
+                      {locked ? 'UNLOCK' : 'LOCK'}
                     </Text>
                   </Pressable>
                 </View>
@@ -1365,28 +1459,43 @@ export default function TeacherClassWorkspace({
           }}
           renderItem={({ item: skill }) => {
             const modules = modulesBySkill.get(skill.id) ?? [];
+            const liveCount = modules.filter((m) => m.is_published).length;
             const expanded = expandedTopics.has(skill.id);
             return (
               <View style={styles.skillCard}>
                 {/* Skill Header */}
                 <View style={styles.skillHeaderRow}>
-                  <View style={styles.skillPinWrap}>
-                    <MaterialIcons name="school" size={16} color={teacherColors.primary} />
-                  </View>
-                  <Pressable accessibilityRole="button" accessibilityLabel={skill.name}
-                    accessibilityState={{ expanded }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={skill.name}
+                    accessibilityState={{ expanded }}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 }}
                     onPress={() => setExpandedTopics(current => {
                       const next = new Set(current);
                       if (next.has(skill.id)) next.delete(skill.id); else next.add(skill.id);
                       return next;
-                    })}>
-                    <Text style={styles.skillCardTitle}>{skill.name}</Text>
-                    <Text style={{ color: teacherColors.inkSubtle, fontSize: 12 }}>{modules.length}</Text>
-                    <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={teacherColors.primary} />
+                    })}
+                  >
+                    <View style={styles.skillPinWrap}>
+                      <MaterialIcons name="school" size={16} color={teacherColors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.skillCardTitle}>{skill.name}</Text>
+                      <Text style={styles.skillCardMeta}>
+                        {modules.length} {modules.length === 1 ? 'module' : 'modules'}
+                        {modules.length > 0 ? ` · ${liveCount} live` : ''}
+                      </Text>
+                    </View>
+                    <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={22} color={teacherColors.inkSecondary} />
                   </Pressable>
-                  <Pressable onPress={() => { setExpandedTopics(current => new Set(current).add(skill.id)); openCreateModule(skill.id); }} style={styles.newModuleBtn}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add module to ${skill.name}`}
+                    onPress={() => { setExpandedTopics(current => new Set(current).add(skill.id)); openCreateModule(skill.id); }}
+                    style={styles.newModuleBtn}
+                  >
                     <MaterialIcons name="add" size={15} color={teacherColors.primary} />
-                    <Text style={styles.newModuleBtnText}>MODULE</Text>
+                    <Text style={styles.newModuleBtnText}>Module</Text>
                   </Pressable>
                 </View>
 
@@ -1398,10 +1507,10 @@ export default function TeacherClassWorkspace({
                         <Pressable onPress={() => openEditModule(mod)} style={styles.moduleTitleTap}>
                           <MaterialIcons name="folder-open" size={16} color={teacherColors.primary} />
                           <Text style={styles.moduleTitleText}>{mod.title}</Text>
-                          <MaterialIcons name="edit" size={13} color={teacherColors.inkSubtle} />
+                          <MaterialIcons name="edit" size={13} color={teacherColors.inkMuted} />
                         </Pressable>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Pressable onPress={() => toggleModulePublish(mod.id)}>
+                          <Pressable accessibilityRole="button" onPress={() => toggleModulePublish(mod.id)}>
                             <Text
                               style={[
                                 styles.statusBadgeMini,
@@ -1412,16 +1521,17 @@ export default function TeacherClassWorkspace({
                             </Text>
                           </Pressable>
                           <Pressable
+                            accessibilityRole="button"
                             accessibilityLabel={`Delete ${mod.title}`}
                             onPress={() => confirmDeleteModule(mod)}
                             style={styles.iconActionMini}
                           >
-                            <MaterialIcons name="delete-outline" size={16} color={teacherColors.inkSubtle} />
+                            <MaterialIcons name="delete-outline" size={18} color={teacherColors.inkMuted} />
                           </Pressable>
                         </View>
                       </View>
 
-                      {/* Module Items */}
+                      {/* Module Items — Clean Row + Dedicated Action Sheet Trigger */}
                       {mod.items?.map((item: any) => {
                         const canOpen =
                           item.type === 'note' ||
@@ -1430,6 +1540,23 @@ export default function TeacherClassWorkspace({
                           item.type === 'resource' ||
                           (item.type === 'activity' && Boolean(item.quest));
                         const isAI = item.type === 'ai_lesson' || item.ai_generated;
+                        const needsReview =
+                          item.status === 'pending_review' ||
+                          item.status === 'rejected' ||
+                          (item.type === 'ai_lesson' && item.status === 'draft');
+                        const typeLabel =
+                          item.type === 'ai_lesson'
+                            ? 'AI Lesson'
+                            : item.type === 'note'
+                              ? 'Lesson Note'
+                              : item.type === 'activity'
+                                ? 'Activity Quest'
+                                : item.type === 'poll'
+                                  ? 'Formative Poll'
+                                  : 'Resource';
+
+                        const createdLabel = formatCreatedAt(item.created_at);
+                        const relativeAge = formatRelativeAge(item.created_at);
                         return (
                           <View key={item.id} style={styles.lessonItemRow}>
                             <Pressable
@@ -1450,14 +1577,14 @@ export default function TeacherClassWorkspace({
                                       : item.type === 'ai_lesson'
                                         ? 'auto-awesome'
                                         : item.type === 'activity'
-                                          ? 'smart-toy'
+                                          ? 'quiz'
                                           : item.type === 'poll'
                                             ? 'poll'
                                             : 'link'
                                   }
-                                  size={15}
+                                  size={16}
                                   color={
-                                    item.type === 'ai_lesson'
+                                    isAI
                                       ? teacherColors.aiViolet
                                       : item.type === 'activity'
                                         ? teacherColors.primary
@@ -1467,44 +1594,35 @@ export default function TeacherClassWorkspace({
                                   }
                                 />
                               </View>
-                              <Text
-                                numberOfLines={2}
-                                style={[
-                                  styles.lessonItemTitle,
-                                  (item.type === 'activity' || item.type === 'ai_lesson') && { fontWeight: '800' },
-                                ]}
-                              >
-                                {item.title}
-                              </Text>
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text numberOfLines={2} style={styles.lessonItemTitle}>
+                                  {item.title}
+                                </Text>
+                                <Text style={styles.lessonItemSub} numberOfLines={1}>
+                                  {typeLabel}
+                                  {isAI && relativeAge ? ` · ${relativeAge.isRecent ? `NEW (${relativeAge.label})` : relativeAge.label}` : ''}
+                                </Text>
+                                {isAI && createdLabel ? (
+                                  <Text style={styles.lessonItemSub} numberOfLines={1}>
+                                    Created {createdLabel}
+                                  </Text>
+                                ) : null}
+                              </View>
                             </Pressable>
 
                             <View style={styles.lessonItemActions}>
-                              {(item.type === 'note' || (item.type === 'ai_lesson' && item.status === 'published')) && (
+                              {needsReview ? (
                                 <Pressable
-                                  accessibilityLabel={`Refine ${item.title} with AI`}
-                                  onPress={() => openExistingItem(item)}
-                                  style={styles.aiMiniChip}
+                                  accessibilityRole="button"
+                                  onPress={() => reopenAndOpenReviewStudio(item)}
+                                  style={styles.reviewPillBtn}
                                 >
-                                  <MaterialIcons name="auto-awesome" size={11} color={teacherColors.aiViolet} />
-                                  <Text style={styles.aiMiniChipText}>AI</Text>
-                                </Pressable>
-                              )}
-                              <View style={styles.reorderGroup}>
-                                <Pressable onPress={() => handleReorderItem(item.id, 'up')} style={styles.reorderBtn}>
-                                  <MaterialIcons name="keyboard-arrow-up" size={14} color={teacherColors.inkMuted} />
-                                </Pressable>
-                                <Pressable onPress={() => handleReorderItem(item.id, 'down')} style={styles.reorderBtn}>
-                                  <MaterialIcons name="keyboard-arrow-down" size={14} color={teacherColors.inkMuted} />
-                                </Pressable>
-                              </View>
-                              {item.status === 'pending_review' || item.status === 'rejected' || (item.type === 'ai_lesson' && item.status === 'draft') ? (
-                                <Pressable onPress={() => reopenAndOpenReviewStudio(item)}>
                                   <Text style={styles.reviewActionBadge}>
-                                    {item.status === 'rejected' ? 'REJECTED · CO-PILOT' : 'REVIEW & CO-PILOT'}
+                                    {item.status === 'rejected' ? 'REJECTED' : 'REVIEW'}
                                   </Text>
                                 </Pressable>
                               ) : (
-                                <Pressable onPress={() => toggleItemPublish(mod.id, item)}>
+                                <Pressable accessibilityRole="button" onPress={() => toggleItemPublish(mod.id, item)}>
                                   <Text
                                     style={[
                                       styles.statusBadgeMini,
@@ -1516,11 +1634,12 @@ export default function TeacherClassWorkspace({
                                 </Pressable>
                               )}
                               <Pressable
-                                accessibilityLabel={`Delete ${item.title}`}
-                                onPress={() => confirmDeleteItem(item)}
-                                style={styles.iconActionMini}
+                                accessibilityRole="button"
+                                accessibilityLabel={`More actions for ${item.title}`}
+                                onPress={() => setItemActionTarget({ moduleId: mod.id, item })}
+                                style={styles.itemMoreBtn}
                               >
-                                <MaterialIcons name="close" size={14} color={teacherColors.inkSubtle} />
+                                <MaterialIcons name="more-vert" size={18} color={teacherColors.inkSecondary} />
                               </Pressable>
                             </View>
                           </View>
@@ -1529,18 +1648,19 @@ export default function TeacherClassWorkspace({
 
                       {/* Add Lesson or AI Item Button */}
                       <Pressable
+                        accessibilityRole="button"
                         onPress={() => { setAddItemModuleId(mod.id); setShowAddItem(true); }}
                         style={styles.addItemTrigger}
                       >
-                        <MaterialIcons name="add-circle-outline" size={15} color={teacherColors.primary} />
-                        <Text style={styles.addItemTriggerText}>Add lesson or AI item...</Text>
+                        <MaterialIcons name="add-circle-outline" size={16} color={teacherColors.primary} />
+                        <Text style={styles.addItemTriggerText}>Add lesson, poll, or AI item</Text>
                       </Pressable>
                     </View>
                   ))}
 
                   {modules.length === 0 && (
                     <Text style={styles.noModulesHint}>
-                      No modules yet. Tap + MODULE above to start organizing lessons or AI drafts.
+                      No modules yet. Tap + Module above to organize lessons or AI drafts.
                     </Text>
                   )}
                 </View>}
@@ -1549,9 +1669,9 @@ export default function TeacherClassWorkspace({
           }}
           ListFooterComponent={
             <View style={styles.tipCard}>
-              <MaterialIcons name="verified-user" size={20} color={teacherColors.primary} />
+              <MaterialIcons name="verified-user" size={19} color={teacherColors.primary} />
               <Text style={styles.tipText}>
-                Teacher-in-the-Loop Guarantee: Every AI-generated lesson, quiz, and conversational AI revision stays hidden from students until you explicitly approve it.
+                Teacher-in-the-Loop: Every AI-generated lesson, quiz, and Co-Pilot revision stays hidden from students until you approve it.
               </Text>
             </View>
           }
@@ -2232,7 +2352,9 @@ export default function TeacherClassWorkspace({
               <View style={{ flex: 1 }}>
                 <Text style={[styles.sheetTitle, { color: teacherColors.warning, fontSize: 18 }]}>AI Lesson Co-Pilot Studio</Text>
                 <Text style={{ fontSize: 11, color: teacherColors.warning, fontWeight: '700', marginTop: 2 }}>
-                  Pending Teacher Approval · Hidden from students until you click Approve & Publish
+                  Pending Teacher Approval
+                  {formatCreatedAt(reviewItem?.created_at) ? ` · Created ${formatCreatedAt(reviewItem?.created_at)}` : ''}
+                  {' · Hidden from students until you click Approve & Publish'}
                 </Text>
               </View>
               <Pressable
@@ -2466,7 +2588,7 @@ export default function TeacherClassWorkspace({
       </Modal>
 
       {/* Link Existing Activity Modal */}
-      <Modal animationType="slide" transparent visible={showActivityLinker} onRequestClose={() => setShowActivityLinker(false)}>
+      <ChoiceSheetHostModal animationType="slide" transparent visible={showActivityLinker} onRequestClose={() => setShowActivityLinker(false)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={[styles.sheet, { height: 'auto', maxHeight: '82%', paddingBottom: 36 }]}>
             <View style={styles.sheetHeader}>
@@ -2522,7 +2644,7 @@ export default function TeacherClassWorkspace({
             </Pressable>
           </View>
         </SheetBackdrop>
-      </Modal>
+      </ChoiceSheetHostModal>
 
       {/* Poll Creator / Editor */}
       <Modal animationType="slide" transparent visible={showPollCreator} onRequestClose={() => setShowPollCreator(false)}>
@@ -2617,7 +2739,7 @@ export default function TeacherClassWorkspace({
       </Modal>
 
       {/* Multi-Question AI Quiz Generator Modal */}
-      <Modal animationType="slide" transparent visible={showGenerateModal} onRequestClose={() => setShowGenerateModal(false)}>
+      <ChoiceSheetHostModal animationType="slide" transparent visible={showGenerateModal} onRequestClose={() => setShowGenerateModal(false)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={[styles.sheet, { height: '90%' }]}>
             <View style={styles.sheetHeader}>
@@ -2767,7 +2889,7 @@ export default function TeacherClassWorkspace({
             )}
           </View>
         </SheetBackdrop>
-      </Modal>
+      </ChoiceSheetHostModal>
 
       {/* Student Profile Modal */}
       <Modal animationType="slide" transparent visible={showProfile} onRequestClose={() => setShowProfile(false)}>
@@ -3065,164 +3187,361 @@ export default function TeacherClassWorkspace({
           </FormSheet>
         </SheetBackdrop>
       </Modal>
+
+      {/* Clean Studio Module Item Actions Sheet */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={!!itemActionTarget}
+        onRequestClose={() => setItemActionTarget(null)}
+      >
+        <SheetBackdrop style={styles.overlay}>
+          <FormSheet style={[styles.sheet, { height: 'auto', paddingBottom: 32 }]}>
+            {itemActionTarget && (() => {
+              const { moduleId, item } = itemActionTarget;
+              const isReviewable =
+                item.status === 'pending_review' ||
+                item.status === 'rejected' ||
+                (item.type === 'ai_lesson' && item.status === 'draft');
+              const canRefine =
+                item.type === 'note' ||
+                (item.type === 'ai_lesson' && item.status === 'published');
+              return (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.sheetTitle} numberOfLines={2}>{item.title}</Text>
+                      <Text style={styles.sheetSubtitle}>Item actions & ordering</Text>
+                    </View>
+                    <Pressable
+                      onPress={() => setItemActionTarget(null)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Close item actions"
+                      style={styles.closeBtn}
+                    >
+                      <MaterialIcons name="close" size={22} color={teacherColors.inkMuted} />
+                    </Pressable>
+                  </View>
+
+                  {isReviewable ? (
+                    <Pressable
+                      style={styles.addItemSheetOptionAI}
+                      onPress={() => {
+                        setItemActionTarget(null);
+                        void reopenAndOpenReviewStudio(item);
+                      }}
+                    >
+                      <MaterialIcons name="auto-awesome" size={21} color={teacherColors.aiViolet} style={{ marginRight: 12 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.addItemSheetOptionTitle, { color: teacherColors.aiViolet }]}>
+                          Open AI Co-Pilot & Review Studio
+                        </Text>
+                        <Text style={styles.addItemSheetOptionSub}>Inspect, refine, or approve this draft</Text>
+                      </View>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      style={styles.addItemSheetOption}
+                      onPress={() => {
+                        setItemActionTarget(null);
+                        openExistingItem(item);
+                      }}
+                    >
+                      <MaterialIcons
+                        name={canRefine ? 'auto-awesome' : 'visibility'}
+                        size={21}
+                        color={canRefine ? teacherColors.aiViolet : teacherColors.primary}
+                        style={{ marginRight: 12 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.addItemSheetOptionTitle}>
+                          {canRefine ? 'Preview, Edit, or Refine with AI' : 'Open / Edit Item'}
+                        </Text>
+                        <Text style={styles.addItemSheetOptionSub}>View content or adjust details</Text>
+                      </View>
+                    </Pressable>
+                  )}
+
+                  {!isReviewable && (
+                    <Pressable
+                      style={styles.addItemSheetOption}
+                      onPress={() => {
+                        setItemActionTarget(null);
+                        void toggleItemPublish(moduleId, item);
+                      }}
+                    >
+                      <MaterialIcons
+                        name={item.status === 'published' ? 'visibility-off' : 'publish'}
+                        size={21}
+                        color={item.status === 'published' ? teacherColors.warning : teacherColors.success}
+                        style={{ marginRight: 12 }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.addItemSheetOptionTitle}>
+                          {item.status === 'published' ? 'Unpublish (Move to Draft)' : 'Publish Live to Students'}
+                        </Text>
+                        <Text style={styles.addItemSheetOptionSub}>Control visibility for enrolled learners</Text>
+                      </View>
+                    </Pressable>
+                  )}
+
+                  <Pressable
+                    style={styles.addItemSheetOption}
+                    onPress={() => {
+                      setItemActionTarget(null);
+                      void handleReorderItem(item.id, 'up');
+                    }}
+                  >
+                    <MaterialIcons name="arrow-upward" size={21} color={teacherColors.inkSecondary} style={{ marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.addItemSheetOptionTitle}>Move Up</Text>
+                      <Text style={styles.addItemSheetOptionSub}>Show earlier in this module</Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.addItemSheetOption}
+                    onPress={() => {
+                      setItemActionTarget(null);
+                      void handleReorderItem(item.id, 'down');
+                    }}
+                  >
+                    <MaterialIcons name="arrow-downward" size={21} color={teacherColors.inkSecondary} style={{ marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.addItemSheetOptionTitle}>Move Down</Text>
+                      <Text style={styles.addItemSheetOptionSub}>Show later in this module</Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    style={[styles.addItemSheetOption, { borderBottomWidth: 0 }]}
+                    onPress={() => {
+                      setItemActionTarget(null);
+                      confirmDeleteItem(item);
+                    }}
+                  >
+                    <MaterialIcons name="delete-outline" size={21} color={teacherColors.danger} style={{ marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.addItemSheetOptionTitle, { color: teacherColors.danger }]}>Delete Item</Text>
+                      <Text style={styles.addItemSheetOptionSub}>Permanently remove from this module</Text>
+                    </View>
+                  </Pressable>
+                </>
+              );
+            })()}
+          </FormSheet>
+        </SheetBackdrop>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-const styles = learningStyles({
+const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: teacherColors.canvas },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: teacherColors.canvas },
 
-  // Top Header
+  // Clean Studio Top Header
   topbar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 12,
-    backgroundColor: teacherColors.surface,
+    paddingVertical: 11,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
   },
   iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: teacherColors.primarySoft,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: teacherColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topbarCopy: { flex: 1, marginHorizontal: 12 },
-  className: { color: teacherColors.ink, fontSize: 19, fontWeight: '900' },
+  className: { color: teacherColors.ink, fontSize: 18, fontWeight: '900' },
   topbarMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
-  gradePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, borderWidth: 1 },
-  gradePillText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
-  grade: { color: teacherColors.inkMuted, fontSize: 12, fontWeight: '700' },
+  gradePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 7, borderWidth: 1 },
+  gradePillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  grade: { color: teacherColors.inkMuted, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   addButton: {
-    height: 42,
+    height: 40,
     backgroundColor: teacherColors.primary,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    borderRadius: 12,
+    paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    ...teacherCardShadow,
   },
-  addText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
+  addText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800', letterSpacing: 0.2 },
 
-  // Compact Invite & AI Review Strip
-  headerStripRow: { paddingHorizontal: 18, paddingTop: 10, gap: 8 },
+  // Single-Row Utility Strip: Invite Code + AI Queue
+  headerStripRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    gap: 8,
+  },
   inviteBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: teacherColors.surface,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    borderRadius: 13,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: teacherColors.border,
     ...teacherCardShadow,
   },
-  inviteBarMain: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  inviteBarMain: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   inviteKeyBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  inviteLabel: { color: teacherColors.inkSubtle, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  inviteCode: { color: teacherColors.ink, fontSize: 16, fontWeight: '900', letterSpacing: 2.2, marginTop: 1 },
-  regenerateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: teacherColors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
+  inviteLabel: { color: teacherColors.inkMuted, fontSize: 9, fontWeight: '800', letterSpacing: 0.7 },
+  inviteCode: {
+    color: teacherColors.ink,
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 1.5,
+    fontVariant: ['tabular-nums'],
   },
-  regenerateText: { color: teacherColors.primary, fontSize: 11, fontWeight: '800' },
+  regenerateBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: teacherColors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   aiBannerBtn: {
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: teacherColors.surface,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 12,
-    paddingVertical: 9,
     borderWidth: 1,
     borderColor: teacherColors.aiVioletBorder,
+    ...teacherCardShadow,
   },
   aiBannerBtnActive: { backgroundColor: teacherColors.aiVioletSoft },
-  aiBannerText: { flex: 1, color: teacherColors.aiViolet, fontSize: 12, fontWeight: '800' },
+  aiBannerText: { color: teacherColors.aiViolet, fontSize: 12, fontWeight: '800' },
+  aiCountBadge: {
+    minWidth: 19,
+    height: 19,
+    borderRadius: 9.5,
+    paddingHorizontal: 5,
+    backgroundColor: teacherColors.aiViolet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiCountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
 
-  // 4-Tab Bar
+  // Clean 4-Tab Segmented Bar
   tabs: {
     flexDirection: 'row',
     marginHorizontal: 18,
     marginTop: 10,
     padding: 4,
-    borderRadius: 16,
-    backgroundColor: teacherColors.surfaceMuted,
+    borderRadius: 14,
+    backgroundColor: teacherColors.surfaceSubtle,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
   tab: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: 12,
+    minHeight: 38,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 5,
+    gap: 4,
+    paddingHorizontal: 4,
   },
   activeTab: {
     backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
     ...teacherCardShadow,
   },
-  activeTabText: { color: teacherColors.primary, fontSize: 11, fontWeight: '900' },
-  tabText: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '700' },
+  activeTabText: { color: teacherColors.primary, fontSize: 11.5, fontWeight: '800' },
+  tabText: { color: teacherColors.inkMuted, fontSize: 11.5, fontWeight: '700' },
 
-  errorBanner: { marginHorizontal: 18, marginTop: 10, padding: 14, borderRadius: 14, backgroundColor: teacherColors.dangerSoft },
+  errorBanner: { marginHorizontal: 18, marginTop: 10, padding: 14, borderRadius: 14, backgroundColor: teacherColors.dangerSoft, borderWidth: 1, borderColor: teacherColors.dangerBorder },
   retryLink: { color: teacherColors.primary, fontSize: 12, fontWeight: '800', marginTop: 4 },
 
   // Roster Tab
-  rosterHeaderBlock: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 10 },
+  rosterHeaderBlock: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 10 },
   rosterHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rosterTitle: { color: teacherColors.ink, fontSize: 19, fontWeight: '900' },
+  rosterTitle: { color: teacherColors.ink, fontSize: 18, fontWeight: '800' },
   rosterCount: { color: teacherColors.inkMuted, fontSize: 12, marginTop: 2 },
   countBadge: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: 17,
+    minWidth: 32,
+    height: 32,
+    borderRadius: 11,
     paddingHorizontal: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
   },
-  countBadgeText: { color: teacherColors.primary, fontSize: 13, fontWeight: '900' },
+  countBadgeText: { color: teacherColors.primary, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  rosterFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  rosterFilterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  rosterFilterPillActive: {
+    backgroundColor: teacherColors.primary,
+    borderColor: teacherColors.primary,
+  },
+  rosterFilterText: { fontSize: 12, fontWeight: '700', color: teacherColors.inkSecondary },
+  rosterFilterTextActive: { color: '#FFFFFF' },
   rosterSearchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 14,
+    borderRadius: 13,
     paddingHorizontal: 12,
     height: 44,
     marginTop: 10,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
-  rosterSearchInput: { flex: 1, marginLeft: 8, fontSize: 13, color: teacherColors.ink },
+  rosterSearchInput: { flex: 1, marginLeft: 8, fontSize: 13.5, color: teacherColors.ink },
   rosterList: { paddingHorizontal: 18, paddingBottom: 28 },
   emptyList: { flexGrow: 1, paddingHorizontal: 18, paddingBottom: 28 },
   studentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 13,
     marginBottom: 10,
     borderWidth: 1,
@@ -3230,67 +3549,85 @@ const styles = learningStyles({
     ...teacherCardShadow,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: teacherColors.primary, fontWeight: '900', fontSize: 14 },
-  studentCopy: { flex: 1, marginLeft: 12 },
-  studentName: { color: teacherColors.ink, fontSize: 15, fontWeight: '800' },
-  studentMeta: { color: teacherColors.inkMuted, fontSize: 11, marginTop: 3 },
+  avatarText: { color: teacherColors.primary, fontWeight: '800', fontSize: 14 },
+  studentCopy: { flex: 1, marginLeft: 11, marginRight: 6 },
+  studentName: { color: teacherColors.ink, fontSize: 14.5, fontWeight: '800', flexShrink: 1 },
+  studentMeta: { color: teacherColors.inkMuted, fontSize: 11.5, marginTop: 3 },
   practiceShortcutBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 6,
   },
   remove: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     backgroundColor: teacherColors.dangerSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.dangerBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  empty: { flex: 1, minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 40 },
+  empty: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 36 },
   emptyIcon: {
-    width: 82,
-    height: 82,
-    borderRadius: 26,
+    width: 72,
+    height: 72,
+    borderRadius: 22,
     backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyTitle: { color: teacherColors.ink, fontSize: 19, fontWeight: '900', marginTop: 16 },
-  emptyText: { color: teacherColors.inkMuted, fontSize: 13, maxWidth: 310, textAlign: 'center', lineHeight: 19, marginTop: 6 },
+  emptyTitle: { color: teacherColors.ink, fontSize: 18, fontWeight: '800', marginTop: 14 },
+  emptyText: { color: teacherColors.inkSecondary, fontSize: 13, maxWidth: 310, textAlign: 'center', lineHeight: 19, marginTop: 6 },
   emptyButton: {
     height: 46,
     backgroundColor: teacherColors.primary,
-    borderRadius: 15,
+    borderRadius: 13,
     paddingHorizontal: 20,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
-    ...teacherCardShadow,
+    marginTop: 18,
   },
 
   // Curriculum Tab
-  workspaceContent: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 40 },
-  workspaceTitle: { color: teacherColors.ink, fontSize: 20, fontWeight: '900' },
-  workspaceSubtitle: { color: teacherColors.inkMuted, fontSize: 13, lineHeight: 19, marginTop: 4, marginBottom: 14 },
-  studioQuickGrid: { gap: 8, marginBottom: 14 },
+  workspaceContent: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 36 },
+  workspaceTitle: { color: teacherColors.ink, fontSize: 19, fontWeight: '900' },
+  workspaceSubtitle: { color: teacherColors.inkSecondary, fontSize: 13, lineHeight: 19, marginTop: 3, marginBottom: 14 },
+  studioQuickGrid: { gap: 10, marginBottom: 14 },
+  studioQuickRow: { flexDirection: 'row', gap: 10 },
+  studioQuickTile: {
+    flex: 1,
+    backgroundColor: teacherColors.surface,
+    borderRadius: 16,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 6,
+    ...teacherCardShadow,
+  },
   studioQuickCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 11,
     backgroundColor: teacherColors.surface,
     borderRadius: 16,
     padding: 13,
@@ -3299,21 +3636,57 @@ const styles = learningStyles({
     ...teacherCardShadow,
   },
   studioQuickIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  studioQuickTitle: { color: teacherColors.ink, fontSize: 14, fontWeight: '800' },
-  studioQuickSub: { color: teacherColors.inkMuted, fontSize: 11, marginTop: 2 },
+  studioQuickTitle: { color: teacherColors.ink, fontSize: 13.5, fontWeight: '800' },
+  studioQuickSub: { color: teacherColors.inkMuted, fontSize: 11.5, lineHeight: 16, marginTop: 1 },
+  policyCard: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 16,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    ...teacherCardShadow,
+  },
+  policyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  toggleTrack: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    padding: 3,
+    backgroundColor: teacherColors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: teacherColors.borderStrong,
+    justifyContent: 'center',
+  },
+  toggleTrackOn: {
+    backgroundColor: teacherColors.primary,
+    borderColor: teacherColors.primary,
+  },
+  toggleThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  toggleThumbOn: {
+    alignSelf: 'flex-end',
+  },
 
   termFilterRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   termFilterPill: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: teacherColors.surface,
     borderWidth: 1,
     borderColor: teacherColors.border,
@@ -3323,48 +3696,52 @@ const styles = learningStyles({
     backgroundColor: teacherColors.primary,
     borderColor: teacherColors.primary,
   },
-  termFilterPillText: { fontSize: 11, fontWeight: '800', color: teacherColors.inkMuted },
-  termFilterPillTextActive: { color: '#FFFFFF' },
+  termFilterPillText: { fontSize: 12, fontWeight: '700', color: teacherColors.inkSecondary },
+  termFilterPillTextActive: { color: '#FFFFFF', fontWeight: '800' },
 
   termCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 16,
+    padding: 13,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: teacherColors.border,
     ...teacherCardShadow,
   },
   termIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: teacherColors.warningSoft,
   },
   termIconOpen: { backgroundColor: teacherColors.successSoft },
-  termCopy: { flex: 1, marginLeft: 12 },
-  termTitle: { color: teacherColors.ink, fontSize: 16, fontWeight: '900' },
-  termStatus: { color: teacherColors.inkMuted, fontSize: 11, marginTop: 3 },
+  termCopy: { flex: 1, marginLeft: 11 },
+  termTitle: { color: teacherColors.ink, fontSize: 15.5, fontWeight: '800' },
+  termStatus: { color: teacherColors.inkMuted, fontSize: 11.5, marginTop: 2 },
   termButton: {
     height: 34,
-    borderRadius: 11,
+    borderRadius: 10,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: teacherColors.primary,
   },
-  termButtonLock: { backgroundColor: teacherColors.dangerSoft },
-  termButtonText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900', letterSpacing: 0.4 },
+  termButtonLock: {
+    backgroundColor: teacherColors.dangerSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.dangerBorder,
+  },
+  termButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   termButtonTextLock: { color: teacherColors.danger },
 
   skillCard: {
     backgroundColor: teacherColors.surface,
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 16,
+    padding: 13,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: teacherColors.border,
@@ -3372,24 +3749,27 @@ const styles = learningStyles({
   },
   skillHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   skillPinWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skillCardTitle: { flex: 1, fontSize: 14, fontWeight: '900', color: teacherColors.ink },
+  skillCardTitle: { fontSize: 14, fontWeight: '800', color: teacherColors.ink, lineHeight: 19 },
+  skillCardMeta: { fontSize: 11.5, fontWeight: '600', color: teacherColors.inkMuted, marginTop: 2 },
   newModuleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 10,
-    gap: 4,
+    gap: 3,
   },
-  newModuleBtnText: { color: teacherColors.primary, fontSize: 10, fontWeight: '900' },
+  newModuleBtnText: { color: teacherColors.primary, fontSize: 11, fontWeight: '800' },
 
   moduleListWrap: { marginTop: 10, gap: 10 },
   moduleSubCard: {
@@ -3397,22 +3777,28 @@ const styles = learningStyles({
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: teacherColors.borderSubtle,
+    borderColor: teacherColors.border,
   },
   moduleHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   moduleTitleTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  moduleTitleText: { flexShrink: 1, fontSize: 13, fontWeight: '800', color: teacherColors.ink },
+  moduleTitleText: { flexShrink: 1, fontSize: 13.5, fontWeight: '800', color: teacherColors.ink },
   statusBadgeMini: {
-    fontSize: 9,
-    fontWeight: '900',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 6,
+    fontSize: 10,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 7,
     overflow: 'hidden',
   },
   statusBadgeLive: { color: teacherColors.success, backgroundColor: teacherColors.successSoft },
   statusBadgeDraft: { color: teacherColors.warning, backgroundColor: teacherColors.warningSoft },
-  iconActionMini: { padding: 3 },
+  iconActionMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   lessonItemRow: {
     flexDirection: 'row',
@@ -3420,63 +3806,79 @@ const styles = learningStyles({
     justifyContent: 'space-between',
     marginTop: 8,
     backgroundColor: teacherColors.surface,
-    borderRadius: 11,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderRadius: 12,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: teacherColors.borderSubtle,
-    gap: 6,
+    gap: 8,
   },
-  lessonItemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lessonItemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0 },
   lessonItemIconWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lessonItemTitle: { flex: 1, fontSize: 12, color: teacherColors.ink, fontWeight: '600' },
-  lessonItemActions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  aiMiniChip: {
-    backgroundColor: teacherColors.aiVioletSoft,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  aiMiniChipText: { fontSize: 8, fontWeight: '900', color: teacherColors.aiViolet },
-  reorderGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: teacherColors.surfaceMuted, borderRadius: 6 },
-  reorderBtn: { paddingVertical: 2, paddingHorizontal: 3 },
-  reviewActionBadge: {
-    fontSize: 8,
-    fontWeight: '900',
-    color: teacherColors.warning,
-    backgroundColor: teacherColors.warningSoft,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 5,
+  lessonItemTitle: { fontSize: 13, color: teacherColors.ink, fontWeight: '700', lineHeight: 18 },
+  lessonItemSub: { fontSize: 11, color: teacherColors.inkMuted, fontWeight: '600', marginTop: 1 },
+  lessonItemActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  reviewPillBtn: {
+    borderRadius: 7,
     overflow: 'hidden',
   },
-  addItemTrigger: { flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 5 },
+  reviewActionBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: teacherColors.aiViolet,
+    backgroundColor: teacherColors.aiVioletSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 7,
+    overflow: 'hidden',
+  },
+  itemMoreBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: teacherColors.surfaceWarm,
+  },
+  addItemTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: teacherColors.primaryBorder,
+    backgroundColor: teacherColors.primarySoft,
+    gap: 6,
+  },
   addItemTriggerText: { fontSize: 12, color: teacherColors.primary, fontWeight: '800' },
-  noModulesHint: { fontSize: 11, color: teacherColors.inkSubtle, fontStyle: 'italic', marginVertical: 4 },
+  noModulesHint: { fontSize: 12, color: teacherColors.inkMuted, fontStyle: 'italic', marginVertical: 4 },
 
   tipCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: teacherColors.primarySoft,
-    borderRadius: 16,
-    padding: 14,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    borderRadius: 14,
+    padding: 13,
     marginTop: 8,
   },
-  tipText: { flex: 1, color: teacherColors.inkMuted, fontSize: 12, lineHeight: 18 },
+  tipText: { flex: 1, color: teacherColors.inkSecondary, fontSize: 12, lineHeight: 18 },
 
   // Homework / Quests Tab
-  questSectionTitle: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '900', letterSpacing: 1, marginTop: 8, marginBottom: 10 },
+  questSectionTitle: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: 8, marginBottom: 10 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
   generateButton: {
     flexDirection: 'row',
@@ -3484,18 +3886,18 @@ const styles = learningStyles({
     backgroundColor: teacherColors.aiVioletSoft,
     borderWidth: 1,
     borderColor: teacherColors.aiVioletBorder,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 11,
     gap: 5,
   },
-  generateButtonText: { color: teacherColors.aiViolet, fontSize: 10, fontWeight: '900', letterSpacing: 0.4 },
+  generateButtonText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   questCard: {
-    minHeight: 84,
+    minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
@@ -3503,46 +3905,48 @@ const styles = learningStyles({
     ...teacherCardShadow,
   },
   questIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  questIconAvailable: { backgroundColor: teacherColors.accentGoldSoft },
+  questIconAvailable: { backgroundColor: teacherColors.goldSoft },
   questCopy: { flex: 1, marginLeft: 12 },
-  questName: { color: teacherColors.ink, fontSize: 15, fontWeight: '900' },
-  questMeta: { color: teacherColors.inkMuted, fontSize: 11, marginTop: 3 },
+  questName: { color: teacherColors.ink, fontSize: 14.5, fontWeight: '800' },
+  questMeta: { color: teacherColors.inkMuted, fontSize: 11.5, marginTop: 3 },
   questRemove: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     backgroundColor: teacherColors.dangerSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.dangerBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   assignButton: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     backgroundColor: teacherColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submissionDrawer: {
-    marginTop: 14,
-    paddingTop: 12,
+    marginTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderColor: teacherColors.borderSubtle,
   },
-  submissionHeaderLabel: { fontSize: 10, fontWeight: '900', color: teacherColors.inkSubtle, letterSpacing: 1, marginBottom: 6 },
+  submissionHeaderLabel: { fontSize: 10.5, fontWeight: '800', color: teacherColors.inkMuted, letterSpacing: 0.8, marginBottom: 6 },
   submissionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 5 },
   submissionStudentName: { fontSize: 13, color: teacherColors.ink, fontWeight: '700' },
 
   smallEmpty: {
     alignItems: 'center',
-    backgroundColor: teacherColors.surfaceMuted,
+    backgroundColor: teacherColors.surfaceWarm,
     borderRadius: 16,
     padding: 20,
     marginBottom: 14,
@@ -3550,9 +3954,9 @@ const styles = learningStyles({
     borderColor: teacherColors.border,
   },
   smallEmptyTitle: { color: teacherColors.ink, fontSize: 14, fontWeight: '800', marginTop: 6 },
-  smallEmptyText: { color: teacherColors.inkMuted, fontSize: 12, textAlign: 'center', marginTop: 4 },
+  smallEmptyText: { color: teacherColors.inkSecondary, fontSize: 12, textAlign: 'center', marginTop: 4 },
   questLoader: { paddingVertical: 30 },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.84 },
 
   // Modals & Sheets
   overlay: { flex: 1, backgroundColor: 'rgba(28,25,23,0.52)', justifyContent: 'flex-end' },
@@ -3833,4 +4237,4 @@ const styles = learningStyles({
     borderBottomColor: teacherColors.borderSubtle,
   },
   skillName: { fontSize: 14, fontWeight: '800', color: teacherColors.ink },
-}, 'teacher');
+});

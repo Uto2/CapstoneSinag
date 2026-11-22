@@ -263,7 +263,7 @@ export function EditProblemPage() {
                       <span className="step-num">{i + 1}</span>
                       <span style={{ fontSize: 13, fontWeight: 600 }}>Step {i + 1}</span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px', gap: 12 }}>
+                    <div className="step-answer-grid">
                       <div>
                         <label className="form-label">Expected Answer Pattern</label>
                         <input

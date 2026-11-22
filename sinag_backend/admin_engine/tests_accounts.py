@@ -426,3 +426,51 @@ class UnifiedEmailFlowsTests(APITestCase):
                 'role': 'mobile',
             }, format='json')
         self.assertEqual(smtp_fail_res.status_code, 500)
+
+    def test_admin_password_reset_supports_school_admin_and_app_admin_superuser(self):
+        app_admin = SinagUser.objects.create_superuser(
+            username='unified-app-admin',
+            email='appadmin.reset@example.com',
+            password='InitialAppPass!123',
+        )
+        student = SinagUser.objects.create_user(
+            username='lrn-999999999999',
+            email='student.reset@example.com',
+            role='student',
+            school=self.school,
+            password='InitialStudentPass!123',
+        )
+
+        # Student cannot request a reset through the admin portal role
+        rejected = self.client.post('/api/v1/auth/request-password-reset/', {
+            'email': student.email,
+            'role': 'admin',
+        }, format='json')
+        self.assertEqual(rejected.status_code, 400)
+
+        # Both School Admin and App Admin superuser can reset via role='admin'
+        for target, new_pw in [
+            (self.admin, 'SolarMathVault!456'),
+            (app_admin, 'RadiantPortalKey!789'),
+        ]:
+            req = self.client.post('/api/v1/auth/request-password-reset/', {
+                'email': target.email,
+                'role': 'admin',
+            }, format='json')
+            self.assertEqual(req.status_code, 200, req.data)
+            otp_code = re.search(r'\b(\d{6})\b', mail.outbox[-1].body).group(1)
+            verify = self.client.post('/api/v1/auth/verify-password-reset-code/', {
+                'email': target.email,
+                'role': 'admin',
+                'otp': otp_code,
+            }, format='json')
+            self.assertEqual(verify.status_code, 200, verify.data)
+            confirm = self.client.post('/api/v1/auth/confirm-password-reset/', {
+                'email': target.email,
+                'role': 'admin',
+                'otp': otp_code,
+                'new_password': new_pw,
+            }, format='json')
+            self.assertEqual(confirm.status_code, 200, confirm.data)
+            target.refresh_from_db()
+            self.assertTrue(target.check_password(new_pw))

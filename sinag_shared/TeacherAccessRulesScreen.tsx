@@ -108,6 +108,7 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [activeSection, setActiveSection] = useState<'prerequisites' | 'overrides' | 'history'>('prerequisites');
 
   const [skills, setSkills] = useState<Choice[]>([]);
   const [students, setStudents] = useState<Choice[]>([]);
@@ -286,20 +287,52 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
     }
   };
 
+  const activeGrantsCount = grants.filter(
+    (item) => !item.revoked_at && Date.parse(item.expires_at) > Date.now(),
+  ).length;
+
   return (
     <MobileScreen style={styles.screen}>
-      {/* Top Studio Header */}
+      {/* Clean Studio Top Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to class" onPress={() => router.back()} style={styles.backBtn}>
+          <MaterialIcons name="arrow-back" size={21} color={teacherColors.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Learning access rules</Text>
-          <Text style={styles.headerSub}>
-            Class skill prerequisites & time-bounded student access overrides
+          <Text style={styles.title}>Access Rules</Text>
+          <Text style={styles.headerSub} numberOfLines={1}>
+            Skill prerequisites & temporary learner overrides
           </Text>
         </View>
       </View>
+
+      {/* Clean 3-Section Segmented Switcher */}
+      {!loading && !error && (
+        <View style={styles.sectionTabsWrap}>
+          <View style={styles.sectionTabsTrack}>
+            {([
+              { id: 'prerequisites', label: `Prerequisites (${edges.length})` },
+              { id: 'overrides', label: 'Overrides' },
+              { id: 'history', label: `History (${activeGrantsCount})` },
+            ] as const).map((tab) => {
+              const active = activeSection === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setActiveSection(tab.id)}
+                  style={[styles.sectionTab, active && styles.sectionTabActive]}
+                >
+                  <Text numberOfLines={1} style={[styles.sectionTabText, active && styles.sectionTabTextActive]}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.loaderBox}>
@@ -315,7 +348,8 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* Card 1: Skill Prerequisites */}
+          {/* Section 1: Skill Prerequisites */}
+          {activeSection === 'prerequisites' && (
           <View style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.cardIconWrap}>
@@ -387,15 +421,15 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
 
             <View
               style={{
-                backgroundColor: '#F8FAFC',
+                backgroundColor: teacherColors.surfaceWarm,
                 borderRadius: 12,
                 padding: 12,
                 borderWidth: 1,
-                borderColor: targetSkill && requiredSkill ? '#BBF7D0' : '#E2E8F0',
+                borderColor: targetSkill && requiredSkill ? teacherColors.successBorder : teacherColors.border,
                 gap: 4,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.inkSecondary, textTransform: 'uppercase' }}>
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: teacherColors.inkMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Proposed prerequisite rule (both ends)
               </Text>
               <Text style={{ fontSize: 13, fontWeight: '700', color: teacherColors.ink, lineHeight: 19 }}>
@@ -426,8 +460,11 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
               <Text style={styles.white}>Add prerequisite</Text>
             </Pressable>
           </View>
+          )}
 
-          {/* Card 2: Individual Access Overrides */}
+          {/* Section 2: Individual Access Overrides + Placement */}
+          {activeSection === 'overrides' && (
+          <>
           <View style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.cardIconWrap}>
@@ -598,23 +635,49 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
             </Pressable>
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Placement through assessment</Text>
-            <Text style={styles.emptySelectNote}>Uses the student, successor module, reason and expiry selected above. Requires a configured module prerequisite, at least three distinct problems, correct independent responses, and current mastery of 95% or more. Other access gates remain enforced.</Text>
+          <View style={styles.card}>
+            <View style={styles.cardTopRow}>
+              <View style={[styles.cardIconWrap, { backgroundColor: teacherColors.goldSoft, borderColor: teacherColors.goldBorder }]}>
+                <MaterialIcons name="fact-check" size={20} color={teacherColors.accentGoldText} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heading}>Placement through assessment</Text>
+                <Text style={styles.note}>
+                  Uses the student, successor module, reason and expiry selected above. Requires a configured module prerequisite, at least 3 distinct problems, independent accuracy, and ≥95% mastery.
+                </Text>
+              </View>
+            </View>
             <Text style={styles.emptySelectNote}>{placementStatus}</Text>
             <Select label="Supporting assessment" value={placementRun} choices={placementRuns} onChange={setPlacementRun} />
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: coverageReviewed }}
-              style={styles.select} onPress={() => setCoverageReviewed(value => !value)}>
-              <MaterialIcons name={coverageReviewed ? 'check-box' : 'check-box-outline-blank'} size={22} color={teacherColors.primary} />
-              <Text style={[styles.selectText, { flex: 1 }]}>I reviewed the assessment and confirm that its varied problems cover the prerequisite skill.</Text>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: coverageReviewed }}
+              style={[styles.gateCheckCard, coverageReviewed && styles.gateCheckCardActive]}
+              onPress={() => setCoverageReviewed(value => !value)}
+            >
+              <MaterialIcons name={coverageReviewed ? 'check-box' : 'check-box-outline-blank'} size={21} color={coverageReviewed ? teacherColors.primary : teacherColors.inkMuted} />
+              <Text style={[styles.gateCheckTitle, { flex: 1, fontWeight: '600', lineHeight: 19 }]}>
+                I reviewed the assessment and confirm that its varied problems cover the prerequisite skill.
+              </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={styles.select}
+            <Pressable
+              accessibilityRole="button"
+              style={[
+                styles.button,
+                (busy || !placementRun || !coverageReviewed || targetType !== 'module' || !targetId || reason.trim().length < 8) && { opacity: 0.5 },
+              ]}
               disabled={busy || !placementRun || !coverageReviewed || targetType !== 'module' || !targetId || reason.trim().length < 8}
-              onPress={() => void grantPlacement()}>
-              <Text style={styles.selectText}>Grant reviewed placement</Text>
+              onPress={() => void grantPlacement()}
+            >
+              <MaterialIcons name="verified" size={18} color="#FFFFFF" />
+              <Text style={styles.white}>Grant reviewed placement</Text>
             </Pressable>
           </View>
-          {/* Card 3: Recorded Grants History */}
+          </>
+          )}
+
+          {/* Section 3: Recorded Grants History */}
+          {activeSection === 'history' && (
           <View style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.cardIconWrap}>
@@ -667,6 +730,7 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
               );
             })}
           </View>
+          )}
         </ScrollView>
       )}
     </MobileScreen>
@@ -679,9 +743,9 @@ const styles = StyleSheet.create({
     backgroundColor: teacherColors.canvas,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: teacherColors.surface,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
     flexDirection: 'row',
@@ -693,18 +757,57 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 12,
     backgroundColor: teacherColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '900',
     color: teacherColors.ink,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: teacherColors.inkMuted,
     marginTop: 1,
+  },
+  sectionTabsWrap: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 2,
+  },
+  sectionTabsTrack: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 14,
+    backgroundColor: teacherColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 4,
+  },
+  sectionTab: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  sectionTabActive: {
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+    ...teacherCardShadow,
+  },
+  sectionTabText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: teacherColors.inkMuted,
+  },
+  sectionTabTextActive: {
+    color: teacherColors.primary,
+    fontWeight: '800',
   },
   loaderBox: {
     padding: 36,

@@ -318,16 +318,9 @@ export default function SystemHealthPage() {
             </div>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1.5fr 1fr',
-              gap: 20,
-              marginBottom: 20,
-            }}
-          >
+          <div className="health-split-grid">
             {/* Throughput & Latency Charts */}
-            <div className="section-card" style={{ marginBottom: 0 }}>
+            <div className="section-card" style={{ marginBottom: 0, minWidth: 0 }}>
               <div className="section-header">
                 <div>
                   <div className="section-title">AI Generation Throughput &amp; Latency</div>
@@ -350,19 +343,7 @@ export default function SystemHealthPage() {
               </div>
 
               {health?.telemetry && (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(4, 1fr)',
-                    gap: 10,
-                    marginBottom: 16,
-                    padding: '10px 12px',
-                    background: 'var(--bg-darker)',
-                    borderRadius: 'var(--radius)',
-                    border: '1px solid var(--border)',
-                    fontSize: 12,
-                  }}
-                >
+                <div className="health-telemetry-strip">
                   <div>
                     <div style={{ color: 'var(--text-muted)' }}>Requests</div>
                     <strong style={{ fontSize: 14 }}>{health.telemetry.request_count}</strong>

@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { motion } from 'motion/react';
 import {
@@ -12,9 +12,10 @@ import {
   BookOpen,
   Settings,
   Sparkles,
+  X,
 } from 'lucide-react';
 import logo from '../assets/logo-symbol.svg';
-import { logoutAdminSession } from '../api';
+import { logoutAdminSession, redirectToLanding } from '../api';
 
 const NAV_GROUPS = [
   {
@@ -57,19 +58,18 @@ function getAdminMeta() {
 }
 
 export default function Sidebar({ isOpen = false, onClose }) {
-  const navigate = useNavigate();
   const { username } = getAdminMeta();
 
   async function handleLogout() {
     await logoutAdminSession();
-    navigate('/login');
+    redirectToLanding();
   }
 
   return (
     <aside
       className={`sidebar${isOpen ? ' open' : ''}`}
       style={{
-        background: 'var(--glass-surface)',
+        background: 'var(--bg-sidebar)',
         backdropFilter: 'blur(20px)',
         borderRight: '1px solid var(--border)',
       }}
@@ -89,20 +89,31 @@ export default function Sidebar({ isOpen = false, onClose }) {
             <span>SINAG</span>
             <span
               style={{
-                fontSize: 10,
-                padding: '2px 6px',
-                borderRadius: 4,
-                background: 'rgba(56, 189, 248, 0.15)',
-                color: 'var(--accent-cyan)',
+                fontSize: 9.5,
+                padding: '2px 7px',
+                borderRadius: 999,
+                background: 'var(--accent-soft)',
+                border: '1px solid var(--accent-border)',
+                color: 'var(--accent)',
                 fontWeight: 700,
-                letterSpacing: '0.04em',
+                letterSpacing: '0.06em',
               }}
             >
-              STUDIO
+              SCHOOL
             </span>
           </div>
           <div className="sidebar-logo-sub">School Admin Studio</div>
         </div>
+        {onClose && (
+          <button
+            type="button"
+            className="topbar-icon-btn sidebar-mobile-close"
+            onClick={onClose}
+            aria-label="Close navigation sidebar"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       {/* Navigation */}
@@ -138,9 +149,9 @@ export default function Sidebar({ isOpen = false, onClose }) {
             <div
               className="sidebar-avatar"
               style={{
-                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(245, 158, 11, 0.2))',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                color: 'var(--accent-cyan)',
+                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(56, 189, 248, 0.14))',
+                border: '1px solid var(--accent-border)',
+                color: 'var(--accent)',
               }}
             >
               {username[0]?.toUpperCase() || 'A'}

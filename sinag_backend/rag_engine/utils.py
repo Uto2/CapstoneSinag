@@ -47,13 +47,16 @@ def generation_metadata(value, skill=None):
             **({'skill_id': str(skill.pk), 'grade': skill.grade_level, 'domain': skill.domain} if skill else {})}
 
 
-def client():
-    key = os.getenv('GEMINI_API_KEY')
+def client(api_key=None, api_version=None):
+    key = (api_key or os.getenv('GEMINI_API_KEY') or '').strip()
     if not key:
         raise ValueError('AI generation is not configured.')
     # SDK timeouts are milliseconds. Allow 90s so multi-problem structured pools do not hit 504 at 30s.
     timeout_ms = max(30000, min(int(os.getenv('SINAG_AI_TIMEOUT_MS', '90000')), 180000))
-    return genai.Client(api_key=key, http_options=genai.types.HttpOptions(timeout=timeout_ms))
+    options_kwargs = {'timeout': timeout_ms}
+    if api_version:
+        options_kwargs['api_version'] = api_version
+    return genai.Client(api_key=key, http_options=genai.types.HttpOptions(**options_kwargs))
 
 
 import operator
@@ -82,14 +85,93 @@ def _cached_vector_norm(embed_id, values):
     return norm
 
 
+def embedding_client():
+    embed_key = (os.getenv('GEMINI_EMBEDDING_API_KEY') or '').strip() or None
+    return client(api_key=embed_key)
+
+
 def get_embedding(text):
     # Client.__del__ closes its HTTP transport; retain it until the call ends.
-    with closing(client()) as ai:
-        response = ai.models.embed_content(model=EMBEDDING_MODEL, contents=text)
+    embed_key = (os.getenv('GEMINI_EMBEDDING_API_KEY') or '').strip()
+    primary_key = (os.getenv('GEMINI_API_KEY') or '').strip()
+    try:
+        with closing(embedding_client()) as ai:
+            response = ai.models.embed_content(model=EMBEDDING_MODEL, contents=text)
+    except Exception as exc:
+        msg = str(exc).lower()
+        is_rate_limit = any(tok in msg for tok in ('429', 'resource_exhausted', 'quota', 'rate'))
+        if is_rate_limit and embed_key and primary_key and embed_key != primary_key:
+            with closing(client(api_key=primary_key)) as ai:
+                response = ai.models.embed_content(model=EMBEDDING_MODEL, contents=text)
+        else:
+            raise
     vector = response.embeddings[0].values
     if not valid_vector(vector):
         raise NoCurriculumContextError('The curriculum embedding is unavailable. Retry or use approved practice.')
     return vector
+
+
+def _is_syllabus_outline(filename):
+    low = (filename or '').lower()
+    return 'bow_cg' in low or '_bow_' in low or 'curriculum_guide' in low
+
+
+def _select_diverse_chunks(scored, limit):
+    """Select top-k chunks while preventing syllabus outlines (BOW/CG) from
+    crowding out pure lesson explanations (DepEd SLMs, OpenStax, uploaded guides).
+    """
+    if limit <= 1 or len(scored) <= 1:
+        return scored[:limit]
+
+    has_lesson_chunk = any(not _is_syllabus_outline(emb.document.source_filename) for _, _, emb in scored)
+    if not has_lesson_chunk:
+        return scored[:limit]
+
+    selected = []
+    selected_ids = set()
+    bow_count = 0
+    file_counts = {}
+    max_per_lesson_file = 2 if limit >= 3 else limit
+
+    # Pass 1: Keep at most 1 syllabus outline chunk and diversify across lesson files
+    for item in scored:
+        if len(selected) >= limit:
+            break
+        _score, key, emb = item
+        fname = emb.document.source_filename or ''
+        if _is_syllabus_outline(fname):
+            if bow_count >= 1:
+                continue
+            bow_count += 1
+        else:
+            if file_counts.get(fname, 0) >= max_per_lesson_file:
+                continue
+            file_counts[fname] = file_counts.get(fname, 0) + 1
+        selected.append(item)
+        selected_ids.add(key)
+
+    # Pass 2: Fill remaining slots with best pure-lesson chunks first
+    if len(selected) < limit:
+        for item in scored:
+            if len(selected) >= limit:
+                break
+            _score, key, emb = item
+            if key in selected_ids or _is_syllabus_outline(emb.document.source_filename):
+                continue
+            selected.append(item)
+            selected_ids.add(key)
+
+    # Pass 3: Graceful fallback if fewer lesson chunks exist than limit
+    if len(selected) < limit:
+        for item in scored:
+            if len(selected) >= limit:
+                break
+            if item[1] in selected_ids:
+                continue
+            selected.append(item)
+            selected_ids.add(item[1])
+
+    return selected
 
 
 def retrieve_relevant_chunks(query_text, top_k=3, *, grade_level=None, domain=''):
@@ -121,7 +203,8 @@ def retrieve_relevant_chunks(query_text, top_k=3, *, grade_level=None, domain=''
         if score >= MIN_RELEVANCE_SCORE and embedding.document.content.strip():
             scored.append((score, str(embedding.document_id), embedding))
     scored.sort(key=lambda row: (-row[0], row[1]))
-    selected = scored[:max(1, min(int(top_k), 5))]
+    limit = max(1, min(int(top_k), 5))
+    selected = _select_diverse_chunks(scored, limit)
     if not selected:
         raise NoCurriculumContextError('No sufficiently relevant curriculum supports this skill. Ask your teacher for approved material.')
     sources = [{'document_id': key, 'filename': emb.document.source_filename,
@@ -166,7 +249,11 @@ def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output
         gen_config['response_mime_type'] = 'application/json'
     try:
         stage = 'generation'
-        with closing(client()) as ai:
+        api_version = (os.getenv('SINAG_GEMINI_API_VERSION') or '').strip() or (
+            'v1beta' if 'preview' in GENERATION_MODEL.lower() else None
+        )
+        ai_client = client(api_version=api_version) if api_version else client()
+        with closing(ai_client) as ai:
             response = ai.models.generate_content(model=GENERATION_MODEL, contents=prompt, config=gen_config)
         stage = 'parsing'
         value = parse(response.text)
@@ -457,22 +544,36 @@ Problem: {problem_text}; expected pattern: {expected_regex}; student answer: {st
 Return only JSON {{"is_correct":true,"feedback":"Brief feedback"}}. This never changes the server grade.''', parse=parse, json_output=True)
 
 
-def ingest_text_to_db(filename, grade_level, text_content, logger=None, *, domain=''):
+def ingest_text_to_db(filename, grade_level, text_content, logger=None, *, domain='', batch_size=1):
     grade = str(grade_level).strip().removeprefix('Grade ')
     if grade not in ['7', '8', '9', '10'] or not isinstance(domain, str) or len(domain.strip()) > 80:
         raise ValueError('Provide a grade from 7 to 10 and a domain up to 80 characters.')
     if not text_content or not text_content.strip():
         raise ValueError('No curriculum text was provided.')
     chunks = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200, length_function=len).split_text(text_content)
+    step = max(1, int(batch_size or 1))
     embedded = []
     # All-or-nothing replacement: a partial provider failure preserves the previous index.
-    with closing(client()) as ai:
-        for chunk in chunks:
-            result = ai.models.embed_content(model=EMBEDDING_MODEL, contents=chunk)
-            vector = result.embeddings[0].values
-            if not valid_vector(vector):
-                raise ValueError('The curriculum embedding was invalid. The previous index was retained.')
-            embedded.append((chunk, vector))
+    with closing(embedding_client()) as ai:
+        if step == 1:
+            for chunk in chunks:
+                result = ai.models.embed_content(model=EMBEDDING_MODEL, contents=chunk)
+                vector = result.embeddings[0].values
+                if not valid_vector(vector):
+                    raise ValueError('The curriculum embedding was invalid. The previous index was retained.')
+                embedded.append((chunk, vector))
+        else:
+            for batch_start in range(0, len(chunks), step):
+                batch = chunks[batch_start:batch_start + step]
+                payload = [genai.types.Content(parts=[genai.types.Part.from_text(text=c)]) for c in batch]
+                result = ai.models.embed_content(model=EMBEDDING_MODEL, contents=payload)
+                if len(result.embeddings) != len(batch):
+                    raise ValueError('The curriculum embedding response was incomplete. The previous index was retained.')
+                for chunk, item in zip(batch, result.embeddings):
+                    vector = item.values
+                    if not valid_vector(vector):
+                        raise ValueError('The curriculum embedding was invalid. The previous index was retained.')
+                    embedded.append((chunk, vector))
     if not embedded:
         raise ValueError('No curriculum chunks could be indexed.')
     with transaction.atomic():

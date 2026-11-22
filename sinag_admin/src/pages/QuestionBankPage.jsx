@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, Pencil, Trash2, Plus, Search, X, Layers } from 'lucide-react';
 import Layout from '../components/Layout';
+import WebPaginationBar from '../../../sinag_shared/WebPaginationBar';
 import api from '../api';
 import toast from 'react-hot-toast';
 
@@ -10,8 +11,14 @@ export default function QuestionBankPage() {
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [gradeFilter, setGradeFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('grade');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [showAddForm, setShowAddForm] = useState(false);
   const [skills, setSkills] = useState([]);
 
@@ -22,17 +29,52 @@ export default function QuestionBankPage() {
   const [steps, setSteps] = useState([{ expected_regex: '', xp_reward: 10 }]);
   const [adding, setAdding] = useState(false);
 
-  function loadProblems() {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const loadProblems = useCallback(() => {
     setLoading(true);
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+      sort: sortBy,
+    });
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    if (gradeFilter !== 'ALL') params.set('grade', gradeFilter);
+    if (sourceFilter !== 'ALL') params.set('source', sourceFilter);
+
     api
-      .get('/api/v1/admin/problems/')
-      .then((r) => setProblems(r.data))
-      .catch(() => setProblems([]))
+      .get(`/api/v1/admin/problems/?${params.toString()}`)
+      .then((r) => {
+        if (Array.isArray(r.data)) {
+          setProblems(r.data);
+          setTotal(r.data.length);
+          setTotalPages(1);
+        } else {
+          setProblems(r.data.results || []);
+          setTotal(r.data.total ?? 0);
+          setTotalPages(r.data.total_pages ?? 1);
+          if (r.data.page && r.data.page !== page) setPage(r.data.page);
+        }
+      })
+      .catch(() => {
+        setProblems([]);
+        setTotal(0);
+        setTotalPages(1);
+      })
       .finally(() => setLoading(false));
-  }
+  }, [page, pageSize, debouncedSearch, gradeFilter, sourceFilter, sortBy]);
 
   useEffect(() => {
     loadProblems();
+  }, [loadProblems]);
+
+  useEffect(() => {
     api
       .get('/api/v1/admin/skills/')
       .then((r) => {
@@ -53,22 +95,6 @@ export default function QuestionBankPage() {
           .catch(() => {});
       });
   }, []);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return problems.filter((p) => {
-      const matchesQuery =
-        !q ||
-        p.text?.toLowerCase().includes(q) ||
-        p.skill_name?.toLowerCase().includes(q) ||
-        p.quest_name?.toLowerCase().includes(q);
-      const matchesGrade = gradeFilter === 'ALL' || String(p.grade_level) === gradeFilter;
-      const matchesSource =
-        sourceFilter === 'ALL' ||
-        (sourceFilter === 'AI' ? p.is_generated : !p.is_generated);
-      return matchesQuery && matchesGrade && matchesSource;
-    });
-  }, [problems, search, gradeFilter, sourceFilter]);
 
   function addStep() {
     setSteps((prev) => [...prev, { expected_regex: '', xp_reward: 10 }]);
@@ -224,7 +250,7 @@ export default function QuestionBankPage() {
                       </button>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px', gap: 12 }}>
+                  <div className="step-answer-grid">
                     <div>
                       <label className="form-label">Expected Answer / Pattern</label>
                       <input
@@ -303,7 +329,10 @@ export default function QuestionBankPage() {
                   key={g.key}
                   type="button"
                   className={`segmented-tab${gradeFilter === g.key ? ' active' : ''}`}
-                  onClick={() => setGradeFilter(g.key)}
+                  onClick={() => {
+                    setGradeFilter(g.key);
+                    setPage(1);
+                  }}
                 >
                   {g.label}
                 </button>
@@ -313,19 +342,38 @@ export default function QuestionBankPage() {
             <select
               className="form-select"
               value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
-              style={{ width: 150, background: 'var(--bg-card)', padding: '7px 12px' }}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setPage(1);
+              }}
+              style={{ width: 145, background: 'var(--bg-card)', padding: '7px 12px' }}
               aria-label="Filter by source"
             >
               <option value="ALL">All Sources</option>
               <option value="MANUAL">Manual</option>
               <option value="AI">AI Generated</option>
             </select>
+
+            <select
+              className="form-select"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              style={{ width: 145, background: 'var(--bg-card)', padding: '7px 12px' }}
+              aria-label="Sort questions"
+            >
+              <option value="grade">Grade (10→7)</option>
+              <option value="grade_asc">Grade (7→10)</option>
+              <option value="skill">Topic (A–Z)</option>
+              <option value="newest">Newest First</option>
+            </select>
           </div>
         </div>
 
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table responsive-table">
             <thead>
               <tr>
                 <th style={{ width: 95 }}>Grade</th>
@@ -340,7 +388,7 @@ export default function QuestionBankPage() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
+                  <td colSpan={7} className="mobile-empty-cell" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                       <span className="spinner" />
                       <span>Loading question bank...</span>
@@ -348,24 +396,26 @@ export default function QuestionBankPage() {
                   </td>
                 </tr>
               )}
-              {!loading && filtered.length === 0 && (
+              {!loading && problems.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
+                  <td colSpan={7} className="mobile-empty-cell" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
                     No questions match your current filters.
                   </td>
                 </tr>
               )}
-              {filtered.map((p) => (
+              {!loading && problems.map((p) => (
                 <tr key={p.id}>
-                  <td>
+                  <td data-label="Grade">
                     <span className="chip">Grade {p.grade_level}</span>
                   </td>
-                  <td>
+                  <td data-label="Topic">
                     <span className="chip chip-amber" title={p.skill_name}>
                       {p.skill_name?.split(':')[0] || '—'}
                     </span>
                   </td>
                   <td
+                    data-label="Question"
+                    className="mobile-primary-cell mobile-question-cell"
                     style={{
                       maxWidth: 320,
                       overflow: 'hidden',
@@ -377,7 +427,7 @@ export default function QuestionBankPage() {
                   >
                     {p.text}
                   </td>
-                  <td>
+                  <td data-label="Final Answer">
                     <code
                       style={{
                         fontSize: 12,
@@ -390,7 +440,7 @@ export default function QuestionBankPage() {
                       {p.steps?.[p.steps.length - 1]?.expected_regex || '—'}
                     </code>
                   </td>
-                  <td>
+                  <td data-label="Steps">
                     <span
                       style={{
                         display: 'inline-flex',
@@ -404,12 +454,12 @@ export default function QuestionBankPage() {
                       {p.steps?.length || 0} {p.steps?.length === 1 ? 'step' : 'steps'}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Source">
                     <span className={`badge ${p.is_generated ? 'badge-purple' : 'badge-green'}`}>
                       {p.is_generated ? 'AI Draft' : 'Manual'}
                     </span>
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td data-label="Actions" className="mobile-actions-cell" style={{ textAlign: 'right' }}>
                     <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                       <button
                         type="button"
@@ -440,11 +490,19 @@ export default function QuestionBankPage() {
           </table>
         </div>
 
-        <div className="pagination">
-          <span>
-            Showing <strong>{filtered.length}</strong> of <strong>{problems.length}</strong> questions
-          </span>
-        </div>
+        <WebPaginationBar
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          loading={loading}
+          itemLabel="questions"
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       </div>
     </Layout>
   );

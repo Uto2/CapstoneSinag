@@ -462,6 +462,35 @@ class PhaseSixRetrievalTests(APITestCase):
         self.assertEqual(CurriculumDocument.objects.count(), 1)
         self.assertEqual(CurriculumDocument.objects.get().content, 'Relevant addition curriculum')
 
+    @patch('rag_engine.utils.get_embedding', return_value=[1., 0.])
+    def test_source_diverse_selection_prevents_bow_from_crowding_out_lessons(self, embedding):
+        for idx, vec in enumerate([[1., 0.], [.99, .05], [.98, .08]]):
+            doc = CurriculumDocument.objects.create(
+                source_filename='DepEd_MATATAG_G8_number_and_algebra_3Term_BOW_CG.txt',
+                grade_level='8', domain='Number and Algebra', chunk_index=idx,
+                content=f'BOW syllabus outline {idx}',
+            )
+            DocumentEmbedding.objects.create(document=doc, embedding_vector=vec)
+        deped = CurriculumDocument.objects.create(
+            source_filename='DepEd_SLM_G8_Number_and_Algebra_Lesson_Notes.txt',
+            grade_level='8', domain='Number and Algebra', chunk_index=0,
+            content='Pure DepEd lesson explanation for systems of linear equations.',
+        )
+        DocumentEmbedding.objects.create(document=deped, embedding_vector=[.92, .2])
+        openstax = CurriculumDocument.objects.create(
+            source_filename='OpenStax_G8_Number_and_Algebra_Lessons.txt',
+            grade_level='8', domain='Number and Algebra', chunk_index=0,
+            content='Pure OpenStax textbook discussion on solving systems by elimination.',
+        )
+        DocumentEmbedding.objects.create(document=openstax, embedding_vector=[.90, .25])
+
+        context = retrieve_relevant_chunks('systems of linear equations', top_k=3, grade_level=8, domain='Number and Algebra')
+        filenames = [src['filename'] for src in context.metadata['sources']]
+        self.assertEqual(len(filenames), 3)
+        self.assertEqual(sum(1 for f in filenames if 'BOW_CG' in f), 1)
+        self.assertIn('DepEd_SLM_G8_Number_and_Algebra_Lesson_Notes.txt', filenames)
+        self.assertIn('OpenStax_G8_Number_and_Algebra_Lessons.txt', filenames)
+
 
 from unittest import skipUnless
 from concurrent.futures import ThreadPoolExecutor

@@ -70,12 +70,14 @@ export default function DashboardPage() {
       {
         label: 'Active Users',
         data: stats?.dau_history?.map((d) => d.count) || [],
-        borderColor: '#38bdf8',
-        backgroundColor: 'rgba(56, 189, 248, 0.12)',
-        pointBackgroundColor: '#38bdf8',
+        borderColor: '#f59e0b',
+        backgroundColor: 'rgba(245, 158, 11, 0.14)',
+        pointBackgroundColor: '#f59e0b',
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 1.5,
         pointRadius: 4,
         pointHoverRadius: 6,
-        borderWidth: 2.2,
+        borderWidth: 2.4,
         tension: 0.35,
         fill: true,
       },
@@ -169,7 +171,7 @@ export default function DashboardPage() {
     <Layout>
       <div className="page-header">
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: 'var(--accent-cyan)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 4 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800, color: 'var(--accent)', letterSpacing: '0.09em', textTransform: 'uppercase', marginBottom: 4 }}>
             <Sparkles size={12} /> SCHOOL WORKSPACE METRICS
           </div>
           <h1 className="page-title">School Overview</h1>

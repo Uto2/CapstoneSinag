@@ -6,9 +6,14 @@ import * as SecureStore from './authStorage';
 import { apiBaseUrl } from './apiBaseUrl';
 import { teacherReads, setTeacherReadOwner } from './serverReads';
 import type { ReadOptions } from '../../../sinag_shared/serverReads';
+import { AI_REQUEST_TIMEOUT_MS } from '../../../sinag_shared/teacherApi';
 
 const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri,
   Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined);
+
+function isLongRunningAiRequest(url = '') {
+  return /\/rag\/|\/generate-drafts\//.test(url);
+}
 
 const api = axios.create({
   baseURL: API_URL,
@@ -17,6 +22,9 @@ const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
+  if (isLongRunningAiRequest(config.url) && (!config.timeout || config.timeout < AI_REQUEST_TIMEOUT_MS)) {
+    config.timeout = AI_REQUEST_TIMEOUT_MS;
+  }
   const scoped = config as typeof config & { _sessionRefresh?: string | null };
   const session = await SecureStore.getItemAsync('teacher_refresh_token');
   if (scoped._sessionRefresh !== undefined && scoped._sessionRefresh !== session) throw new Error('Session changed');

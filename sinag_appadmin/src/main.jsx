@@ -1,4 +1,5 @@
-import WebPasswordField from '../../sinag_shared/WebPasswordField';
+import WebPasswordField, { PasswordRequirements } from '../../sinag_shared/WebPasswordField';
+import WebPaginationBar from '../../sinag_shared/WebPaginationBar';
 import SchoolLocationFields, { LocationDropdown } from '../../sinag_shared/SchoolLocationFields';
 import '../../sinag_shared/schoolForms.css';
 import Turnstile, { turnstileEnabled } from './components/Turnstile';
@@ -17,6 +18,7 @@ import {
   BarChart3,
   BookOpen,
   ArrowRight,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Send,
@@ -29,6 +31,11 @@ import {
   Trash2,
   Users,
   Search,
+  KeyRound,
+  Mail,
+  Hash,
+  RefreshCw,
+  Menu,
 } from 'lucide-react';
 import sinagLogo from './assets/logo-symbol.svg';
 import mathRobotHero from './assets/math-robot-hero-flipped.png';
@@ -236,7 +243,10 @@ function savedSession() {
 
 function savedTheme() {
   try {
-    return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark';
+    const stored = localStorage.getItem(themeKey);
+    if (stored === 'light' || stored === 'dark') return stored;
+    if (localStorage.getItem('sinag_admin_dark_mode') === 'false') return 'light';
+    return 'dark';
   } catch {
     return 'dark';
   }
@@ -307,6 +317,16 @@ function App() {
   const [demoStep, setDemoStep] = useState(0);
   const [demoChoice, setDemoChoice] = useState(null);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [loginModalMode, setLoginModalMode] = useState('signin');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [forgotStep, setForgotStep] = useState(1);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+  const [forgotMessage, setForgotMessage] = useState('');
   const [challenge, setChallenge] = useState('');
   const [challengeReset, setChallengeReset] = useState(0);
   const [selectedAppModal, setSelectedAppModal] = useState(null);
@@ -338,16 +358,39 @@ function App() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteConfirmed, setInviteConfirmed] = useState(false);
 
-  // Onboarding Queue & Schools state
+  // Onboarding Queue & Schools state (server-paginated)
   const [applications, setApplications] = useState([]);
+  const [appPage, setAppPage] = useState(1);
+  const [appPageSize, setAppPageSize] = useState(15);
+  const [appTotal, setAppTotal] = useState(0);
+  const [appTotalPages, setAppTotalPages] = useState(1);
+  const [appSummary, setAppSummary] = useState({ ALL: 0, pending_review: 0, invited: 0 });
+  const [appLoading, setAppLoading] = useState(false);
+
   const [invitations, setInvitations] = useState([]);
+  const [invPage, setInvPage] = useState(1);
+  const [invPageSize, setInvPageSize] = useState(15);
+  const [invTotal, setInvTotal] = useState(0);
+  const [invTotalPages, setInvTotalPages] = useState(1);
+  const [invSummary, setInvSummary] = useState({ ALL: 0, pending: 0, accepted: 0, expired: 0 });
+  const [invLoading, setInvLoading] = useState(false);
+
   const [schools, setSchools] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [schoolPage, setSchoolPage] = useState(1);
+  const [schoolPageSize, setSchoolPageSize] = useState(15);
+  const [schoolTotal, setSchoolTotal] = useState(0);
+  const [schoolTotalPages, setSchoolTotalPages] = useState(1);
+  const [schoolSummary, setSchoolSummary] = useState({ onboarded_schools: 0, total_schools: 0 });
+  const [schoolLoading, setSchoolLoading] = useState(false);
+
   const [invStatusFilter, setInvStatusFilter] = useState('ALL');
   const [invSearch, setInvSearch] = useState('');
+  const [debouncedInvSearch, setDebouncedInvSearch] = useState('');
   const [schoolSearch, setSchoolSearch] = useState('');
+  const [debouncedSchoolSearch, setDebouncedSchoolSearch] = useState('');
   const [applicationSort, setApplicationSort] = useState('newest');
   const [applicationSearch, setApplicationSearch] = useState('');
+  const [debouncedAppSearch, setDebouncedAppSearch] = useState('');
   const [applicationStatusFilter, setApplicationStatusFilter] = useState('ALL');
   const [invitationSort, setInvitationSort] = useState('newest');
   const [schoolSort, setSchoolSort] = useState('name');
@@ -356,11 +399,69 @@ function App() {
   const [confirmRevokeId, setConfirmRevokeId] = useState(null);
   const [inviteSuccessEmail, setInviteSuccessEmail] = useState('');
   const [activeAdminSection, setActiveAdminSection] = useState('onboarding');
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
 
   function closeInviteModal() {
     setInviteFormOpen(false);
     setReissueInvite(null);
     setError('');
+  }
+
+  function openLoginModal(mode = 'signin') {
+    setError('');
+    setForgotError('');
+    setForgotMessage('');
+    setForgotStep(1);
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    if (mode === 'forgot' && loginEmail.includes('@')) {
+      setForgotEmail(loginEmail.trim());
+    }
+    setLoginModalMode(mode);
+    setLoginModalOpen(true);
+  }
+
+  function closeLoginModal() {
+    setLoginModalOpen(false);
+    setLoginModalMode('signin');
+    setError('');
+    setForgotError('');
+    setForgotMessage('');
+    setForgotStep(1);
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+  }
+
+  function switchToForgotPassword() {
+    setError('');
+    setForgotError('');
+    setForgotMessage('');
+    setForgotStep(1);
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    if (loginEmail.trim().includes('@')) {
+      setForgotEmail(loginEmail.trim());
+    }
+    setLoginModalMode('forgot');
+  }
+
+  function switchToSignIn(prefillEmail) {
+    setError('');
+    setForgotError('');
+    setForgotMessage('');
+    setForgotStep(1);
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    if (typeof prefillEmail === 'string' && prefillEmail.trim()) {
+      setLoginEmail(prefillEmail.trim());
+    }
+    setLoginModalMode('signin');
   }
 
   useEffect(() => {
@@ -371,6 +472,9 @@ function App() {
       setError('');
       setConfirmRevokeId(null);
       setInviteSuccessEmail('');
+      setLoginModalOpen(false);
+      setMobileNavOpen(false);
+      setAdminDrawerOpen(false);
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
@@ -379,9 +483,27 @@ function App() {
   const token = session?.token || null;
 
   useEffect(() => {
+    if (token) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('signin') === '1' || params.get('forgot') === '1') {
+        openLoginModal(params.get('forgot') === '1' ? 'forgot' : 'signin');
+        params.delete('signin');
+        params.delete('forgot');
+        const nextQuery = params.toString();
+        const nextUrl = window.location.pathname + (nextQuery ? `?${nextQuery}` : '') + window.location.hash;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    } catch {
+      /* Ignore URL parsing errors */
+    }
+  }, [token]);
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
       localStorage.setItem(themeKey, theme);
+      localStorage.setItem('sinag_admin_dark_mode', String(theme === 'dark'));
     } catch {
       /* Ignore storage restrictions */
     }
@@ -414,42 +536,170 @@ function App() {
       ? await res.json()
       : await res.text();
     if (!res.ok) {
-      const msg =
-        (typeof payload === 'object' && payload && (payload.error || payload.detail)) ||
-        `Request failed (${res.status}) at ${path}. Please try again.`;
-      throw new Error(msg);
+      let msg = '';
+      if (typeof payload === 'object' && payload) {
+        if (typeof payload.error === 'string' && payload.error) msg = payload.error;
+        else if (typeof payload.detail === 'string' && payload.detail) msg = payload.detail;
+        else if (Array.isArray(payload.new_password) && payload.new_password.length) {
+          msg = payload.new_password.join(' ');
+        } else {
+          const firstField = Object.values(payload).find((v) => Array.isArray(v) && v.length);
+          if (firstField) msg = firstField.join(' ');
+        }
+      }
+      throw new Error(msg || `Request failed (${res.status}) at ${path}. Please try again.`);
     }
     return payload;
   }
 
-  async function fetchOnboardingDesk() {
-    if (!token) return;
-    setLoading(true);
-    try {
-      const results = await Promise.allSettled([
-        apiFetch('/api/v1/admin/invitations/applications/'),
-        apiFetch('/api/v1/admin/invitations/'),
-        apiFetch('/api/v1/admin/schools/'),
-      ]);
-      const [appsResult, invitesResult, schoolsResult] = results;
-      if (appsResult.status === 'fulfilled') setApplications(Array.isArray(appsResult.value) ? appsResult.value : []);
-      if (invitesResult.status === 'fulfilled') setInvitations(Array.isArray(invitesResult.value) ? invitesResult.value : []);
-      if (schoolsResult.status === 'fulfilled') setSchools(Array.isArray(schoolsResult.value) ? schoolsResult.value : []);
-      const failures = results
-        .map((result, index) => result.status === 'rejected' ? `${['Applications', 'Invitations', 'Schools'][index]}: ${result.reason.message}` : null)
-        .filter(Boolean);
-      setError(failures.join(' '));
-    } catch (err) {
-      setError(err.message || 'Unable to load school onboarding desk.');
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedAppSearch(applicationSearch.trim());
+      setAppPage(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [applicationSearch]);
 
   useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedInvSearch(invSearch.trim());
+      setInvPage(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [invSearch]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSchoolSearch(schoolSearch.trim());
+      setSchoolPage(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [schoolSearch]);
+
+  function openAdminSection(section) {
+    setActiveAdminSection(section);
+    setAdminDrawerOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function fetchOnboardingDesk() {
+    setRefreshTick((n) => n + 1);
+  }
+
+  // Fetch Applications (Overview shows latest 5; Applications tab shows full paginated table)
+  useEffect(() => {
     if (!token) return;
-    fetchOnboardingDesk();
-  }, [token]);
+    if (activeAdminSection !== 'onboarding' && activeAdminSection !== 'applications') return;
+    let cancelled = false;
+    setAppLoading(true);
+    const isOverview = activeAdminSection === 'onboarding';
+    const params = new URLSearchParams({
+      exclude_onboarded: '1',
+      page: isOverview ? '1' : String(appPage),
+      page_size: isOverview ? '5' : String(appPageSize),
+      sort: isOverview ? 'newest' : applicationSort,
+    });
+    if (!isOverview && applicationStatusFilter !== 'ALL') params.set('status', applicationStatusFilter);
+    if (!isOverview && debouncedAppSearch) params.set('search', debouncedAppSearch);
+
+    apiFetch(`/api/v1/admin/invitations/applications/?${params.toString()}`)
+      .then((payload) => {
+        if (cancelled) return;
+        if (Array.isArray(payload)) {
+          setApplications(payload);
+          setAppTotal(payload.length);
+          setAppTotalPages(1);
+        } else {
+          setApplications(payload.results || []);
+          setAppTotal(payload.total ?? 0);
+          setAppTotalPages(payload.total_pages ?? 1);
+          if (payload.summary) setAppSummary(payload.summary);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'Unable to load applications.');
+      })
+      .finally(() => {
+        if (!cancelled) setAppLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [token, activeAdminSection, appPage, appPageSize, applicationStatusFilter, debouncedAppSearch, applicationSort, refreshTick]);
+
+  // Fetch Invitations (Overview shows latest 5; Invitations tab shows full paginated table)
+  useEffect(() => {
+    if (!token) return;
+    if (activeAdminSection !== 'onboarding' && activeAdminSection !== 'invitations') return;
+    let cancelled = false;
+    setInvLoading(true);
+    const isOverview = activeAdminSection === 'onboarding';
+    const params = new URLSearchParams({
+      page: isOverview ? '1' : String(invPage),
+      page_size: isOverview ? '5' : String(invPageSize),
+      sort: isOverview ? 'newest' : invitationSort,
+    });
+    if (!isOverview && invStatusFilter !== 'ALL') params.set('status', invStatusFilter);
+    if (!isOverview && debouncedInvSearch) params.set('search', debouncedInvSearch);
+
+    apiFetch(`/api/v1/admin/invitations/?${params.toString()}`)
+      .then((payload) => {
+        if (cancelled) return;
+        if (Array.isArray(payload)) {
+          setInvitations(payload);
+          setInvTotal(payload.length);
+          setInvTotalPages(1);
+        } else {
+          setInvitations(payload.results || []);
+          setInvTotal(payload.total ?? 0);
+          setInvTotalPages(payload.total_pages ?? 1);
+          if (payload.summary) setInvSummary(payload.summary);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'Unable to load invitations.');
+      })
+      .finally(() => {
+        if (!cancelled) setInvLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [token, activeAdminSection, invPage, invPageSize, invStatusFilter, debouncedInvSearch, invitationSort, refreshTick]);
+
+  // Fetch Onboarded Schools (Overview shows latest 5; Schools tab shows full paginated table)
+  useEffect(() => {
+    if (!token) return;
+    if (activeAdminSection !== 'onboarding' && activeAdminSection !== 'schools') return;
+    let cancelled = false;
+    setSchoolLoading(true);
+    const isOverview = activeAdminSection === 'onboarding';
+    const params = new URLSearchParams({
+      onboarded_only: '1',
+      page: isOverview ? '1' : String(schoolPage),
+      page_size: isOverview ? '5' : String(schoolPageSize),
+      sort: isOverview ? 'newest' : schoolSort,
+    });
+    if (!isOverview && debouncedSchoolSearch) params.set('search', debouncedSchoolSearch);
+
+    apiFetch(`/api/v1/admin/schools/?${params.toString()}`)
+      .then((payload) => {
+        if (cancelled) return;
+        if (Array.isArray(payload)) {
+          setSchools(payload);
+          setSchoolTotal(payload.length);
+          setSchoolTotalPages(1);
+        } else {
+          setSchools(payload.results || []);
+          setSchoolTotal(payload.total ?? 0);
+          setSchoolTotalPages(payload.total_pages ?? 1);
+          if (payload.summary) setSchoolSummary(payload.summary);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'Unable to load schools.');
+      })
+      .finally(() => {
+        if (!cancelled) setSchoolLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [token, activeAdminSection, schoolPage, schoolPageSize, debouncedSchoolSearch, schoolSort, refreshTick]);
 
   async function handleSchoolApplicationSubmit(event) {
     event.preventDefault();
@@ -503,19 +753,80 @@ function App() {
         localStorage.setItem('sinag_admin_token', data.access);
         localStorage.setItem('sinag_admin_refresh_token', data.refresh);
         localStorage.setItem('sinag_admin_username', fields.username);
+        if (fields.username && String(fields.username).includes('@')) {
+          localStorage.setItem('sinag_admin_email', String(fields.username).trim());
+        }
         window.location.assign('/school/dashboard');
         return;
       }
       if (!claims.is_superuser) throw new Error('An administrator account is required.');
       sessionStorage.setItem(tokenKey, data.access);
       setSession({ token: data.access, claims });
-      setLoginModalOpen(false);
+      closeLoginModal();
     } catch (err) {
       setError(err.message || 'Unable to connect to the server.');
     } finally {
       setBusy(false);
       setChallenge('');
       setChallengeReset(n => n + 1);
+    }
+  }
+
+  async function handleForgotRequestOtp(event) {
+    if (event) event.preventDefault();
+    const cleanedEmail = forgotEmail.trim();
+    if (!cleanedEmail) {
+      setForgotError('Enter your registered administrator email address.');
+      return;
+    }
+    setForgotBusy(true);
+    setForgotError('');
+    setForgotMessage('');
+    try {
+      const data = await apiFetch('/api/v1/auth/request-password-reset/', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanedEmail, role: 'admin' }),
+      });
+      setForgotEmail(cleanedEmail);
+      setForgotMessage(data.message || 'A 6-digit verification code has been sent to your email.');
+      setForgotStep(2);
+    } catch (err) {
+      setForgotError(err.message || 'Failed to send reset code.');
+    } finally {
+      setForgotBusy(false);
+    }
+  }
+
+  async function handleForgotConfirmReset(event) {
+    event.preventDefault();
+    const cleanedOtp = forgotOtp.replace(/\D/g, '');
+    if (cleanedOtp.length < 6) {
+      setForgotError('Enter the complete 6-digit verification code from your email.');
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setForgotError('The new passwords do not match.');
+      return;
+    }
+    setForgotBusy(true);
+    setForgotError('');
+    setForgotMessage('');
+    try {
+      const data = await apiFetch('/api/v1/auth/confirm-password-reset/', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: forgotEmail.trim(),
+          role: 'admin',
+          otp: cleanedOtp,
+          new_password: forgotNewPassword,
+        }),
+      });
+      setForgotMessage(data.message || 'Password updated successfully.');
+      setForgotStep(3);
+    } catch (err) {
+      setForgotError(err.message || 'Unable to reset password. Check your code and password requirements.');
+    } finally {
+      setForgotBusy(false);
     }
   }
 
@@ -622,73 +933,14 @@ function App() {
     setError('');
   }
 
-  const activeApplications = applications.filter((app) => app.status !== 'onboarded');
-  const sortedApplications = useMemo(() => [...activeApplications].sort((a, b) => {
-    if (applicationSort === 'school') return (a.school_name || '').localeCompare(b.school_name || '');
-    if (applicationSort === 'pending') {
-      const priority = (status) => status === 'pending_review' ? 0 : status === 'invited' ? 1 : 2;
-      return priority(a.status) - priority(b.status) || new Date(b.created_at) - new Date(a.created_at);
-    }
-    return (applicationSort === 'oldest' ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at));
-  }), [applications, applicationSort]);
-  const filteredApplications = sortedApplications.filter((app) => {
-    if (applicationStatusFilter !== 'ALL' && app.status !== applicationStatusFilter) return false;
-    const query = applicationSearch.trim().toLowerCase();
-    return !query || [app.school_name, app.school_code, app.contact_name, app.email].some((value) => String(value || '').toLowerCase().includes(query));
-  });
+  const invitationStatusCounts = invSummary;
 
-  const filteredInvitations = useMemo(() => {
-    return invitations.filter((inv) => {
-      if (invStatusFilter !== 'ALL' && inv.status !== invStatusFilter) return false;
-      if (invSearch.trim()) {
-        const q = invSearch.toLowerCase();
-        return (
-          (inv.school_name || '').toLowerCase().includes(q) ||
-          (inv.email || '').toLowerCase().includes(q) ||
-          (inv.school_code || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    }).sort((a, b) => {
-      if (invitationSort === 'school') return (a.school_name || '').localeCompare(b.school_name || '');
-      if (invitationSort === 'expiring') return new Date(a.expires_at) - new Date(b.expires_at);
-      return (invitationSort === 'oldest' ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at));
-    });
-  }, [invitations, invStatusFilter, invSearch, invitationSort]);
-  const invitationStatusCounts = useMemo(() => ({
-    ALL: invitations.length,
-    pending: invitations.filter((item) => item.status === 'pending').length,
-    accepted: invitations.filter((item) => item.status === 'accepted').length,
-    expired: invitations.filter((item) => item.status === 'expired').length,
-  }), [invitations]);
-
-  const filteredSchools = useMemo(() => {
-    const q = schoolSearch.trim().toLowerCase();
-    return schools.filter(
-      (s) =>
-        s.invitation_accepted && (
-          !q || (s.name || '').toLowerCase().includes(q) ||
-          (s.school_code || '').toLowerCase().includes(q) ||
-          (s.region || '').toLowerCase().includes(q)
-        )
-    ).sort((a, b) => {
-      if (schoolSort === 'newest') return new Date(b.created_at) - new Date(a.created_at);
-      if (schoolSort === 'students') return (b.student_count || 0) - (a.student_count || 0);
-      return (a.name || '').localeCompare(b.name || '');
-    });
-  }, [schools, schoolSearch, schoolSort]);
-
-  const counts = useMemo(() => {
-    const pendingApps = applications.filter((a) => a.status === 'pending_review').length;
-    const pendingInvites = invitations.filter((i) => i.status === 'pending').length;
-    const acceptedInvites = invitations.filter((i) => i.status === 'accepted').length;
-    return {
-      pendingApps,
-      pendingInvites,
-      acceptedInvites,
-      schools: schools.filter((school) => school.invitation_accepted).length,
-    };
-  }, [applications, invitations, schools]);
+  const counts = useMemo(() => ({
+    pendingApps: appSummary.pending_review || 0,
+    pendingInvites: invSummary.pending || 0,
+    acceptedInvites: invSummary.accepted || 0,
+    schools: schoolSummary.onboarded_schools || 0,
+  }), [appSummary, invSummary, schoolSummary]);
 
   // ==========================================================================
   // VIEW 1: PUBLIC INTERACTIVE SHOWCASE & SCHOOL ONBOARDING PORTAL
@@ -709,7 +961,7 @@ function App() {
               >
                 <img src={sinagLogo} alt="SINAG Logo" className="sinag-brand-image brand-logo-img" />
               </motion.div>
-              <a className="brand" href="#top">
+              <a className="brand" href="#top" onClick={() => setMobileNavOpen(false)}>
                 SINAG
               </a>
             </div>
@@ -730,21 +982,86 @@ function App() {
               </button>
               <button
                 type="button"
-                className="secondary"
+                className="secondary public-signin-btn"
                 onClick={() => {
-                  setError('');
-                  setLoginModalOpen(true);
+                  setMobileNavOpen(false);
+                  openLoginModal('signin');
                 }}
               >
                 Sign in
               </button>
-              <button type="button" onClick={() => {
-                setApplySuccess('');
-                setApplyError('');
-                setApplyModalOpen(true);
-              }}><Send size={15} /> Apply your school</button>
+              <button
+                type="button"
+                className="public-apply-btn"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  setApplySuccess('');
+                  setApplyError('');
+                  setApplyModalOpen(true);
+                }}
+              >
+                <Send size={15} /> Apply your school
+              </button>
+              <button
+                type="button"
+                className="secondary public-mobile-menu-btn"
+                aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileNavOpen}
+                onClick={() => setMobileNavOpen((open) => !open)}
+              >
+                {mobileNavOpen ? <X size={19} /> : <Menu size={19} />}
+              </button>
             </div>
           </header>
+
+          <AnimatePresence>
+            {mobileNavOpen && (
+              <motion.nav
+                className="public-mobile-drawer"
+                aria-label="Mobile navigation"
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.18 }}
+              >
+                <a className="mobile-nav-item" href="#ecosystem" onClick={() => setMobileNavOpen(false)}>
+                  <span>Features</span>
+                  <ArrowRight size={15} />
+                </a>
+                <a className="mobile-nav-item" href="#how-it-works" onClick={() => setMobileNavOpen(false)}>
+                  <span>How it works</span>
+                  <ArrowRight size={15} />
+                </a>
+                <a className="mobile-nav-item" href="#for-schools" onClick={() => setMobileNavOpen(false)}>
+                  <span>For schools</span>
+                  <ArrowRight size={15} />
+                </a>
+                <div className="mobile-nav-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      openLoginModal('signin');
+                    }}
+                  >
+                    <LogIn size={15} /> Sign in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      setApplySuccess('');
+                      setApplyError('');
+                      setApplyModalOpen(true);
+                    }}
+                  >
+                    <Send size={15} /> Apply your school
+                  </button>
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
 
           {/* Public introduction and illustrative mastery preview */}
           <section className="hero-section">
@@ -1235,17 +1552,17 @@ function App() {
               </motion.div>
             )}
 
-            {/* MODAL E: ONBOARDING STAFF SIGN IN POP-UP MODAL */}
+            {/* MODAL E: UNIFIED ADMIN SIGN IN & FORGOT PASSWORD POP-UP MODAL */}
             {loginModalOpen && (
               <motion.div
                 className="modal-backdrop"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setLoginModalOpen(false)}
+                onClick={closeLoginModal}
               >
                 <motion.div
-                  className="modal-dialog login-modal"
+                  className={`modal-dialog login-modal${loginModalMode === 'forgot' ? ' forgot-modal' : ''}`}
                   initial={{ scale: 0.9, opacity: 0, y: 24 }}
                   animate={{ scale: 1, opacity: 1, y: 0 }}
                   exit={{ scale: 0.94, opacity: 0, y: 16 }}
@@ -1254,48 +1571,275 @@ function App() {
                 >
                   <div className="modal-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <img className="sinag-brand-image"
-                        src={sinagLogo}
-                        alt=""
-                        style={{ width: 42, height: 42, objectFit: 'contain' }}
-                      />
+                      {loginModalMode === 'signin' ? (
+                        <img
+                          className="sinag-brand-image"
+                          src={sinagLogo}
+                          alt=""
+                          style={{ width: 42, height: 42, objectFit: 'contain' }}
+                        />
+                      ) : (
+                        <div className="auth-modal-icon-badge" aria-hidden="true">
+                          <KeyRound size={20} />
+                        </div>
+                      )}
                       <div>
-                        <h3>Sign in</h3>
-                        <p className="card-subtitle">Your workspace opens automatically.</p>
+                        <h3>
+                          {loginModalMode === 'signin'
+                            ? 'Sign in'
+                            : forgotStep === 1
+                              ? 'Reset password'
+                              : forgotStep === 2
+                                ? 'Verify & update'
+                                : 'Password updated'}
+                        </h3>
+                        <p className="card-subtitle">
+                          {loginModalMode === 'signin'
+                            ? 'Your workspace opens automatically.'
+                            : forgotStep === 1
+                              ? 'We will send a 6-digit code to your admin email.'
+                              : forgotStep === 2
+                                ? `Code sent to ${forgotEmail}`
+                                : 'You can sign in with your new password now.'}
+                        </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       className="modal-close-btn"
-                      onClick={() => setLoginModalOpen(false)}
+                      aria-label="Close modal"
+                      onClick={closeLoginModal}
                     >
                       <X size={18} />
                     </button>
                   </div>
 
-                  <form className="login-modal-form" onSubmit={handleLogin}>
-                    <label>
-                      Email
-                      <input
-                        name="username"
-                        required
-                        type="text"
-                        autoComplete="username"
-                        placeholder="Email address"
-                      />
-                    </label>
-                    <WebPasswordField label="Password" name="password" autoComplete="current-password" placeholder="Password" />
-                    {error && (
-                      <p className="error" role="alert">
-                        {error}
-                      </p>
-                    )}
-                    <Turnstile onToken={setChallenge} reset={challengeReset} />
-                    <button className="btn-full" type="submit" disabled={busy || (turnstileEnabled && !challenge)}>
-                      <LogIn size={15} />
-                      {busy ? 'Signing in...' : 'Sign in'}
-                    </button>
-                  </form>
+                  {loginModalMode === 'signin' ? (
+                    <form className="login-modal-form" onSubmit={handleLogin}>
+                      <label>
+                        Email
+                        <input
+                          name="username"
+                          required
+                          type="text"
+                          autoComplete="username"
+                          placeholder="Email address"
+                          value={loginEmail}
+                          onChange={(e) => setLoginEmail(e.target.value)}
+                        />
+                      </label>
+                      <div>
+                        <WebPasswordField
+                          label="Password"
+                          name="password"
+                          autoComplete="current-password"
+                          placeholder="Password"
+                        />
+                        <div className="login-forgot-row">
+                          <button
+                            type="button"
+                            className="login-link-btn"
+                            onClick={switchToForgotPassword}
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
+                      </div>
+                      {error && (
+                        <p className="error" role="alert" style={{ marginTop: 0 }}>
+                          {error}
+                        </p>
+                      )}
+                      <Turnstile onToken={setChallenge} reset={challengeReset} />
+                      <button className="btn-full" type="submit" disabled={busy || (turnstileEnabled && !challenge)}>
+                        <LogIn size={15} />
+                        {busy ? 'Signing in...' : 'Sign in'}
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="forgot-flow-wrap">
+                      <div className="auth-stepper" aria-label="Password reset progress">
+                        {[
+                          { num: 1, label: 'Email' },
+                          { num: 2, label: 'Verify' },
+                          { num: 3, label: 'Done' },
+                        ].map((item) => (
+                          <div
+                            key={item.num}
+                            className={`auth-step-pill${
+                              forgotStep === item.num
+                                ? ' active'
+                                : forgotStep > item.num
+                                  ? ' done'
+                                  : ''
+                            }`}
+                          >
+                            <span className="auth-step-num">
+                              {forgotStep > item.num ? '✓' : item.num}
+                            </span>
+                            <span>{item.label}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {forgotStep === 1 && (
+                        <form className="login-modal-form" onSubmit={handleForgotRequestOtp}>
+                          <label>
+                            Admin email address
+                            <div className="auth-input-icon-wrap">
+                              <Mail size={16} className="auth-input-icon" aria-hidden="true" />
+                              <input
+                                type="email"
+                                required
+                                autoComplete="email"
+                                placeholder="admin@school.edu.ph"
+                                value={forgotEmail}
+                                onChange={(e) => setForgotEmail(e.target.value)}
+                              />
+                            </div>
+                          </label>
+                          {forgotError && (
+                            <p className="error" role="alert" style={{ marginTop: 0 }}>
+                              {forgotError}
+                            </p>
+                          )}
+                          <button className="btn-full" type="submit" disabled={forgotBusy || !forgotEmail.trim()}>
+                            <Send size={15} />
+                            {forgotBusy ? 'Sending code...' : 'Send 6-digit reset code'}
+                          </button>
+                          <div className="login-back-row">
+                            <button
+                              type="button"
+                              className="login-link-btn"
+                              onClick={() => switchToSignIn()}
+                            >
+                              <ArrowLeft size={14} /> Back to sign in
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {forgotStep === 2 && (
+                        <form className="login-modal-form" onSubmit={handleForgotConfirmReset}>
+                          {forgotMessage && (
+                            <p className="success" role="status" style={{ marginTop: 0 }}>
+                              {forgotMessage}
+                            </p>
+                          )}
+                          <label>
+                            6-digit verification code
+                            <div className="auth-input-icon-wrap">
+                              <Hash size={16} className="auth-input-icon" aria-hidden="true" />
+                              <input
+                                className="auth-otp-input mono"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={6}
+                                required
+                                placeholder="000000"
+                                value={forgotOtp}
+                                onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                              />
+                            </div>
+                          </label>
+                          <div className="auth-inline-actions">
+                            <button
+                              type="button"
+                              className="login-link-btn"
+                              disabled={forgotBusy}
+                              onClick={handleForgotRequestOtp}
+                            >
+                              <RefreshCw size={13} /> Resend code
+                            </button>
+                            <button
+                              type="button"
+                              className="login-link-btn muted"
+                              disabled={forgotBusy}
+                              onClick={() => {
+                                setForgotError('');
+                                setForgotMessage('');
+                                setForgotOtp('');
+                                setForgotStep(1);
+                              }}
+                            >
+                              Change email
+                            </button>
+                          </div>
+
+                          <WebPasswordField
+                            label="New password"
+                            name="new_password"
+                            autoComplete="new-password"
+                            placeholder="Create a private password"
+                            value={forgotNewPassword}
+                            onChange={(e) => setForgotNewPassword(e.target.value)}
+                          />
+                          <WebPasswordField
+                            label="Confirm new password"
+                            name="confirm_password"
+                            autoComplete="new-password"
+                            placeholder="Re-enter your new password"
+                            value={forgotConfirmPassword}
+                            onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                          />
+                          <PasswordRequirements
+                            password={forgotNewPassword}
+                            confirmation={forgotConfirmPassword}
+                          />
+
+                          {forgotError && (
+                            <p className="error" role="alert" style={{ marginTop: 0 }}>
+                              {forgotError}
+                            </p>
+                          )}
+
+                          <button
+                            className="btn-full"
+                            type="submit"
+                            disabled={
+                              forgotBusy ||
+                              forgotOtp.length < 6 ||
+                              !forgotNewPassword ||
+                              !forgotConfirmPassword
+                            }
+                          >
+                            <KeyRound size={15} />
+                            {forgotBusy ? 'Updating password...' : 'Update password'}
+                          </button>
+
+                          <div className="login-back-row">
+                            <button
+                              type="button"
+                              className="login-link-btn"
+                              onClick={() => switchToSignIn()}
+                            >
+                              <ArrowLeft size={14} /> Back to sign in
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {forgotStep === 3 && (
+                        <div className="auth-reset-success">
+                          <span className="invitation-success-icon" aria-hidden="true">
+                            <CheckCircle2 size={28} />
+                          </span>
+                          <h4>Your password is all set</h4>
+                          <p className="card-subtitle">
+                            Your administrator account for <strong>{forgotEmail}</strong> has been updated. Sign in with your new password to open your workspace.
+                          </p>
+                          <button
+                            type="button"
+                            className="btn-full"
+                            onClick={() => switchToSignIn(forgotEmail)}
+                          >
+                            <LogIn size={15} /> Continue to sign in
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </motion.div>
               </motion.div>
             )}
@@ -1311,31 +1855,90 @@ function App() {
   return (
     <>
       <div className="shell app-admin-shell">
-        <aside className="admin-sidebar" aria-label="App Admin navigation">
-          <a className="admin-sidebar-brand" href="/">
-            <img src={sinagLogo} alt="" className="sinag-brand-image" />
-            <span>SINAG <small>APP ADMIN</small></span>
-          </a>
+        {adminDrawerOpen && (
+          <div
+            className="admin-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setAdminDrawerOpen(false)}
+          />
+        )}
+        <aside className={`admin-sidebar${adminDrawerOpen ? ' open' : ''}`} aria-label="App Admin navigation">
+          <div className="admin-sidebar-head">
+            <a className="admin-sidebar-brand" href="/" onClick={() => setAdminDrawerOpen(false)}>
+              <img src={sinagLogo} alt="" className="sinag-brand-image" />
+              <span>SINAG <small>APP ADMIN</small></span>
+            </a>
+            <button
+              type="button"
+              className="secondary admin-drawer-close"
+              aria-label="Close navigation menu"
+              onClick={() => setAdminDrawerOpen(false)}
+            >
+              <X size={17} />
+            </button>
+          </div>
           <nav className="admin-sidebar-nav">
-            <a href="#onboarding" className={activeAdminSection === 'onboarding' ? 'active' : ''} onClick={() => setActiveAdminSection('onboarding')}><Building2 size={17} /> School onboarding</a>
-            <a href="#applications" className={activeAdminSection === 'applications' ? 'active' : ''} onClick={() => setActiveAdminSection('applications')}><Clock size={17} /> Applications</a>
-            <a href="#invitations" className={activeAdminSection === 'invitations' ? 'active' : ''} onClick={() => setActiveAdminSection('invitations')}><Send size={17} /> Invitations</a>
-            <a href="#schools" className={activeAdminSection === 'schools' ? 'active' : ''} onClick={() => setActiveAdminSection('schools')}><Users size={17} /> Schools</a>
+            <a
+              href="#onboarding"
+              className={activeAdminSection === 'onboarding' ? 'active' : ''}
+              onClick={(e) => { e.preventDefault(); openAdminSection('onboarding'); }}
+            >
+              <span className="nav-link-left"><Building2 size={17} /> Overview</span>
+            </a>
+            <a
+              href="#applications"
+              className={activeAdminSection === 'applications' ? 'active' : ''}
+              onClick={(e) => { e.preventDefault(); openAdminSection('applications'); }}
+            >
+              <span className="nav-link-left"><Clock size={17} /> Applications</span>
+              <span className="nav-count-badge">{appSummary.ALL}</span>
+            </a>
+            <a
+              href="#invitations"
+              className={activeAdminSection === 'invitations' ? 'active' : ''}
+              onClick={(e) => { e.preventDefault(); openAdminSection('invitations'); }}
+            >
+              <span className="nav-link-left"><Send size={17} /> Invitations</span>
+              <span className="nav-count-badge">{invSummary.ALL}</span>
+            </a>
+            <a
+              href="#schools"
+              className={activeAdminSection === 'schools' ? 'active' : ''}
+              onClick={(e) => { e.preventDefault(); openAdminSection('schools'); }}
+            >
+              <span className="nav-link-left"><Users size={17} /> Schools</span>
+              <span className="nav-count-badge">{counts.schools}</span>
+            </a>
           </nav>
           <div className="admin-sidebar-user"><span className="operator-dot" />{session?.claims?.username || 'appadmin'}</div>
         </aside>
         <header className="topbar">
+          <div className="admin-topbar-mobile-left">
+            <button
+              type="button"
+              className="secondary admin-mobile-menu-btn"
+              aria-label="Open navigation menu"
+              onClick={() => setAdminDrawerOpen(true)}
+            >
+              <Menu size={18} />
+            </button>
+            <a className="admin-topbar-mobile-brand" href="#onboarding" onClick={(e) => { e.preventDefault(); openAdminSection('onboarding'); }}>
+              <img src={sinagLogo} alt="" className="sinag-brand-image" />
+              <span>SINAG</span>
+            </a>
+          </div>
           <div className="topbar-actions">
             <button
               type="button"
-              className="secondary"
+              className="secondary admin-topbar-theme"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-              {theme === 'dark' ? 'Light' : 'Dark'}
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </button>
-            <button type="button" className="secondary" onClick={logout} disabled={busy}>
-              <LogOut size={14} /> Sign Out
+            <button type="button" className="secondary admin-topbar-signout" onClick={logout} disabled={busy}>
+              <LogOut size={14} /> <span>Sign Out</span>
             </button>
           </div>
         </header>
@@ -1343,8 +1946,24 @@ function App() {
         <main id="onboarding" className="workspace">
           <div className="page-header">
             <div>
-              <h1>School onboarding</h1>
-              <p>Review applications, invite schools, and track activations.</p>
+              <h1>
+                {activeAdminSection === 'applications'
+                  ? 'School Applications'
+                  : activeAdminSection === 'invitations'
+                    ? 'Sent Invitations'
+                    : activeAdminSection === 'schools'
+                      ? 'Onboarded Schools'
+                      : 'School onboarding'}
+              </h1>
+              <p>
+                {activeAdminSection === 'applications'
+                  ? 'Review, verify, and approve incoming DepEd school onboarding requests.'
+                  : activeAdminSection === 'invitations'
+                    ? 'Track setup links, revoke pending invites, or re-issue expired invitations.'
+                    : activeAdminSection === 'schools'
+                      ? 'Browse all active DepEd schools and inspect faculty and student counts.'
+                      : 'Review applications, invite schools, and track activations.'}
+              </p>
             </div>
             <button type="button" className="admin-invite-button" onClick={() => { setError(''); setMessage(''); setReissueInvite(null); setInviteSchoolName(''); setInviteEmail(''); setInviteConfirmed(false); setInviteFormOpen(true); }}>
               Invite a school
@@ -1362,257 +1981,364 @@ function App() {
             </p>
           )}
 
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <div className="kpi-label">
-                <span>Applications to review</span>
-                <Clock size={15} color="var(--warning)" />
-              </div>
-              <div className="kpi-value">
-                <AnimatedNumber value={counts.pendingApps} />
-              </div>
+          {activeAdminSection === 'onboarding' && (
+            <div className="kpi-grid">
+              <button
+                type="button"
+                className="kpi-card kpi-card-clickable"
+                onClick={() => { setApplicationStatusFilter('pending_review'); setAppPage(1); openAdminSection('applications'); }}
+              >
+                <div className="kpi-label">
+                  <span>Applications to review</span>
+                  <Clock size={15} color="var(--warning)" />
+                </div>
+                <div className="kpi-value">
+                  <AnimatedNumber value={counts.pendingApps} />
+                </div>
+              </button>
+              <button
+                type="button"
+                className="kpi-card kpi-card-clickable"
+                onClick={() => { setInvStatusFilter('pending'); setInvPage(1); openAdminSection('invitations'); }}
+              >
+                <div className="kpi-label">
+                  <span>Invites awaiting reply</span>
+                  <Send size={15} color="var(--info)" />
+                </div>
+                <div className="kpi-value">
+                  <AnimatedNumber value={counts.pendingInvites} />
+                </div>
+              </button>
+              <button
+                type="button"
+                className="kpi-card kpi-card-clickable"
+                onClick={() => { setInvStatusFilter('accepted'); setInvPage(1); openAdminSection('invitations'); }}
+              >
+                <div className="kpi-label">
+                  <span>Accepted invitations</span>
+                  <CheckCircle2 size={15} color="var(--success)" />
+                </div>
+                <div className="kpi-value">
+                  <AnimatedNumber value={counts.acceptedInvites} />
+                </div>
+              </button>
+              <button
+                type="button"
+                className="kpi-card kpi-card-clickable"
+                onClick={() => openAdminSection('schools')}
+              >
+                <div className="kpi-label">
+                  <span>Onboarded schools</span>
+                  <Building2 size={15} color="var(--accent)" />
+                </div>
+                <div className="kpi-value">
+                  <AnimatedNumber value={counts.schools} />
+                </div>
+              </button>
             </div>
-            <div className="kpi-card">
-              <div className="kpi-label">
-                <span>Invites awaiting reply</span>
-                <Send size={15} color="var(--info)" />
-              </div>
-              <div className="kpi-value">
-                <AnimatedNumber value={counts.pendingInvites} />
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">
-                <span>Accepted invitations</span>
-                <CheckCircle2 size={15} color="var(--success)" />
-              </div>
-              <div className="kpi-value">
-                <AnimatedNumber value={counts.acceptedInvites} />
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">
-                <span>Onboarded schools</span>
-                <Building2 size={15} color="var(--accent)" />
-              </div>
-              <div className="kpi-value">
-                <AnimatedNumber value={counts.schools} />
-              </div>
-            </div>
-          </div>
+          )}
 
-          {/* SECTION 1: INCOMING SCHOOL APPLICATIONS QUEUE */}
-          <section id="applications" className="card applications-card">
-            <div className="card-header">
-              <h2>Applications</h2>
-              <div className="application-status-filters" aria-label="Filter applications by status">
-                {[
-                  ['ALL', 'All'], ['pending_review', 'Pending review'], ['invited', 'Invite sent'],
-                ].map(([status, label]) => <button type="button" key={status} aria-pressed={applicationStatusFilter === status}
-                  className={applicationStatusFilter === status ? 'active' : ''} onClick={() => setApplicationStatusFilter(status)}>
-                  {label} <span>{status === 'ALL' ? activeApplications.length : activeApplications.filter((app) => app.status === status).length}</span>
-                </button>)}
-              </div>
+          {/* SHARED MODALS (AVAILABLE FROM OVERVIEW AND ALL DEDICATED TABS) */}
+          {inviteFormOpen && <div className="modal-backdrop" onClick={closeInviteModal}>
+            <section id="invite-school-form" className="modal-dialog admin-invite-modal" role="dialog" aria-modal="true" aria-labelledby="invite-school-title" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header"><div><h2 id="invite-school-title">{reissueInvite ? 'Re-issue invitation' : 'Invite a school'}</h2><p className="card-subtitle">{reissueInvite ? 'Send a new setup link. The old link will stop working.' : "Send a setup link to the school's verified email."}</p></div>
+              <button type="button" className="modal-close-btn" aria-label="Close invitation form" onClick={closeInviteModal}><X size={18} /></button>
             </div>
-            <div className="application-filter-bar">
-              <div className="application-search">
-                <Search size={15} aria-hidden="true" />
-                <input type="search" aria-label="Search applications" placeholder="Search school, DepEd ID or representative..." value={applicationSearch} onChange={(event) => setApplicationSearch(event.target.value)} />
-              </div>
-              <div className="application-sort"><select aria-label="Sort applications" value={applicationSort} onChange={(e) => setApplicationSort(e.target.value)}>
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="pending">Pending first</option>
-                <option value="school">School name</option>
-              </select></div>
-            </div>
-            <p className="application-results">Showing {filteredApplications.length} of {activeApplications.length} · sorted by {({ newest: 'newest first', oldest: 'oldest first', pending: 'pending first', school: 'school name' })[applicationSort]}</p>
+            {reissueInvite && <p className="reissue-status">Previous invite {reissueInvite.status} {formatDate(reissueInvite.expires_at)}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
+            <form onSubmit={handleSendInvite}>
+              <label>
+                School name
+                <input
+                  name="school_name"
+                  required
+                  type="text"
+                  maxLength={150}
+                  placeholder="e.g. Manila Science High School"
+                  value={inviteSchoolName}
+                  onChange={(e) => setInviteSchoolName(e.target.value)}
+                  readOnly={Boolean(reissueInvite)}
+                />
+              </label>
+              {reissueInvite?.school_code && <label>DepEd ID<input value={reissueInvite.school_code} readOnly /></label>}
+              <label>
+                School email
+                <input
+                  name="email"
+                  required
+                  type="email"
+                  placeholder="principal@deped.gov.ph"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                />
+              </label>
+              {(!reissueInvite || inviteEmail.trim().toLowerCase() !== reissueInvite.email.toLowerCase()) && <label className="check">
+                <input
+                  name="email_confirmed"
+                  type="checkbox"
+                  required
+                  checked={inviteConfirmed}
+                  onChange={(e) => setInviteConfirmed(e.target.checked)}
+                />
+                I verified this school email.
+              </label>}
+              <button className="btn-full" disabled={busy}>
+                <Send size={15} />
+                {busy ? 'Sending...' : reissueInvite ? 'Send new invitation' : 'Send invitation'}
+              </button>
+              {reissueInvite && <p className="reissue-hint">The new link expires in 48 hours.</p>}
+            </form>
+            </section>
+          </div>}
 
-            {filteredApplications.length === 0 ? <div className="panel-empty-state">{activeApplications.length ? 'No applications match your filters.' : 'No applications to review yet.'}</div> : <div className="table-wrap panel-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>School</th>
-                    <th>Representative</th>
-                    <th>Status</th>
-                    <th>Submitted</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredApplications.map((app) => (
-                      <tr
-                        key={app.id}
-                        className="clickable-row"
-                        onClick={() => setSelectedAppModal(app)}
+          {confirmRevokeId && <div className="modal-backdrop" onClick={() => setConfirmRevokeId(null)}>
+            <div className="modal-dialog invitation-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="revoke-title" onClick={(event) => event.stopPropagation()}>
+              <h2 id="revoke-title">Revoke invitation?</h2>
+              <p className="card-subtitle">The current setup link will stop working. You can issue a new invitation later.</p>
+              <div className="invitation-modal-actions">
+                <button type="button" className="secondary" onClick={() => setConfirmRevokeId(null)}>Cancel</button>
+                <button type="button" className="btn-danger" disabled={busy} onClick={async () => { const id = confirmRevokeId; setConfirmRevokeId(null); await handleRevokeInvite(id); }}>Revoke invitation</button>
+              </div>
+            </div>
+          </div>}
+
+          {inviteSuccessEmail && <div className="modal-backdrop" onClick={() => setInviteSuccessEmail('')}>
+            <div className="modal-dialog invitation-success-modal" role="dialog" aria-modal="true" aria-labelledby="invite-success-title" onClick={(event) => event.stopPropagation()}>
+              <span className="invitation-success-icon"><CheckCircle2 size={25} /></span>
+              <h2 id="invite-success-title">New invitation sent</h2>
+              <p className="card-subtitle">A setup link was sent to <strong>{inviteSuccessEmail}</strong>. It expires in 48 hours.</p>
+              <button type="button" className="secondary" onClick={() => setInviteSuccessEmail('')}>Done</button>
+            </div>
+          </div>}
+
+          {/* SECTION 1: APPLICATIONS (Latest 5 on Overview; full paginated table on Applications tab) */}
+          {(activeAdminSection === 'onboarding' || activeAdminSection === 'applications') && (
+            <section id="applications" className="card applications-card">
+              <div className="card-header">
+                <h2>{activeAdminSection === 'onboarding' ? 'Latest Applications' : 'Applications'}</h2>
+                {activeAdminSection === 'onboarding' ? (
+                  <button
+                    type="button"
+                    className="overview-view-all-btn"
+                    onClick={() => openAdminSection('applications')}
+                  >
+                    View all ({appSummary.ALL}) <ArrowRight size={14} />
+                  </button>
+                ) : (
+                  <div className="application-status-filters" aria-label="Filter applications by status">
+                    {[
+                      ['ALL', 'All', appSummary.ALL],
+                      ['pending_review', 'Pending review', appSummary.pending_review],
+                      ['invited', 'Invite sent', appSummary.invited],
+                    ].map(([st, label, countVal]) => (
+                      <button
+                        type="button"
+                        key={st}
+                        aria-pressed={applicationStatusFilter === st}
+                        className={applicationStatusFilter === st ? 'active' : ''}
+                        onClick={() => { setApplicationStatusFilter(st); setAppPage(1); }}
                       >
-                        <td>
-                          <strong style={{ color: 'var(--text)' }}>{app.school_name}</strong>
-                          <div className="mono" style={{ color: 'var(--accent)' }}>
-                            DepEd ID: {app.school_code}
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ color: 'var(--text)' }}>{app.contact_name}</div>
-                          <div className="kpi-sub">{app.contact_role}</div>
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              app.status === 'onboarded'
-                                ? 'badge-success'
-                                : app.status === 'invited'
-                                  ? 'badge-info'
-                                  : 'badge-warning'
-                            }`}
-                          >
-                            {app.status === 'onboarded'
-                              ? 'Onboarded'
-                              : app.status === 'invited'
-                                ? 'Invite Sent'
-                                : 'Pending Review'}
-                          </span>
-                        </td>
-                        <td>{formatDateTime(app.created_at)}</td>
-                        <td onClick={(e) => e.stopPropagation()}>
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="secondary btn-sm"
-                              onClick={() => setSelectedAppModal(app)}
+                        {label} <span>{countVal}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {activeAdminSection === 'applications' && (
+                <div className="application-filter-bar" style={{ marginBottom: 12 }}>
+                  <div className="application-search">
+                    <Search size={15} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Search applications"
+                      placeholder="Search school, DepEd ID or representative..."
+                      value={applicationSearch}
+                      onChange={(event) => setApplicationSearch(event.target.value)}
+                    />
+                  </div>
+                  <div className="application-sort">
+                    <select
+                      aria-label="Sort applications"
+                      value={applicationSort}
+                      onChange={(e) => { setApplicationSort(e.target.value); setAppPage(1); }}
+                    >
+                      <option value="newest">Newest first</option>
+                      <option value="oldest">Oldest first</option>
+                      <option value="pending">Pending first</option>
+                      <option value="school">School name</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {appLoading && applications.length === 0 ? (
+                <div className="panel-empty-state">Loading applications...</div>
+              ) : applications.length === 0 ? (
+                <div className="panel-empty-state">
+                  {appSummary.ALL ? 'No applications match your filters.' : 'No applications to review yet.'}
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>School</th>
+                        <th>Representative</th>
+                        <th>Status</th>
+                        <th>Submitted</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {applications.map((app) => (
+                        <tr
+                          key={app.id}
+                          className="clickable-row"
+                          onClick={() => setSelectedAppModal(app)}
+                        >
+                          <td data-label="School" className="mobile-primary-cell">
+                            <strong style={{ color: 'var(--text)' }}>{app.school_name}</strong>
+                            <div className="mono" style={{ color: 'var(--accent)' }}>
+                              DepEd ID: {app.school_code}
+                            </div>
+                          </td>
+                          <td data-label="Representative">
+                            <div style={{ color: 'var(--text)' }}>{app.contact_name}</div>
+                            <div className="kpi-sub">{app.contact_role}</div>
+                          </td>
+                          <td data-label="Status">
+                            <span
+                              className={`badge ${
+                                app.status === 'onboarded'
+                                  ? 'badge-success'
+                                  : app.status === 'invited'
+                                    ? 'badge-info'
+                                    : 'badge-warning'
+                              }`}
                             >
-                              <Eye size={13} /> View
-                            </button>
-                            {app.status !== 'onboarded' && (
+                              {app.status === 'onboarded'
+                                ? 'Onboarded'
+                                : app.status === 'invited'
+                                  ? 'Invite Sent'
+                                  : 'Pending Review'}
+                            </span>
+                          </td>
+                          <td data-label="Submitted">{formatDateTime(app.created_at)}</td>
+                          <td data-label="Actions" className="mobile-actions-cell" onClick={(e) => e.stopPropagation()}>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button
                                 type="button"
-                                className="btn-sm"
-                                disabled={busy}
-                                onClick={() => handleApproveApplication(app)}
+                                className="secondary btn-sm"
+                                onClick={() => setSelectedAppModal(app)}
                               >
-                                <Send size={12} />
-                                {app.status === 'invited' ? 'Re-send' : 'Approve & Invite'}
+                                <Eye size={13} /> View
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>}
-          </section>
-
-          {/* SECTION 2: DIRECT INVITE + SENT INVITATIONS TRACKER */}
-          <div className="grid-2">
-            {inviteFormOpen && <div className="modal-backdrop" onClick={closeInviteModal}>
-              <section id="invite-school-form" className="modal-dialog admin-invite-modal" role="dialog" aria-modal="true" aria-labelledby="invite-school-title" onClick={(event) => event.stopPropagation()}>
-              <div className="modal-header"><div><h2 id="invite-school-title">{reissueInvite ? 'Re-issue invitation' : 'Invite a school'}</h2><p className="card-subtitle">{reissueInvite ? 'Send a new setup link. The old link will stop working.' : "Send a setup link to the school's verified email."}</p></div>
-                <button type="button" className="modal-close-btn" aria-label="Close invitation form" onClick={closeInviteModal}><X size={18} /></button>
-              </div>
-              {reissueInvite && <p className="reissue-status">Previous invite {reissueInvite.status} {formatDate(reissueInvite.expires_at)}</p>}
-              {error && <p className="error" role="alert">{error}</p>}
-              <form onSubmit={handleSendInvite}>
-                <label>
-                  School name
-                  <input
-                    name="school_name"
-                    required
-                    type="text"
-                    maxLength={150}
-                    placeholder="e.g. Manila Science High School"
-                    value={inviteSchoolName}
-                    onChange={(e) => setInviteSchoolName(e.target.value)}
-                    readOnly={Boolean(reissueInvite)}
-                  />
-                </label>
-                {reissueInvite?.school_code && <label>DepEd ID<input value={reissueInvite.school_code} readOnly /></label>}
-                <label>
-                  School email
-                  <input
-                    name="email"
-                    required
-                    type="email"
-                    placeholder="principal@deped.gov.ph"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                  />
-                </label>
-                {(!reissueInvite || inviteEmail.trim().toLowerCase() !== reissueInvite.email.toLowerCase()) && <label className="check">
-                  <input
-                    name="email_confirmed"
-                    type="checkbox"
-                    required
-                    checked={inviteConfirmed}
-                    onChange={(e) => setInviteConfirmed(e.target.checked)}
-                  />
-                  I verified this school email.
-                </label>}
-                <button className="btn-full" disabled={busy}>
-                  <Send size={15} />
-                  {busy ? 'Sending...' : reissueInvite ? 'Send new invitation' : 'Send invitation'}
-                </button>
-                {reissueInvite && <p className="reissue-hint">The new link expires in 48 hours.</p>}
-              </form>
-              </section>
-            </div>}
-
-            {confirmRevokeId && <div className="modal-backdrop" onClick={() => setConfirmRevokeId(null)}>
-              <div className="modal-dialog invitation-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="revoke-title" onClick={(event) => event.stopPropagation()}>
-                <h2 id="revoke-title">Revoke invitation?</h2>
-                <p className="card-subtitle">The current setup link will stop working. You can issue a new invitation later.</p>
-                <div className="invitation-modal-actions">
-                  <button type="button" className="secondary" onClick={() => setConfirmRevokeId(null)}>Cancel</button>
-                  <button type="button" className="btn-danger" disabled={busy} onClick={async () => { const id = confirmRevokeId; setConfirmRevokeId(null); await handleRevokeInvite(id); }}>Revoke invitation</button>
+                              {app.status !== 'onboarded' && (
+                                <button
+                                  type="button"
+                                  className="btn-sm"
+                                  disabled={busy}
+                                  onClick={() => handleApproveApplication(app)}
+                                >
+                                  <Send size={12} />
+                                  {app.status === 'invited' ? 'Re-send' : 'Approve & Invite'}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            </div>}
+              )}
 
-            {inviteSuccessEmail && <div className="modal-backdrop" onClick={() => setInviteSuccessEmail('')}>
-              <div className="modal-dialog invitation-success-modal" role="dialog" aria-modal="true" aria-labelledby="invite-success-title" onClick={(event) => event.stopPropagation()}>
-                <span className="invitation-success-icon"><CheckCircle2 size={25} /></span>
-                <h2 id="invite-success-title">New invitation sent</h2>
-                <p className="card-subtitle">A setup link was sent to <strong>{inviteSuccessEmail}</strong>. It expires in 48 hours.</p>
-                <button type="button" className="secondary" onClick={() => setInviteSuccessEmail('')}>Done</button>
-              </div>
-            </div>}
+              {activeAdminSection === 'applications' && (
+                <WebPaginationBar
+                  page={appPage}
+                  pageSize={appPageSize}
+                  total={appTotal}
+                  totalPages={appTotalPages}
+                  loading={appLoading}
+                  pageSizeOptions={[10, 15, 25, 50]}
+                  itemLabel="applications"
+                  onPageChange={setAppPage}
+                  onPageSizeChange={(size) => { setAppPageSize(size); setAppPage(1); }}
+                />
+              )}
+            </section>
+          )}
 
+          {/* SECTION 2: INVITATIONS (Latest 5 on Overview; full paginated list on Invitations tab) */}
+          {(activeAdminSection === 'onboarding' || activeAdminSection === 'invitations') && (
             <section id="invitations" className="card directory-card invitations-card">
               <div className="card-header invitations-heading">
-                <h2>Invitations</h2>
-                <div className="invitations-filters" aria-label="Filter invitations by status">
-                  {['ALL', 'accepted', 'pending', 'expired'].map((st) => (
-                    <button key={st} type="button" className={invStatusFilter === st ? 'active' : ''}
-                      aria-pressed={invStatusFilter === st} onClick={() => setInvStatusFilter(st)}>
-                      {st === 'ALL' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)} <span>{invitationStatusCounts[st]}</span>
-                    </button>
-                  ))}
-                </div>
+                <h2>{activeAdminSection === 'onboarding' ? 'Latest Invitations' : 'Invitations'}</h2>
+                {activeAdminSection === 'onboarding' ? (
+                  <button
+                    type="button"
+                    className="overview-view-all-btn"
+                    onClick={() => openAdminSection('invitations')}
+                  >
+                    View all ({invSummary.ALL}) <ArrowRight size={14} />
+                  </button>
+                ) : (
+                  <div className="invitations-filters" aria-label="Filter invitations by status">
+                    {['ALL', 'accepted', 'pending', 'expired'].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        className={invStatusFilter === st ? 'active' : ''}
+                        aria-pressed={invStatusFilter === st}
+                        onClick={() => { setInvStatusFilter(st); setInvPage(1); }}
+                      >
+                        {st === 'ALL' ? 'All' : st.charAt(0).toUpperCase() + st.slice(1)} <span>{invitationStatusCounts[st]}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div className="invitations-controls">
-                <div className="invitations-search">
-                  <Search size={16} aria-hidden="true" />
-                  <input type="search" aria-label="Search invitations" placeholder="Search school, DepEd ID or email..." value={invSearch} onChange={(e) => setInvSearch(e.target.value)} />
-                </div>
-                <div className="invitations-sort">
-                  <select aria-label="Sort invitations" value={invitationSort} onChange={(e) => setInvitationSort(e.target.value)}>
-                    <option value="newest">Newest first</option>
-                    <option value="oldest">Oldest first</option>
-                    <option value="expiring">Expiring first</option>
-                    <option value="school">School name</option>
-                  </select>
-                </div>
-              </div>
-              <p className="invitations-summary">Showing {filteredInvitations.length} of {invitations.length} · sorted by {({ newest: 'newest first', oldest: 'oldest first', expiring: 'expiring first', school: 'school name' })[invitationSort]}</p>
 
-              <div className="invitations-card-scroll">
-                {filteredInvitations.length === 0 ? <div className="panel-empty-state">No invitations match the current filter.</div> :
+              {activeAdminSection === 'invitations' && (
+                <div className="invitations-controls" style={{ marginBottom: 12 }}>
+                  <div className="invitations-search">
+                    <Search size={16} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Search invitations"
+                      placeholder="Search school, DepEd ID or email..."
+                      value={invSearch}
+                      onChange={(e) => setInvSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="invitations-sort">
+                    <select
+                      aria-label="Sort invitations"
+                      value={invitationSort}
+                      onChange={(e) => { setInvitationSort(e.target.value); setInvPage(1); }}
+                    >
+                      <option value="newest">Newest first</option>
+                      <option value="oldest">Oldest first</option>
+                      <option value="expiring">Expiring first</option>
+                      <option value="school">School name</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                {invLoading && invitations.length === 0 ? (
+                  <div className="panel-empty-state">Loading invitations...</div>
+                ) : invitations.length === 0 ? (
+                  <div className="panel-empty-state">No invitations match the current filter.</div>
+                ) : (
                   <div className="invitation-list">
                     <div className="invitation-list-header" aria-hidden="true">
                       <span>School</span><span>Email</span><span>Status</span><span>Sent</span><span>Actions</span>
                     </div>
-                    {filteredInvitations.map((inv) => {
-                      return <div className={`invitation-list-row invitation-list-row-${inv.status}`} key={inv.id}>
+                    {invitations.map((inv) => (
+                      <div className={`invitation-list-row invitation-list-row-${inv.status}`} key={inv.id}>
                         <div className="invitation-list-school">
                           <span className="invitation-avatar" aria-hidden="true">{(inv.school_name || 'S').charAt(0).toUpperCase()}</span>
                           <div className="invitation-tile-school">
@@ -1628,77 +2354,131 @@ function App() {
                           {inv.status === 'expired' && <button type="button" className="secondary btn-sm" onClick={() => handlePrefillResend(inv)}>Re-issue</button>}
                           {inv.status === 'pending' && <button type="button" className="btn-danger btn-sm" onClick={() => setConfirmRevokeId(inv.id)}>Revoke</button>}
                         </div>
-                      </div>;
-                    })}
-                  </div>}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </section>
-          </div>
 
-          {/* SECTION 3: ONBOARDED SCHOOLS DIRECTORY */}
-          <section id="schools" className="card directory-card">
-            <div className="card-header">
-              <div>
-                <h2>Onboarded schools ({counts.schools})</h2>
-              </div>
-              <div className="panel-controls">
-                <select className="panel-sort" aria-label="Sort schools" value={schoolSort} onChange={(e) => setSchoolSort(e.target.value)}>
-                  <option value="name">School name</option>
-                  <option value="newest">Newest first</option>
-                  <option value="students">Most students</option>
-                </select>
-                <input
-                  type="search"
-                  className="search-input"
-                  placeholder="Search school, code, region..."
-                  value={schoolSearch}
-                  onChange={(e) => setSchoolSearch(e.target.value)}
+              {activeAdminSection === 'invitations' && (
+                <WebPaginationBar
+                  page={invPage}
+                  pageSize={invPageSize}
+                  total={invTotal}
+                  totalPages={invTotalPages}
+                  loading={invLoading}
+                  pageSizeOptions={[10, 15, 25, 50]}
+                  itemLabel="invitations"
+                  onPageChange={setInvPage}
+                  onPageSizeChange={(size) => { setInvPageSize(size); setInvPage(1); }}
                 />
-              </div>
-            </div>
+              )}
+            </section>
+          )}
 
-            <div className="table-wrap panel-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>School</th>
-                    <th>Region</th>
-                    <th>Admins</th>
-                    <th>Teachers</th>
-                    <th>Students</th>
-                    <th>Onboarded</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredSchools.length === 0 ? (
+          {/* SECTION 3: ONBOARDED SCHOOLS (Latest 5 on Overview; full paginated directory on Schools tab) */}
+          {(activeAdminSection === 'onboarding' || activeAdminSection === 'schools') && (
+            <section id="schools" className="card directory-card">
+              <div className="card-header">
+                <div>
+                  <h2>
+                    {activeAdminSection === 'onboarding'
+                      ? 'Recently Onboarded Schools'
+                      : `Onboarded schools (${counts.schools})`}
+                  </h2>
+                </div>
+                {activeAdminSection === 'onboarding' ? (
+                  <button
+                    type="button"
+                    className="overview-view-all-btn"
+                    onClick={() => openAdminSection('schools')}
+                  >
+                    View all ({counts.schools}) <ArrowRight size={14} />
+                  </button>
+                ) : (
+                  <div className="panel-controls">
+                    <select
+                      className="panel-sort"
+                      aria-label="Sort schools"
+                      value={schoolSort}
+                      onChange={(e) => { setSchoolSort(e.target.value); setSchoolPage(1); }}
+                    >
+                      <option value="name">School name</option>
+                      <option value="newest">Newest first</option>
+                      <option value="students">Most students</option>
+                    </select>
+                    <input
+                      type="search"
+                      className="search-input"
+                      placeholder="Search school, code, region..."
+                      value={schoolSearch}
+                      onChange={(e) => setSchoolSearch(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="table-wrap">
+                <table className="responsive-table">
+                  <thead>
                     <tr>
-                      <td colSpan={6} className="empty-state">
-                        {schoolSearch ? 'No onboarded schools match your search.' : 'No schools onboarded yet.'}
-                      </td>
+                      <th>School</th>
+                      <th>Region</th>
+                      <th>Admins</th>
+                      <th>Teachers</th>
+                      <th>Students</th>
+                      <th>Onboarded</th>
                     </tr>
-                  ) : (
-                    filteredSchools.map((s) => (
-                      <tr
-                        key={s.id}
-                        className="clickable-row"
-                        onClick={() => setSelectedSchoolModal(s)}
-                      >
-                        <td>
-                          <strong style={{ color: 'var(--text)' }}>{s.name}</strong>
-                          <div className="mono" style={{ color: 'var(--accent)' }}>DepEd ID: {s.school_code}</div>
-                        </td>
-                        <td>{s.region}</td>
-                        <td>{s.admin_count ?? 0}</td>
-                        <td>{s.teacher_count ?? 0}</td>
-                        <td>{s.student_count ?? 0}</td>
-                        <td>{formatDate(s.created_at)}</td>
+                  </thead>
+                  <tbody>
+                    {schoolLoading && schools.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="empty-state">Loading onboarded schools...</td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                    ) : schools.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="empty-state">
+                          {schoolSearch ? 'No onboarded schools match your search.' : 'No schools onboarded yet.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      schools.map((s) => (
+                        <tr
+                          key={s.id}
+                          className="clickable-row"
+                          onClick={() => setSelectedSchoolModal(s)}
+                        >
+                          <td data-label="School" className="mobile-primary-cell">
+                            <strong style={{ color: 'var(--text)' }}>{s.name}</strong>
+                            <div className="mono" style={{ color: 'var(--accent)' }}>DepEd ID: {s.school_code}</div>
+                          </td>
+                          <td data-label="Region">{s.region}</td>
+                          <td data-label="Admins">{s.admin_count ?? 0}</td>
+                          <td data-label="Teachers">{s.teacher_count ?? 0}</td>
+                          <td data-label="Students">{s.student_count ?? 0}</td>
+                          <td data-label="Onboarded">{formatDate(s.created_at)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {activeAdminSection === 'schools' && (
+                <WebPaginationBar
+                  page={schoolPage}
+                  pageSize={schoolPageSize}
+                  total={schoolTotal}
+                  totalPages={schoolTotalPages}
+                  loading={schoolLoading}
+                  pageSizeOptions={[10, 15, 25, 50]}
+                  itemLabel="schools"
+                  onPageChange={setSchoolPage}
+                  onPageSizeChange={(size) => { setSchoolPageSize(size); setSchoolPage(1); }}
+                />
+              )}
+            </section>
+          )}
         </main>
 
         {/* ====================================================================

@@ -19,7 +19,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AppAlert as Alert,
   Entrance,
-  LightArt,
   MobileScreen as SafeAreaView,
   SheetBackdrop,
 } from './mobileUI';
@@ -129,7 +128,7 @@ export default function TeacherDashboardScreen({
         if (error.response?.status !== 401) {
           Alert.alert(
             'Could not load classes',
-            error.response?.data?.detail ?? 'Check that the SINAG backend is running.'
+            error.response?.data?.detail ?? 'Check that the SINAG backend is running.',
           );
         }
       } finally {
@@ -139,7 +138,7 @@ export default function TeacherDashboardScreen({
         }
       }
     },
-    [api, readGet, readsCache]
+    [api, readGet, readsCache],
   );
 
   useReadRefresh(
@@ -148,7 +147,7 @@ export default function TeacherDashboardScreen({
       return () => {
         sequence.current += 1;
       };
-    }, [loadClasses])
+    }, [loadClasses]),
   );
 
   const createClass = async () => {
@@ -167,7 +166,7 @@ export default function TeacherDashboardScreen({
     } catch (error: any) {
       Alert.alert(
         'Could not create class',
-        error.response?.data?.detail ?? 'Please check the class details.'
+        error.response?.data?.detail ?? 'Please check the class details.',
       );
     } finally {
       setSaving(false);
@@ -197,12 +196,11 @@ export default function TeacherDashboardScreen({
 
   const firstName = teacher?.first_name || teacher?.username || 'Teacher';
   const lastName = teacher?.last_name || '';
-  const displayName = [firstName, lastName].filter(Boolean).join(' ');
   const initials = `${firstName.charAt(0)}${lastName.charAt(0) || firstName.charAt(1) || ''}`.toUpperCase();
 
   const totalLearners = useMemo(
     () => classes.reduce((sum, c) => sum + Number(c.student_count ?? 0), 0),
-    [classes]
+    [classes],
   );
 
   const filteredClasses = useMemo(() => {
@@ -218,61 +216,48 @@ export default function TeacherDashboardScreen({
     });
   }, [classes, gradeFilter, searchQuery]);
 
+  const displayedClasses = useMemo(() => {
+    if (dashboardTab === 'today') {
+      return classes.slice(0, 3);
+    }
+    return filteredClasses;
+  }, [classes, dashboardTab, filteredClasses]);
+
   const listHeader = (
     <View>
-      {/* Top Educator Studio Bar */}
+      {/* Clean Studio Top Bar */}
       <View style={styles.topBar}>
         <View style={styles.brandGroup}>
           <View style={styles.brandEmblem}>
-            <MaterialIcons name="wb-sunny" size={19} color={teacherColors.primary} />
+            <MaterialIcons name="wb-sunny" size={19} color={teacherColors.gold} />
           </View>
           <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={styles.brandTitleRow}>
               <Text style={styles.brand}>SINAG</Text>
               <View style={styles.studioPill}>
-                <Text style={styles.studioPillText}>EDUCATOR</Text>
+                <Text style={styles.studioPillText}>STUDIO</Text>
               </View>
             </View>
-            <Text style={styles.brandSub}>DepEd MATATAG Math Studio</Text>
+            <Text style={styles.brandSub} numberOfLines={1}>
+              {teacher?.school_code ? `School ${teacher.school_code}` : 'Educator Workspace'}
+            </Text>
           </View>
         </View>
 
-        <View style={styles.topRightActions}>
-          <Pressable
-            accessibilityLabel="Open AI review queue"
-            onPress={() => router.replace(teacherTabRoute(host, 'review'))}
-            style={({ pressed }) => [
-              styles.reviewIconBtn,
-              pendingReviews > 0 && styles.reviewIconBtnActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <MaterialIcons
-              name="fact-check"
-              size={21}
-              color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkSecondary}
-            />
-            {pendingReviews > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{pendingReviews > 99 ? '99+' : pendingReviews}</Text>
-              </View>
-            )}
-          </Pressable>
-
-          <Pressable
-            accessibilityLabel="Edit profile"
-            onPress={() => router.replace(teacherTabRoute(host, 'profile'))}
-            style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
-          >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials}</Text>
-            </View>
-            <MaterialIcons name="expand-more" size={18} color={teacherColors.inkSecondary} />
-          </Pressable>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open educator profile"
+          onPress={() => router.replace(teacherTabRoute(host, 'profile'))}
+          style={({ pressed }) => [styles.profileChip, pressed && styles.pressed]}
+        >
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+          <MaterialIcons name="chevron-right" size={17} color={teacherColors.inkSecondary} />
+        </Pressable>
       </View>
 
-      {/* Top Glowing Learner Struggle & Priority Notification Bell Bar */}
+      {/* Learner Struggle & Priority Triage Bar */}
       <TeacherStruggleAlerts
         api={api}
         viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''}
@@ -281,58 +266,61 @@ export default function TeacherDashboardScreen({
 
       {dashboardTab === 'today' && (
         <>
-          {/* Welcome Hero Banner */}
+          {/* Clean Studio Greeting Hero Card */}
           <Entrance>
-            <View style={styles.heroCard}>
-              <View style={styles.heroTopRow}>
-                <View style={{ flex: 1 }}>
-                  <StudioBadge label="TEACHER COMMAND CENTER" tone="primary" icon="school" />
-                  <Text style={styles.welcome}>Welcome back, {displayName}!</Text>
-                  <Text style={styles.intro}>
-                    Manage your DepEd MATATAG curriculum modules, co-design lessons with SINAG AI, and monitor learner mastery.
-                  </Text>
+            <View style={[styles.heroCard, teacherCardShadow]}>
+              <View style={styles.heroAccentStrip} />
+              <View style={styles.heroBody}>
+                <View style={styles.heroHeaderRow}>
+                  <StudioBadge label="EDUCATOR STUDIO" tone="primary" icon="school" />
+                  {pendingReviews > 0 ? (
+                    <StudioBadge
+                      label={`${pendingReviews} AI Pending`}
+                      tone="ai"
+                      icon="auto-awesome"
+                    />
+                  ) : (
+                    <StudioBadge label="All Caught Up" tone="success" icon="check-circle" />
+                  )}
                 </View>
-                <LightArt kind="teacher" size={92} />
-              </View>
 
-              <View style={styles.heroActionRow}>
-                <Pressable
-                  onPress={() => setShowCreate(true)}
-                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-                >
-                  <MaterialIcons name="add-circle-outline" size={20} color="#FFF" />
-                  <Text style={styles.primaryButtonText}>Create class</Text>
-                </Pressable>
+                <Text style={styles.welcome}>Kumusta, Teacher {firstName}!</Text>
+                <Text style={styles.intro}>
+                  {classes.length > 0
+                    ? `Managing ${classes.length} active ${classes.length === 1 ? 'class' : 'classes'} and ${totalLearners} enrolled ${totalLearners === 1 ? 'learner' : 'learners'}.`
+                    : 'Create your first class to preload DepEd MATATAG starter modules and invite learners.'}
+                </Text>
 
-                <Pressable
-                  onPress={() => router.replace(teacherTabRoute(host, 'review'))}
-                  style={({ pressed }) => [
-                    styles.aiQueueHeroBtn,
-                    pendingReviews > 0 && styles.aiQueueHeroBtnPending,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <MaterialIcons
-                    name="auto-awesome"
-                    size={17}
-                    color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.aiQueueHeroBtnText,
-                      pendingReviews > 0 && { color: teacherColors.ai },
-                    ]}
+                <View style={styles.heroActionRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowCreate(true)}
+                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                   >
-                    {pendingReviews > 0
-                      ? `${pendingReviews} AI draft${pendingReviews === 1 ? '' : 's'} pending approval`
-                      : 'AI Review Studio'}
-                  </Text>
-                  <MaterialIcons
-                    name="chevron-right"
-                    size={18}
-                    color={pendingReviews > 0 ? teacherColors.ai : teacherColors.inkMuted}
-                  />
-                </Pressable>
+                    <MaterialIcons name="add-circle-outline" size={19} color="#FFFFFF" />
+                    <Text style={styles.primaryButtonText}>Create Class</Text>
+                  </Pressable>
+
+                  {pendingReviews > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => router.replace(teacherTabRoute(host, 'review'))}
+                      style={({ pressed }) => [styles.aiActionButton, pressed && styles.pressed]}
+                    >
+                      <MaterialIcons name="auto-awesome" size={17} color={teacherColors.ai} />
+                      <Text style={styles.aiActionButtonText}>Review AI ({pendingReviews})</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setDashboardTab('classes')}
+                      style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                    >
+                      <MaterialIcons name="class" size={17} color={teacherColors.primary} />
+                      <Text style={styles.secondaryButtonText}>All Classes</Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
             </View>
           </Entrance>
@@ -340,7 +328,7 @@ export default function TeacherDashboardScreen({
           {/* 3-Column KPI Strip */}
           <View style={styles.kpiRow}>
             <StudioKpiCard
-              label="Active Classes"
+              label="Classes"
               value={classes.length}
               subtitle="Grades 7–10"
               icon="class"
@@ -348,51 +336,130 @@ export default function TeacherDashboardScreen({
               onPress={() => setDashboardTab('classes')}
             />
             <StudioKpiCard
-              label="Total Learners"
+              label="Learners"
               value={totalLearners}
-              subtitle="Enrolled roster"
+              subtitle="Enrolled"
               icon="groups"
               tone="success"
               onPress={() => setDashboardTab('classes')}
             />
             <StudioKpiCard
-              label="AI Review Queue"
+              label="AI Queue"
               value={pendingReviews}
-              subtitle={pendingReviews > 0 ? 'Needs approval' : 'All reviewed'}
+              subtitle={pendingReviews > 0 ? 'To approve' : 'Reviewed'}
               icon="auto-awesome"
               tone={pendingReviews > 0 ? 'ai' : 'neutral'}
               onPress={() => router.replace(teacherTabRoute(host, 'review'))}
             />
           </View>
+
+          {/* 2x2 Quick Studio Grid (Matches Student Home Rhythm) */}
+          <View style={styles.quickGridWrap}>
+            <View style={styles.quickGrid}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowCreate(true)}
+                style={({ pressed }) => [styles.quickCard, teacherCardShadow, pressed && styles.pressed]}
+              >
+                <View style={[styles.quickIcon, { backgroundColor: teacherColors.primarySoft }]}>
+                  <MaterialIcons name="add-business" size={20} color={teacherColors.primary} />
+                </View>
+                <View style={styles.quickTextBox}>
+                  <Text numberOfLines={1} style={styles.quickTitle}>New Class</Text>
+                  <Text numberOfLines={1} style={styles.quickSub}>Preload DepEd</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.replace(teacherTabRoute(host, 'review'))}
+                style={({ pressed }) => [styles.quickCard, teacherCardShadow, pressed && styles.pressed]}
+              >
+                <View style={[styles.quickIcon, { backgroundColor: teacherColors.aiSoft }]}>
+                  <MaterialIcons name="auto-awesome" size={20} color={teacherColors.ai} />
+                </View>
+                <View style={styles.quickTextBox}>
+                  <View style={styles.quickTitleRow}>
+                    <Text numberOfLines={1} style={styles.quickTitle}>AI Review</Text>
+                    {pendingReviews > 0 && (
+                      <View style={styles.quickCountPill}>
+                        <Text style={styles.quickCountText}>
+                          {pendingReviews > 99 ? '99+' : pendingReviews}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text numberOfLines={1} style={styles.quickSub}>Drafts & Co-Pilot</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDashboardTab('classes')}
+                style={({ pressed }) => [styles.quickCard, teacherCardShadow, pressed && styles.pressed]}
+              >
+                <View style={[styles.quickIcon, { backgroundColor: teacherColors.goldSoft }]}>
+                  <MaterialIcons name="layers" size={20} color={teacherColors.accentGoldText} />
+                </View>
+                <View style={styles.quickTextBox}>
+                  <Text numberOfLines={1} style={styles.quickTitle}>Directory</Text>
+                  <Text numberOfLines={1} style={styles.quickSub}>Search & Filter</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.replace(teacherTabRoute(host, 'profile'))}
+                style={({ pressed }) => [styles.quickCard, teacherCardShadow, pressed && styles.pressed]}
+              >
+                <View style={[styles.quickIcon, { backgroundColor: teacherColors.infoSoft }]}>
+                  <MaterialIcons name="manage-accounts" size={20} color={teacherColors.info} />
+                </View>
+                <View style={styles.quickTextBox}>
+                  <Text numberOfLines={1} style={styles.quickTitle}>Account</Text>
+                  <Text numberOfLines={1} style={styles.quickSub}>Profile & Security</Text>
+                </View>
+              </Pressable>
+            </View>
+          </View>
         </>
       )}
 
-      {/* Section Header + Grade Filter Bar */}
+      {/* Section Header */}
       <View style={styles.sectionHeader}>
         <View style={{ flex: 1 }}>
           <Text style={styles.sectionTitle}>
-            {dashboardTab === 'classes' ? `All Classes (${classes.length})` : 'Your Active Classes'}
+            {dashboardTab === 'classes' ? `Your Classes (${classes.length})` : 'Active Classes'}
           </Text>
           <Text style={styles.sectionSub}>
-            Tap any class card to manage curriculum, homework, roster & BKT analytics
+            {dashboardTab === 'classes'
+              ? 'Open any class to manage students, content, homework & BKT insights'
+              : 'Jump right back into your active classrooms'}
           </Text>
         </View>
-        {dashboardTab === 'classes' && (
+        {dashboardTab === 'today' && classes.length > 3 ? (
           <Pressable
-            onPress={() => setShowCreate(true)}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { paddingHorizontal: 14, paddingVertical: 10 },
-              pressed && styles.pressed,
-            ]}
+            accessibilityRole="button"
+            onPress={() => setDashboardTab('classes')}
+            style={({ pressed }) => [styles.seeAllBtn, pressed && styles.pressed]}
           >
-            <MaterialIcons name="add-circle-outline" size={18} color="#FFF" />
-            <Text style={[styles.primaryButtonText, { fontSize: 13 }]}>New Class</Text>
+            <Text style={styles.seeAllText}>See all ({classes.length})</Text>
+            <MaterialIcons name="chevron-right" size={16} color={teacherColors.primary} />
           </Pressable>
-        )}
+        ) : dashboardTab === 'classes' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowCreate(true)}
+            style={({ pressed }) => [styles.compactPrimaryBtn, pressed && styles.pressed]}
+          >
+            <MaterialIcons name="add" size={17} color="#FFFFFF" />
+            <Text style={styles.compactPrimaryBtnText}>New Class</Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      {classes.length > 0 && (
+      {/* Dedicated Directory Filter & Search (Classes Tab Only) */}
+      {dashboardTab === 'classes' && classes.length > 0 && (
         <View style={styles.filterSection}>
           <ScrollView
             horizontal
@@ -408,56 +475,69 @@ export default function TeacherDashboardScreen({
               return (
                 <Pressable
                   key={String(lvl)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setGradeFilter(lvl)}
                   style={[styles.filterChip, active && styles.filterChipActive]}
                 >
                   <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                    {lvl === 'all' ? `All Grades (${count})` : `Grade ${lvl} (${count})`}
+                    {lvl === 'all' ? `All (${count})` : `Grade ${lvl} (${count})`}
                   </Text>
                 </Pressable>
               );
             })}
           </ScrollView>
 
-          {(classes.length > 2 || dashboardTab === 'classes') && (
-            <View style={styles.searchBar}>
-              <MaterialIcons name="search" size={19} color={teacherColors.inkMuted} />
-              <TextInput
-                placeholder="Search class name or invite code..."
-                placeholderTextColor={teacherColors.inkMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                style={styles.searchInput}
-              />
-              {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                  <MaterialIcons name="close" size={18} color={teacherColors.inkMuted} />
-                </Pressable>
-              )}
-            </View>
-          )}
+          <View style={styles.searchBar}>
+            <MaterialIcons name="search" size={19} color={teacherColors.inkMuted} />
+            <TextInput
+              placeholder="Search class name or invite code..."
+              placeholderTextColor={teacherColors.inkMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              style={styles.searchInput}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <MaterialIcons name="close" size={18} color={teacherColors.inkMuted} />
+              </Pressable>
+            )}
+          </View>
         </View>
       )}
     </View>
   );
 
-  const addAnotherClass = (
-    <Pressable
-      onPress={() => setShowCreate(true)}
-      style={({ pressed }) => [styles.addCard, pressed && styles.pressed]}
-    >
-      <View style={styles.addIcon}>
-        <MaterialIcons name="add" size={26} color={teacherColors.primary} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.addCardTitle}>Add Another Class</Text>
-        <Text style={styles.addCardText}>
-          Preloads official DepEd MATATAG starter modules & SLM quizzes automatically
+  const listFooter =
+    dashboardTab === 'today' && classes.length > 3 ? (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setDashboardTab('classes')}
+        style={({ pressed }) => [styles.viewAllFooterCard, pressed && styles.pressed]}
+      >
+        <Text style={styles.viewAllFooterText}>
+          View all {classes.length} classes in Directory
         </Text>
-      </View>
-      <MaterialIcons name="arrow-forward-ios" size={16} color={teacherColors.primary} />
-    </Pressable>
-  );
+        <MaterialIcons name="arrow-forward" size={17} color={teacherColors.primary} />
+      </Pressable>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setShowCreate(true)}
+        style={({ pressed }) => [styles.addCard, pressed && styles.pressed]}
+      >
+        <View style={styles.addIcon}>
+          <MaterialIcons name="add" size={24} color={teacherColors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.addCardTitle}>Add Another Class</Text>
+          <Text style={styles.addCardText}>
+            Automatically preloads official DepEd MATATAG starter modules & quizzes
+          </Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={20} color={teacherColors.primary} />
+      </Pressable>
+    );
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -468,21 +548,21 @@ export default function TeacherDashboardScreen({
         </View>
       ) : (
         <FlatList
-          data={filteredClasses}
+          data={displayedClasses}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={listHeader}
-          ListFooterComponent={addAnotherClass}
+          ListFooterComponent={listFooter}
           ListEmptyComponent={
-            <View style={styles.empty}>
+            <View style={[styles.empty, teacherCardShadow]}>
               <View style={styles.emptyIconCircle}>
-                <MaterialIcons name="school" size={32} color={teacherColors.primary} />
+                <MaterialIcons name="school" size={30} color={teacherColors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
                 {classes.length === 0 ? 'No active classes yet' : 'No matching classes'}
               </Text>
               <Text style={styles.emptyText}>
                 {classes.length === 0
-                  ? 'Create your first class to preload official DepEd MATATAG modules and invite students.'
+                  ? 'Create your first class to preload DepEd MATATAG modules and invite students.'
                   : 'Try clearing your grade filter or search query.'}
               </Text>
             </View>
@@ -492,6 +572,7 @@ export default function TeacherDashboardScreen({
             <RefreshControl
               refreshing={refreshing}
               tintColor={teacherColors.primary}
+              colors={[teacherColors.primary, teacherColors.gold]}
               onRefresh={() => {
                 setRefreshing(true);
                 void loadClasses(true);
@@ -506,136 +587,146 @@ export default function TeacherDashboardScreen({
 
             return (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.name}`}
                 onPress={() => router.push(`${classRoutePrefix}/${item.id}` as any)}
-                style={({ pressed }) => [styles.classCard, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.classCard, teacherCardShadow, pressed && styles.pressed]}
               >
-                {/* Top Row: Grade Badge + Invite Code Pill + Student Count */}
-                <View style={styles.cardTopRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <View
-                      style={[
-                        styles.gradePill,
-                        { backgroundColor: gPalette.bg, borderColor: gPalette.border },
-                      ]}
-                    >
-                      <Text style={[styles.gradePillText, { color: gPalette.text }]}>
-                        {gPalette.label}
-                      </Text>
-                    </View>
+                {/* Grade Accent Top Bar */}
+                <View style={[styles.cardAccentBar, { backgroundColor: gPalette.accent }]} />
 
-                    {item.invite_code ? (
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          void shareInviteCode(item);
-                        }}
-                        style={[styles.invitePill, isCopied && styles.invitePillCopied]}
-                      >
-                        <MaterialIcons
-                          name={isCopied ? 'check' : 'content-copy'}
-                          size={12}
-                          color={isCopied ? teacherColors.success : teacherColors.inkSecondary}
-                        />
-                        <Text
-                          style={[
-                            styles.invitePillText,
-                            isCopied && { color: teacherColors.success },
-                          ]}
-                        >
-                          {isCopied ? 'COPIED!' : `CODE: ${item.invite_code}`}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-
-                  <View style={styles.studentCountChip}>
-                    <MaterialIcons name="people-outline" size={16} color={teacherColors.inkSecondary} />
-                    <Text style={styles.studentCountText}>{item.student_count ?? 0} Students</Text>
-                  </View>
-                </View>
-
-                {/* Class Title & Term Status Strip */}
-                <Text style={styles.className}>{item.name}</Text>
-
-                <View style={styles.termStatusStrip}>
-                  {[1, 2, 3].map((termNum) => {
-                    const locked = Boolean((item as any)[`term${termNum}_locked`]);
-                    return (
+                <View style={styles.cardInner}>
+                  {/* Top Row: Grade Badge + Invite Code Pill + Learner Count */}
+                  <View style={styles.cardTopRow}>
+                    <View style={styles.cardBadgeGroup}>
                       <View
-                        key={termNum}
                         style={[
-                          styles.termMiniPill,
-                          locked ? styles.termMiniPillLocked : styles.termMiniPillOpen,
+                          styles.gradePill,
+                          { backgroundColor: gPalette.bg, borderColor: gPalette.border },
                         ]}
                       >
-                        <MaterialIcons
-                          name={locked ? 'lock-outline' : 'check-circle-outline'}
-                          size={12}
-                          color={locked ? teacherColors.warning : teacherColors.success}
-                        />
-                        <Text
-                          style={[
-                            styles.termMiniText,
-                            { color: locked ? teacherColors.warning : teacherColors.success },
-                          ]}
-                        >
-                          Term {termNum} {locked ? 'Locked' : 'Open'}
+                        <Text style={[styles.gradePillText, { color: gPalette.text }]}>
+                          {gPalette.label}
                         </Text>
                       </View>
-                    );
-                  })}
-                </View>
 
-                {/* Quest Progress Box */}
-                <View style={styles.questProgressBox}>
-                  <View style={styles.progressLabels}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                      <MaterialIcons
-                        name={hasQuest ? 'assignment-turned-in' : 'menu-book'}
-                        size={15}
-                        color={teacherColors.primary}
-                      />
-                      <Text style={styles.questText} numberOfLines={1}>
-                        Current Quest: {item.current_quest || 'No quest assigned'}
+                      {item.invite_code ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Share invite code ${item.invite_code}`}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            void shareInviteCode(item);
+                          }}
+                          style={[styles.invitePill, isCopied && styles.invitePillCopied]}
+                        >
+                          <MaterialIcons
+                            name={isCopied ? 'check' : 'content-copy'}
+                            size={12}
+                            color={isCopied ? teacherColors.success : teacherColors.inkSecondary}
+                          />
+                          <Text
+                            style={[
+                              styles.invitePillText,
+                              isCopied && { color: teacherColors.success },
+                            ]}
+                          >
+                            {isCopied ? 'COPIED' : item.invite_code}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.studentCountChip}>
+                      <MaterialIcons name="people-outline" size={15} color={teacherColors.inkSecondary} />
+                      <Text style={styles.studentCountText}>{item.student_count ?? 0}</Text>
+                    </View>
+                  </View>
+
+                  {/* Class Title & Term Status Strip */}
+                  <Text style={styles.className} numberOfLines={2}>{item.name}</Text>
+
+                  <View style={styles.termStatusStrip}>
+                    {[1, 2, 3].map((termNum) => {
+                      const locked = Boolean((item as any)[`term${termNum}_locked`]);
+                      return (
+                        <View
+                          key={termNum}
+                          style={[
+                            styles.termMiniPill,
+                            locked ? styles.termMiniPillLocked : styles.termMiniPillOpen,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.termDot,
+                              { backgroundColor: locked ? teacherColors.warning : teacherColors.success },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.termMiniText,
+                              { color: locked ? teacherColors.warning : teacherColors.success },
+                            ]}
+                          >
+                            T{termNum} {locked ? 'Locked' : 'Open'}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* Quest Progress Inset */}
+                  <View style={styles.questProgressBox}>
+                    <View style={styles.progressLabels}>
+                      <View style={styles.questTitleGroup}>
+                        <MaterialIcons
+                          name={hasQuest ? 'assignment-turned-in' : 'menu-book'}
+                          size={15}
+                          color={teacherColors.primary}
+                        />
+                        <Text style={styles.questText} numberOfLines={1}>
+                          {item.current_quest || 'No active homework quest'}
+                        </Text>
+                      </View>
+                      <Text style={styles.progressPercentText}>
+                        {hasQuest ? `${Math.round(progress)}%` : '—'}
                       </Text>
                     </View>
-                    <Text style={styles.progressPercentText}>
-                      {hasQuest ? `${Math.round(progress)}%` : '—'}
-                    </Text>
+                    <StudioProgressBar
+                      value={hasQuest ? progress : 0}
+                      tone={progress >= 80 ? 'success' : 'primary'}
+                      height={6}
+                    />
                   </View>
-                  <StudioProgressBar
-                    value={hasQuest ? progress : 0}
-                    tone={progress >= 80 ? 'success' : 'primary'}
-                    height={7}
-                  />
-                </View>
 
-                {/* Card Footer */}
-                <View style={styles.cardFooter}>
-                  <View style={styles.learnerStack}>
-                    {[0, 1, 2]
-                      .slice(0, Math.min(item.student_count ?? 0, 3))
-                      .map((student) => (
-                        <View
-                          key={student}
-                          style={[styles.miniAvatar, { marginLeft: student ? -8 : 0 }]}
-                        >
-                          <MaterialIcons name="person" size={14} color={teacherColors.primary} />
+                  {/* Card Footer */}
+                  <View style={styles.cardFooter}>
+                    <View style={styles.learnerStack}>
+                      {[0, 1, 2]
+                        .slice(0, Math.min(item.student_count ?? 0, 3))
+                        .map((student) => (
+                          <View
+                            key={student}
+                            style={[styles.miniAvatar, { marginLeft: student ? -8 : 0 }]}
+                          >
+                            <MaterialIcons name="person" size={14} color={teacherColors.primary} />
+                          </View>
+                        ))}
+                      {(item.student_count ?? 0) > 3 && (
+                        <View style={[styles.moreStudents, { marginLeft: -8 }]}>
+                          <Text style={styles.moreText}>+{item.student_count - 3}</Text>
                         </View>
-                      ))}
-                    {(item.student_count ?? 0) > 3 && (
-                      <View style={[styles.moreStudents, { marginLeft: -8 }]}>
-                        <Text style={styles.moreText}>+{item.student_count - 3}</Text>
-                      </View>
-                    )}
-                    {(item.student_count ?? 0) === 0 && (
-                      <Text style={styles.noStudentsHint}>Share invite code to enroll learners</Text>
-                    )}
-                  </View>
+                      )}
+                      {(item.student_count ?? 0) === 0 && (
+                        <Text style={styles.noStudentsHint}>Share code to enroll learners</Text>
+                      )}
+                    </View>
 
-                  <View style={styles.viewButton}>
-                    <Text style={styles.viewButtonText}>View class</Text>
-                    <MaterialIcons name="arrow-forward" size={15} color={teacherColors.primary} />
+                    <View style={styles.viewButton}>
+                      <Text style={styles.viewButtonText}>Open</Text>
+                      <MaterialIcons name="arrow-forward" size={14} color={teacherColors.primary} />
+                    </View>
                   </View>
                 </View>
               </Pressable>
@@ -653,7 +744,7 @@ export default function TeacherDashboardScreen({
       >
         <SheetBackdrop style={styles.overlay}>
           <ScrollView contentContainerStyle={styles.modalCenter} keyboardShouldPersistTaps="handled">
-            <View style={styles.modalCard}>
+            <View style={[styles.modalCard, teacherCardShadow]}>
               <View style={styles.modalHeader}>
                 <View style={{ flex: 1 }}>
                   <StudioBadge label="NEW CLASSROOM" tone="primary" icon="add-business" />
@@ -662,8 +753,13 @@ export default function TeacherDashboardScreen({
                     A unique invite code and official DepEd MATATAG starter modules will be prepared automatically.
                   </Text>
                 </View>
-                <Pressable onPress={() => setShowCreate(false)} style={styles.modalCloseBtn}>
-                  <MaterialIcons name="close" size={22} color={teacherColors.inkSecondary} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close create class modal"
+                  onPress={() => setShowCreate(false)}
+                  style={styles.modalCloseBtn}
+                >
+                  <MaterialIcons name="close" size={20} color={teacherColors.inkSecondary} />
                 </Pressable>
               </View>
 
@@ -716,6 +812,7 @@ export default function TeacherDashboardScreen({
               </View>
 
               <Pressable
+                accessibilityRole="button"
                 disabled={saving}
                 onPress={createClass}
                 style={({ pressed }) => [
@@ -725,10 +822,10 @@ export default function TeacherDashboardScreen({
                 ]}
               >
                 {saving ? (
-                  <ActivityIndicator color="#FFF" />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
-                    <MaterialIcons name="check" size={19} color="#FFF" />
+                    <MaterialIcons name="check" size={19} color="#FFFFFF" />
                     <Text style={styles.primaryButtonText}>Create class</Text>
                   </>
                 )}
@@ -754,7 +851,7 @@ const styles = StyleSheet.create({
     backgroundColor: teacherColors.canvas,
   },
   list: {
-    paddingBottom: 42,
+    paddingBottom: 28,
   },
   loadingWrap: {
     flex: 1,
@@ -763,13 +860,13 @@ const styles = StyleSheet.create({
     marginTop: 48,
   },
   topBar: {
-    minHeight: 68,
-    paddingHorizontal: 20,
+    minHeight: 64,
+    paddingHorizontal: 18,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: teacherColors.surface,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
   },
@@ -777,22 +874,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
+    flex: 1,
   },
   brandEmblem: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: teacherColors.primarySoft,
+    backgroundColor: teacherColors.goldSoft,
     borderWidth: 1,
-    borderColor: teacherColors.primaryBorder,
+    borderColor: teacherColors.goldBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  brandTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   brand: {
     color: teacherColors.ink,
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '900',
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   studioPill: {
     backgroundColor: teacherColors.primarySoft,
@@ -810,48 +913,9 @@ const styles = StyleSheet.create({
   },
   brandSub: {
     color: teacherColors.inkMuted,
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
     marginTop: 1,
-  },
-  topRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  reviewIconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: teacherColors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: teacherColors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  reviewIconBtnActive: {
-    backgroundColor: teacherColors.aiSoft,
-    borderColor: teacherColors.aiBorder,
-  },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 19,
-    height: 19,
-    borderRadius: 10,
-    backgroundColor: teacherColors.danger,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: teacherColors.surface,
-  },
-  badgeText: {
-    color: '#FFF',
-    fontSize: 10,
-    fontWeight: '900',
   },
   profileChip: {
     flexDirection: 'row',
@@ -861,7 +925,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: teacherColors.surfaceSubtle,
+    backgroundColor: teacherColors.surface,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
@@ -874,37 +938,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#FFF',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
   },
   heroCard: {
-    marginHorizontal: 20,
-    marginTop: 18,
-    padding: 20,
-    borderRadius: 22,
+    marginHorizontal: 18,
+    marginTop: 14,
+    borderRadius: 20,
     backgroundColor: teacherColors.surface,
     borderWidth: 1,
     borderColor: teacherColors.border,
-    ...teacherCardShadow,
+    overflow: 'hidden',
   },
-  heroTopRow: {
+  heroAccentStrip: {
+    height: 4,
+    backgroundColor: teacherColors.primary,
+  },
+  heroBody: {
+    padding: 18,
+  },
+  heroHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   welcome: {
     color: teacherColors.ink,
-    fontSize: 23,
-    lineHeight: 29,
-    fontWeight: '800',
-    marginTop: 8,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '900',
+    marginTop: 10,
   },
   intro: {
     color: teacherColors.inkSecondary,
-    fontSize: 13,
+    fontSize: 13.5,
     lineHeight: 20,
-    marginTop: 5,
+    marginTop: 4,
   },
   heroActionRow: {
     flexDirection: 'row',
@@ -912,60 +984,143 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginTop: 16,
-    paddingTop: 16,
+    paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: teacherColors.surfaceSubtle,
+    borderTopColor: teacherColors.borderSubtle,
   },
   primaryButton: {
-    height: 44,
-    paddingHorizontal: 18,
-    borderRadius: 13,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: teacherColors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
   },
   primaryButtonText: {
-    color: '#FFF',
-    fontSize: 13,
+    color: '#FFFFFF',
+    fontSize: 13.5,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
-  aiQueueHeroBtn: {
-    height: 44,
+  secondaryButton: {
+    minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: 13,
-    backgroundColor: teacherColors.surfaceSubtle,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: teacherColors.primarySoft,
     borderWidth: 1,
-    borderColor: teacherColors.border,
+    borderColor: teacherColors.primaryBorder,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 7,
   },
-  aiQueueHeroBtnPending: {
-    backgroundColor: teacherColors.aiSoft,
-    borderColor: teacherColors.aiBorder,
+  secondaryButtonText: {
+    color: teacherColors.primary,
+    fontSize: 13,
+    fontWeight: '800',
   },
-  aiQueueHeroBtnText: {
-    color: teacherColors.inkSecondary,
-    fontSize: 12,
-    fontWeight: '700',
+  aiActionButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: teacherColors.aiSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.aiBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  aiActionButtonText: {
+    color: teacherColors.ai,
+    fontSize: 13,
+    fontWeight: '800',
   },
   kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
-    paddingHorizontal: 20,
-    marginTop: 14,
+    paddingHorizontal: 18,
+    marginTop: 12,
+  },
+  quickGridWrap: {
+    paddingHorizontal: 18,
+    marginTop: 12,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickCard: {
+    width: '48.4%',
+    flexGrow: 1,
+    backgroundColor: teacherColors.surface,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  quickIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  quickTextBox: {
+    flex: 1,
+    minWidth: 0,
+  },
+  quickTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  quickTitle: {
+    color: teacherColors.ink,
+    fontSize: 13.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  quickSub: {
+    color: teacherColors.inkMuted,
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  quickCountPill: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: teacherColors.action,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickCountText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
   sectionHeader: {
-    paddingHorizontal: 20,
-    marginTop: 22,
+    paddingHorizontal: 18,
+    marginTop: 20,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   sectionTitle: {
     color: teacherColors.ink,
@@ -976,13 +1131,45 @@ const styles = StyleSheet.create({
     color: teacherColors.inkMuted,
     fontSize: 12,
     marginTop: 2,
+    lineHeight: 17,
+  },
+  seeAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+  },
+  seeAllText: {
+    color: teacherColors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  compactPrimaryBtn: {
+    minHeight: 38,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 11,
+    backgroundColor: teacherColors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  compactPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   filterSection: {
     marginBottom: 14,
     gap: 10,
   },
   gradeFilterRow: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     gap: 8,
   },
   filterChip: {
@@ -1003,51 +1190,63 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   filterChipTextActive: {
-    color: '#FFF',
+    color: '#FFFFFF',
   },
   searchBar: {
-    marginHorizontal: 20,
-    height: 44,
-    borderRadius: 13,
+    marginHorizontal: 18,
+    height: 46,
+    borderRadius: 14,
     backgroundColor: teacherColors.surface,
     borderWidth: 1,
     borderColor: teacherColors.border,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 13.5,
     color: teacherColors.ink,
     paddingVertical: 8,
   },
   classCard: {
-    marginHorizontal: 20,
-    marginBottom: 14,
-    padding: 18,
-    borderRadius: 20,
+    marginHorizontal: 18,
+    marginBottom: 12,
+    borderRadius: 18,
     backgroundColor: teacherColors.surface,
     borderWidth: 1,
     borderColor: teacherColors.border,
-    ...teacherCardShadow,
+    overflow: 'hidden',
+  },
+  cardAccentBar: {
+    height: 3.5,
+    width: '100%',
+  },
+  cardInner: {
+    padding: 16,
   },
   cardTopRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  cardBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    flex: 1,
+  },
   gradePill: {
     borderRadius: 8,
     borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
   },
   gradePillText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
@@ -1068,41 +1267,48 @@ const styles = StyleSheet.create({
   },
   invitePillText: {
     color: teacherColors.inkSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    fontVariant: ['tabular-nums'],
   },
   studentCountChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 8,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
   },
   studentCountText: {
     color: teacherColors.inkSecondary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   className: {
     color: teacherColors.ink,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 19,
+    lineHeight: 24,
     fontWeight: '800',
-    marginTop: 12,
+    marginTop: 10,
   },
   termStatusStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 10,
+    marginTop: 9,
   },
   termMiniPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 999,
     borderWidth: 1,
   },
   termMiniPillOpen: {
@@ -1113,24 +1319,35 @@ const styles = StyleSheet.create({
     backgroundColor: teacherColors.warningSoft,
     borderColor: teacherColors.warningBorder,
   },
+  termDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   termMiniText: {
     fontSize: 11,
     fontWeight: '700',
   },
   questProgressBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 13,
+    marginTop: 12,
+    padding: 11,
+    borderRadius: 12,
     backgroundColor: teacherColors.surfaceWarm,
     borderWidth: 1,
-    borderColor: teacherColors.border,
-    gap: 8,
+    borderColor: teacherColors.borderSubtle,
+    gap: 7,
   },
   progressLabels: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  questTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
   },
   questText: {
     color: teacherColors.inkSecondary,
@@ -1142,26 +1359,27 @@ const styles = StyleSheet.create({
     color: teacherColors.ink,
     fontSize: 12,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
+    marginTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: teacherColors.surfaceSubtle,
+    borderTopColor: teacherColors.borderSubtle,
   },
   learnerStack: {
-    minHeight: 30,
+    minHeight: 28,
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
   },
   miniAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: teacherColors.primarySoft,
     borderWidth: 2,
     borderColor: teacherColors.surface,
@@ -1169,10 +1387,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   moreStudents: {
-    minWidth: 32,
-    height: 28,
+    minWidth: 30,
+    height: 26,
     paddingHorizontal: 6,
-    borderRadius: 14,
+    borderRadius: 13,
     backgroundColor: teacherColors.surfaceSubtle,
     borderWidth: 2,
     borderColor: teacherColors.surface,
@@ -1186,19 +1404,18 @@ const styles = StyleSheet.create({
   },
   noStudentsHint: {
     color: teacherColors.inkMuted,
-    fontSize: 11,
-    fontStyle: 'italic',
+    fontSize: 11.5,
   },
   viewButton: {
-    height: 36,
+    height: 34,
     borderRadius: 10,
     backgroundColor: teacherColors.primarySoft,
     borderWidth: 1,
     borderColor: teacherColors.primaryBorder,
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   viewButtonText: {
     color: teacherColors.primary,
@@ -1206,19 +1423,19 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   empty: {
-    marginHorizontal: 20,
+    marginHorizontal: 18,
     marginBottom: 14,
-    padding: 28,
+    padding: 26,
     alignItems: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
   emptyIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: teacherColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1236,23 +1453,42 @@ const styles = StyleSheet.create({
     marginTop: 6,
     lineHeight: 19,
   },
-  addCard: {
-    marginHorizontal: 20,
+  viewAllFooterCard: {
+    marginHorizontal: 18,
     marginTop: 4,
-    padding: 18,
-    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  viewAllFooterText: {
+    color: teacherColors.primary,
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  addCard: {
+    marginHorizontal: 18,
+    marginTop: 4,
+    padding: 16,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: teacherColors.borderStrong,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: teacherColors.surface,
+    gap: 12,
+    backgroundColor: teacherColors.surfaceWarm,
   },
   addIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     backgroundColor: teacherColors.primarySoft,
     borderWidth: 1,
     borderColor: teacherColors.primaryBorder,
@@ -1261,7 +1497,7 @@ const styles = StyleSheet.create({
   },
   addCardTitle: {
     color: teacherColors.ink,
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
   },
   addCardText: {
@@ -1272,20 +1508,20 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(28, 25, 23, 0.55)',
+    backgroundColor: 'rgba(61, 34, 48, 0.52)',
   },
   modalCenter: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    padding: 18,
   },
   modalCard: {
     width: '100%',
     maxWidth: 440,
     alignSelf: 'center',
     backgroundColor: teacherColors.surface,
-    borderRadius: 24,
-    padding: 22,
+    borderRadius: 22,
+    padding: 20,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
@@ -1293,13 +1529,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 16,
+    marginBottom: 14,
     gap: 12,
   },
   modalCloseBtn: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 11,
     backgroundColor: teacherColors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1307,7 +1543,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     color: teacherColors.ink,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     marginTop: 8,
   },
   modalText: {
@@ -1341,8 +1577,8 @@ const styles = StyleSheet.create({
   gradeOption: {
     minWidth: '47%',
     flexGrow: 1,
-    height: 50,
-    paddingHorizontal: 14,
+    height: 48,
+    paddingHorizontal: 13,
     borderRadius: 13,
     borderWidth: 1,
     borderColor: teacherColors.border,
@@ -1354,7 +1590,7 @@ const styles = StyleSheet.create({
   gradeOptionSelected: {
     backgroundColor: teacherColors.primarySoft,
     borderColor: teacherColors.primary,
-    borderWidth: 2,
+    borderWidth: 1.5,
   },
   gradeDot: {
     width: 10,
@@ -1372,17 +1608,17 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   createButton: {
-    height: 50,
+    height: 48,
     backgroundColor: teacherColors.primary,
-    borderRadius: 14,
+    borderRadius: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 22,
+    marginTop: 20,
   },
   pressed: {
-    opacity: 0.84,
+    opacity: 0.86,
     transform: [{ scale: 0.99 }],
   },
 });

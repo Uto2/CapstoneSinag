@@ -8,11 +8,13 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.utils import timezone
 from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from sinag_core.models import AdminInvitation, School, SinagUser, SchoolApplication
+from .pagination import wants_pagination, paginate_queryset, paginated_envelope
 from .school_locations import validate_school_location
 from api.serializers import SinagTokenObtainPairSerializer
 from api.device_sessions import create_device_session
@@ -28,7 +30,55 @@ class InviteAdminView(APIView):
 
     def get(self, request):
         now = timezone.now()
-        invitations = AdminInvitation.objects.select_related('school', 'application', 'created_by').order_by('-created_at')[:100]
+        status_filter = request.query_params.get('status', 'ALL').strip().lower()
+        search = request.query_params.get('search', '').strip()
+        sort_key = request.query_params.get('sort', 'newest').strip().lower()
+
+        qs = AdminInvitation.objects.select_related('school', 'application', 'created_by')
+
+        summary = None
+        if wants_pagination(request):
+            agg = qs.aggregate(
+                total=Count('id'),
+                accepted=Count('id', filter=Q(used_at__isnull=False)),
+                expired=Count('id', filter=Q(used_at__isnull=True, expires_at__lte=now)),
+                pending=Count('id', filter=Q(used_at__isnull=True, expires_at__gt=now)),
+            )
+            summary = {
+                'ALL': agg['total'] or 0,
+                'accepted': agg['accepted'] or 0,
+                'expired': agg['expired'] or 0,
+                'pending': agg['pending'] or 0,
+            }
+
+        if status_filter == 'accepted':
+            qs = qs.filter(used_at__isnull=False)
+        elif status_filter == 'expired':
+            qs = qs.filter(used_at__isnull=True, expires_at__lte=now)
+        elif status_filter == 'pending':
+            qs = qs.filter(used_at__isnull=True, expires_at__gt=now)
+
+        if search:
+            qs = qs.filter(
+                Q(school_name__icontains=search) |
+                Q(email__icontains=search) |
+                Q(school__school_code__icontains=search) |
+                Q(application__school_code__icontains=search)
+            )
+
+        sort_map = {
+            'oldest': ['created_at'],
+            'expiring': ['expires_at', '-created_at'],
+            'school': ['school_name', '-created_at'],
+            'newest': ['-created_at'],
+        }
+        ordered = qs.order_by(*sort_map.get(sort_key, ['-created_at']))
+
+        if wants_pagination(request):
+            invitations, meta = paginate_queryset(ordered, request, default_page_size=15)
+        else:
+            invitations, meta = list(ordered[:100]), None
+
         data = []
         for inv in invitations:
             if inv.used_at:
@@ -49,6 +99,8 @@ class InviteAdminView(APIView):
                 'created_by': inv.created_by.username if inv.created_by else None,
                 'status': inv_status,
             })
+        if meta is not None:
+            return Response(paginated_envelope(data, meta, summary=summary))
         return Response(data)
 
     def delete(self, request):
@@ -226,8 +278,60 @@ class SchoolApplicationView(APIView):
         return super().get_authenticators()
 
     def get(self, request):
-        apps = list(SchoolApplication.objects.exclude(status='dismissed').order_by('-created_at').values())
-        return Response(apps)
+        status_filter = request.query_params.get('status', 'ALL').strip()
+        search = request.query_params.get('search', '').strip()
+        sort_key = request.query_params.get('sort', 'newest').strip().lower()
+        exclude_onboarded = request.query_params.get('exclude_onboarded', '').strip().lower() in ('1', 'true', 'yes')
+
+        qs = SchoolApplication.objects.exclude(status='dismissed')
+        if exclude_onboarded:
+            qs = qs.exclude(status='onboarded')
+
+        summary = None
+        if wants_pagination(request):
+            active_qs = SchoolApplication.objects.exclude(status__in=['dismissed', 'onboarded'])
+            agg = active_qs.aggregate(
+                total=Count('id'),
+                pending_review=Count('id', filter=Q(status='pending_review')),
+                invited=Count('id', filter=Q(status='invited')),
+            )
+            summary = {
+                'ALL': agg['total'] or 0,
+                'pending_review': agg['pending_review'] or 0,
+                'invited': agg['invited'] or 0,
+            }
+
+        if status_filter and status_filter.upper() != 'ALL':
+            qs = qs.filter(status=status_filter)
+        if search:
+            qs = qs.filter(
+                Q(school_name__icontains=search) |
+                Q(school_code__icontains=search) |
+                Q(contact_name__icontains=search) |
+                Q(email__icontains=search)
+            )
+
+        if sort_key == 'oldest':
+            ordered = qs.order_by('created_at')
+        elif sort_key == 'school':
+            ordered = qs.order_by('school_name', '-created_at')
+        elif sort_key == 'pending':
+            ordered = qs.annotate(
+                _priority=Case(
+                    When(status='pending_review', then=Value(0)),
+                    When(status='invited', then=Value(1)),
+                    default=Value(2),
+                    output_field=IntegerField(),
+                )
+            ).order_by('_priority', '-created_at')
+        else:
+            ordered = qs.order_by('-created_at')
+
+        if wants_pagination(request):
+            page_apps, meta = paginate_queryset(ordered.values(), request, default_page_size=15)
+            return Response(paginated_envelope(page_apps, meta, summary=summary))
+
+        return Response(list(ordered.values()))
 
     def post(self, request):
         data = request.data

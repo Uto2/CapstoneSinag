@@ -5,8 +5,13 @@ import { adminApiBaseUrl } from './apiBaseUrl.mjs';
 const API_BASE = adminApiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.DEV);
 const ACCESS_KEY = 'sinag_admin_token';
 const REFRESH_KEY = 'sinag_admin_refresh_token';
+export const UNIFIED_LANDING_URL = '/';
 const api = axios.create({ baseURL: API_BASE });
 let refreshPromise = null;
+
+export function redirectToLanding() {
+  window.location.replace(UNIFIED_LANDING_URL);
+}
 
 export function clearAdminSession() {
   localStorage.removeItem(ACCESS_KEY);
@@ -80,7 +85,7 @@ api.interceptors.request.use(async (config) => {
     } catch (error) {
       if (error.message === 'Session changed') return Promise.reject(error);
       clearAdminSession();
-      window.location.replace('/school/login');
+      redirectToLanding();
       return Promise.reject(new Error('Session expired'));
     }
   }
@@ -106,7 +111,7 @@ api.interceptors.response.use(
       } catch (refreshError) {
         if (refreshError.message === 'Session changed') return Promise.reject(refreshError);
         clearAdminSession();
-        window.location.replace('/login');
+        redirectToLanding();
       }
     }
     return Promise.reject(error);

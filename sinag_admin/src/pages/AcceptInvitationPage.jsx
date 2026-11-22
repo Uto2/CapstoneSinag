@@ -1,15 +1,27 @@
 import WebPasswordField, { PasswordRequirements } from '../../../sinag_shared/WebPasswordField';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { School, Mail, ShieldCheck, AlertCircle } from 'lucide-react';
+import { School, Mail, ShieldCheck, AlertCircle, Sun, Moon, ArrowLeft } from 'lucide-react';
 import api from '../api';
+import SinagSolarBackdrop from '../components/SinagSolarBackdrop';
 import logo from '../assets/logo-symbol.svg';
 import SchoolLocationFields from '../../../sinag_shared/SchoolLocationFields';
+
+function getInitialDark() {
+  try {
+    const unified = localStorage.getItem('sinag_appadmin_theme');
+    if (unified === 'light' || unified === 'dark') return unified === 'dark';
+    return localStorage.getItem('sinag_admin_dark_mode') !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 export default function AcceptInvitationPage() {
   const [token] = useState(
     () => new URLSearchParams(window.location.hash.slice(1)).get('token') || ''
   );
+  const [isDark, setIsDark] = useState(getInitialDark);
   const [invitation, setInvitation] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +29,19 @@ export default function AcceptInvitationPage() {
   const [confirmation, setConfirmation] = useState('');
   const [location, setLocation] = useState({ region: '', division: '' });
   const navigate = useNavigate();
+
+  function toggleTheme() {
+    const nextDark = !isDark;
+    const nextTheme = nextDark ? 'dark' : 'light';
+    setIsDark(nextDark);
+    try {
+      localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
+      localStorage.setItem('sinag_appadmin_theme', nextTheme);
+    } catch {
+      /* Ignore storage restrictions */
+    }
+    document.documentElement.dataset.theme = nextTheme;
+  }
 
   useEffect(() => {
     api
@@ -46,70 +71,81 @@ export default function AcceptInvitationPage() {
       localStorage.setItem('sinag_admin_token', data.access);
       localStorage.setItem('sinag_admin_refresh_token', data.refresh);
       localStorage.setItem('sinag_admin_username', invitation.email);
+      localStorage.setItem('sinag_admin_email', invitation.email);
       window.history.replaceState(null, '', window.location.pathname);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || 'Unable to activate school admin account.');
+      const data = err.response?.data;
+      const listErr =
+        data && typeof data === 'object'
+          ? Object.values(data).find((v) => Array.isArray(v) && v.length)
+          : null;
+      setError(
+        data?.error ||
+          (listErr ? listErr.join(' ') : null) ||
+          'Unable to activate school admin account.'
+      );
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '40px 20px',
-        background: 'var(--bg-base)',
-      }}
-    >
-      <main className="section-card" style={{ maxWidth: 560, width: '100%', margin: 0, padding: 32 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
-          <img className="sinag-brand-image"
-            src={logo}
-            alt="SINAG"
-            style={{ width: 36, height: 36, borderRadius: 9, objectFit: 'contain' }}
-          />
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 17 }}>SINAG Admin Studio</div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-              School Onboarding &amp; Activation
+    <div className="auth-shell">
+      <SinagSolarBackdrop subtle={false} />
+
+      <main className="auth-card auth-card-wide">
+        <div className="auth-topbar">
+          <div className="auth-brand">
+            <div className="brand-orb-badge" style={{ width: 38, height: 38 }}>
+              <img className="sinag-brand-image" src={logo} alt="SINAG" style={{ width: 28, height: 28 }} />
             </div>
+            <div>
+              <div className="auth-brand-title">
+                <span>SINAG</span>
+                <span className="auth-brand-pill">ONBOARDING</span>
+              </div>
+              <div className="auth-brand-sub">School Workspace Activation</div>
+            </div>
+          </div>
+
+          <div className="auth-topbar-actions">
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={toggleTheme}
+              title={isDark ? 'Switch to Light Studio theme' : 'Switch to Dark Obsidian theme'}
+              aria-label="Toggle color theme"
+            >
+              {isDark ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => window.location.replace('/?signin=1')}
+            >
+              <ArrowLeft size={14} /> Sign In
+            </button>
           </div>
         </div>
 
-        <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>
-          Set Up School Admin Account
-        </h1>
-        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 20 }}>
-          Complete your school registration details and set a password to activate your portal.
-        </p>
+        <div className="auth-heading">
+          <h1 className="auth-card-title">Set Up School Admin Account</h1>
+          <p className="auth-card-subtitle">
+            Confirm your DepEd school details and set a private password to activate your school workspace.
+          </p>
+        </div>
 
         {invitation ? (
           <>
-            <div
-              style={{
-                background: 'var(--bg-darker)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius)',
-                padding: '12px 14px',
-                marginBottom: 20,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                fontSize: 13,
-              }}
-            >
+            <div className="auth-info-summary">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <School size={14} style={{ color: 'var(--blue)' }} />
+                <School size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                 <span style={{ color: 'var(--text-secondary)' }}>School:</span>
                 <strong>{invitation.school}</strong>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Mail size={14} style={{ color: 'var(--cyan)' }} />
+                <Mail size={15} style={{ color: 'var(--cyan)', flexShrink: 0 }} />
                 <span style={{ color: 'var(--text-secondary)' }}>Official Email:</span>
                 <strong>{invitation.email}</strong>
               </div>
@@ -121,22 +157,54 @@ export default function AcceptInvitationPage() {
                 <div className="school-form-grid">
                   <div className="school-field school-field-wide">
                     <label className="school-field-label" htmlFor="school_code">DepEd School ID</label>
-                    <input className="form-input" id="school_code" name="school_code" defaultValue={invitation.school_code || ''}
-                      readOnly={Boolean(invitation.school_code)} required pattern="[0-9]{6}" maxLength={6} inputMode="numeric"
-                      aria-describedby="school-code-help" placeholder="e.g. 301234" />
-                    <small className="school-field-help" id="school-code-help">Your school’s permanent six-digit identifier, found on official school records.</small>
+                    <input
+                      className="form-input"
+                      id="school_code"
+                      name="school_code"
+                      defaultValue={invitation.school_code || ''}
+                      readOnly={Boolean(invitation.school_code)}
+                      required
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      inputMode="numeric"
+                      aria-describedby="school-code-help"
+                      placeholder="e.g. 301234"
+                    />
+                    <small className="school-field-help" id="school-code-help">
+                      Your school&rsquo;s permanent six-digit identifier, found on official school records.
+                    </small>
                   </div>
                   <SchoolLocationFields {...location} onChange={setLocation} readOnly={Boolean(invitation.school_code)} />
-                  {invitation.school_code && <p className="school-field-help school-field-wide">Contact App Admin if these approved details need correction.</p>}
+                  {invitation.school_code && (
+                    <p className="school-field-help school-field-wide">
+                      Contact App Admin if these approved details need correction.
+                    </p>
+                  )}
                 </div>
               </fieldset>
               <fieldset className="school-form-section">
                 <legend>Secure your account</legend>
-                <WebPasswordField label="New password" name="password" value={password} autoComplete="new-password"
-                  onChange={(event) => setPassword(event.target.value)} placeholder="Create a private password" />
-                <WebPasswordField label="Confirm password" name="confirm_password" value={confirmation} autoComplete="new-password"
-                  onChange={(event) => setConfirmation(event.target.value)} placeholder="Re-enter your password" />
-                <PasswordRequirements requirements={invitation.password_requirements} password={password} confirmation={confirmation} />
+                <WebPasswordField
+                  label="New password"
+                  name="password"
+                  value={password}
+                  autoComplete="new-password"
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Create a private password"
+                />
+                <WebPasswordField
+                  label="Confirm password"
+                  name="confirm_password"
+                  value={confirmation}
+                  autoComplete="new-password"
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  placeholder="Re-enter your password"
+                />
+                <PasswordRequirements
+                  requirements={invitation.password_requirements}
+                  password={password}
+                  confirmation={confirmation}
+                />
               </fieldset>
 
               {error && (
@@ -149,7 +217,7 @@ export default function AcceptInvitationPage() {
               <button
                 type="submit"
                 className="btn btn-primary btn-full"
-                style={{ padding: '11px 16px', marginTop: 6 }}
+                style={{ padding: '12px 16px', marginTop: 6 }}
                 disabled={busy}
               >
                 <ShieldCheck size={16} />{' '}
@@ -161,7 +229,7 @@ export default function AcceptInvitationPage() {
           !error && (
             <div
               style={{
-                padding: '28px 0',
+                padding: '32px 0',
                 textAlign: 'center',
                 color: 'var(--text-secondary)',
                 display: 'flex',
@@ -184,8 +252,9 @@ export default function AcceptInvitationPage() {
             </div>
             <button
               type="button"
-              className="btn btn-outline btn-full"
-              onClick={() => navigate('/login')}
+              className="btn btn-primary btn-full"
+              style={{ padding: '12px 16px' }}
+              onClick={() => window.location.replace('/?signin=1')}
             >
               Return to Sign In
             </button>

@@ -369,7 +369,7 @@ export default function QuizScreen() {
       if (!pendingHint.current || pendingHint.current.stepId !== activeStep.id) {
         pendingHint.current = { stepId: activeStep.id, eventId: (await reserveQuestEvent({ questId, completionItemId, assignmentId }, eventIds.current, contentVersion.current)).event_id };
       }
-      const res = await api.post('/rag/generate-hint/', { step_id: activeStep.id, completion_item_id: completionItemId, attempt_id: attemptId, event_id: pendingHint.current.eventId });
+      const res = await api.post('/rag/generate-hint/', { step_id: activeStep.id, completion_item_id: completionItemId, attempt_id: attemptId, event_id: pendingHint.current.eventId }, { timeout: 120000 });
       setHintId(res.data.hint_id);
       setHint(res.data.hint_text);
     } catch (e: any) {

@@ -7,7 +7,7 @@ import unicodedata
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Count, Exists, Max, OuterRef, Q
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives, send_mail
@@ -24,6 +24,7 @@ from sinag_core.models import (
     UserMastery, Interaction, Enrollment, Class, TelemetryLog, AdminInvitation
 )
 from rag_engine.utils import get_embedding
+from .pagination import wants_pagination, paginate_queryset, paginate_sequence, paginated_envelope
 
 
 # ==============================================================================
@@ -308,7 +309,8 @@ class BulkCreateUserView(APIView):
 
 class UserListView(APIView):
     """
-    Lists all users. Supports ?role=student|teacher and ?search= filtering.
+    Lists users for the admin's school.
+    Supports ?role=, ?status=, ?search=, ?sort=, ?dir=, and opt-in ?page=&page_size=.
     GET /api/v1/admin/users/
     """
     permission_classes = [IsAdmin]
@@ -317,6 +319,8 @@ class UserListView(APIView):
         role_filter = request.query_params.get('role')
         status_filter = request.query_params.get('status')
         search = request.query_params.get('search', '').strip()
+        sort_key = request.query_params.get('sort', '').strip()
+        sort_dir = request.query_params.get('dir', 'asc').strip().lower()
         school = admin_school(request)
         if not school:
             return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
@@ -327,21 +331,54 @@ class UserListView(APIView):
             if status_filter not in dict(SinagUser.STATUS_CHOICES):
                 return Response({"error": "Invalid account status."}, status=status.HTTP_400_BAD_REQUEST)
             users = users.filter(account_status=status_filter)
+
+        summary = None
+        if wants_pagination(request):
+            agg = users.aggregate(
+                total=Count('id'),
+                students=Count('id', filter=Q(role='student')),
+                teachers=Count('id', filter=Q(role='teacher')),
+                pending=Count('id', filter=Q(account_status=SinagUser.STATUS_PENDING)),
+            )
+            summary = {
+                "total": agg['total'] or 0,
+                "students": agg['students'] or 0,
+                "teachers": agg['teachers'] or 0,
+                "pending": agg['pending'] or 0,
+            }
+
         if search:
             users = users.filter(
                 Q(first_name__icontains=search) |
                 Q(last_name__icontains=search) |
                 Q(username__icontains=search) |
                 Q(student_id_number__icontains=search) |
+                Q(teacher_id_number__icontains=search) |
                 Q(email__icontains=search)
             )
 
-        data = []
-        for u in users.order_by('-date_joined'):
-            data.append({
+        prefix = '-' if sort_dir == 'desc' else ''
+        sort_map = {
+            'full_name': [f'{prefix}first_name', f'{prefix}last_name', '-date_joined'],
+            'username': [f'{prefix}username', '-date_joined'],
+            'role': [f'{prefix}role', 'first_name', 'last_name'],
+            'student_id_number': [f'{prefix}student_id_number', f'{prefix}teacher_id_number'],
+            'account_status': [f'{prefix}account_status', 'first_name', 'last_name'],
+            'date_joined': [f'{prefix}date_joined'],
+        }
+        order_fields = sort_map.get(sort_key, ['-date_joined'])
+        ordered = users.order_by(*order_fields)
+
+        if wants_pagination(request):
+            page_users, meta = paginate_queryset(ordered, request, default_page_size=20)
+        else:
+            page_users, meta = list(ordered), None
+
+        data = [
+            {
                 "id": str(u.id),
                 "username": u.username,
-                "full_name": f"{u.first_name} {u.last_name}",
+                "full_name": f"{u.first_name} {u.last_name}".strip(),
                 "role": u.role,
                 "email": u.email,
                 "student_id_number": u.student_id_number,
@@ -351,8 +388,12 @@ class UserListView(APIView):
                 "is_first_login": u.is_first_login,
                 "is_active": u.is_active,
                 "account_status": u.account_status,
-            })
+            }
+            for u in page_users
+        ]
 
+        if meta is not None:
+            return Response(paginated_envelope(data, meta, summary=summary), status=status.HTTP_200_OK)
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -387,18 +428,34 @@ class UserArchiveView(APIView):
 
 class QuestionBankListView(APIView):
     """
-    Lists all problems in the question bank with their steps.
-    Supports ?search= filtering on problem text, skill, or quest name.
+    Lists problems in the question bank with their steps.
+    Supports ?search=, ?grade=, ?source=MANUAL|AI, ?sort=, and opt-in ?page=&page_size=.
     GET /api/v1/admin/problems/
     """
     permission_classes = [IsAdmin]
 
     def get(self, request):
         search = request.query_params.get('search', '').strip()
-        problems = scoped_problems(request.user).select_related(
-            'quest__skill'
-        ).prefetch_related('steps__hints').order_by('-quest__skill__grade_level')
+        grade = request.query_params.get('grade', '').strip()
+        source = request.query_params.get('source', '').strip().upper()
+        sort_key = request.query_params.get('sort', 'grade').strip().lower()
 
+        base_qs = scoped_problems(request.user)
+        summary = None
+        if wants_pagination(request):
+            summary = {"total_all": base_qs.count()}
+
+        problems = base_qs.select_related('quest__skill').prefetch_related('steps__hints')
+
+        if grade and grade.upper() != 'ALL':
+            try:
+                problems = problems.filter(quest__skill__grade_level=int(grade))
+            except ValueError:
+                pass
+        if source == 'AI':
+            problems = problems.filter(is_generated=True)
+        elif source == 'MANUAL':
+            problems = problems.filter(is_generated=False)
         if search:
             problems = problems.filter(
                 Q(text__icontains=search) |
@@ -406,9 +463,21 @@ class QuestionBankListView(APIView):
                 Q(quest__skill__name__icontains=search)
             )
 
-        data = []
-        for p in problems:
-            data.append({
+        sort_map = {
+            'newest': ['-id'],
+            'grade_asc': ['quest__skill__grade_level', 'quest__skill__name', '-id'],
+            'skill': ['quest__skill__name', 'quest__skill__grade_level', '-id'],
+            'grade': ['-quest__skill__grade_level', 'quest__skill__name', '-id'],
+        }
+        ordered = problems.order_by(*sort_map.get(sort_key, ['-quest__skill__grade_level', '-id']))
+
+        if wants_pagination(request):
+            page_problems, meta = paginate_queryset(ordered, request, default_page_size=20)
+        else:
+            page_problems, meta = list(ordered), None
+
+        data = [
+            {
                 "id": str(p.id),
                 "text": p.text,
                 "is_generated": p.is_generated,
@@ -425,8 +494,12 @@ class QuestionBankListView(APIView):
                     }
                     for s in p.steps.all()
                 ]
-            })
+            }
+            for p in page_problems
+        ]
 
+        if meta is not None:
+            return Response(paginated_envelope(data, meta, summary=summary), status=status.HTTP_200_OK)
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -615,31 +688,91 @@ class AdminSkillDetailView(APIView):
 
 class CurriculumListView(APIView):
     """
-    Lists all curriculum documents loaded into the RAG system.
+    Lists curriculum documents loaded into the RAG system using SQL GROUP BY.
+    Supports ?search=, ?grade=, ?domain=, ?sort= (newest|oldest|grade|filename|chunks),
+    and opt-in ?page=&page_size=.
     GET /api/v1/admin/curriculum/
     """
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        docs = CurriculumDocument.objects.values(
-            'source_filename', 'grade_level'
-        ).distinct().order_by('grade_level', 'source_filename')
+        search = request.query_params.get('search', '').strip().lower()
+        grade_filter = request.query_params.get('grade', '').strip()
+        domain_filter = request.query_params.get('domain', '').strip()
+        sort_key = request.query_params.get('sort', 'newest').strip().lower()
 
-        # Group by filename
-        grouped = {}
-        for doc in CurriculumDocument.objects.all():
-            key = doc.source_filename
-            if key not in grouped:
-                grouped[key] = {
-                    "filename": doc.source_filename,
-                    "grade_level": doc.grade_level,
-                    "domain": doc.domain,
-                    "chunks": 0,
-                    "uploaded_at": doc.uploaded_at,
+        grouped_rows = list(
+            CurriculumDocument.objects
+            .values('source_filename', 'grade_level', 'domain')
+            .annotate(chunks=Count('id'), uploaded_at=Max('uploaded_at'))
+            .order_by('grade_level', 'source_filename')
+        )
+
+        # Merge any filename that appears across rows cleanly (one entry per source_filename)
+        merged = {}
+        for row in grouped_rows:
+            key = row['source_filename']
+            if key not in merged:
+                merged[key] = {
+                    "filename": key,
+                    "grade_level": row['grade_level'],
+                    "domain": row['domain'] or '',
+                    "chunks": row['chunks'],
+                    "uploaded_at": row['uploaded_at'],
                 }
-            grouped[key]["chunks"] += 1
+            else:
+                merged[key]["chunks"] += row['chunks']
+                if row['uploaded_at'] and (
+                    not merged[key]["uploaded_at"] or row['uploaded_at'] > merged[key]["uploaded_at"]
+                ):
+                    merged[key]["uploaded_at"] = row['uploaded_at']
 
-        return Response(list(grouped.values()), status=status.HTTP_200_OK)
+        all_docs = list(merged.values())
+
+        def _grade_num(doc):
+            cleaned = str(doc['grade_level']).removeprefix('Grade ').strip()
+            return int(cleaned) if cleaned.isdigit() else 99
+
+        def _uploaded_ts(doc):
+            dt = doc.get('uploaded_at')
+            return dt.timestamp() if dt else 0.0
+
+        if sort_key == 'oldest':
+            all_docs.sort(key=lambda d: (_uploaded_ts(d), d['filename'].lower()))
+        elif sort_key == 'grade':
+            all_docs.sort(key=lambda d: (_grade_num(d), d['domain'].lower(), d['filename'].lower()))
+        elif sort_key == 'filename':
+            all_docs.sort(key=lambda d: d['filename'].lower())
+        elif sort_key == 'chunks':
+            all_docs.sort(key=lambda d: (-d['chunks'], d['filename'].lower()))
+        else:
+            # Default: newest uploaded first
+            all_docs.sort(key=lambda d: (-_uploaded_ts(d), d['filename'].lower()))
+
+        summary = {
+            "total_docs": len(all_docs),
+            "total_chunks": sum(d["chunks"] for d in all_docs),
+            "grade_count": len({str(d["grade_level"]).removeprefix("Grade ").strip() for d in all_docs if d["grade_level"]}),
+            "domains": sorted({d["domain"] for d in all_docs if d["domain"]}),
+        }
+
+        filtered = all_docs
+        if grade_filter and grade_filter.upper() != 'ALL':
+            clean_g = grade_filter.removeprefix('Grade ').strip()
+            filtered = [d for d in filtered if str(d['grade_level']).removeprefix('Grade ').strip() == clean_g]
+        if domain_filter and domain_filter.upper() != 'ALL':
+            filtered = [d for d in filtered if d['domain'].lower() == domain_filter.lower()]
+        if search:
+            filtered = [
+                d for d in filtered
+                if search in d['filename'].lower() or search in d['domain'].lower()
+            ]
+
+        if wants_pagination(request):
+            page_docs, meta = paginate_sequence(filtered, request, default_page_size=10)
+            return Response(paginated_envelope(page_docs, meta, summary=summary), status=status.HTTP_200_OK)
+
+        return Response(filtered, status=status.HTTP_200_OK)
 
 
 class CurriculumUploadView(APIView):
@@ -752,25 +885,77 @@ class CurriculumDetailView(APIView):
 # ==============================================================================
 
 class SchoolListView(APIView):
-    def _app_admin_schools(self):
-        schools = School.objects.all().order_by('name')
-        data = []
-        for s in schools:
-            users = SinagUser.objects.filter(school=s)
-            admins = list(users.filter(role='admin', is_active=True).values_list('email', flat=True))
-            data.append({
+    def _app_admin_schools(self, request):
+        search = request.query_params.get('search', '').strip()
+        sort_key = request.query_params.get('sort', 'name').strip().lower()
+        onboarded_only = request.query_params.get('onboarded_only', '').strip().lower() in ('1', 'true', 'yes')
+
+        accepted_invite_subq = AdminInvitation.objects.filter(school=OuterRef('pk'), used_at__isnull=False)
+        schools_qs = School.objects.annotate(
+            admin_count=Count('users', filter=Q(users__role='admin', users__is_active=True), distinct=True),
+            teacher_count=Count('users', filter=Q(users__role='teacher', users__account_status=SinagUser.STATUS_ACTIVE), distinct=True),
+            student_count=Count('users', filter=Q(users__role='student', users__account_status=SinagUser.STATUS_ACTIVE), distinct=True),
+            class_count=Count('users__classes_taught', distinct=True),
+            has_accepted_invite=Exists(accepted_invite_subq),
+        )
+
+        summary = None
+        if wants_pagination(request):
+            onboarded_total = schools_qs.filter(admin_count__gt=0, has_accepted_invite=True).count()
+            summary = {
+                "onboarded_schools": onboarded_total,
+                "total_schools": School.objects.count(),
+            }
+
+        if onboarded_only:
+            schools_qs = schools_qs.filter(admin_count__gt=0, has_accepted_invite=True)
+        if search:
+            schools_qs = schools_qs.filter(
+                Q(name__icontains=search) |
+                Q(school_code__icontains=search) |
+                Q(region__icontains=search)
+            )
+
+        sort_map = {
+            'newest': ['-created_at', 'name'],
+            'students': ['-student_count', 'name'],
+            'name': ['name'],
+        }
+        ordered = schools_qs.order_by(*sort_map.get(sort_key, ['name']))
+
+        if wants_pagination(request):
+            page_schools, meta = paginate_queryset(ordered, request, default_page_size=15)
+        else:
+            page_schools, meta = list(ordered), None
+
+        school_ids = [s.id for s in page_schools]
+        emails_by_school = {}
+        if school_ids:
+            for sid, email in SinagUser.objects.filter(
+                school_id__in=school_ids, role='admin', is_active=True
+            ).values_list('school_id', 'email'):
+                if email:
+                    emails_by_school.setdefault(sid, []).append(email)
+
+        data = [
+            {
                 "id": str(s.id),
                 "name": s.name,
                 "school_code": s.school_code,
                 "region": s.region,
                 "created_at": s.created_at.isoformat() if s.created_at else None,
-                "admin_count": len(admins),
-                "invitation_accepted": bool(admins) and AdminInvitation.objects.filter(school=s, used_at__isnull=False).exists(),
-                "admin_emails": [e for e in admins if e],
-                "teacher_count": users.filter(role='teacher', account_status=SinagUser.STATUS_ACTIVE).count(),
-                "student_count": users.filter(role='student', account_status=SinagUser.STATUS_ACTIVE).count(),
-                "class_count": Class.objects.filter(teacher__school=s).count(),
-            })
+                "admin_count": s.admin_count,
+                "invitation_accepted": bool(s.admin_count > 0 and s.has_accepted_invite),
+                "admin_emails": emails_by_school.get(s.id, []),
+                "teacher_count": s.teacher_count,
+                "student_count": s.student_count,
+                "class_count": s.class_count,
+            }
+            for s in page_schools
+        ]
+
+        if meta is not None:
+            return Response(paginated_envelope(data, meta, summary=summary), status=status.HTTP_200_OK)
         return Response(data, status=status.HTTP_200_OK)
 
     def dispatch(self, request, *args, **kwargs):
@@ -782,7 +967,7 @@ class SchoolListView(APIView):
         try:
             self.initial(request, *args, **kwargs)
             if request.method.lower() == 'get' and request.user.is_authenticated and request.user.is_superuser:
-                response = self._app_admin_schools()
+                response = self._app_admin_schools(request)
             else:
                 handler = getattr(self, request.method.lower(), self.http_method_not_allowed)
                 response = handler(request, *args, **kwargs)

@@ -63,6 +63,7 @@ export default function TeacherProfileScreen({
   const [firstName, setFirstName] = useState(teacher?.first_name ?? '');
   const [lastName, setLastName] = useState(teacher?.last_name ?? '');
   const [schoolCode, setSchoolCode] = useState(teacher?.school_code ?? '');
+  const [pendingReviews, setPendingReviews] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const isLoggingOut = useRef(false);
@@ -71,6 +72,14 @@ export default function TeacherProfileScreen({
     useCallback(() => {
       let active = true;
       if (isLoggingOut.current) return;
+      api
+        .get('/teacher/review-queue/summary/')
+        .then((res) => {
+          if (active && !isLoggingOut.current) {
+            setPendingReviews(Number(res.data?.total_pending ?? 0));
+          }
+        })
+        .catch(() => {});
       api
         .get<Profile>('/auth/profile/')
         .then(({ data }) => {
@@ -172,21 +181,14 @@ export default function TeacherProfileScreen({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
-        {/* Top Studio Bar */}
+        {/* Clean Studio Top Bar */}
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Back to dashboard"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace(teacherTabRoute(host, 'today')))}
-            style={styles.iconButton}
-          >
-            <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>My Profile</Text>
-            <Text style={styles.headerSubtitle}>Manage your SINAG educator account</Text>
-          </View>
           <View style={styles.headerMark}>
             <MaterialIcons name="verified-user" size={20} color={teacherColors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerEyebrow}>SINAG STUDIO</Text>
+            <Text style={styles.headerTitle}>Educator Profile</Text>
           </View>
         </View>
 
@@ -365,6 +367,7 @@ export default function TeacherProfileScreen({
 
       <TeacherBottomNav
         activeTab="profile"
+        pendingReviewCount={pendingReviews}
         host={host}
       />
     </SafeAreaView>
@@ -380,32 +383,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    minHeight: 64,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: teacherColors.surface,
+    gap: 11,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
   },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: teacherColors.surfaceSubtle,
+  headerEyebrow: {
+    color: teacherColors.primary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.9,
   },
   headerTitle: {
     color: teacherColors.ink,
     fontSize: 18,
-    fontWeight: '800',
-  },
-  headerSubtitle: {
-    color: teacherColors.inkMuted,
-    fontSize: 11,
-    marginTop: 1,
+    fontWeight: '900',
   },
   headerMark: {
     width: 40,
@@ -419,16 +416,16 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 42,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 36,
   },
   loader: {
     marginTop: 96,
   },
   profileHero: {
     minHeight: 116,
-    borderRadius: 22,
+    borderRadius: 20,
     backgroundColor: teacherColors.primary,
     padding: 20,
     flexDirection: 'row',
@@ -443,8 +440,8 @@ const styles = StyleSheet.create({
     borderRadius: 95,
     right: -60,
     top: -85,
-    backgroundColor: '#D97706',
-    opacity: 0.28,
+    backgroundColor: teacherColors.gold,
+    opacity: 0.25,
   },
   heroOrbSmall: {
     position: 'absolute',
@@ -453,7 +450,7 @@ const styles = StyleSheet.create({
     borderRadius: 43,
     left: -25,
     bottom: -35,
-    backgroundColor: '#FDE68A',
+    backgroundColor: '#FFD96B',
     opacity: 0.2,
   },
   avatar: {

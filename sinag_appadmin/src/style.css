@@ -2512,3 +2512,901 @@ html:not([data-theme='light']) .invitation-list-date { color: #aab8ce; }
   .app-admin-shell .invitations-search { grid-column: auto; }
   .invitation-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+   PAGINATION BAR + OVERVIEW VIEW-ALL CONTROLS (APP ADMIN)
+   ============================================================================ */
+.app-admin-shell .admin-sidebar-nav a {
+  justify-content: space-between;
+}
+.app-admin-shell .nav-link-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-admin-shell .nav-count-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-muted, rgba(148, 163, 184, 0.16));
+  color: var(--muted);
+}
+.app-admin-shell .admin-sidebar-nav a.active .nav-count-badge {
+  background: rgba(245, 158, 11, 0.22);
+  color: var(--accent);
+}
+.app-admin-shell .kpi-card-clickable {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  box-shadow: none;
+}
+.app-admin-shell .overview-view-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated-solid);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.app-admin-shell .overview-view-all-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: none;
+  box-shadow: none;
+}
+.app-admin-shell .sinag-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.app-admin-shell .sinag-pagination-summary strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.app-admin-shell .sinag-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.app-admin-shell .sinag-pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  flex-direction: row;
+}
+.app-admin-shell .sinag-pagination-size select {
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+  min-height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated-solid);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.app-admin-shell .sinag-pagination-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-admin-shell .sinag-page-btn {
+  min-width: 32px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated-solid);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+}
+.app-admin-shell .sinag-page-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+  transform: none;
+  box-shadow: none;
+}
+.app-admin-shell .sinag-page-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.app-admin-shell .sinag-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.app-admin-shell .sinag-page-ellipsis {
+  padding: 0 4px;
+  color: var(--muted);
+  user-select: none;
+}
+.app-admin-shell .invitations-card .sinag-pagination-bar {
+  border-top-color: var(--invite-line, #dbe3f0);
+}
+html[data-theme='light'] .app-admin-shell .invitations-card .sinag-pagination-summary strong {
+  color: #17243a;
+}
+html[data-theme='light'] .app-admin-shell .invitations-card .sinag-page-btn,
+html[data-theme='light'] .app-admin-shell .invitations-card .sinag-pagination-size select {
+  background: #fff;
+  border-color: #dbe3f0;
+  color: #17243a;
+}
+html[data-theme='light'] .app-admin-shell .invitations-card .sinag-page-btn.active {
+  background: #bf7900;
+  border-color: #bf7900;
+  color: #fff;
+}
+
+/* ============================================================================
+   UNIFIED SIGN-IN & FORGOT PASSWORD MODAL FLOW
+   ============================================================================ */
+.login-modal.forgot-modal {
+  max-width: 468px;
+  max-height: min(92vh, 760px);
+  overflow-y: auto;
+}
+.auth-modal-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.login-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.login-back-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 2px;
+}
+.login-link-btn {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.login-link-btn:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  text-decoration: underline;
+  color: var(--accent);
+}
+.login-link-btn.muted {
+  color: var(--muted);
+}
+.login-link-btn.muted:hover:not(:disabled) {
+  color: var(--text);
+}
+.forgot-flow-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.auth-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.auth-step-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated-solid);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.auth-step-pill.active {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.auth-step-pill.done {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--success-bg);
+  color: var(--success);
+}
+.auth-step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.16);
+}
+.auth-step-pill.active .auth-step-num {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.auth-step-pill.done .auth-step-num {
+  background: var(--success);
+  color: #ffffff;
+}
+.auth-input-icon-wrap {
+  position: relative;
+  margin-top: 8px;
+}
+.auth-input-icon-wrap input:not([type='checkbox']) {
+  margin-top: 0;
+  padding-left: 40px;
+}
+.auth-input-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.auth-otp-input {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.24em;
+}
+.auth-inline-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -8px;
+}
+.login-modal .auth-password-guidance {
+  margin: -4px 0 0;
+  background: var(--bg-elevated-solid);
+  border-color: var(--border);
+}
+.auth-reset-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 0 4px;
+}
+.auth-reset-success h4 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.auth-reset-success .card-subtitle {
+  max-width: 360px;
+  margin-bottom: 18px;
+}
+html[data-theme='light'] .login-modal button.btn-full {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
+}
+
+/* ============================================================================
+   COMPREHENSIVE RESPONSIVE OVERRIDES (PHONE -> TABLET -> LAPTOP -> DESKTOP)
+   Fixes medium-viewport heading nowrap overflow, mobile modal ergonomics,
+   tablet KPI grids, and full-width touch tables across "/" and App Admin.
+   ============================================================================ */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.shell,
+.workspace,
+.card,
+.kpi-card,
+.table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Never force long headings onto a single overflowing line on tablets / split screens */
+.public-shell .unified-overview .section-head h2,
+.public-shell .unified-overview .section-head p,
+.capabilities-heading h2,
+.capabilities-heading p {
+  white-space: normal !important;
+  text-wrap: balance;
+}
+
+/* Tablet KPI grid: 2x2 instead of jumping from 4 cols straight to 1 */
+@media (max-width: 1120px) and (min-width: 561px) {
+  .app-admin-shell .kpi-grid,
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet & Small Laptop (<= 960px) */
+@media (max-width: 960px) {
+  .public-shell .hero-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-top: 20px;
+  }
+  .robot-hero-illustration {
+    min-height: 0;
+  }
+  .robot-hero-illustration img {
+    width: min(100%, 460px);
+    max-width: 100%;
+  }
+  .public-shell .pillars-grid-3 {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+/* Mobile Topbar & App Admin Drawer/Bar (<= 850px) */
+@media (max-width: 850px) {
+  .app-admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-sidebar {
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-sidebar-nav {
+    gap: 6px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-admin-shell .workspace {
+    padding: 18px 14px 36px;
+  }
+  .app-admin-shell > .topbar {
+    padding: 10px 14px;
+  }
+}
+
+/* Phones (<= 640px) */
+@media (max-width: 640px) {
+  .public-shell .topbar {
+    width: 100%;
+    padding: 12px 0;
+    gap: 10px;
+  }
+  .public-shell .topbar-actions {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .public-shell .topbar-actions button {
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    flex: 1 1 auto;
+  }
+  .public-shell .topbar-actions .public-theme-toggle {
+    flex: 0 0 auto;
+  }
+  .public-shell .hero-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .public-shell .hero-cta-row button {
+    width: 100%;
+    min-height: 48px;
+  }
+  .public-shell .school-cta {
+    padding: 24px 18px;
+  }
+  .public-shell .school-cta-intro > button {
+    width: 100%;
+  }
+  .public-shell .capabilities-grid,
+  .public-shell .capability-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-shell .pillars-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* App Admin Mobile Cards, Controls & Pagination */
+  .app-admin-shell .page-header {
+    align-items: stretch;
+  }
+  .app-admin-shell .admin-invite-button {
+    width: 100%;
+  }
+  .app-admin-shell .kpi-grid,
+  .kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-admin-shell .card,
+  .app-admin-shell .applications-card,
+  .app-admin-shell .directory-card {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+  .app-admin-shell .sinag-pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .app-admin-shell .sinag-pagination-controls {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .app-admin-shell .sinag-pagination-nav {
+    flex-wrap: wrap;
+  }
+
+  /* Modals on Mobile */
+  .modal-backdrop {
+    padding: 12px;
+    align-items: center;
+  }
+  .modal-dialog {
+    width: 100%;
+    max-width: 100% !important;
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: 20px 16px !important;
+    border-radius: 18px;
+  }
+  .login-modal.forgot-modal {
+    max-height: 92dvh;
+  }
+  .demo-options {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  }
+  footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+/* Compact Phones (<= 500px) */
+@media (max-width: 500px) {
+  .application-modal .school-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-stepper {
+    gap: 5px;
+  }
+  .auth-step-pill {
+    padding: 6px 5px;
+    font-size: 11px;
+  }
+  .app-admin-shell .topbar-actions {
+    width: auto;
+    justify-content: flex-end;
+  }
+}
+
+/* ============================================================================
+   INDUSTRY-STANDARD MOBILE NAV BAR (HAMBURGER + DRAWER) & CARD LISTS (iPHONE)
+   ============================================================================ */
+.public-mobile-menu-btn,
+.public-mobile-drawer,
+.admin-topbar-mobile-left,
+.admin-drawer-close,
+.admin-drawer-backdrop {
+  display: none;
+}
+
+.admin-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Public Landing Mobile Navbar (<= 780px — iPhone 16 & compact tablets) */
+@media (max-width: 780px) {
+  .public-shell {
+    padding-top: 4px;
+  }
+  .public-shell .topbar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    width: 100% !important;
+    padding: 10px 12px !important;
+    margin: 0;
+    gap: 10px;
+    background: rgba(9, 13, 22, 0.88) !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 0 14px 14px !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  html[data-theme='light'] .public-shell .topbar {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border-bottom: 1px solid #d9e2ef !important;
+  }
+  .public-shell .brand-wrap {
+    gap: 9px;
+    flex-shrink: 0;
+  }
+  .public-shell .brand-logo-wrap {
+    width: 34px;
+    height: 34px;
+  }
+  .public-shell .brand-logo-img {
+    width: 30px;
+    height: 30px;
+  }
+  .public-shell .brand {
+    font-size: 19px !important;
+  }
+  .public-shell .nav-links,
+  .public-shell .public-apply-btn {
+    display: none !important;
+  }
+  .public-shell .topbar-actions {
+    width: auto !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    gap: 7px !important;
+    flex-shrink: 0;
+  }
+  .public-shell .topbar-actions button {
+    min-height: 38px !important;
+    flex: 0 0 auto !important;
+  }
+  .public-shell .public-theme-toggle {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px;
+    padding: 0 !important;
+  }
+  .public-shell .public-theme-toggle span {
+    display: none !important;
+  }
+  .public-shell .public-signin-btn {
+    padding: 0 13px !important;
+    font-size: 13px !important;
+    height: 38px;
+  }
+  .public-mobile-menu-btn {
+    display: inline-flex !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px;
+    padding: 0 !important;
+  }
+
+  /* Frosted Slide-Down Mobile Menu */
+  .public-mobile-drawer {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px;
+    position: sticky;
+    top: 62px;
+    z-index: 39;
+    margin-top: -36px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.55);
+  }
+  .mobile-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 10px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 600;
+    background: var(--bg-elevated-solid);
+    border: 1px solid var(--border);
+  }
+  .mobile-nav-item svg {
+    color: var(--accent);
+  }
+  .mobile-nav-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-nav-actions button {
+    width: 100%;
+    min-height: 42px;
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+}
+
+/* App Admin Mobile Slide-Over Drawer + Single Sleek Sticky Header (<= 850px) */
+@media (max-width: 850px) {
+  .admin-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: rgba(5, 8, 17, 0.68);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .app-admin-shell .admin-sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(280px, 84vw);
+    height: 100dvh !important;
+    z-index: 100;
+    padding: 18px 14px 20px !important;
+    border-right: 1px solid var(--border-strong) !important;
+    border-bottom: 0 !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    transform: translateX(-105%);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .app-admin-shell .admin-sidebar.open {
+    transform: translateX(0);
+  }
+  .app-admin-shell .admin-sidebar-brand {
+    padding: 0 6px 14px !important;
+  }
+  .app-admin-shell .admin-drawer-close {
+    display: inline-flex !important;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    margin-bottom: 14px;
+  }
+  .app-admin-shell .admin-sidebar-nav {
+    display: grid !important;
+    gap: 5px !important;
+    overflow: visible !important;
+  }
+  .app-admin-shell .admin-sidebar-user {
+    display: flex !important;
+  }
+
+  .app-admin-shell > .topbar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    padding: 10px 14px !important;
+    background: var(--bg-surface) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border) !important;
+  }
+  .admin-topbar-mobile-left {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .admin-mobile-menu-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0 !important;
+    flex-shrink: 0;
+  }
+  .admin-topbar-mobile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+  }
+  .admin-topbar-mobile-brand img {
+    width: 24px;
+    height: 24px;
+  }
+  .app-admin-shell .topbar-actions {
+    gap: 7px;
+  }
+  .app-admin-shell .admin-topbar-theme,
+  .app-admin-shell .admin-topbar-signout {
+    min-height: 36px;
+    padding: 0 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-admin-shell .admin-topbar-theme span {
+    display: none;
+  }
+  .app-admin-shell .admin-topbar-theme {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+/* ============================================================================
+   INDUSTRY-STANDARD MOBILE STACKED LIST CARDS (ZERO HORIZONTAL TABLE SCROLL)
+   Applies to Applications, Invitations, and Onboarded Schools on <= 680px
+   ============================================================================ */
+@media (max-width: 680px) {
+  .app-admin-shell .directory-card table,
+  .app-admin-shell .table-wrap table.responsive-table {
+    min-width: 0 !important;
+    width: 100% !important;
+    display: block;
+  }
+  .app-admin-shell .table-wrap {
+    border: 0 !important;
+    overflow: visible !important;
+  }
+  .app-admin-shell table.responsive-table thead {
+    display: none;
+  }
+  .app-admin-shell table.responsive-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .app-admin-shell table.responsive-table tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--bg-elevated-solid);
+    border: 1px solid var(--border);
+  }
+  .app-admin-shell table.responsive-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    font-size: 13px;
+    text-align: right;
+  }
+  .app-admin-shell table.responsive-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .app-admin-shell table.responsive-table td.mobile-primary-cell {
+    display: block;
+    text-align: left;
+    padding-bottom: 10px !important;
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  .app-admin-shell table.responsive-table td.mobile-primary-cell::before {
+    display: none;
+  }
+  .app-admin-shell table.responsive-table td.mobile-actions-cell {
+    display: block;
+    text-align: left;
+    padding-top: 10px !important;
+    margin-top: 2px;
+    border-top: 1px solid var(--border) !important;
+  }
+  .app-admin-shell table.responsive-table td.mobile-actions-cell::before {
+    display: none;
+  }
+  .app-admin-shell table.responsive-table td.mobile-actions-cell > div {
+    display: flex !important;
+    width: 100%;
+    gap: 8px !important;
+  }
+  .app-admin-shell table.responsive-table td.mobile-actions-cell button {
+    flex: 1 1 auto;
+    min-height: 36px;
+  }
+  .app-admin-shell table.responsive-table td.empty-state {
+    display: block;
+    text-align: center;
+    padding: 20px 10px !important;
+  }
+  .app-admin-shell table.responsive-table td.empty-state::before {
+    display: none;
+  }
+
+  /* Invitations List -> Clean Native Mobile Cards (Zero 750px Horizontal Scroll!) */
+  .invitation-list {
+    min-width: 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    background: transparent !important;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .invitation-list-header {
+    display: none !important;
+  }
+  .invitation-list-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    min-height: 0 !important;
+    padding: 14px !important;
+    border: 1px solid #dbe3f0 !important;
+    border-radius: 14px !important;
+    background: #ffffff;
+  }
+  html:not([data-theme='light']) .invitation-list-row {
+    background: #192437 !important;
+    border-color: #34435d !important;
+  }
+  .invitation-list-school {
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .invitation-list-email {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    font-size: 12.5px !important;
+  }
+  .invitation-list-row > .badge {
+    align-self: flex-start;
+  }
+  .invitation-list-row .invitation-tile-actions {
+    justify-content: flex-start !important;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .invitation-list-row .invitation-tile-actions button {
+    min-height: 36px;
+    flex: 1 1 auto;
+  }
+}

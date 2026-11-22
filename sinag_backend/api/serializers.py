@@ -164,8 +164,8 @@ class LessonItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LessonItem
-        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'has_document', 'quest_id', 'order', 'created_at', 'is_completed', 'availability', 'generation_metadata']
-        read_only_fields = ['generation_metadata']
+        fields = ['id', 'module', 'type', 'status', 'ai_generated', 'title', 'content', 'resource_url', 'has_document', 'quest_id', 'order', 'created_at', 'reviewed_at', 'is_completed', 'availability', 'generation_metadata']
+        read_only_fields = ['generation_metadata', 'reviewed_at']
 
     def get_is_completed(self, obj):
         request = self.context.get('request')

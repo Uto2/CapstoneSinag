@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
+import WebPaginationBar from '../../../sinag_shared/WebPaginationBar';
 import api from '../api';
 import StudentImport from '../components/StudentImport';
 
@@ -102,6 +103,12 @@ export default function ManageUsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [counts, setCounts] = useState({ total: 0, students: 0, teachers: 0, pending: 0 });
 
   // Create form state
   const [role, setRole] = useState('student');
@@ -115,17 +122,53 @@ export default function ManageUsersPage() {
 
   const [sortConfig, setSortConfig] = useState({ key: 'full_name', direction: 'asc' });
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const loadUsers = useCallback(() => {
     setLoadingUsers(true);
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+      sort: sortConfig.key,
+      dir: sortConfig.direction,
+    });
     if (roleFilter) params.set('role', roleFilter);
     if (statusFilter) params.set('status', statusFilter);
+    if (debouncedSearch) params.set('search', debouncedSearch);
     api
       .get(`/api/v1/admin/users/?${params}`)
-      .then((r) => setUsers(r.data))
-      .catch(() => setUsers([]))
+      .then((r) => {
+        if (Array.isArray(r.data)) {
+          setUsers(r.data);
+          setTotal(r.data.length);
+          setTotalPages(1);
+          setCounts({
+            total: r.data.length,
+            students: r.data.filter((u) => u.role === 'student').length,
+            teachers: r.data.filter((u) => u.role === 'teacher').length,
+            pending: r.data.filter((u) => u.account_status === 'pending').length,
+          });
+        } else {
+          setUsers(r.data.results || []);
+          setTotal(r.data.total ?? 0);
+          setTotalPages(r.data.total_pages ?? 1);
+          if (r.data.summary) setCounts(r.data.summary);
+          if (r.data.page && r.data.page !== page) setPage(r.data.page);
+        }
+      })
+      .catch(() => {
+        setUsers([]);
+        setTotal(0);
+        setTotalPages(1);
+      })
       .finally(() => setLoadingUsers(false));
-  }, [roleFilter, statusFilter]);
+  }, [page, pageSize, roleFilter, statusFilter, debouncedSearch, sortConfig]);
 
   useEffect(() => {
     loadUsers();
@@ -157,38 +200,11 @@ export default function ManageUsersPage() {
     }
   }
 
-  const sortedUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return [...users]
-      .filter((u) => {
-        return (
-          !q ||
-          u.full_name?.toLowerCase().includes(q) ||
-          u.username?.toLowerCase().includes(q) ||
-          u.student_id_number?.toLowerCase().includes(q) ||
-          u.email?.toLowerCase().includes(q)
-        );
-      })
-      .sort((a, b) => {
-        const aValue = a[sortConfig.key] ?? '';
-        const bValue = b[sortConfig.key] ?? '';
-        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
-        return 0;
-      });
-  }, [users, search, sortConfig]);
-
-  const counts = useMemo(() => {
-    const students = users.filter((u) => u.role === 'student').length;
-    const teachers = users.filter((u) => u.role === 'teacher').length;
-    const pending = users.filter((u) => u.account_status === 'pending').length;
-    return { total: users.length, students, teachers, pending };
-  }, [users]);
-
   function handleSort(key) {
     let direction = 'asc';
     if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc';
     setSortConfig({ key, direction });
+    setPage(1);
   }
 
   return (
@@ -314,7 +330,10 @@ export default function ManageUsersPage() {
                       key={r.value}
                       type="button"
                       className={`segmented-tab${roleFilter === r.value ? ' active' : ''}`}
-                      onClick={() => setRoleFilter(r.value)}
+                      onClick={() => {
+                        setRoleFilter(r.value);
+                        setPage(1);
+                      }}
                     >
                       {r.label}
                     </button>
@@ -322,9 +341,12 @@ export default function ManageUsersPage() {
                 </div>
 
                 <select
-                  className="form-select"
+                  className="form-select toolbar-select"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
                   style={{ width: 155, background: 'var(--bg-card)', padding: '7px 12px' }}
                   aria-label="Filter by account status"
                 >
@@ -338,7 +360,7 @@ export default function ManageUsersPage() {
             </div>
 
             <div className="table-wrap">
-              <table className="data-table">
+              <table className="data-table responsive-table">
                 <thead>
                   <tr>
                     <th style={{ cursor: 'pointer' }} onClick={() => handleSort('full_name')}>
@@ -362,7 +384,7 @@ export default function ManageUsersPage() {
                 <tbody>
                   {loadingUsers && (
                     <tr>
-                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
+                      <td colSpan={6} className="mobile-empty-cell" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: 44 }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
                           <span className="spinner" />
                           <span>Loading accounts...</span>
@@ -370,14 +392,14 @@ export default function ManageUsersPage() {
                       </td>
                     </tr>
                   )}
-                  {!loadingUsers && sortedUsers.length === 0 && (
+                  {!loadingUsers && users.length === 0 && (
                     <tr>
-                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
+                      <td colSpan={6} className="mobile-empty-cell" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 44 }}>
                         No user accounts match your current search or filters.
                       </td>
                     </tr>
                   )}
-                  {sortedUsers.map((u) => {
+                  {!loadingUsers && users.map((u) => {
                     const initials =
                       u.full_name
                         ?.split(' ')
@@ -388,7 +410,7 @@ export default function ManageUsersPage() {
                     const isStudent = u.role === 'student';
                     return (
                       <tr key={u.id}>
-                        <td>
+                        <td data-label="Account" className="mobile-primary-cell">
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             <div
                               style={{
@@ -407,28 +429,28 @@ export default function ManageUsersPage() {
                             >
                               {initials}
                             </div>
-                            <div>
+                            <div style={{ minWidth: 0 }}>
                               <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                                 {u.full_name}
                               </div>
                               {u.email && (
-                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{u.email}</div>
+                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>{u.email}</div>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Username">
                           <code style={{ fontSize: 12.5, color: 'var(--cyan)' }}>{u.username}</code>
                         </td>
-                        <td>
+                        <td data-label="Role">
                           <span className={`badge ${isStudent ? 'badge-blue' : 'badge-green'}`}>
                             {u.role}
                           </span>
                         </td>
-                        <td className="mono" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                        <td data-label="LRN / ID" className="mono" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                           {u.student_id_number || u.teacher_id_number || '—'}
                         </td>
-                        <td>
+                        <td data-label="Status">
                           <span
                             className={`badge ${
                               u.account_status === 'active'
@@ -441,7 +463,7 @@ export default function ManageUsersPage() {
                             {u.account_status}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td data-label="Actions" className="mobile-actions-cell" style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                             <button
                               type="button"
@@ -474,11 +496,19 @@ export default function ManageUsersPage() {
               </table>
             </div>
 
-            <div className="pagination">
-              <span>
-                Showing <strong>{sortedUsers.length}</strong> of <strong>{users.length}</strong> accounts
-              </span>
-            </div>
+            <WebPaginationBar
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={totalPages}
+              loading={loadingUsers}
+              itemLabel="accounts"
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
           </div>
         </>
       )}

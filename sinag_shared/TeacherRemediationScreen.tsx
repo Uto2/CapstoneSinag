@@ -14,6 +14,7 @@ import { SvgXml } from 'react-native-svg';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MobileScreen, SheetBackdrop } from './mobileUI';
 import MicroSkillDraftEditor, {blankMicroSkillDraft} from './MicroSkillDraftEditor';
+import { AI_REQUEST_TIMEOUT_MS } from './teacherApi';
 import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
 
 export type RecordedAccuracy = { correct: number; denominator: number; value: number | null };
@@ -198,29 +199,30 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
 
   return (
     <MobileScreen style={styles.screen}>
-      {/* Studio Top Bar */}
+      {/* Clean Studio Top Bar */}
       <View style={styles.header}>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Back to class"
           onPress={() => router.back()}
           style={styles.backBtn}
         >
-          <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
+          <MaterialIcons name="arrow-back" size={21} color={teacherColors.ink} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.heading}>Targeted practice & follow-up</Text>
-          <Text style={styles.headerSub}>
-            Human-in-the-loop remediation from recorded assessment gaps
+          <Text style={styles.heading} numberOfLines={1}>Remediation Plans</Text>
+          <Text style={styles.headerSub} numberOfLines={1}>
+            Targeted practice & follow-up from assessment gaps
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Refresh recorded plans"
           disabled={busy}
           onPress={() => void load()}
           style={[styles.refreshBtn, busy && { opacity: 0.5 }]}
         >
-          <MaterialIcons name="refresh" size={18} color={teacherColors.primary} />
-          <Text style={styles.refreshBtnText}>Refresh recorded plans</Text>
+          <MaterialIcons name="refresh" size={20} color={teacherColors.primary} />
         </Pressable>
       </View>
 
@@ -436,7 +438,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                       disabled={busy}
                       onPress={() =>
                         void perform(
-                          () => api.post(`/remediations/${plan.id}/generate-drafts/`),
+                          () => api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS }),
                           plan.origin === 'struggle_event' ? 'Draft request accepted. Refresh after the worker processes it.' : 'Drafts are ready for review. Nothing has been assigned yet.'
                         )
                       }
@@ -1004,9 +1006,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: teacherColors.surface,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
   },
@@ -1015,34 +1017,30 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 12,
     backgroundColor: teacherColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heading: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '900',
     color: teacherColors.ink,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: teacherColors.inkMuted,
     marginTop: 1,
   },
   refreshBtn: {
-    flexDirection: 'row',
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 10,
+    justifyContent: 'center',
     backgroundColor: teacherColors.primarySoft,
     borderWidth: 1,
     borderColor: teacherColors.primaryBorder,
-  },
-  refreshBtnText: {
-    color: teacherColors.primary,
-    fontSize: 11,
-    fontWeight: '800',
   },
   body: {
     padding: 20,
@@ -1213,9 +1211,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   pipelineStepDone: {
-    opacity: 1,
+    backgroundColor: teacherColors.successSoft,
   },
   pipelineStepText: {
     fontSize: 11,
@@ -1246,6 +1247,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: teacherColors.ink,
     marginTop: 4,
+    fontVariant: ['tabular-nums'],
   },
   outcomeBox: {
     flexDirection: 'row',
@@ -1492,7 +1494,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(28, 25, 23, 0.55)',
+    backgroundColor: 'rgba(61, 34, 48, 0.52)',
     justifyContent: 'center',
     padding: 18,
   },

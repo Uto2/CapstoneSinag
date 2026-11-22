@@ -7,12 +7,19 @@ export default function Layout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const isLight = localStorage.getItem('sinag_admin_dark_mode') === 'false';
-    document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+    try {
+      const unifiedTheme = localStorage.getItem('sinag_appadmin_theme');
+      const isLight = unifiedTheme
+        ? unifiedTheme === 'light'
+        : localStorage.getItem('sinag_admin_dark_mode') === 'false';
+      document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+    } catch {
+      document.documentElement.dataset.theme = 'dark';
+    }
   }, []);
 
   return (
-    <div className="app-layout" style={{ position: 'relative', overflow: 'hidden' }}>
+    <div className="app-layout" style={{ position: 'relative', overflowX: 'clip' }}>
       {/* Ambient subtle volumetric solar rays & floating crystal orb watermark */}
       <SinagSolarBackdrop subtle={true} />
 

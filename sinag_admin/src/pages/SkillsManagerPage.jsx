@@ -150,7 +150,7 @@ export default function SkillsManagerPage() {
             </div>
 
             <select
-              className="form-select"
+              className="form-select toolbar-select"
               value={termFilter}
               onChange={(e) => setTermFilter(e.target.value)}
               style={{ width: 165, background: 'var(--bg-card)', padding: '7px 12px' }}
@@ -163,7 +163,7 @@ export default function SkillsManagerPage() {
             </select>
           </div>
 
-          <div style={{ position: 'relative', minWidth: 240 }}>
+          <div className="toolbar-search-box" style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
             <Search
               size={14}
               style={{
@@ -239,7 +239,7 @@ export default function SkillsManagerPage() {
                   </div>
 
                   <div className="table-wrap">
-                    <table className="data-table">
+                    <table className="data-table responsive-table">
                       <thead>
                         <tr>
                           <th>Topic / Competency Name</th>
@@ -251,7 +251,7 @@ export default function SkillsManagerPage() {
                       <tbody>
                         {termSkills.map((skill) => (
                           <tr key={skill.id}>
-                            <td>
+                            <td data-label="Topic" className="mobile-primary-cell">
                               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                 <div
                                   style={{
@@ -271,7 +271,7 @@ export default function SkillsManagerPage() {
                                 <span style={{ fontWeight: 600 }}>{skill.name}</span>
                               </div>
                             </td>
-                            <td>
+                            <td data-label="DepEd Code">
                               {skill.deped_code ? (
                                 <code
                                   style={{
@@ -288,14 +288,14 @@ export default function SkillsManagerPage() {
                                 <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>—</span>
                               )}
                             </td>
-                            <td>
+                            <td data-label="Domain">
                               {skill.domain ? (
                                 <span className="chip chip-purple">{skill.domain}</span>
                               ) : (
                                 <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>General</span>
                               )}
                             </td>
-                            <td style={{ textAlign: 'right' }}>
+                            <td data-label="Actions" className="mobile-actions-cell" style={{ textAlign: 'right' }}>
                               <div style={{ display: 'inline-flex', gap: 6 }}>
                                 <button
                                   type="button"

@@ -9,7 +9,12 @@ import SinagDiagram from './TeacherDiagram';
  */
 export function formatTeacherError(error: any, fallback = 'Something went wrong. Please try again.'): string {
   const data = error?.response?.data;
-  if (!data) return error?.message || fallback;
+  if (!data) {
+    if (error?.code === 'ECONNABORTED' || /timeout of \d+ms exceeded/i.test(String(error?.message || ''))) {
+      return 'The AI request timed out while waiting for the server. Refresh to check if your draft finished saving, or try again.';
+    }
+    return error?.message || fallback;
+  }
   if (typeof data === 'string') return data.length < 300 ? data : fallback;
   if (typeof data.error === 'string') return data.error;
   if (typeof data.detail === 'string') return data.detail;

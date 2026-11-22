@@ -1,18 +1,18 @@
 import MathEngineView from './visual/MathEngineView';
 import { validWidget, type WidgetConfig } from './visual/bridge';
-import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
+import { AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, FlatList, Modal, Pressable,
-  ScrollView, Text, TextInput, View,
+  ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { latexToReadable } from './latexToReadable';
-import type { TeacherApi } from './teacherApi';
+import { AI_REQUEST_TIMEOUT_MS, formatCreatedAt, formatRelativeAge, parseIsoDate, type TeacherApi } from './teacherApi';
 import SinagDiagram from './TeacherDiagram';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
-import { MobileChoiceSheet, type ChoiceOption } from './MobileChoiceSheet';
+import { ChoiceSheetHostModal, MobileChoiceSheet, type ChoiceOption } from './MobileChoiceSheet';
 import { teacherCardShadow, teacherColors } from './teacherTheme';
 import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
@@ -80,6 +80,8 @@ type LessonReview = {
     published_quest: string | null;
     remediation?: string | null;
     purpose?: string;
+    created_at?: string;
+    approved_at?: string | null;
     generation_metadata?: GenerationMeta;
   };
 };
@@ -98,6 +100,7 @@ type ModuleLessonItem = {
   title: string;
   content?: { text?: string };
   created_at: string;
+  reviewed_at?: string | null;
   generation_metadata?: GenerationMeta;
 };
 
@@ -213,6 +216,7 @@ export default function TeacherReviewQueue({
     params.tab === 'lessons' ? 'lessons' : 'quizzes',
   );
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
   const [queue, setQueue] = useState<LessonReview[]>([]);
   const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>([]);
@@ -222,6 +226,7 @@ export default function TeacherReviewQueue({
   const queueLoad = useRef(0);
   const [notice, setNotice] = useState('');
   const [errorText, setErrorText] = useState('');
+  const [expandedQuizIds, setExpandedQuizIds] = useState<Record<string, boolean>>({});
 
   // Quiz Manual Edit & AI Co-Pilot Modal
   const [editingItem, setEditingItem] = useState<LessonReview | null>(null);
@@ -502,7 +507,7 @@ export default function TeacherReviewQueue({
       const { data } = await api.post('/rag/refine-quiz-draft/', {
         queue_id: editingItem.id,
         instruction,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       const updatedQueueItem: LessonReview = data.queue_item;
       setEditingItem(updatedQueueItem);
       setEditState(buildEditState(updatedQueueItem.template?.content_payload));
@@ -598,7 +603,7 @@ export default function TeacherReviewQueue({
       const { data } = await api.post('/rag/refine-module-lesson/', {
         item_id: activeLesson.id,
         instruction,
-      });
+      }, { timeout: AI_REQUEST_TIMEOUT_MS });
       const updated: ModuleLessonItem = {
         ...activeLesson,
         ...data.item,
@@ -704,24 +709,75 @@ export default function TeacherReviewQueue({
     const problems = extractProblems(cp);
     const meta = item.template?.generation_metadata;
     const revCount = meta?.revision_history?.length || 0;
+    const isExpanded = Boolean(expandedQuizIds[item.id]);
+    const visibleProblems = problems.length > 1 && !isExpanded ? problems.slice(0, 1) : problems;
+    const createdIso = item.created_at || item.template?.created_at;
+    const createdLabel = formatCreatedAt(createdIso);
+    const relativeAge = formatRelativeAge(createdIso);
+    const approvedLabel = item.status === 'approved' ? formatCreatedAt(item.template?.approved_at) : '';
+    const accentColor =
+      item.status === 'approved'
+        ? teacherColors.success
+        : item.status === 'rejected'
+          ? teacherColors.danger
+          : teacherColors.aiViolet;
+
     return (
       <View style={styles.card}>
+        <View style={[styles.cardAccentBar, { backgroundColor: accentColor }]} />
         <View style={styles.cardHeader}>
           <View style={styles.skillBadge}>
-            <MaterialIcons name="auto-awesome" size={13} color="#874723" />
+            <MaterialIcons name="auto-awesome" size={13} color={teacherColors.primary} />
             <Text style={styles.skillBadgeText}>{item.skill_name || 'Curriculum Skill'}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={styles.countPill}>
               <Text style={styles.countPillText}>{problems.length} {problems.length === 1 ? 'Problem' : 'Problems'}</Text>
             </View>
-            <View style={[styles.tierPill, item.status === 'approved' ? styles.tierHigh : styles.tierLow]}>
-              <Text style={[styles.tierText, item.status === 'approved' ? styles.tierHigh_text : styles.tierLow_text]}>
+            <View style={[styles.tierPill, item.status === 'approved' ? styles.tierHigh : item.status === 'rejected' ? styles.tierRejected : styles.tierLow]}>
+              <Text style={[styles.tierText, item.status === 'approved' ? styles.tierHigh_text : item.status === 'rejected' ? styles.tierRejected_text : styles.tierLow_text]}>
                 {(item.status === 'pending' || item.status === 'in_review') ? 'Needs Approval' : item.status === 'approved' ? 'Approved' : 'Rejected'}
               </Text>
             </View>
           </View>
         </View>
+
+        {createdLabel ? (
+          <View style={styles.dateStrip}>
+            <View style={styles.dateStripMain}>
+              <MaterialIcons name="calendar-today" size={12.5} color={teacherColors.inkSecondary} />
+              <Text style={styles.dateStripText}>Created {createdLabel}</Text>
+            </View>
+            {relativeAge ? (
+              <View
+                style={[
+                  styles.agePill,
+                  relativeAge.isRecent
+                    ? styles.agePillNew
+                    : relativeAge.isToday
+                      ? styles.agePillToday
+                      : styles.agePillOlder,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.agePillText,
+                    relativeAge.isRecent
+                      ? styles.agePillTextNew
+                      : relativeAge.isToday
+                        ? styles.agePillTextToday
+                        : styles.agePillTextOlder,
+                  ]}
+                >
+                  {relativeAge.isRecent ? `NEW · ${relativeAge.label}` : relativeAge.isToday ? `Today · ${relativeAge.label}` : relativeAge.label}
+                </Text>
+              </View>
+            ) : null}
+            {approvedLabel ? (
+              <Text style={styles.approvedDateNote}>Approved {approvedLabel}</Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {cp ? (
           <View style={styles.contentBox}>
@@ -733,7 +789,7 @@ export default function TeacherReviewQueue({
             ) : null}
             {meta?.target_module_title ? (
               <View style={styles.moduleLinkBadge}>
-                <MaterialIcons name="folder-special" size={14} color="#0A558C" />
+                <MaterialIcons name="folder-special" size={14} color={teacherColors.primary} />
                 <Text style={styles.moduleLinkText}>Publishes directly to module: {meta.target_module_title}</Text>
               </View>
             ) : null}
@@ -747,12 +803,12 @@ export default function TeacherReviewQueue({
             ) : null}
             {meta?.last_change_summary ? (
               <View style={styles.summaryBanner}>
-                <MaterialIcons name="chat" size={14} color="#5B21B6" />
+                <MaterialIcons name="chat" size={14} color={teacherColors.aiViolet} />
                 <Text style={styles.summaryBannerText}>Last AI adjustment: {meta.last_change_summary}</Text>
               </View>
             ) : null}
 
-            {problems.map((prob, pIdx) => (
+            {visibleProblems.map((prob, pIdx) => (
               <View key={pIdx} style={styles.problemCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
                   {problems.length > 1 ? (
@@ -766,12 +822,21 @@ export default function TeacherReviewQueue({
                         <Text style={styles.countPillText}>Tier: {(prob.difficulty_tier || 'unset').toUpperCase()}</Text>
                       </View>
                       {prob.family_id ? (
-                        <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '700' }}>Family {prob.family_id}</Text>
+                        <Text style={{ fontSize: 11, color: teacherColors.inkMuted, fontWeight: '700' }}>Family {prob.family_id}</Text>
                       ) : null}
                     </View>
                   ) : null}
                 </View>
-                {validWidget(prob.visual_widget_config) && <Pressable accessibilityRole="button" onPress={() => setVisualPreview({config: prob.visual_widget_config!, key: `${item.id}:${pIdx}`})}><Text style={styles.moduleLinkText}>Preview visual activity</Text></Pressable>}
+                {validWidget(prob.visual_widget_config) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setVisualPreview({config: prob.visual_widget_config!, key: `${item.id}:${pIdx}`})}
+                    style={styles.visualPreviewChip}
+                  >
+                    <MaterialIcons name="preview" size={14} color={teacherColors.primary} />
+                    <Text style={styles.moduleLinkText}>Preview visual activity</Text>
+                  </Pressable>
+                )}
                 {prob.problem_text ? <Text style={styles.problemText}>{prob.problem_text}</Text> : null}
                 {prob.diagram_type && prob.diagram_type !== 'none' && (
                   <SinagDiagram type={prob.diagram_type} data={prob.diagram_data || null} altText={prob.diagram_alt_text} />
@@ -807,16 +872,16 @@ export default function TeacherReviewQueue({
                                     paddingHorizontal: 8,
                                     paddingVertical: 2,
                                     borderRadius: 999,
-                                    backgroundColor: isMissingTag || isInvalidTag ? '#FEF2F2' : '#EEF6F1',
+                                    backgroundColor: isMissingTag || isInvalidTag ? teacherColors.dangerSoft : teacherColors.successSoft,
                                     borderWidth: 1,
-                                    borderColor: isMissingTag || isInvalidTag ? '#FECACA' : '#BBF7D0',
+                                    borderColor: isMissingTag || isInvalidTag ? teacherColors.dangerBorder : teacherColors.successBorder,
                                   }}
                                 >
                                   <Text
                                     style={{
                                       fontSize: 10,
                                       fontWeight: '800',
-                                      color: isMissingTag || isInvalidTag ? '#B91C1C' : '#166534',
+                                      color: isMissingTag || isInvalidTag ? teacherColors.danger : teacherColors.success,
                                     }}
                                   >
                                     {isMissingTag
@@ -840,7 +905,7 @@ export default function TeacherReviewQueue({
                                       <MaterialIcons
                                         name={isCorrect ? 'check-circle' : 'radio-button-unchecked'}
                                         size={14}
-                                        color={isCorrect ? '#1A7A43' : '#788898'}
+                                        color={isCorrect ? teacherColors.success : teacherColors.inkMuted}
                                       />
                                       <Text style={[styles.mcOptionText, isCorrect && styles.mcOptionTextCorrect]}>{opt}</Text>
                                     </View>
@@ -851,7 +916,7 @@ export default function TeacherReviewQueue({
                             <AnswerChip step={step} />
                             {stepHints.length > 0 && (
                               <View style={styles.hintsPreview}>
-                                <MaterialIcons name="lightbulb-outline" size={13} color="#8A5A00" />
+                                <MaterialIcons name="lightbulb-outline" size={13} color={teacherColors.warning} />
                                 <Text style={styles.hintsPreviewText}>
                                   {stepHints.length} pre-baked hint{stepHints.length === 1 ? '' : 's'}: {stepHints[0]}
                                 </Text>
@@ -865,16 +930,45 @@ export default function TeacherReviewQueue({
                 )}
               </View>
             ))}
+
+            {problems.length > 1 && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setExpandedQuizIds((prev) => ({
+                    ...prev,
+                    [item.id]: !prev[item.id],
+                  }))
+                }
+                style={styles.expandProblemsBtn}
+              >
+                <Text style={styles.expandProblemsBtnText}>
+                  {isExpanded
+                    ? 'Collapse extra problems'
+                    : `Show all ${problems.length} problems & answer keys`}
+                </Text>
+                <MaterialIcons
+                  name={isExpanded ? 'expand-less' : 'expand-more'}
+                  size={18}
+                  color={teacherColors.primary}
+                />
+              </Pressable>
+            )}
           </View>
         ) : (
           <Text style={styles.noContent}>No content generated.</Text>
         )}
 
-        {!!item.template?.content_payload?.concept_refresher && <Text>{item.template.content_payload.concept_refresher}</Text>}
+        {!!item.template?.content_payload?.concept_refresher && (
+          <View style={styles.refresherBox}>
+            <Text style={styles.refresherLabel}>CONCEPT REFRESHER</Text>
+            <Text style={styles.refresherText}>{item.template.content_payload.concept_refresher}</Text>
+          </View>
+        )}
         {(item.status === 'pending' || item.status === 'in_review') ? (
           <View style={styles.actions}>
             <Pressable disabled={!!reviewingId} style={styles.copilotBtn} onPress={() => openQuizStudio(item)}>
-              <MaterialIcons name="auto-awesome" size={15} color="#5B21B6" />
+              <MaterialIcons name="auto-awesome" size={15} color={teacherColors.aiViolet} />
               <Text style={styles.copilotBtnText}>AI Co-Pilot & Edit</Text>
             </Pressable>
             <View style={{ flex: 1 }} />
@@ -928,24 +1022,72 @@ export default function TeacherReviewQueue({
   };
 
   const renderModuleLessonItem = ({ item }: { item: ModuleLessonItem }) => {
-    const snippet = (item.content?.text || '').slice(0, 360);
+    const snippet = (item.content?.text || '').slice(0, 320);
     const meta = item.generation_metadata;
     const revCount = meta?.revision_history?.length || 0;
+    const createdLabel = formatCreatedAt(item.created_at);
+    const relativeAge = formatRelativeAge(item.created_at);
+    const reviewedLabel = item.status === 'published' ? formatCreatedAt(item.reviewed_at) : '';
+    const accentColor =
+      item.status === 'published'
+        ? teacherColors.success
+        : item.status === 'rejected'
+          ? teacherColors.danger
+          : teacherColors.aiViolet;
+
     return (
       <View style={styles.card}>
+        <View style={[styles.cardAccentBar, { backgroundColor: accentColor }]} />
         <View style={styles.cardHeader}>
-          <View style={styles.skillBadge}>
-            <MaterialIcons name="menu-book" size={14} color="#5B21B6" />
-            <Text style={[styles.skillBadgeText, { color: '#5B21B6' }]}>
+          <View style={styles.lessonSkillBadge}>
+            <MaterialIcons name="menu-book" size={13} color={teacherColors.aiViolet} />
+            <Text style={styles.lessonSkillBadgeText}>
               {item.class_name ? `${item.class_name} (G${item.grade_level}) · ` : ''}{item.module_title || 'Module Lesson'}
             </Text>
           </View>
-          <View style={[styles.tierPill, item.status === 'published' ? styles.tierHigh : styles.tierLow]}>
-            <Text style={[styles.tierText, item.status === 'published' ? styles.tierHigh_text : styles.tierLow_text]}>
+          <View style={[styles.tierPill, item.status === 'published' ? styles.tierHigh : item.status === 'rejected' ? styles.tierRejected : styles.tierLow]}>
+            <Text style={[styles.tierText, item.status === 'published' ? styles.tierHigh_text : item.status === 'rejected' ? styles.tierRejected_text : styles.tierLow_text]}>
               {item.status === 'pending_review' ? 'Needs Approval' : item.status === 'published' ? 'Published' : 'Rejected'}
             </Text>
           </View>
         </View>
+
+        {createdLabel ? (
+          <View style={styles.dateStrip}>
+            <View style={styles.dateStripMain}>
+              <MaterialIcons name="calendar-today" size={12.5} color={teacherColors.inkSecondary} />
+              <Text style={styles.dateStripText}>Created {createdLabel}</Text>
+            </View>
+            {relativeAge ? (
+              <View
+                style={[
+                  styles.agePill,
+                  relativeAge.isRecent
+                    ? styles.agePillNew
+                    : relativeAge.isToday
+                      ? styles.agePillToday
+                      : styles.agePillOlder,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.agePillText,
+                    relativeAge.isRecent
+                      ? styles.agePillTextNew
+                      : relativeAge.isToday
+                        ? styles.agePillTextToday
+                        : styles.agePillTextOlder,
+                  ]}
+                >
+                  {relativeAge.isRecent ? `NEW · ${relativeAge.label}` : relativeAge.isToday ? `Today · ${relativeAge.label}` : relativeAge.label}
+                </Text>
+              </View>
+            ) : null}
+            {reviewedLabel ? (
+              <Text style={styles.approvedDateNote}>Approved {reviewedLabel}</Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.contentBox}>
           <Text style={styles.questName}>{item.title}</Text>
@@ -956,29 +1098,29 @@ export default function TeacherReviewQueue({
           </Text>
           {meta?.last_change_summary ? (
             <View style={styles.summaryBanner}>
-              <MaterialIcons name="chat" size={14} color="#5B21B6" />
+              <MaterialIcons name="chat" size={14} color={teacherColors.aiViolet} />
               <Text style={styles.summaryBannerText}>Last AI adjustment: {meta.last_change_summary}</Text>
             </View>
           ) : null}
-          <View style={[styles.problemCard, { maxHeight: 180, overflow: 'hidden' }]}>
-            <TeacherMarkdownPreview content={snippet + ((item.content?.text?.length || 0) > 360 ? '\n\n*...tap Review & Co-Pilot to read full lesson*' : '')} />
+          <View style={[styles.problemCard, { maxHeight: 168, overflow: 'hidden' }]}>
+            <TeacherMarkdownPreview content={snippet + ((item.content?.text?.length || 0) > 320 ? '\n\n*…tap Review & AI Co-Pilot to read full lesson*' : '')} />
           </View>
         </View>
 
         <View style={styles.actions}>
           {item.status !== 'published' && (
             <Pressable style={styles.copilotBtn} onPress={() => openLessonStudio(item)}>
-              <MaterialIcons name="auto-awesome" size={15} color="#5B21B6" />
+              <MaterialIcons name="auto-awesome" size={15} color={teacherColors.aiViolet} />
               <Text style={styles.copilotBtnText}>Review & AI Co-Pilot</Text>
             </Pressable>
           )}
           <View style={{ flex: 1 }} />
           {item.class_id && (
             <Pressable
-              style={styles.approveBtn}
+              style={styles.openClassBtn}
               onPress={() => router.push({ pathname: classRoute, params: { classId: item.class_id, initialTab: 'curriculum' } } as any)}
             >
-              <Text style={styles.approveBtnText}>Open Class</Text>
+              <Text style={styles.openClassBtnText}>Open Class</Text>
             </Pressable>
           )}
         </View>
@@ -986,21 +1128,37 @@ export default function TeacherReviewQueue({
     );
   };
 
+  const sortedQueue = useMemo(() => {
+    const dir = sortOrder === 'newest' ? -1 : 1;
+    return [...queue].sort((a, b) => {
+      const ta = parseIsoDate(a.created_at || a.template?.created_at)?.getTime() ?? 0;
+      const tb = parseIsoDate(b.created_at || b.template?.created_at)?.getTime() ?? 0;
+      return (ta - tb) * dir;
+    });
+  }, [queue, sortOrder]);
+
+  const sortedLessonItems = useMemo(() => {
+    const dir = sortOrder === 'newest' ? -1 : 1;
+    return [...lessonItems].sort((a, b) => {
+      const ta = parseIsoDate(a.created_at)?.getTime() ?? 0;
+      const tb = parseIsoDate(b.created_at)?.getTime() ?? 0;
+      return (ta - tb) * dir;
+    });
+  }, [lessonItems, sortOrder]);
+
+  const displayedCount = contentKind === 'quizzes' ? sortedQueue.length : sortedLessonItems.length;
   const quizHistory = editingItem?.template?.generation_metadata?.revision_history || [];
   const lessonHistory = activeLesson?.generation_metadata?.revision_history || [];
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(teacherTabRoute(host, 'today')))} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Back">
-          <MaterialIcons name="arrow-back" size={22} color={teacherColors.ink} />
-        </Pressable>
+        <View style={styles.headerAiBadge}>
+          <MaterialIcons name="auto-awesome" size={20} color={teacherColors.aiViolet} />
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerEyebrow}>SINAG EDUCATOR STUDIO</Text>
-          <Text style={styles.headerTitle}>AI Review & Approval Queue</Text>
-          <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
-            All AI-generated lessons & quizzes require teacher approval
-          </Text>
+          <Text style={styles.headerEyebrow}>SINAG AI CO-PILOT</Text>
+          <Text style={styles.headerTitle}>Review & Approval Studio</Text>
         </View>
         <Pressable
           onPress={() => { setLoading(true); void loadQueue(); }}
@@ -1012,97 +1170,145 @@ export default function TeacherReviewQueue({
         </Pressable>
       </View>
 
-      {notice ? <Text style={{ paddingHorizontal: 20, paddingTop: 10, color: teacherColors.success, fontWeight: '700', fontSize: 13 }}>{notice}</Text> : null}
-      {errorText ? <Text accessibilityRole="alert" style={{ paddingHorizontal: 20, paddingTop: 10, color: teacherColors.danger, fontWeight: '700', fontSize: 13 }}>{errorText}</Text> : null}
+      {notice ? (
+        <View style={styles.inlineNoticeBanner}>
+          <MaterialIcons name="check-circle" size={16} color={teacherColors.success} />
+          <Text style={styles.inlineNoticeText}>{notice}</Text>
+        </View>
+      ) : null}
+      {errorText ? (
+        <View style={styles.inlineErrorBanner}>
+          <MaterialIcons name="error-outline" size={16} color={teacherColors.danger} />
+          <Text accessibilityRole="alert" style={styles.inlineErrorText}>{errorText}</Text>
+        </View>
+      ) : null}
 
-      {/* Content Type Switcher: AI Quizzes vs AI Module Lessons */}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 18, paddingTop: 12, gap: 8 }}>
-        <Pressable
-          onPress={() => setContentKind('quizzes')}
-          style={[styles.kindTab, contentKind === 'quizzes' && styles.kindTabActive]}
-        >
-          <MaterialIcons name="quiz" size={16} color={contentKind === 'quizzes' ? '#FFF' : teacherColors.inkMuted} />
-          <Text style={[styles.kindTabText, contentKind === 'quizzes' && styles.kindTabTextActive]}>
-            AI Quizzes {pendingCounts.quizzes > 0 ? `(${pendingCounts.quizzes})` : ''}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setContentKind('lessons')}
-          style={[styles.kindTab, contentKind === 'lessons' && styles.kindTabActive]}
-        >
-          <MaterialIcons name="auto-stories" size={16} color={contentKind === 'lessons' ? '#FFF' : teacherColors.inkMuted} />
-          <Text style={[styles.kindTabText, contentKind === 'lessons' && styles.kindTabTextActive]}>
-            AI Module Lessons {pendingCounts.lessons > 0 ? `(${pendingCounts.lessons})` : ''}
-          </Text>
-        </Pressable>
+      {/* Clean Studio Segmented Content Switcher: Quizzes vs Lessons */}
+      <View style={styles.kindSwitcherWrap}>
+        <View style={styles.kindSwitcherTrack}>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: contentKind === 'quizzes' }}
+            onPress={() => setContentKind('quizzes')}
+            style={[styles.kindTab, contentKind === 'quizzes' && styles.kindTabActive]}
+          >
+            <MaterialIcons name="quiz" size={15} color={contentKind === 'quizzes' ? teacherColors.primary : teacherColors.inkMuted} />
+            <Text style={[styles.kindTabText, contentKind === 'quizzes' && styles.kindTabTextActive]}>
+              AI Quizzes
+            </Text>
+            {pendingCounts.quizzes > 0 && (
+              <View style={[styles.kindBadge, contentKind === 'quizzes' && styles.kindBadgeActive]}>
+                <Text style={styles.kindBadgeText}>{pendingCounts.quizzes}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: contentKind === 'lessons' }}
+            onPress={() => setContentKind('lessons')}
+            style={[styles.kindTab, contentKind === 'lessons' && styles.kindTabActive]}
+          >
+            <MaterialIcons name="auto-stories" size={15} color={contentKind === 'lessons' ? teacherColors.primary : teacherColors.inkMuted} />
+            <Text style={[styles.kindTabText, contentKind === 'lessons' && styles.kindTabTextActive]}>
+              AI Lessons
+            </Text>
+            {pendingCounts.lessons > 0 && (
+              <View style={[styles.kindBadge, contentKind === 'lessons' && styles.kindBadgeActive]}>
+                <Text style={styles.kindBadgeText}>{pendingCounts.lessons}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
       </View>
 
-      {/* Status Filter */}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 18, paddingVertical: 10, gap: 8 }}>
-        {(['pending', 'approved', 'rejected'] as const).map((value) => (
-          <Pressable
-            key={value}
-            disabled={!!reviewingId}
-            onPress={() => setStatusFilter(value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: statusFilter === value }}
-            style={[
-              styles.editBtn,
-              {
-                flex: 1,
-                justifyContent: 'center',
-                backgroundColor: statusFilter === value ? teacherColors.primarySoft : teacherColors.surface,
-                borderWidth: 1,
-                borderColor: statusFilter === value ? teacherColors.primary : teacherColors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.editBtnText, { color: statusFilter === value ? teacherColors.primary : teacherColors.inkMuted }]}>
-              {value[0].toUpperCase() + value.slice(1)}
-            </Text>
-          </Pressable>
-        ))}
+      {/* Clean Status Filter Strip */}
+      <View style={styles.statusFilterRow}>
+        {(['pending', 'approved', 'rejected'] as const).map((value) => {
+          const active = statusFilter === value;
+          return (
+            <Pressable
+              key={value}
+              disabled={!!reviewingId}
+              onPress={() => setStatusFilter(value)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[styles.statusChip, active && styles.statusChipActive]}
+            >
+              <Text style={[styles.statusChipText, active && styles.statusChipTextActive]}>
+                {value[0].toUpperCase() + value.slice(1)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Count & Newest/Oldest Sort Bar */}
+      <View style={styles.sortMetaRow}>
+        <Text style={styles.sortMetaCount}>
+          {displayedCount} {contentKind === 'quizzes' ? 'quiz' : 'lesson'} {displayedCount === 1 ? 'draft' : 'drafts'}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort by date, currently ${sortOrder === 'newest' ? 'newest first' : 'oldest first'}`}
+          onPress={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+          style={styles.sortToggleBtn}
+        >
+          <MaterialIcons name="swap-vert" size={15} color={teacherColors.primary} />
+          <Text style={styles.sortToggleText}>
+            {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
+          </Text>
+        </Pressable>
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#874723" style={styles.loader} />
+        <ActivityIndicator size="large" color={teacherColors.primary} style={styles.loader} />
       ) : contentKind === 'quizzes' ? (
         <FlatList
-          data={queue}
+          data={sortedQueue}
           keyExtractor={(i) => i.id}
           renderItem={renderQuizItem}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <MaterialIcons name="done-all" size={48} color="#874723" />
-              <Text style={styles.emptyText}>No {statusFilter} AI quiz drafts.</Text>
+              <View style={styles.emptyIconCircle}>
+                <MaterialIcons name="done-all" size={32} color={teacherColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>All clear</Text>
+              <Text style={styles.emptyText}>No {statusFilter} AI quiz drafts right now.</Text>
             </View>
           }
         />
       ) : (
         <FlatList
-          data={lessonItems}
+          data={sortedLessonItems}
           keyExtractor={(i) => i.id}
           renderItem={renderModuleLessonItem}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <MaterialIcons name="done-all" size={48} color="#874723" />
-              <Text style={styles.emptyText}>No {statusFilter} AI module lessons.</Text>
+              <View style={styles.emptyIconCircle}>
+                <MaterialIcons name="done-all" size={32} color={teacherColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>All clear</Text>
+              <Text style={styles.emptyText}>No {statusFilter} AI module lessons right now.</Text>
             </View>
           }
         />
       )}
 
       {/* ===== QUIZ CO-PILOT & MULTI-PROBLEM EDIT MODAL ===== */}
-      <Modal animationType="slide" transparent visible={!!editingItem} onRequestClose={() => setEditingItem(null)}>
+      <ChoiceSheetHostModal animationType="slide" transparent visible={!!editingItem} onRequestClose={() => setEditingItem(null)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sheetTitle}>AI Quiz Co-Pilot & Editor</Text>
                 <Text style={styles.sheetSubtitle}>
-                  Pending Teacher Approval · Students cannot see this draft until you approve.
+                  Pending Teacher Approval
+                  {formatCreatedAt(editingItem?.created_at || editingItem?.template?.created_at)
+                    ? ` · Created ${formatCreatedAt(editingItem?.created_at || editingItem?.template?.created_at)}`
+                    : ''}
+                  {' · Students cannot see this draft until you approve.'}
                 </Text>
               </View>
               <Pressable onPress={() => setEditingItem(null)} style={{ padding: 4 }}>
@@ -1602,10 +1808,44 @@ export default function TeacherReviewQueue({
             </View>
           </View>
         </SheetBackdrop>
-      </Modal>
+        <MobileChoiceSheet
+          visible={Boolean(microSkillPickerTarget)}
+          title="Choose Active Micro-Skill Tag"
+          subtitle={
+            microSkillPickerTarget
+              ? `Problem ${microSkillPickerTarget.pIdx + 1}, Step ${microSkillPickerTarget.sIdx + 1}`
+              : 'Select a micro-skill from the active topic catalogue'
+          }
+          selectedId={
+            microSkillPickerTarget
+              ? editState?.problems[microSkillPickerTarget.pIdx]?.steps[microSkillPickerTarget.sIdx]?.micro_skill_code || ''
+              : ''
+          }
+          options={(editingItem?.template?.generation_metadata?.micro_skills || []).map(
+            (m): ChoiceOption => ({
+              id: m.code,
+              name: `${m.code} — ${m.name}`,
+              subtitle: m.description,
+            }),
+          )}
+          onSelect={(code) => {
+            if (microSkillPickerTarget) {
+              updateStepField(microSkillPickerTarget.pIdx, microSkillPickerTarget.sIdx, (prev) => ({
+                ...prev,
+                micro_skill_code: code,
+              }));
+            }
+            setMicroSkillPickerTarget(null);
+          }}
+          onCancel={() => setMicroSkillPickerTarget(null)}
+          searchPlaceholder="Search micro-skill code or description..."
+          emptyMessage="No active micro-skills match your search."
+        />
+      </ChoiceSheetHostModal>
 
       {/* ===== MODULE LESSON AI CO-PILOT STUDIO MODAL ===== */}
-      <Modal animationType="slide" transparent visible={!!activeLesson} onRequestClose={() => setActiveLesson(null)}>
+      {activeLesson ? (
+        <Modal animationType="slide" transparent visible onRequestClose={() => setActiveLesson(null)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
@@ -1613,6 +1853,7 @@ export default function TeacherReviewQueue({
                 <Text style={styles.sheetTitle}>AI Lesson Co-Pilot Studio</Text>
                 <Text style={styles.sheetSubtitle}>
                   Pending Teacher Approval · {activeLesson?.class_name ? `${activeLesson.class_name} · ` : ''}{activeLesson?.module_title || 'Module'}
+                  {formatCreatedAt(activeLesson?.created_at) ? ` · Created ${formatCreatedAt(activeLesson?.created_at)}` : ''}
                 </Text>
               </View>
               <Pressable onPress={() => setActiveLesson(null)} style={{ padding: 4 }}>
@@ -1747,19 +1988,19 @@ export default function TeacherReviewQueue({
                 onPress={handleRejectModuleLesson}
                 style={[styles.confirmButton, { flex: 0.8, backgroundColor: '#FDECEB', marginTop: 0 }]}
               >
-                <Text style={[styles.confirmButtonText, { color: '#B3261E', fontSize: 12 }]}>Reject</Text>
+                <Text style={[styles.confirmButtonText, { color: teacherColors.danger, fontSize: 12 }]}>Reject</Text>
               </Pressable>
               <Pressable
                 disabled={actingLesson || refiningLesson}
                 onPress={handleSaveModuleLessonDraft}
-                style={[styles.confirmButton, { flex: 1, backgroundColor: '#F7EDDD', marginTop: 0 }]}
+                style={[styles.confirmButton, { flex: 1, backgroundColor: teacherColors.primarySoft, borderWidth: 1, borderColor: teacherColors.primaryBorder, marginTop: 0 }]}
               >
-                <Text style={[styles.confirmButtonText, { color: '#874723', fontSize: 12 }]}>Save Draft</Text>
+                <Text style={[styles.confirmButtonText, { color: teacherColors.primary, fontSize: 12 }]}>Save Draft</Text>
               </Pressable>
               <Pressable
                 disabled={actingLesson || refiningLesson}
                 onPress={handleApproveModuleLesson}
-                style={[styles.confirmButton, { flex: 1.5, backgroundColor: '#2A8550', marginTop: 0 }]}
+                style={[styles.confirmButton, { flex: 1.5, backgroundColor: teacherColors.success, marginTop: 0 }]}
               >
                 {actingLesson ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.confirmButtonText, { fontSize: 12 }]}>Approve & Publish</Text>}
               </Pressable>
@@ -1767,48 +2008,17 @@ export default function TeacherReviewQueue({
           </View>
         </SheetBackdrop>
       </Modal>
-      <Modal visible={!!visualPreview} transparent animationType="slide" onRequestClose={() => setVisualPreview(null)}>
+      ) : null}
+      {visualPreview ? (
+      <Modal visible transparent animationType="slide" onRequestClose={() => setVisualPreview(null)}>
         <SheetBackdrop><View style={{backgroundColor: teacherColors.canvas, padding: 16, borderRadius: 20}}>
           <Text style={styles.questName}>Visual activity preview</Text>
           <Text style={styles.metaLine}>Try the keypad. Preview input does not submit or change the answer key.</Text>
-          {visualPreview && <MathEngineView visible config={visualPreview.config} stepKey={visualPreview.key} onChange={() => {}} />}
+          <MathEngineView visible config={visualPreview.config} stepKey={visualPreview.key} onChange={() => {}} />
           <Pressable accessibilityRole="button" onPress={() => setVisualPreview(null)} style={styles.confirmButton}><Text style={styles.confirmButtonText}>Close preview</Text></Pressable>
         </View></SheetBackdrop>
       </Modal>
-
-      <MobileChoiceSheet
-        visible={Boolean(microSkillPickerTarget)}
-        title="Choose Active Micro-Skill Tag"
-        subtitle={
-          microSkillPickerTarget
-            ? `Problem ${microSkillPickerTarget.pIdx + 1}, Step ${microSkillPickerTarget.sIdx + 1}`
-            : 'Select a micro-skill from the active topic catalogue'
-        }
-        selectedId={
-          microSkillPickerTarget
-            ? editState?.problems[microSkillPickerTarget.pIdx]?.steps[microSkillPickerTarget.sIdx]?.micro_skill_code || ''
-            : ''
-        }
-        options={(editingItem?.template?.generation_metadata?.micro_skills || []).map(
-          (m): ChoiceOption => ({
-            id: m.code,
-            name: `${m.code} — ${m.name}`,
-            subtitle: m.description,
-          }),
-        )}
-        onSelect={(code) => {
-          if (microSkillPickerTarget) {
-            updateStepField(microSkillPickerTarget.pIdx, microSkillPickerTarget.sIdx, (prev) => ({
-              ...prev,
-              micro_skill_code: code,
-            }));
-          }
-          setMicroSkillPickerTarget(null);
-        }}
-        onCancel={() => setMicroSkillPickerTarget(null)}
-        searchPlaceholder="Search micro-skill code or description..."
-        emptyMessage="No active micro-skills match your search."
-      />
+      ) : null}
 
       <TeacherBottomNav
         activeTab="review"
@@ -1819,136 +2029,372 @@ export default function TeacherReviewQueue({
   );
 }
 
-const styles = learningStyles({
+const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: teacherColors.canvas },
   topBar: {
-    minHeight: 68,
+    minHeight: 64,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: teacherColors.surface,
+    gap: 11,
+    backgroundColor: '#FFFDF8',
     borderBottomWidth: 1,
     borderBottomColor: teacherColors.border,
   },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: teacherColors.primarySoft,
+  headerAiBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: teacherColors.aiVioletSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.aiVioletBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
   refreshBtn: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: teacherColors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  headerEyebrow: { fontSize: 10, fontWeight: '900', color: teacherColors.primary, letterSpacing: 1 },
-  headerTitle: { fontSize: 19, fontWeight: '900', color: teacherColors.ink },
-  loader: { flex: 1 },
-  list: { padding: 18, paddingBottom: 48 },
-
-  kindTab: {
-    flex: 1,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: teacherColors.surface,
+    backgroundColor: teacherColors.surfaceSubtle,
     borderWidth: 1,
     borderColor: teacherColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerEyebrow: { fontSize: 10, fontWeight: '800', color: teacherColors.aiViolet, letterSpacing: 0.9 },
+  headerTitle: { fontSize: 18, fontWeight: '900', color: teacherColors.ink },
+  inlineNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 18,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: teacherColors.successSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.successBorder,
+  },
+  inlineNoticeText: { flex: 1, color: teacherColors.success, fontWeight: '700', fontSize: 12.5 },
+  inlineErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 18,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: teacherColors.dangerSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.dangerBorder,
+  },
+  inlineErrorText: { flex: 1, color: teacherColors.danger, fontWeight: '700', fontSize: 12.5 },
+  loader: { flex: 1 },
+  list: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 36 },
+
+  kindSwitcherWrap: { paddingHorizontal: 18, paddingTop: 12 },
+  kindSwitcherTrack: {
+    flexDirection: 'row',
+    backgroundColor: teacherColors.surfaceSubtle,
+    borderRadius: 14,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    gap: 4,
+  },
+  kindTab: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 8,
   },
-  kindTabActive: { backgroundColor: teacherColors.primary, borderColor: teacherColors.primary },
-  kindTabText: { color: teacherColors.inkMuted, fontSize: 12, fontWeight: '800' },
-  kindTabTextActive: { color: '#FFFFFF' },
+  kindTabActive: {
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+    ...teacherCardShadow,
+  },
+  kindTabText: { color: teacherColors.inkMuted, fontSize: 12.5, fontWeight: '700' },
+  kindTabTextActive: { color: teacherColors.primary, fontWeight: '800' },
+  kindBadge: {
+    minWidth: 19,
+    height: 19,
+    borderRadius: 9.5,
+    paddingHorizontal: 5,
+    backgroundColor: teacherColors.inkMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kindBadgeActive: {
+    backgroundColor: teacherColors.action,
+  },
+  kindBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  statusFilterRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 6,
+    gap: 8,
+  },
+  sortMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  sortMetaCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: teacherColors.inkMuted,
+  },
+  sortToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  sortToggleText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: teacherColors.primary,
+  },
+  statusChip: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusChipActive: {
+    backgroundColor: teacherColors.primary,
+    borderColor: teacherColors.primary,
+  },
+  statusChipText: {
+    color: teacherColors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  statusChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
 
-  // Card
+  // Clean Studio Card
   card: {
     backgroundColor: teacherColors.surface,
-    borderRadius: 20,
+    borderRadius: 18,
     marginBottom: 14,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: teacherColors.border,
     ...teacherCardShadow,
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, gap: 8, flexWrap: 'wrap' },
-  skillBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, flexShrink: 1 },
-  skillBadgeText: { color: teacherColors.primary, fontSize: 12, fontWeight: '800', flexShrink: 1 },
-  countPill: { backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  cardAccentBar: { height: 3.5, width: '100%' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 13, paddingBottom: 10, gap: 8, flexWrap: 'wrap' },
+  skillBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.primarySoft, borderWidth: 1, borderColor: teacherColors.primaryBorder, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 1 },
+  skillBadgeText: { color: teacherColors.primary, fontSize: 11.5, fontWeight: '800', flexShrink: 1 },
+  lessonSkillBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.aiVioletSoft, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 1 },
+  lessonSkillBadgeText: { color: teacherColors.aiViolet, fontSize: 11.5, fontWeight: '800', flexShrink: 1 },
+  countPill: { backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
   countPillText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800' },
-  tierPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  tierPill: { paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999 },
   tierHigh: { backgroundColor: teacherColors.successSoft },
   tierLow: { backgroundColor: teacherColors.warningSoft },
+  tierRejected: { backgroundColor: teacherColors.dangerSoft },
   tierText: { fontSize: 11, fontWeight: '800' },
   tierHigh_text: { color: teacherColors.success },
   tierLow_text: { color: teacherColors.warning },
+  tierRejected_text: { color: teacherColors.danger },
   contentBox: { paddingHorizontal: 16, paddingBottom: 14 },
-  questName: { fontSize: 17, fontWeight: '900', color: teacherColors.ink, marginBottom: 4 },
-  metaLine: { fontSize: 12, color: teacherColors.inkMuted, marginBottom: 8 },
-  moduleLinkBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: teacherColors.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, marginBottom: 8, alignSelf: 'flex-start' },
-  moduleLinkText: { color: teacherColors.primary, fontSize: 11, fontWeight: '800' },
+  questName: { fontSize: 17, fontWeight: '800', color: teacherColors.ink, marginBottom: 4 },
+  dateStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+  },
+  dateStripMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dateStripText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: teacherColors.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  agePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  agePillNew: {
+    backgroundColor: teacherColors.successSoft,
+    borderColor: teacherColors.successBorder,
+  },
+  agePillToday: {
+    backgroundColor: teacherColors.aiVioletSoft,
+    borderColor: teacherColors.aiVioletBorder,
+  },
+  agePillOlder: {
+    backgroundColor: teacherColors.surface,
+    borderColor: teacherColors.border,
+  },
+  agePillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  agePillTextNew: { color: teacherColors.success },
+  agePillTextToday: { color: teacherColors.aiViolet },
+  agePillTextOlder: { color: teacherColors.inkMuted },
+  approvedDateNote: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: teacherColors.success,
+    fontVariant: ['tabular-nums'],
+  },
+  metaLine: { fontSize: 12, color: teacherColors.inkMuted, marginBottom: 8, lineHeight: 17 },
+  moduleLinkBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: teacherColors.primarySoft, borderWidth: 1, borderColor: teacherColors.primaryBorder, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, marginBottom: 8, alignSelf: 'flex-start' },
+  visualPreviewChip: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: teacherColors.primarySoft, borderWidth: 1, borderColor: teacherColors.primaryBorder, marginBottom: 8 },
+  moduleLinkText: { color: teacherColors.primary, fontSize: 11.5, fontWeight: '800' },
   summaryBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: teacherColors.aiVioletSoft, borderRadius: 10, padding: 9, marginBottom: 10, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
   summaryBannerText: { flex: 1, color: teacherColors.aiViolet, fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  problemCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 16, padding: 12, marginTop: 8, borderWidth: 1, borderColor: teacherColors.borderSubtle },
-  problemIndexLabel: { fontSize: 10, fontWeight: '900', color: teacherColors.primary, letterSpacing: 1, marginBottom: 6 },
+  problemCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 14, padding: 12, marginTop: 8, borderWidth: 1, borderColor: teacherColors.borderSubtle },
+  problemIndexLabel: { fontSize: 10.5, fontWeight: '800', color: teacherColors.primary, letterSpacing: 0.8, marginBottom: 6 },
   problemText: { fontSize: 14, color: teacherColors.ink, lineHeight: 21, marginBottom: 10, fontWeight: '600' },
   noContent: { padding: 16, color: teacherColors.inkSubtle, fontSize: 13 },
+  expandProblemsBtn: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    borderRadius: 11,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+  },
+  expandProblemsBtnText: {
+    color: teacherColors.primary,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  refresherBox: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: teacherColors.goldSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.goldBorder,
+  },
+  refresherLabel: {
+    color: teacherColors.accentGoldText,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    marginBottom: 3,
+  },
+  refresherText: {
+    color: teacherColors.ink,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
 
   // Steps display
-  stepsArea: { backgroundColor: teacherColors.surface, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: teacherColors.border },
-  stepsLabel: { fontSize: 10, fontWeight: '900', color: teacherColors.inkMuted, letterSpacing: 1.1, marginBottom: 10 },
+  stepsArea: { backgroundColor: teacherColors.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: teacherColors.border },
+  stepsLabel: { fontSize: 10, fontWeight: '800', color: teacherColors.inkMuted, letterSpacing: 0.9, marginBottom: 10 },
   stepRow: { flexDirection: 'row', marginBottom: 12, gap: 10 },
-  stepBadge: { width: 25, height: 25, borderRadius: 13, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  stepBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '900' },
-  stepTypeTag: { fontSize: 9, fontWeight: '900', color: teacherColors.inkMuted, backgroundColor: teacherColors.surfaceMuted, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, letterSpacing: 0.5 },
-  stepInstruction: { fontSize: 12, color: teacherColors.inkMuted, marginBottom: 6, fontStyle: 'italic' },
+  stepBadge: { width: 24, height: 24, borderRadius: 12, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  stepBadgeText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  stepTypeTag: { fontSize: 9.5, fontWeight: '800', color: teacherColors.inkSecondary, backgroundColor: teacherColors.surfaceSubtle, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, letterSpacing: 0.4 },
+  stepInstruction: { fontSize: 12.5, color: teacherColors.inkSecondary, marginBottom: 6, fontStyle: 'italic' },
   mcOptionPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: teacherColors.surfaceWarm, borderWidth: 1, borderColor: teacherColors.border },
-  mcOptionPillCorrect: { backgroundColor: teacherColors.successSoft, borderColor: '#6EE7B7' },
+  mcOptionPillCorrect: { backgroundColor: teacherColors.successSoft, borderColor: teacherColors.successBorder },
   mcOptionText: { fontSize: 13, color: teacherColors.ink },
   mcOptionTextCorrect: { color: teacherColors.success, fontWeight: '800' },
-  answerChip: { backgroundColor: teacherColors.primarySoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: teacherColors.border, alignSelf: 'flex-start' },
-  answerChipText: { fontSize: 14, fontWeight: '800', color: teacherColors.primary },
+  answerChip: { backgroundColor: teacherColors.primarySoft, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6, borderWidth: 1, borderColor: teacherColors.primaryBorder, alignSelf: 'flex-start' },
+  answerChipText: { fontSize: 13.5, fontWeight: '800', color: teacherColors.primary },
   hintsPreview: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
-  hintsPreviewText: { flex: 1, fontSize: 11, color: teacherColors.warning, fontStyle: 'italic' },
+  hintsPreviewText: { flex: 1, fontSize: 11.5, color: teacherColors.warning, fontStyle: 'italic' },
 
   // Actions
-  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 13, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, gap: 8, flexWrap: 'wrap' },
-  copilotBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
-  copilotBtnText: { color: teacherColors.aiViolet, fontWeight: '900', fontSize: 12 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.warningSoft, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
-  editBtnText: { color: teacherColors.warning, fontWeight: '900', fontSize: 13 },
-  rejectBtn: { backgroundColor: teacherColors.dangerSoft, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  rejectBtnText: { color: teacherColors.danger, fontWeight: '900', fontSize: 13 },
-  approveBtn: { backgroundColor: teacherColors.success, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  approveBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, gap: 8, flexWrap: 'wrap' },
+  copilotBtn: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.aiVioletSoft, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 11, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
+  copilotBtnText: { color: teacherColors.aiViolet, fontWeight: '800', fontSize: 12 },
+  editBtn: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: teacherColors.warningSoft, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11 },
+  editBtnText: { color: teacherColors.warning, fontWeight: '800', fontSize: 12.5 },
+  rejectBtn: { minHeight: 38, justifyContent: 'center', backgroundColor: teacherColors.dangerSoft, borderWidth: 1, borderColor: teacherColors.dangerBorder, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11 },
+  rejectBtnText: { color: teacherColors.danger, fontWeight: '800', fontSize: 12.5 },
+  approveBtn: { minHeight: 38, justifyContent: 'center', backgroundColor: teacherColors.success, paddingHorizontal: 15, paddingVertical: 8, borderRadius: 11 },
+  approveBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12.5 },
+  openClassBtn: { minHeight: 38, justifyContent: 'center', backgroundColor: teacherColors.primarySoft, borderWidth: 1, borderColor: teacherColors.primaryBorder, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11 },
+  openClassBtnText: { color: teacherColors.primary, fontWeight: '800', fontSize: 12.5 },
 
-  empty: { alignItems: 'center', justifyContent: 'center', marginTop: 90, gap: 12 },
-  emptyText: { fontSize: 15, color: teacherColors.inkMuted, fontWeight: '600' },
+  empty: { alignItems: 'center', justifyContent: 'center', marginTop: 64, paddingHorizontal: 24, gap: 8 },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: { fontSize: 17, fontWeight: '800', color: teacherColors.ink },
+  emptyText: { fontSize: 13.5, color: teacherColors.inkSecondary, textAlign: 'center' },
 
   // Studio Modal
-  overlay: { flex: 1, backgroundColor: 'rgba(28,25,23,0.55)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: teacherColors.surface, borderTopLeftRadius: 30, borderTopRightRadius: 30, height: '94%', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  overlay: { flex: 1, backgroundColor: 'rgba(61, 34, 48, 0.52)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: teacherColors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, height: '94%', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
   sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
-  sheetTitle: { color: teacherColors.ink, fontSize: 20, fontWeight: '900' },
-  sheetSubtitle: { color: teacherColors.warning, fontSize: 11, fontWeight: '700', marginTop: 3 },
+  sheetTitle: { color: teacherColors.ink, fontSize: 19, fontWeight: '900' },
+  sheetSubtitle: { color: teacherColors.warning, fontSize: 11.5, fontWeight: '700', marginTop: 3 },
   formScroll: { flex: 1 },
 
-  noticeBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.successSoft, borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, padding: 10, marginBottom: 10 },
+  noticeBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.successSoft, borderWidth: 1, borderColor: teacherColors.successBorder, borderRadius: 12, padding: 10, marginBottom: 10 },
   noticeBoxText: { flex: 1, color: teacherColors.success, fontSize: 12, fontWeight: '700' },
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.dangerSoft, borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, padding: 10, marginBottom: 10 },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: teacherColors.dangerSoft, borderWidth: 1, borderColor: teacherColors.dangerBorder, borderRadius: 12, padding: 10, marginBottom: 10 },
   errorBoxText: { flex: 1, color: teacherColors.danger, fontSize: 12, fontWeight: '700' },
 
-  copilotPanel: { backgroundColor: teacherColors.aiVioletSoft, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, marginBottom: 6 },
-  copilotPanelTitle: { fontSize: 13, fontWeight: '900', color: teacherColors.aiViolet },
+  copilotPanel: { backgroundColor: teacherColors.aiVioletSoft, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, marginBottom: 6 },
+  copilotPanelTitle: { fontSize: 13, fontWeight: '800', color: teacherColors.aiViolet },
   undoBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   undoBtnText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800' },
   historyBubble: { backgroundColor: teacherColors.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
@@ -1956,19 +2402,19 @@ const styles = learningStyles({
   historyReply: { fontSize: 11, color: teacherColors.aiViolet, marginTop: 2 },
   quickChip: { backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.aiVioletBorder, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16 },
   quickChipText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '700' },
-  askAiBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: teacherColors.aiViolet, alignItems: 'center', justifyContent: 'center' },
+  askAiBtn: { width: 46, height: 46, borderRadius: 13, backgroundColor: teacherColors.aiViolet, alignItems: 'center', justifyContent: 'center' },
 
-  inputLabel: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 6, letterSpacing: 0.8 },
+  inputLabel: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '800', marginTop: 14, marginBottom: 6, letterSpacing: 0.7 },
   smallLabel: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '800', marginBottom: 5 },
   textInput: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 12, padding: 12, fontSize: 14, color: teacherColors.ink, borderWidth: 1, borderColor: teacherColors.border },
 
-  problemEditorBox: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 18, padding: 14, marginTop: 14, borderWidth: 1, borderColor: teacherColors.border },
-  problemEditorHeading: { fontSize: 12, fontWeight: '900', color: teacherColors.primary, letterSpacing: 0.8 },
+  problemEditorBox: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 16, padding: 14, marginTop: 14, borderWidth: 1, borderColor: teacherColors.border },
+  problemEditorHeading: { fontSize: 12, fontWeight: '800', color: teacherColors.primary, letterSpacing: 0.7 },
   stepFormCard: { backgroundColor: teacherColors.surface, borderRadius: 14, padding: 12, marginTop: 10, borderWidth: 1, borderColor: teacherColors.border },
   stepFormHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   stepFormTitle: { fontSize: 14, fontWeight: '800', color: teacherColors.ink },
 
-  modeToggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: teacherColors.surfaceMuted, borderWidth: 1, borderColor: teacherColors.border },
+  modeToggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: teacherColors.surfaceSubtle, borderWidth: 1, borderColor: teacherColors.border },
   modeToggleBtnActive: { backgroundColor: teacherColors.primary, borderColor: teacherColors.primary },
   modeToggleText: { fontSize: 11, fontWeight: '800', color: teacherColors.inkMuted },
   modeToggleTextActive: { color: '#FFFFFF' },
@@ -1978,6 +2424,6 @@ const styles = learningStyles({
 
   markdownPreviewCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: teacherColors.border, minHeight: 220 },
 
-  confirmButton: { height: 50, borderRadius: 16, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  confirmButtonText: { color: '#FFF', fontWeight: '900', fontSize: 14, letterSpacing: 0.4 },
-}, 'teacher');
+  confirmButton: { height: 48, borderRadius: 14, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  confirmButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13.5, letterSpacing: 0.3 },
+});

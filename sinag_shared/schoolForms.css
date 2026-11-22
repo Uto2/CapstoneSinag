@@ -138,3 +138,4 @@
 .password-strength-checks { display: flex; flex-wrap: wrap; gap: 6px; }
 .password-strength-checks > span { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 8px; border: 1px solid var(--border, #cbbca5); font-size: 11px; }
 .password-strength-checks > .present { color: #28714f; background: #e2eedf; border-color: #b0cfb5; }
+.school-field input, .school-field select, .auth-password-field, .auth-password-guidance { max-width: 100%; min-width: 0; }

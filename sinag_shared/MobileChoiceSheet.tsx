@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -21,6 +21,90 @@ export type ChoiceOption = {
   badge?: string;
   code?: string;
 };
+
+type ChoiceSheetContentProps = {
+  title: string;
+  subtitle?: string;
+  contextBanner?: string;
+  options: ChoiceOption[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCancel: () => void;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  emptyTitle?: string;
+  emptyMessage?: string;
+  tone?: 'teacher' | 'student';
+};
+
+type ChoiceSheetHostContextValue = {
+  setSheet: (sheet: ChoiceSheetContentProps | null) => void;
+};
+
+const ChoiceSheetHostContext = createContext<ChoiceSheetHostContextValue | null>(null);
+
+/**
+ * Use instead of raw <Modal> whenever a modal contains a CompactChoiceField or MobileChoiceSheet.
+ * Prevents nested native <Modal> deadlocks/freezes on iOS, Android (Fabric), and Web by rendering
+ * any child MobileChoiceSheet as an in-modal full-screen overlay and unmounting cleanly on close.
+ */
+export function ChoiceSheetHostModal({
+  visible,
+  animationType = 'slide',
+  transparent = true,
+  onRequestClose,
+  children,
+}: {
+  visible: boolean;
+  animationType?: 'none' | 'slide' | 'fade';
+  transparent?: boolean;
+  onRequestClose: () => void;
+  children: React.ReactNode;
+}) {
+  const [activeSheet, setActiveSheet] = useState<ChoiceSheetContentProps | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setActiveSheet(null);
+    }
+  }, [visible]);
+
+  const setSheet = useCallback((sheet: ChoiceSheetContentProps | null) => {
+    setActiveSheet(sheet);
+  }, []);
+
+  const contextValue = useMemo(() => ({ setSheet }), [setSheet]);
+
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible
+      transparent={transparent}
+      animationType={animationType}
+      onRequestClose={() => {
+        if (activeSheet) {
+          const cancel = activeSheet.onCancel;
+          setActiveSheet(null);
+          cancel();
+        } else {
+          onRequestClose();
+        }
+      }}
+    >
+      <ChoiceSheetHostContext.Provider value={contextValue}>
+        <View style={{ flex: 1 }}>
+          {children}
+          {activeSheet ? (
+            <View style={styles.inlineOverlay}>
+              <MobileChoiceSheetBody {...activeSheet} />
+            </View>
+          ) : null}
+        </View>
+      </ChoiceSheetHostContext.Provider>
+    </Modal>
+  );
+}
 
 export type CompactChoiceFieldProps = {
   label: string;
@@ -171,8 +255,7 @@ export function CompactChoiceField({
   );
 }
 
-export function MobileChoiceSheet({
-  visible,
+function MobileChoiceSheetBody({
   title,
   subtitle,
   contextBanner,
@@ -185,21 +268,7 @@ export function MobileChoiceSheet({
   emptyTitle = 'No options available',
   emptyMessage = 'Try another search term or filter.',
   tone = 'teacher',
-}: {
-  visible: boolean;
-  title: string;
-  subtitle?: string;
-  contextBanner?: string;
-  options: ChoiceOption[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onCancel: () => void;
-  searchable?: boolean;
-  searchPlaceholder?: string;
-  emptyTitle?: string;
-  emptyMessage?: string;
-  tone?: 'teacher' | 'student';
-}) {
+}: ChoiceSheetContentProps) {
   const [query, setQuery] = useState('');
   const [activeGroup, setActiveGroup] = useState<string>('ALL');
 
@@ -259,14 +328,8 @@ export function MobileChoiceSheet({
   );
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
-      <SheetBackdrop style={styles.overlay}>
-        <View style={styles.sheet} accessibilityViewIsModal>
+    <SheetBackdrop style={styles.overlay}>
+      <View style={styles.sheet} accessibilityViewIsModal>
           {/* Sheet Header */}
           <View style={styles.sheetHeader}>
             <View style={{ flex: 1 }}>
@@ -447,13 +510,119 @@ export function MobileChoiceSheet({
               ))
             )}
           </ScrollView>
-        </View>
-      </SheetBackdrop>
+      </View>
+    </SheetBackdrop>
+  );
+}
+
+export function MobileChoiceSheet(
+  props: ChoiceSheetContentProps & { visible: boolean },
+) {
+  const host = useContext(ChoiceSheetHostContext);
+  const {
+    visible,
+    title,
+    subtitle,
+    contextBanner,
+    options,
+    selectedId,
+    onSelect,
+    onCancel,
+    searchable = true,
+    searchPlaceholder = 'Search…',
+    emptyTitle = 'No options available',
+    emptyMessage = 'Try another search term or filter.',
+    tone = 'teacher',
+  } = props;
+
+  const callbacksRef = useRef({ onSelect, onCancel });
+  callbacksRef.current = { onSelect, onCancel };
+
+  const stableSelect = useCallback((id: string) => callbacksRef.current.onSelect(id), []);
+  const stableCancel = useCallback(() => callbacksRef.current.onCancel(), []);
+
+  useEffect(() => {
+    if (!host) return;
+    if (visible) {
+      host.setSheet({
+        title,
+        subtitle,
+        contextBanner,
+        options,
+        selectedId,
+        onSelect: stableSelect,
+        onCancel: stableCancel,
+        searchable,
+        searchPlaceholder,
+        emptyTitle,
+        emptyMessage,
+        tone,
+      });
+    } else {
+      host.setSheet(null);
+    }
+  }, [
+    host,
+    visible,
+    title,
+    subtitle,
+    contextBanner,
+    options,
+    selectedId,
+    stableSelect,
+    stableCancel,
+    searchable,
+    searchPlaceholder,
+    emptyTitle,
+    emptyMessage,
+    tone,
+  ]);
+
+  useEffect(() => {
+    if (!host) return;
+    return () => {
+      host.setSheet(null);
+    };
+  }, [host]);
+
+  if (host) return null;
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="slide"
+      onRequestClose={stableCancel}
+    >
+      <MobileChoiceSheetBody
+        title={title}
+        subtitle={subtitle}
+        contextBanner={contextBanner}
+        options={options}
+        selectedId={selectedId}
+        onSelect={stableSelect}
+        onCancel={stableCancel}
+        searchable={searchable}
+        searchPlaceholder={searchPlaceholder}
+        emptyTitle={emptyTitle}
+        emptyMessage={emptyMessage}
+        tone={tone}
+      />
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  inlineOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 9999,
+    elevation: 24,
+  },
   fieldWrap: {
     gap: 6,
     marginBottom: 8,

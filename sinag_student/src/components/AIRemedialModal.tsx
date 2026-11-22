@@ -30,7 +30,7 @@ export default function AIRemedialModal({ visible, onClose, struggleTopic }: Pro
       const response = await api.post('/rag/generate-lesson/', {
         topic: struggleTopic,
         struggle: "Student repeatedly answered incorrectly. Show them a step-by-step breakdown."
-      });
+      }, { timeout: 120000 });
       setLesson(response.data.lesson);
     } catch (err: any) {
       setError(err.response?.data?.error || "Failed to generate AI lesson. Make sure your teacher uploaded the curriculum!");

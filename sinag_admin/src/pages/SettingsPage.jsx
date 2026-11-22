@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
-import api, { logoutAdminSession } from '../api';
+import api, { logoutAdminSession, redirectToLanding } from '../api';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -27,9 +27,15 @@ export default function SettingsPage() {
   const [email, setEmail] = useState(
     localStorage.getItem('sinag_admin_email') || `${username}@sinag.edu.ph`
   );
-  const [darkMode, setDarkMode] = useState(
-    localStorage.getItem('sinag_admin_dark_mode') !== 'false'
-  );
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      const unified = localStorage.getItem('sinag_appadmin_theme');
+      if (unified === 'light' || unified === 'dark') return unified === 'dark';
+      return localStorage.getItem('sinag_admin_dark_mode') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [alerts, setAlerts] = useState(
     localStorage.getItem('sinag_admin_alerts') !== 'false'
   );
@@ -57,19 +63,23 @@ export default function SettingsPage() {
   }, []);
 
   function applyTheme(nextDark) {
+    const nextTheme = nextDark ? 'dark' : 'light';
     setDarkMode(nextDark);
     localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
-    document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
+    localStorage.setItem('sinag_appadmin_theme', nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
   }
 
   function handleSave(e) {
     e.preventDefault();
     setSaving(true);
     setTimeout(() => {
+      const nextTheme = darkMode ? 'dark' : 'light';
       localStorage.setItem('sinag_admin_email', email);
       localStorage.setItem('sinag_admin_dark_mode', String(darkMode));
+      localStorage.setItem('sinag_appadmin_theme', nextTheme);
       localStorage.setItem('sinag_admin_alerts', String(alerts));
-      document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+      document.documentElement.dataset.theme = nextTheme;
       setSaving(false);
       toast.success('Portal preferences saved');
     }, 300);
@@ -77,7 +87,7 @@ export default function SettingsPage() {
 
   async function handleSignOut() {
     await logoutAdminSession();
-    navigate('/login');
+    redirectToLanding();
   }
 
   const tabs = [
@@ -97,10 +107,10 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 24, alignItems: 'start' }}>
+      <div className="settings-layout-grid">
         {/* Left Navigation */}
         <div
-          className="section-card"
+          className="section-card settings-tabs-nav"
           style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 0 }}
         >
           {tabs.map((t) => (
@@ -118,7 +128,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Right Content Area */}
-        <div className="section-card" style={{ marginBottom: 0, maxWidth: 760 }}>
+        <div className="section-card" style={{ marginBottom: 0, maxWidth: 760, width: '100%', minWidth: 0 }}>
           <form onSubmit={handleSave}>
             {activeTab === 'general' && (
               <div>
@@ -129,19 +139,12 @@ export default function SettingsPage() {
                       Your account is scoped to the following registered institution
                     </div>
                   </div>
-                  <span className="badge badge-blue">
+                  <span className="badge badge-amber">
                     <School size={12} /> Verified School Scope
                   </span>
                 </div>
 
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 12,
-                    marginBottom: 24,
-                  }}
-                >
+                <div className="settings-school-meta-grid">
                   <div
                     style={{
                       padding: '12px 14px',
@@ -251,7 +254,7 @@ export default function SettingsPage() {
                       type="checkbox"
                       checked={alerts}
                       onChange={(e) => setAlerts(e.target.checked)}
-                      style={{ width: 16, height: 16, accentColor: 'var(--blue)' }}
+                      style={{ width: 16, height: 16, accentColor: 'var(--accent)' }}
                     />
                     <span>Show toast notifications for account provisioning and curriculum indexing</span>
                   </label>

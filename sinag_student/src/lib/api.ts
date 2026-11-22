@@ -101,11 +101,20 @@ export function refreshAccessToken(): Promise<string> {
   return refreshPromise;
 }
 
+const AI_REQUEST_TIMEOUT_MS = 120000;
+
+function isLongRunningAiRequest(url = '') {
+  return /\/rag\/|\/generate-drafts\//.test(url);
+}
+
 function isPublicRequest(url = '') {
   return /\/auth\/(login|register\/student|request-password-reset|verify-password-reset-code|confirm-password-reset)\//.test(url);
 }
 
 api.interceptors.request.use(async (config) => {
+  if (isLongRunningAiRequest(config.url) && (!config.timeout || config.timeout < AI_REQUEST_TIMEOUT_MS)) {
+    config.timeout = AI_REQUEST_TIMEOUT_MS;
+  }
   if (isPublicRequest(config.url)) return config;
   const scope = sessionScope();
   if (!scope.owner || (config._sessionOwner && !matchesSession(config._sessionOwner, config._sessionEpoch!))) {

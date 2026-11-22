@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FolderPen, Settings, LogOut, Search, Sun, Moon, X, Menu } from 'lucide-react';
-import api, { logoutAdminSession } from '../api';
+import api, { logoutAdminSession, redirectToLanding } from '../api';
 
 function useDebounce(value, delay) {
   const [debounced, setDebounced] = useState(value);
@@ -97,11 +97,11 @@ function GlobalSearch() {
           alignItems: 'center',
           gap: 9,
           background: 'var(--bg-darker)',
-          border: `1px solid ${open ? 'var(--blue)' : 'var(--border)'}`,
+          border: `1px solid ${open ? 'var(--accent)' : 'var(--border)'}`,
           borderRadius: 'var(--radius)',
           padding: '0 12px',
           transition: 'border-color 0.16s, box-shadow 0.16s',
-          boxShadow: open ? '0 0 0 3px var(--blue-glow)' : 'none',
+          boxShadow: open ? '0 0 0 3px var(--accent-soft)' : 'none',
         }}
       >
         <Search size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
@@ -140,6 +140,7 @@ function GlobalSearch() {
           </button>
         ) : (
           <kbd
+            className="search-kbd-hint"
             style={{
               fontSize: 10.5,
               fontWeight: 600,
@@ -274,7 +275,7 @@ function GlobalSearch() {
                             @{u.username} · <span style={{ textTransform: 'capitalize' }}>{u.role}</span>
                           </div>
                         </div>
-                        <span style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 600 }}>Open →</span>
+                        <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>Open →</span>
                       </button>
                     );
                   })}
@@ -344,7 +345,7 @@ function GlobalSearch() {
                           {p.skill_name || 'Curriculum Skill'} · {p.steps?.length || 0} steps
                         </div>
                       </div>
-                      <span style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 600 }}>Open →</span>
+                      <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>Open →</span>
                     </button>
                   ))}
                 </div>
@@ -359,7 +360,15 @@ function GlobalSearch() {
 
 export default function Topbar({ onToggleSidebar }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(() => localStorage.getItem('sinag_admin_dark_mode') !== 'false');
+  const [isDark, setIsDark] = useState(() => {
+    try {
+      const unified = localStorage.getItem('sinag_appadmin_theme');
+      if (unified === 'light' || unified === 'dark') return unified === 'dark';
+      return localStorage.getItem('sinag_admin_dark_mode') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const menuRef = useRef(null);
   const navigate = useNavigate();
   const username = localStorage.getItem('sinag_admin_username') || 'School Admin';
@@ -376,14 +385,20 @@ export default function Topbar({ onToggleSidebar }) {
 
   function toggleTheme() {
     const nextDark = !isDark;
+    const nextTheme = nextDark ? 'dark' : 'light';
     setIsDark(nextDark);
-    localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
-    document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
+    try {
+      localStorage.setItem('sinag_admin_dark_mode', String(nextDark));
+      localStorage.setItem('sinag_appadmin_theme', nextTheme);
+    } catch {
+      /* Ignore storage restrictions */
+    }
+    document.documentElement.dataset.theme = nextTheme;
   }
 
   async function handleLogout() {
     await logoutAdminSession();
-    navigate('/login');
+    redirectToLanding();
   }
 
   return (
@@ -414,12 +429,13 @@ export default function Topbar({ onToggleSidebar }) {
       <div className="topbar-actions">
         <button
           type="button"
-          className="topbar-icon-btn"
+          className="topbar-theme-btn"
           onClick={toggleTheme}
-          title={isDark ? 'Switch to Light Studio theme' : 'Switch to Dark Slate theme'}
+          title={isDark ? 'Switch to Light Studio theme' : 'Switch to Dark Obsidian theme'}
           aria-label="Toggle color theme"
         >
-          {isDark ? <Sun size={16} /> : <Moon size={16} />}
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          <span>{isDark ? 'Light' : 'Dark'}</span>
         </button>
 
         <div style={{ position: 'relative' }} ref={menuRef}>

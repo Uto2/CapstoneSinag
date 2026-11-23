@@ -30,7 +30,37 @@ class RetrievalPreviewView(APIView):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Only curriculum administrators can preview indexed sources.')
         from rest_framework import serializers
-        from .utils import retrieve_relevant_chunks
+        from .utils import retrieve_relevant_chunks, _context
+
+        skill_id = request.data.get('skill_id')
+        if skill_id:
+            skill_uuid = serializers.UUIDField().run_validation(skill_id)
+            skill = get_object_or_404(Skill, pk=skill_uuid)
+            try:
+                context = _context(
+                    skill.name,
+                    skill.grade_level,
+                    skill.domain or '',
+                    deped_code=skill.deped_code or '',
+                )
+            except NoCurriculumContextError as error:
+                return Response({'error': str(error)}, status=409)
+            except Exception:
+                return Response({'error': 'Curriculum retrieval is unavailable. No data was changed.'}, status=503)
+            return Response({
+                'context': str(context),
+                **context.metadata,
+                'skill': {
+                    'id': str(skill.pk),
+                    'name': skill.name,
+                    'deped_code': skill.deped_code or '',
+                    'grade_level': skill.grade_level,
+                    'domain': skill.domain or '',
+                    'term_number': skill.term_number,
+                },
+                'read_only': True,
+            })
+
         query = serializers.CharField(max_length=1000).run_validation(request.data.get('query'))
         grade = serializers.ChoiceField(choices=[7, 8, 9, 10]).run_validation(request.data.get('grade_level'))
         domain = serializers.CharField(max_length=80, allow_blank=True).run_validation(request.data.get('domain', ''))

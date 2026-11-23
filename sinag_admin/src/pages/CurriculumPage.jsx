@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Layout from '../components/Layout';
 import WebPaginationBar from '../../../sinag_shared/WebPaginationBar';
 import api from '../api';
@@ -16,6 +16,7 @@ import {
   Layers,
   CheckCircle2,
   AlertCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 
@@ -39,8 +40,11 @@ export default function CurriculumPage() {
   const [dragOver, setDragOver] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
 
-  // Test RAG State
-  const [testTopic, setTestTopic] = useState('');
+  // Verify Skill Grounding State (DepEd MATATAG competencies only — no free-text queries)
+  const [previewGrade, setPreviewGrade] = useState('7');
+  const [previewDomain, setPreviewDomain] = useState('ALL');
+  const [previewSkillsCache, setPreviewSkillsCache] = useState({ grade: null, items: [] });
+  const [selectedSkillId, setSelectedSkillId] = useState('');
   const [testResult, setTestResult] = useState(null);
   const [testing, setTesting] = useState(false);
 
@@ -139,27 +143,97 @@ export default function CurriculumPage() {
     }
   }
 
-  async function testRAG() {
-    if (!testTopic.trim()) return toast.error('Enter a math topic to test retrieval');
+  useEffect(() => {
+    let active = true;
+    api
+      .get(`/api/v1/admin/skills/?grade_level=${previewGrade}`)
+      .then((r) => {
+        if (!active) return;
+        setPreviewSkillsCache({
+          grade: previewGrade,
+          items: Array.isArray(r.data) ? r.data : [],
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setPreviewSkillsCache({ grade: previewGrade, items: [] });
+      });
+    return () => {
+      active = false;
+    };
+  }, [previewGrade]);
+
+  const loadingPreviewSkills = previewSkillsCache.grade !== previewGrade;
+  const previewSkills = useMemo(
+    () => (previewSkillsCache.grade === previewGrade ? previewSkillsCache.items : []),
+    [previewSkillsCache, previewGrade]
+  );
+
+  const previewDomainOptions = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const s of previewSkills) {
+      const dom = (s.domain || '').trim();
+      if (dom && !seen.has(dom.toLowerCase())) {
+        seen.add(dom.toLowerCase());
+        list.push(dom);
+      }
+    }
+    return list;
+  }, [previewSkills]);
+
+  const filteredPreviewSkills = useMemo(() => {
+    if (previewDomain === 'ALL') return previewSkills;
+    const target = previewDomain.toLowerCase();
+    return previewSkills.filter((s) => (s.domain || '').trim().toLowerCase() === target);
+  }, [previewSkills, previewDomain]);
+
+  const effectiveSkillId = useMemo(
+    () =>
+      filteredPreviewSkills.some((s) => s.id === selectedSkillId)
+        ? selectedSkillId
+        : filteredPreviewSkills[0]?.id || '',
+    [filteredPreviewSkills, selectedSkillId]
+  );
+
+  const groupedPreviewSkills = useMemo(() => {
+    const buckets = new Map();
+    for (const skill of filteredPreviewSkills) {
+      const label = skill.term_number ? `Term ${skill.term_number}` : 'Other Competencies';
+      if (!buckets.has(label)) buckets.set(label, []);
+      buckets.get(label).push(skill);
+    }
+    return Array.from(buckets.entries()).map(([label, items]) => ({ label, items }));
+  }, [filteredPreviewSkills]);
+
+  const selectedSkill = useMemo(
+    () => filteredPreviewSkills.find((s) => s.id === effectiveSkillId) || null,
+    [filteredPreviewSkills, effectiveSkillId]
+  );
+
+  async function verifySkillGrounding() {
+    if (!selectedSkill) return toast.error('Select a DepEd curriculum competency first');
     setTesting(true);
     setTestResult(null);
     try {
+      const queryText = [selectedSkill.deped_code, selectedSkill.name].filter(Boolean).join(' ');
       const res = await api.post('/api/v1/rag/retrieval-preview/', {
-        query: testTopic,
-        grade_level: Number(gradeLevel),
-        domain: domain.trim(),
+        skill_id: selectedSkill.id,
+        query: queryText,
+        grade_level: Number(selectedSkill.grade_level || previewGrade),
+        domain: selectedSkill.domain || '',
       });
       setTestResult({
         ok: true,
         sources: res.data.sources || [],
         context: res.data.context || '',
-        grade: gradeLevel,
-        domain: domain.trim(),
+        skill: res.data.skill || selectedSkill,
       });
     } catch (e) {
       setTestResult({
         ok: false,
-        error: e.response?.data?.error || 'Retrieval preview failed.',
+        error: e.response?.data?.error || 'Curriculum grounding preview failed.',
+        skill: selectedSkill,
       });
     } finally {
       setTesting(false);
@@ -386,49 +460,114 @@ export default function CurriculumPage() {
             )}
           </div>
 
-          {/* Right: Retrieval Tester */}
+          {/* Right: DepEd Competency Grounding Verifier */}
           <div className="section-card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
             <div className="section-header" style={{ marginBottom: 16 }}>
               <div>
-                <div className="section-title">Test RAG Retrieval</div>
+                <div className="section-title">Verify Skill Grounding</div>
                 <div className="section-subtitle">
-                  Preview which curriculum chunks match a topic for Grade {gradeLevel}
-                  {domain ? ` · ${domain}` : ''}
+                  Preview the DepEd passages that ground AI drafts for Grade {previewGrade}
+                  {previewDomain !== 'ALL' ? ` · ${previewDomain}` : ''}
                 </div>
               </div>
-              <span className="badge badge-blue">Read-Only Check</span>
+              <span className="badge badge-blue">DepEd Skills Only</span>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Grade Level</label>
+                <select
+                  className="form-select"
+                  value={previewGrade}
+                  onChange={(e) => {
+                    setPreviewGrade(e.target.value);
+                    setPreviewDomain('ALL');
+                    setTestResult(null);
+                  }}
+                >
+                  {[7, 8, 9, 10].map((grade) => (
+                    <option key={grade} value={String(grade)}>
+                      Grade {grade}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Domain</label>
+                <select
+                  className="form-select"
+                  value={previewDomain}
+                  onChange={(e) => {
+                    setPreviewDomain(e.target.value);
+                    setTestResult(null);
+                  }}
+                  disabled={loadingPreviewSkills}
+                >
+                  <option value="ALL">All Domains</option>
+                  {previewDomainOptions.map((dom) => (
+                    <option key={dom} value={dom}>
+                      {dom}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="rag-test-bar">
-              <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
-                <Search
-                  size={15}
-                  style={{
-                    position: 'absolute',
-                    left: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted)',
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <select
+                  className="form-select"
+                  aria-label="Select DepEd curriculum competency"
+                  value={effectiveSkillId}
+                  onChange={(e) => {
+                    setSelectedSkillId(e.target.value);
+                    setTestResult(null);
                   }}
-                />
-                <input
-                  className="form-input"
-                  placeholder="Enter a math topic (e.g. Factoring Polynomials)..."
-                  value={testTopic}
-                  onChange={(e) => setTestTopic(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && testRAG()}
-                  style={{ paddingLeft: 35 }}
-                />
+                  disabled={loadingPreviewSkills || filteredPreviewSkills.length === 0}
+                >
+                  {loadingPreviewSkills && (
+                    <option value="">Loading Grade {previewGrade} competencies...</option>
+                  )}
+                  {!loadingPreviewSkills && filteredPreviewSkills.length === 0 && (
+                    <option value="">No DepEd competencies found for this filter</option>
+                  )}
+                  {!loadingPreviewSkills &&
+                    groupedPreviewSkills.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.items.map((skill) => (
+                          <option key={skill.id} value={skill.id}>
+                            {skill.deped_code ? `${skill.deped_code} — ` : ''}
+                            {skill.display_name || skill.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                </select>
               </div>
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={testRAG}
-                disabled={testing}
+                onClick={verifySkillGrounding}
+                disabled={testing || loadingPreviewSkills || !selectedSkill}
               >
-                {testing ? 'Searching...' : 'Test Retrieval'}
+                <ShieldCheck size={15} />
+                {testing ? 'Verifying...' : 'Verify Grounding'}
               </button>
             </div>
+
+            {selectedSkill && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                {selectedSkill.deped_code && (
+                  <span className="chip">{selectedSkill.deped_code}</span>
+                )}
+                {selectedSkill.term_number && (
+                  <span className="chip">Term {selectedSkill.term_number}</span>
+                )}
+                {selectedSkill.domain && (
+                  <span className="chip chip-purple">{selectedSkill.domain}</span>
+                )}
+              </div>
+            )}
 
             {!testResult && (
               <div
@@ -438,7 +577,7 @@ export default function CurriculumPage() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '28px 20px',
+                  padding: '24px 20px',
                   background: 'var(--bg-darker)',
                   border: '1px dashed var(--border)',
                   borderRadius: 'var(--radius)',
@@ -447,7 +586,7 @@ export default function CurriculumPage() {
                   textAlign: 'center',
                 }}
               >
-                Enter a topic above to inspect matched curriculum passages and relevance scores.
+                Select an official DepEd MATATAG competency above and click Verify Grounding to inspect matched curriculum passages and relevance scores.
               </div>
             )}
 
@@ -466,7 +605,7 @@ export default function CurriculumPage() {
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--radius)',
                   padding: '14px',
-                  maxHeight: 290,
+                  maxHeight: 240,
                   overflowY: 'auto',
                 }}
               >
@@ -487,7 +626,7 @@ export default function CurriculumPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  {testResult.context || 'No matching chunks found for this query.'}
+                  {testResult.context || 'No matching chunks found for this competency.'}
                 </div>
               </div>
             )}

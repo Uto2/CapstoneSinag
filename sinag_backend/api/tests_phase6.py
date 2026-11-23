@@ -322,6 +322,25 @@ class PhaseSixFlowTests(APITestCase):
         self.assertFalse(RemediationPlan.objects.exists())
         self.assertEqual(self.client.post('/api/v1/rag/retrieval-preview/', {**body, 'grade_level': 8}, format='json').status_code, 409)
 
+    @patch('rag_engine.utils.get_embedding', return_value=[1., 0.])
+    def test_admin_retrieval_preview_supports_authoritative_skill_id(self, embedding):
+        self.skill.grade_level = 7
+        self.skill.domain = 'Number'
+        self.skill.deped_code = 'MAT7-T1-NA-W1'
+        self.skill.save(update_fields=['grade_level', 'domain', 'deped_code'])
+        doc = CurriculumDocument.objects.create(source_filename='addition_skill.txt', grade_level='7', domain='Number', chunk_index=0, content='Grade 7 addition curriculum.')
+        DocumentEmbedding.objects.create(document=doc, embedding_vector=[1., 0.])
+        self.assertEqual(self.client.post('/api/v1/rag/retrieval-preview/', {'skill_id': str(self.skill.pk)}, format='json').status_code, 403)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post('/api/v1/rag/retrieval-preview/', {'skill_id': 'not-a-uuid'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/v1/rag/retrieval-preview/', {'skill_id': str(uuid4())}, format='json').status_code, 404)
+        response = self.client.post('/api/v1/rag/retrieval-preview/', {'skill_id': str(self.skill.pk)}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data['read_only'])
+        self.assertEqual(response.data['skill']['id'], str(self.skill.pk))
+        self.assertEqual(response.data['skill']['deped_code'], 'MAT7-T1-NA-W1')
+        self.assertEqual(response.data['sources'][0]['document_id'], str(doc.pk))
+
     def test_module_approval_replay_with_same_edited_content_is_idempotent(self):
         self.client.force_authenticate(self.teacher)
         item = LessonItem.objects.create(module=self.module, type='ai_lesson', ai_generated=True, title='Draft', content={'text': 'Explain addition.'}, status='pending_review')

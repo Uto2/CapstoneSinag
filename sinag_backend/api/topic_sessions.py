@@ -102,10 +102,26 @@ class TopicEntryView(APIView):
 
     def get(self, request, skill_id):
         classroom, skill = scope(request.user, skill_id)
-        next_item = None if mastered(request.user, skill) else candidate(request.user, classroom, skill)
-        return Response({'skill_id': str(skill.pk), 'title': skill.name,
-            'status': 'mastered' if mastered(request.user, skill) else
-                'continue' if next_item and next_item.get('attempt_id') else 'start' if next_item else 'awaiting_teacher'})
+        is_mastered = mastered(request.user, skill)
+        next_item = None if is_mastered else candidate(request.user, classroom, skill)
+        payload = {
+            'skill_id': str(skill.pk),
+            'title': skill.name,
+            'status': 'mastered' if is_mastered else
+                'continue' if next_item and next_item.get('attempt_id') else 'start' if next_item else 'awaiting_teacher',
+        }
+        if next_item and next_item.get('quest_id'):
+            from sinag_core.models import QuestLine
+            quest = QuestLine.objects.filter(pk=next_item['quest_id']).only('name', 'delivery_mode').first()
+            payload['quest_id'] = str(next_item['quest_id'])
+            if quest:
+                payload['quest_name'] = quest.name
+                payload['delivery_mode'] = quest.delivery_mode
+            if next_item.get('assignment_id'):
+                payload['assignment_id'] = str(next_item['assignment_id'])
+            if next_item.get('completion_item_id'):
+                payload['completion_item_id'] = str(next_item['completion_item_id'])
+        return Response(payload)
 
     @transaction.atomic
     def post(self, request, skill_id):

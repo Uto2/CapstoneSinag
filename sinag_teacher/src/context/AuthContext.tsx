@@ -1,8 +1,16 @@
 import * as SecureStore from '../lib/authStorage';
 import { jwtDecode } from 'jwt-decode';
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { logoutTeacherSession, refreshTeacherAccess, setTeacherSessionExpiredHandler } from '../lib/api';
+import { logoutTeacherSession, readGet, refreshTeacherAccess, setTeacherSessionExpiredHandler } from '../lib/api';
 import { setTeacherReadOwner } from '../lib/serverReads';
+
+function prefetchTeacherAccount(decoded: Teacher): Promise<void> {
+  if (decoded.role !== 'teacher' || decoded.is_first_login) return Promise.resolve();
+  return Promise.allSettled([
+    readGet('/classes/').catch(() => null),
+    readGet('/teacher/review-queue/summary/').catch(() => null),
+  ]).then(() => undefined);
+}
 
 export type Teacher = {
   user_id: string;
@@ -18,6 +26,7 @@ export type Teacher = {
 type AuthContextValue = {
   teacher: Teacher | null;
   isLoading: boolean;
+  isHydrating: boolean;
   login: (accessToken: string, refreshToken: string) => Promise<Teacher>;
   logout: () => Promise<void>;
   updateTeacher: (changes: Partial<Teacher>) => void;
@@ -28,14 +37,19 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isHydrating, setIsHydrating] = useState(false);
 
   const logout = async () => {
+    setIsHydrating(false);
     await logoutTeacherSession();
     setTeacher(null);
   };
 
   useEffect(() => {
-    setTeacherSessionExpiredHandler(() => setTeacher(null));
+    setTeacherSessionExpiredHandler(() => {
+      setIsHydrating(false);
+      setTeacher(null);
+    });
     const restoreSession = async () => {
       try {
         const token = await SecureStore.getItemAsync('teacher_access_token');
@@ -52,12 +66,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (activeToken) {
           const decoded = jwtDecode<Teacher>(activeToken);
-          if (decoded.role === 'teacher') { setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`); setTeacher(decoded); }
+          if (decoded.role === 'teacher') {
+            setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`);
+            setIsHydrating(!decoded.is_first_login);
+            setTeacher(decoded);
+            await prefetchTeacherAccount(decoded);
+          }
           else await logout();
         }
       } catch {
         await logout();
       } finally {
+        setIsHydrating(false);
         setIsLoading(false);
       }
     };
@@ -69,14 +89,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (accessToken: string, refreshToken: string) => {
     const decoded = jwtDecode<Teacher>(accessToken);
     if (decoded.role !== 'teacher') throw new Error('This account is not a teacher account.');
+    const shouldHydrate = !decoded.is_first_login;
     setTeacherReadOwner(null);
-    await Promise.all([
-      SecureStore.setItemAsync('teacher_access_token', accessToken),
-      SecureStore.setItemAsync('teacher_refresh_token', refreshToken),
-    ]);
-    setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`);
-    setTeacher(decoded);
-    return decoded;
+    if (shouldHydrate) setIsHydrating(true);
+    try {
+      await Promise.all([
+        SecureStore.setItemAsync('teacher_access_token', accessToken),
+        SecureStore.setItemAsync('teacher_refresh_token', refreshToken),
+      ]);
+      setTeacherReadOwner(`${decoded.user_id}:${decoded.role}:${decoded.school_code}`);
+      setTeacher(decoded);
+      if (shouldHydrate) {
+        await prefetchTeacherAccount(decoded);
+      }
+      return decoded;
+    } finally {
+      setIsHydrating(false);
+    }
   };
 
   const updateTeacher = (changes: Partial<Teacher>) => {
@@ -84,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ teacher, isLoading, login, logout, updateTeacher }}>
+    <AuthContext.Provider value={{ teacher, isLoading, isHydrating, login, logout, updateTeacher }}>
       {children}
     </AuthContext.Provider>
   );

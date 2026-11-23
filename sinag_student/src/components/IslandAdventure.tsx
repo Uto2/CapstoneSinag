@@ -7,7 +7,7 @@ import { useFocusEffect } from 'expo-router';
 import { TermRelease } from './TermStrip';
 import { topicTitle } from '../lib/topicTitle';
 import { masteryPresentation, MasteryStatus } from '../lib/masteryPresentation';
-import { TOPIC_ISLANDS } from '../lib/topicIslands';
+import { TOPIC_ISLANDS, prefetchIslandAssets } from '../lib/topicIslands';
 
 type Topic = {
   id: string; name: string; display_name?: string; term_number: number;
@@ -64,6 +64,16 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
   });
 
   useEffect(() => {
+    if (!topics.length) return;
+    const nearby: number[] = [];
+    for (const offset of [0, 1, -1, 2]) {
+      const candidate = topics[index + offset];
+      if (candidate) nearby.push(candidate.islandIndex);
+    }
+    void prefetchIslandAssets(nearby);
+  }, [topics, index]);
+
+  useEffect(() => {
     let mounted = true;
     void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) setReducedMotion(value); });
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
@@ -114,7 +124,7 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
           <Animated.View pointerEvents="none" style={[s.sparkle, { left: '17%', top: '15%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]}><MaterialIcons name="auto-awesome" size={25} color="#FFF3AC" /></Animated.View>
           <Animated.View pointerEvents="none" style={[s.sparkle, { right: '14%', bottom: '23%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] }) }]}><MaterialIcons name="auto-awesome" size={18} color="#FFF9D7" /></Animated.View>
           <Animated.View style={[s.islandArt, { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) }] }]}>
-            <Image source={TOPIC_ISLANDS[topic.islandIndex % TOPIC_ISLANDS.length]} resizeMode="contain" style={s.image} accessibilityLabel={`Island for ${topicTitle(topic.display_name || topic.name)}`} />
+            <Image source={TOPIC_ISLANDS[topic.islandIndex % TOPIC_ISLANDS.length]} resizeMode="contain" fadeDuration={0} style={s.image} accessibilityLabel={`Island for ${topicTitle(topic.display_name || topic.name)}`} />
           </Animated.View>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous island" disabled={index === 0} accessibilityState={{ disabled: index === 0 }} onPress={() => navigate(-1)} style={[s.arrow, { left: 0 }, index === 0 && s.disabled]}><MaterialIcons name="chevron-left" size={32} color="#FFF4DB" /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Next island" disabled={index === topics.length - 1} accessibilityState={{ disabled: index === topics.length - 1 }} onPress={() => navigate(1)} style={[s.arrow, { right: 0 }, index === topics.length - 1 && s.disabled]}><MaterialIcons name="chevron-right" size={32} color="#FFF4DB" /></Pressable>

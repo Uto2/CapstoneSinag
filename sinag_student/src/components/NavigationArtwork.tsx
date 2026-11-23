@@ -17,6 +17,8 @@ const regions = {
 
 export type NavigationArtworkName = keyof typeof regions;
 
+export const NAV_ARTWORK_SOURCE = artwork;
+
 export default function NavigationArtwork({ name, size }: { name: NavigationArtworkName; size: number }) {
   const region = regions[name];
   const scale = size / Math.max(region.width, region.height);
@@ -29,6 +31,7 @@ export default function NavigationArtwork({ name, size }: { name: NavigationArtw
         <Image
           source={artwork}
           accessible={false}
+          fadeDuration={0}
           resizeMode="contain"
           style={{ position: 'absolute', width: sheet.width * scale, height: sheet.height * scale, left: -region.x * scale, top: -region.y * scale }}
         />

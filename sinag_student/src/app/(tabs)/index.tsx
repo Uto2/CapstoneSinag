@@ -81,11 +81,31 @@ export default function HomeDashboardScreen() {
   const { user } = useAuth();
   const router = useRouter();
 
-  const [profile, setProfile] = useState<ProfileData | null>(null);
-  const [equippedFrame, setEquippedFrame] = useState<string | null>(null);
-  const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [homework, setHomework] = useState<Homework[]>([]);
-  const [remediations, setRemediations] = useState<any[]>([]);
+  const [profile, setProfile] = useState<ProfileData | null>(
+    () => studentReads.peek<ProfileData>('/auth/profile/')?.data ?? null,
+  );
+  const [equippedFrame, setEquippedFrame] = useState<string | null>(() => {
+    const cachedInv = studentReads.peek<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/')?.data;
+    if (!cachedInv) return null;
+    const items = Array.isArray(cachedInv) ? cachedInv : cachedInv.results || [];
+    return items.find((entry) => entry.is_equipped && frameKeys.includes(entry.item.asset_key))?.item.asset_key || null;
+  });
+  const [achievements, setAchievements] = useState<Achievement[]>(() => {
+    const cachedAch = studentReads.peek<Achievement[] | { results: Achievement[] }>('/my-achievements/')?.data;
+    return cachedAch ? (Array.isArray(cachedAch) ? cachedAch : cachedAch.results || []) : [];
+  });
+  const [homework, setHomework] = useState<Homework[]>(
+    () => studentReads.peek<{ modules: Homework[] }>('/classes/my-modules/?summary=1')?.data?.modules || [],
+  );
+  const [remediations, setRemediations] = useState<any[]>(() => {
+    const cachedRem = studentReads.peek<any[]>('/remediations/')?.data;
+    return Array.isArray(cachedRem)
+      ? cachedRem.filter(
+          (p: RemediationPlan) =>
+            p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+        )
+      : [];
+  });
   const [library, setLibrary] = useState<ModuleLibrary | null>(
     () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
   );
@@ -104,12 +124,25 @@ export default function HomeDashboardScreen() {
 
   const loadData = useCallback(async (force = false, showRefresh = force) => {
     const request = ++reloadCount.current;
+    const isCurrent = () => request === reloadCount.current;
     if (showRefresh) setRefreshing(true);
     if (user?.has_class === false) {
       setLibrary(null);
       setLibraryStatus('ready');
       setHomework([]);
       setRemediations([]);
+    }
+    const cachedProf = studentReads.peek<ProfileData>('/auth/profile/');
+    if (cachedProf) setProfile(cachedProf.data);
+    const cachedInv = studentReads.peek<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/');
+    if (cachedInv) {
+      const items = Array.isArray(cachedInv.data) ? cachedInv.data : cachedInv.data.results || [];
+      const frame = items.find((entry) => entry.is_equipped && frameKeys.includes(entry.item.asset_key));
+      setEquippedFrame(frame?.item.asset_key || null);
+    }
+    const cachedAch = studentReads.peek<Achievement[] | { results: Achievement[] }>('/my-achievements/');
+    if (cachedAch) {
+      setAchievements(Array.isArray(cachedAch.data) ? cachedAch.data : cachedAch.data.results || []);
     }
     const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
     if (cached && user?.has_class !== false) {
@@ -118,41 +151,66 @@ export default function HomeDashboardScreen() {
     }
 
     try {
-      const [profRes, invRes, achRes, libRes, hwRes, remRes] = await Promise.all([
-        readGet<ProfileData>('/auth/profile/', { force }).catch(() => null),
-        readGet<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/', { force }).catch(() => null),
-        readGet<Achievement[] | { results: Achievement[] }>('/my-achievements/', { force }).catch(() => null),
-        user?.has_class === false ? null : readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force }).catch(() => null),
-        user?.has_class === false ? null : readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force }).catch(() => null),
-        user?.has_class === false ? null : readGet<any[]>('/remediations/', { force }).catch(() => null),
-      ]);
+      // Stream fast identity/badge reads independently so they render immediately
+      // without waiting on the heavier curriculum endpoint.
+      const profPromise = readGet<ProfileData>('/auth/profile/', { force })
+        .then((res) => { if (isCurrent()) setProfile(res.data); return res; })
+        .catch(() => null);
+      const invPromise = readGet<InventoryEntry[] | { results: InventoryEntry[] }>('/inventory/', { force })
+        .then((res) => {
+          if (isCurrent()) {
+            const items = Array.isArray(res.data) ? res.data : res.data.results || [];
+            const frame = items.find(
+              (entry) => entry.is_equipped && frameKeys.includes(entry.item.asset_key),
+            );
+            setEquippedFrame(frame?.item.asset_key || null);
+          }
+          return res;
+        })
+        .catch(() => null);
+      const achPromise = readGet<Achievement[] | { results: Achievement[] }>('/my-achievements/', { force })
+        .then((res) => {
+          if (isCurrent()) {
+            setAchievements(Array.isArray(res.data) ? res.data : res.data.results || []);
+          }
+          return res;
+        })
+        .catch(() => null);
+      const libPromise = user?.has_class === false
+        ? Promise.resolve(null)
+        : readGet<ModuleLibrary>('/classes/my-lesson-modules/', { force })
+            .then((res) => {
+              if (isCurrent()) {
+                setLibrary(res.data);
+                setLibraryStatus('ready');
+              }
+              return res;
+            })
+            .catch(() => null);
+      const hwPromise = user?.has_class === false
+        ? Promise.resolve(null)
+        : readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force })
+            .then((res) => { if (isCurrent()) setHomework(res.data?.modules || []); return res; })
+            .catch(() => null);
+      const remPromise = user?.has_class === false
+        ? Promise.resolve(null)
+        : readGet<any[]>('/remediations/', { force })
+            .then((res) => {
+              if (isCurrent()) {
+                const released = (Array.isArray(res.data) ? res.data : []).filter(
+                  (p: RemediationPlan) =>
+                    p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+                );
+                setRemediations(released);
+              }
+              return res;
+            })
+            .catch(() => null);
 
-      if (request !== reloadCount.current) return false;
-      if (profRes) setProfile(profRes.data);
-      if (invRes) {
-        const items = Array.isArray(invRes.data) ? invRes.data : invRes.data.results || [];
-        const frame = items.find(
-          (entry) => entry.is_equipped && frameKeys.includes(entry.item.asset_key),
-        );
-        setEquippedFrame(frame?.item.asset_key || null);
-      }
-      if (achRes) {
-        setAchievements(Array.isArray(achRes.data) ? achRes.data : achRes.data.results || []);
-      }
-      if (libRes) {
-        setLibrary(libRes.data);
-        setLibraryStatus('ready');
-      }
-      if (hwRes) {
-        setHomework(hwRes.data?.modules || []);
-      }
-      if (remRes) {
-        const released = (Array.isArray(remRes.data) ? remRes.data : []).filter(
-          (p: RemediationPlan) =>
-            p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
-        );
-        setRemediations(released);
-      }
+      const [profRes, , , libRes] = await Promise.all([
+        profPromise, invPromise, achPromise, libPromise, hwPromise, remPromise,
+      ]);
+      if (!isCurrent()) return false;
       const accountReady = Boolean(profRes);
       const learningReady = user?.has_class === false || Boolean(libRes || cached);
       if (!learningReady) setLibraryStatus('error');

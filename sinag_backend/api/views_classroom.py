@@ -589,11 +589,26 @@ class MyClassModulesView(APIView):
         classroom = enrollment.enrolled_class
         from .access import require_class_access
         require_class_access(request.user, classroom)
+        from django.db.models import Count, Prefetch
+        from .availability import ModuleAvailabilityContext, result as avail_result
+        all_class_modules = list(
+            LessonModule.objects.filter(class_ref=classroom)
+            .select_related('skill', 'prerequisite')
+            .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only('id', 'module_id', 'status', 'type')))
+        )
+        completed_item_ids = set(
+            LessonItemProgress.objects.filter(student=request.user, item__module__class_ref=classroom)
+            .values_list('item_id', flat=True)
+        )
+        availability_context = ModuleAvailabilityContext(
+            request.user, classroom, all_class_modules, completed_item_ids, scope=avail_result()
+        )
         modules = (
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
             .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user),
                     assignments__class_ref=classroom, assignments__is_active=True)
             .select_related('skill', 'assigned_class')
+            .annotate(problem_count=Count('problems', distinct=True))
             .order_by('skill__term_number', 'name').distinct()
         )
         if not summary_only:
@@ -605,11 +620,11 @@ class MyClassModulesView(APIView):
             try:
                 assignment = quest.assignments.filter(class_ref=classroom, is_active=True).filter(
                     Q(target_student=request.user) | Q(target_student__isnull=True)).order_by('target_student_id').first()
-                require_quest_access(request.user, quest, assignment_id=assignment.pk)
+                require_quest_access(request.user, quest, assignment_id=assignment.pk, context=availability_context)
                 contexts[quest.pk] = None
-                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published'):
+                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published').select_related('module__class_ref__teacher', 'module__skill', 'module__prerequisite'):
                     try:
-                        require_item_access(request.user, item)
+                        require_item_access(request.user, item, context=availability_context)
                         contexts[quest.pk] = str(item.pk)
                         break
                     except PermissionDenied:

@@ -1,3 +1,5 @@
+import { Image } from 'react-native';
+
 // Uses all 24 island assets currently supplied in assets/images/island.
 export const TOPIC_ISLANDS = [
   require('../../assets/images/island/Balooon.png'),
@@ -25,3 +27,21 @@ export const TOPIC_ISLANDS = [
   require('../../assets/images/island/Library-removebg-preview.png'),
   require('../../assets/images/island/Pyramid-removebg-preview.png'),
 ];
+
+const prefetchedUris = new Set<string>();
+
+export async function prefetchIslandAssets(indices: number[]): Promise<void> {
+  if (typeof Image.resolveAssetSource !== 'function' || typeof Image.prefetch !== 'function') return;
+  const tasks: Promise<unknown>[] = [];
+  for (const rawIndex of indices) {
+    const asset = TOPIC_ISLANDS[((rawIndex % TOPIC_ISLANDS.length) + TOPIC_ISLANDS.length) % TOPIC_ISLANDS.length];
+    const resolved = Image.resolveAssetSource(asset);
+    const uri = resolved?.uri;
+    if (!uri || prefetchedUris.has(uri)) continue;
+    prefetchedUris.add(uri);
+    tasks.push(Image.prefetch(uri).catch(() => { prefetchedUris.delete(uri); }));
+  }
+  if (tasks.length) {
+    await Promise.allSettled(tasks);
+  }
+}

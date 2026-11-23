@@ -284,7 +284,7 @@ export default function SkillTreeScreen() {
     a.term_number - b.term_number || (a.week_start ?? 999) - (b.week_start ?? 999)
   ), [filteredSkills]);
 
-  const openModuleContent = (module: LessonModule, practice = false) => {
+  const openModuleContent = (module: LessonModule, practice = false, skillId?: string) => {
     const items = [...(module.items ?? [])].sort((a, b) => a.order - b.order);
     const readingItems = items.filter(item => item.type === 'ai_lesson' || item.type === 'note');
     const reading = practice ? undefined : readingItems.find(item => !item.is_completed);
@@ -295,6 +295,10 @@ export default function SkillTreeScreen() {
     const quizzes = items.filter(item => item.type === 'activity' && item.quest_id);
     const quiz = practice ? quizzes[0] : quizzes.find(item => !item.is_completed) ?? quizzes[0];
     if (quiz?.quest_id) {
+      if (!practice && skillId) {
+        router.push({ pathname: '/quest/topic', params: { skillId } } as any);
+        return;
+      }
       router.push({
         pathname: '/quest/quiz',
         params: {
@@ -320,7 +324,7 @@ export default function SkillTreeScreen() {
       ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
       : lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
     if (!current) { setActiveSkill(topic); return; }
-    openModuleContent(current, action === 'REPLAY');
+    openModuleContent(current, action === 'REPLAY', topic.id);
   };
 
   useJourneyReady('student.skill-tree', !loading && !!library && !error);
@@ -524,9 +528,6 @@ export default function SkillTreeScreen() {
                     const materials = allEntries.filter(
                       ({ item }) => item.type === 'ai_lesson' || item.type === 'note',
                     );
-                    const quizzes = allEntries.filter(
-                      ({ item, locked }) => item.type === 'activity' && (locked || Boolean(item.quest_id)),
-                    );
                     return <>
                       <Text style={styles.sectionHeader}>LESSONS AND NOTES ({materials.length})</Text>
                       {materials.length === 0 ? (
@@ -575,68 +576,6 @@ export default function SkillTreeScreen() {
                             <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
                               {item.type === 'ai_lesson' ? 'Lesson' : 'Lesson note'}
                               {locked ? ' · Locked' : item.is_completed ? ' · Completed' : ''}
-                            </Text>
-                          </View>
-                          <MaterialIcons
-                            name={locked ? 'lock-outline' : 'chevron-right'}
-                            size={locked ? 20 : 22}
-                            color={locked ? '#8A817A' : '#7A304A'}
-                          />
-                        </TouchableOpacity>
-                      ))}
-
-                      <Text style={[styles.sectionHeader, { marginTop: 14 }]}>QUIZZES ({quizzes.length})</Text>
-                      {quizzes.length === 0 ? (
-                        <View style={styles.noModulesBox}>
-                          <MaterialIcons name="quiz" size={26} color="#D97706" />
-                          <Text style={styles.noModulesTitle}>No quiz published yet</Text>
-                          <Text style={styles.noModulesSub}>Your teacher has not published a quiz for this topic yet.</Text>
-                        </View>
-                      ) : quizzes.map(({ item, locked }) => (
-                        <TouchableOpacity
-                          key={item.id}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: locked }}
-                          accessibilityLabel={`Quiz: ${item.title}${locked ? ', locked' : ''}`}
-                          disabled={locked}
-                          activeOpacity={0.85}
-                          style={[
-                            styles.sheetModuleCard,
-                            !locked && item.is_completed && styles.sheetModuleComplete,
-                            locked && styles.sheetModuleLocked,
-                          ]}
-                          onPress={() => {
-                            if (locked || !item.quest_id) return;
-                            setActiveSkill(null);
-                            router.push({
-                              pathname: '/quest/quiz',
-                              params: {
-                                questId: item.quest_id,
-                                completionItemId: item.id,
-                              },
-                            } as any);
-                          }}
-                        >
-                          <View
-                            style={[
-                              styles.sheetModuleIcon,
-                              locked
-                                ? { backgroundColor: '#E7E2DA' }
-                                : item.is_completed
-                                  ? { backgroundColor: '#DCFCE7' }
-                                  : { backgroundColor: '#FFE9CF' },
-                            ]}
-                          >
-                            <MaterialIcons
-                              name={locked ? 'lock' : item.is_completed ? 'check-circle' : 'quiz'}
-                              size={22}
-                              color={locked ? '#78716C' : item.is_completed ? '#15803D' : '#7A304A'}
-                            />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.sheetModuleTitle, locked && styles.sheetModuleTitleLocked]}>{item.title}</Text>
-                            <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
-                              Quiz{locked ? ' · Locked' : item.is_completed ? ' · Completed' : ' · Tap to start'}
                             </Text>
                           </View>
                           <MaterialIcons

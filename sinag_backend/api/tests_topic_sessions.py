@@ -123,3 +123,18 @@ class TopicSessionTests(APITestCase):
         QuestAssignment.objects.create(quest=quest, class_ref=self.classroom)
         response = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
         self.assertEqual(response.data['status'], 'awaiting_teacher')
+        self.assertNotIn('quest_id', response.data)
+
+    def test_topic_entry_exposes_exact_next_quiz_metadata(self):
+        response = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['status'], 'start')
+        self.assertEqual(response.data['quest_id'], str(self.quest.pk))
+        self.assertEqual(response.data['quest_name'], self.quest.name)
+        self.assertEqual(response.data['completion_item_id'], str(self.activity.pk))
+        self.assertEqual(response.data['delivery_mode'], self.quest.delivery_mode)
+
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=.99)
+        mastered_response = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
+        self.assertEqual(mastered_response.data['status'], 'mastered')
+        self.assertNotIn('quest_id', mastered_response.data)

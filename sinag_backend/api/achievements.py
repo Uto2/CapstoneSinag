@@ -23,17 +23,27 @@ BADGES = {
 
 
 def ensure_catalog():
+    existing = {
+        row.badge_name: row
+        for row in Achievement.objects.filter(badge_name__in=[*BADGES.keys(), 'Speed Solver'])
+    }
     # Preserve awards created under the artwork's former name.
-    old = Achievement.objects.filter(badge_name='Speed Solver').first()
+    old = existing.get('Speed Solver')
     if old:
-        skilled, _ = Achievement.objects.get_or_create(badge_name='Skilled Solver', defaults={
-            'description': BADGES['Skilled Solver'][0], 'xp_bonus': BADGES['Skilled Solver'][1],
-            'icon_asset': BADGES['Skilled Solver'][2],
-        })
+        skilled = existing.get('Skilled Solver')
+        if skilled is None:
+            skilled, _ = Achievement.objects.get_or_create(badge_name='Skilled Solver', defaults={
+                'description': BADGES['Skilled Solver'][0], 'xp_bonus': BADGES['Skilled Solver'][1],
+                'icon_asset': BADGES['Skilled Solver'][2],
+            })
+            existing['Skilled Solver'] = skilled
         for award in UserAchievement.objects.filter(achievement=old):
             UserAchievement.objects.get_or_create(user=award.user, achievement=skilled)
         old.delete()
     for name, (description, xp, icon) in BADGES.items():
+        row = existing.get(name)
+        if row is not None and row.description == description and row.xp_bonus == xp and row.icon_asset == icon:
+            continue
         Achievement.objects.update_or_create(badge_name=name, defaults={
             'description': description, 'xp_bonus': xp, 'icon_asset': icon,
         })

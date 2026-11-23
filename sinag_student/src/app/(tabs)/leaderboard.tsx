@@ -20,8 +20,18 @@ type LeaderboardResponse = {
 export default function LeaderboardScreen() {
   const { user } = useAuth();
   const [scope, setScope] = useState<Scope>('class');
-  const [data, setData] = useState<LeaderboardResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<LeaderboardResponse | null>(
+    () =>
+      studentReads.peek<LeaderboardResponse>('/classes/my-leaderboard/', {
+        params: { scope: 'class' },
+      })?.data ?? null,
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () =>
+      !studentReads.peek<LeaderboardResponse>('/classes/my-leaderboard/', {
+        params: { scope: 'class' },
+      }),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const sequence = useRef(0);

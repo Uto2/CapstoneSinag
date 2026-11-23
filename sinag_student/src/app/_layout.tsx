@@ -12,13 +12,13 @@ import { refreshCoreContent } from '../lib/content/coreStatus';
 import { createSyncScheduler } from '../lib/syncScheduler';
 
 function RootLayoutNav() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isHydrating } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const [splashTimeElapsed, setSplashTimeElapsed] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSplashTimeElapsed(true), 1200);
+    const timer = setTimeout(() => setSplashTimeElapsed(true), 800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -81,23 +81,31 @@ function RootLayoutNav() {
   // restored its account scope. A visual overlay alone still mounts their effects.
   if (isLoading) return <View style={{ flex: 1 }}><AppSplash /></View>;
 
+  const showSplashOverlay = isHydrating || (!user && !splashTimeElapsed);
+
   return (
-    <><Stack key={user ? `${user.user_id}:${user.role}:${user.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="sign-in" />
-      <Stack.Screen name="register" />
-      <Stack.Screen name="forgot-password" />
-      <Stack.Screen name="force-password-change" />
-      <Stack.Screen name="join-class" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="teacher/dashboard" options={{ animation: 'none' }} />
-      <Stack.Screen name="teacher/profile" options={{ animation: 'none' }} />
-      <Stack.Screen name="teacher/review-queue" options={{ animation: 'none' }} />
-      <Stack.Screen name="teacher/heatmap" options={{ animation: 'none' }} />
-      <Stack.Screen name="teacher/change-password" />
-      <Stack.Screen name="teacher/class/[classId]" />
-    </Stack>
-    {(isLoading || !splashTimeElapsed) && <View style={styles.splashOverlay}><AppSplash /></View>}</>
+    <View style={{ flex: 1 }}>
+      <Stack key={user ? `${user.user_id}:${user.role}:${user.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="force-password-change" />
+        <Stack.Screen name="join-class" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="teacher/dashboard" options={{ animation: 'none' }} />
+        <Stack.Screen name="teacher/profile" options={{ animation: 'none' }} />
+        <Stack.Screen name="teacher/review-queue" options={{ animation: 'none' }} />
+        <Stack.Screen name="teacher/heatmap" options={{ animation: 'none' }} />
+        <Stack.Screen name="teacher/change-password" />
+        <Stack.Screen name="teacher/class/[classId]" />
+      </Stack>
+      {showSplashOverlay && (
+        <View style={styles.splashOverlay}>
+          <AppSplash />
+        </View>
+      )}
+    </View>
   );
 }
 

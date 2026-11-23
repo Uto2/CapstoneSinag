@@ -1,7 +1,7 @@
 import { NoticeProvider } from '../../../sinag_shared/mobileUI';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import BrandSplash from '../../../sinag_shared/BrandSplash';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function RootNavigator() {
@@ -22,14 +22,17 @@ function RootNavigator() {
   }, [isLoading, segments, teacher, router]);
 
   if (isLoading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color="#0061A5" />
-      </View>
-    );
+    return <BrandSplash />;
   }
 
-  return <Stack key={teacher ? teacher.user_id : 'signed-out'} screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack key={teacher ? teacher.user_id : 'signed-out'} screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="dashboard" options={{ animation: 'none' }} />
+      <Stack.Screen name="review-queue" options={{ animation: 'none' }} />
+      <Stack.Screen name="heatmap" options={{ animation: 'none' }} />
+      <Stack.Screen name="profile" options={{ animation: 'none' }} />
+    </Stack>
+  );
 }
 
 export default function RootLayout() {

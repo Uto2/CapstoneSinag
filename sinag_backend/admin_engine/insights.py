@@ -66,9 +66,23 @@ def dashboard(user, params, people, problems):
 
 
 def mastery_insights(user, people, params):
+    from sinag_core.curriculum_sequence import get_skill_curriculum_placement, skill_curriculum_sort_key
+
     period = Period(params)
     students = list(people.filter(role='student').select_related('school').order_by('username'))
-    skills = list(Skill.objects.order_by('grade_level', 'term_number', 'name'))
+    skills = sorted(
+        Skill.objects.all(),
+        key=lambda s: (int(s.grade_level or 99), skill_curriculum_sort_key(s)),
+    )
+    skill_bow_map = {
+        s.pk: get_skill_curriculum_placement(
+            s.deped_code,
+            grade_level=s.grade_level,
+            term_number=s.term_number,
+            domain=s.domain or '',
+        )
+        for s in skills
+    }
     runs = list(scoped_runs(user, people.filter(role='student')))
     groups = run_metrics(runs, period)
     current = {(str(row.user_id), str(row.skill_id)): row for row in UserMastery.objects.filter(user__in=students)}
@@ -102,10 +116,14 @@ def mastery_insights(user, people, params):
             {
                 'id': str(s.pk),
                 'name': s.name,
+                'display_name': skill_bow_map[s.pk]['display_name'] or s.name,
                 'grade_level': s.grade_level,
                 'term_number': s.term_number,
-                'domain': s.domain or 'General Mathematics',
+                'domain': skill_bow_map[s.pk]['domain'] or s.domain or 'General Mathematics',
                 'deped_code': s.deped_code or '',
+                'week_start': skill_bow_map[s.pk]['week_start'],
+                'week_end': skill_bow_map[s.pk]['week_end'],
+                'week_label': skill_bow_map[s.pk]['week_label'],
             }
             for s in skills
         ],

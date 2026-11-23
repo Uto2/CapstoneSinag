@@ -3562,58 +3562,8 @@ def provision_starter_modules_for_class(
                     if note_updates:
                         note_item.save(update_fields=note_updates)
 
-            # 2. Formative Check-In Poll (type='poll')
-            poll_payload = {
-                "question": spec["poll_question"],
-                "options": list(spec["poll_options"]),
-                "package_id": pkg_id,
-                "package_version": pkg_version,
-            }
-            poll_spec_hash = _starter_item_hash("poll", spec["poll_title"], poll_payload)
-            poll_gen_meta = _build_generation_metadata(spec, "poll", poll_spec_hash)
-            poll_item = _find_existing_starter_item(module, "poll", spec["poll_title"], 2, pkg_id)
-            if poll_item is None:
-                LessonItem.objects.create(
-                    module=module,
-                    type="poll",
-                    status="published",
-                    title=spec["poll_title"],
-                    content=poll_payload,
-                    generation_metadata=poll_gen_meta,
-                    ai_generated=False,
-                    order=2,
-                )
-                summary["items_created"] += 1
-            else:
-                if poll_item.status != "published":
-                    summary["preserved_hidden_items"].append(poll_item.title)
-                has_poll_responses = LessonItemProgress.objects.filter(
-                    item=poll_item
-                ).exclude(poll_choice__isnull=True).exists()
-                rec_meta = poll_item.generation_metadata if isinstance(poll_item.generation_metadata, dict) else {}
-                rec_hash = rec_meta.get("starter_content_hash")
-                cur_hash = _starter_item_hash("poll", poll_item.title, poll_item.content or {})
-                teacher_edited_poll = (
-                    (rec_hash is not None and cur_hash != rec_hash)
-                    or (rec_hash is None and cur_hash != poll_spec_hash)
-                )
-                if teacher_edited_poll:
-                    summary["preserved_teacher_edits"].append(poll_item.title)
-                elif has_poll_responses:
-                    summary["preserved_student_history"].append(poll_item.title)
-                else:
-                    poll_updates = []
-                    if (upgrade_existing or not rec_meta.get("starter_package_id")) and poll_item.content != poll_payload:
-                        poll_item.content = poll_payload
-                        poll_updates.append("content")
-                        package_was_upgraded = True
-                    if poll_item.generation_metadata != poll_gen_meta:
-                        poll_item.generation_metadata = poll_gen_meta
-                        poll_updates.append("generation_metadata")
-                    if poll_updates:
-                        poll_item.save(update_fields=poll_updates)
-
-            # 3. Class-Dedicated Official DepEd SLM Verified Quiz (type='activity')
+            # 2. Class-Dedicated Official DepEd SLM Verified Quiz (type='activity').
+            # Polls remain teacher-created content and are no longer auto-populated.
             activity_spec_hash = _starter_item_hash("activity", spec["activity_title"], spec["problems"])
             activity_gen_meta = _build_generation_metadata(spec, "activity", activity_spec_hash)
             activity_item = _find_existing_starter_item(
@@ -4274,26 +4224,6 @@ def fast_bulk_provision_trimester_bow_modules(*, apply=True):
                     generation_metadata=_build_generation_metadata(spec, "note", note_hash),
                     ai_generated=False,
                     order=1,
-                )
-            )
-
-            poll_payload = {
-                "question": spec["poll_question"],
-                "options": list(spec["poll_options"]),
-                "package_id": pkg_id,
-                "package_version": spec["package_version"],
-            }
-            poll_hash = _starter_item_hash("poll", spec["poll_title"], poll_payload)
-            new_items.append(
-                LessonItem(
-                    module=mod,
-                    type="poll",
-                    status="published",
-                    title=spec["poll_title"],
-                    content=poll_payload,
-                    generation_metadata=_build_generation_metadata(spec, "poll", poll_hash),
-                    ai_generated=False,
-                    order=2,
                 )
             )
 

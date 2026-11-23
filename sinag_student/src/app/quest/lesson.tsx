@@ -156,7 +156,7 @@ export default function LessonScreen() {
       {/* App Header */}
       <AppHeader
         title={item.title}
-        subtitle={item.type === 'ai_lesson' ? 'AI Generated Lesson' : 'Lecture Notes'}
+        subtitle={item.type === 'ai_lesson' ? 'Lesson' : 'Lesson Notes'}
         onBack={() => router.back()}
       />
 

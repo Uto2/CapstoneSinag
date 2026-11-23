@@ -408,6 +408,7 @@ class QuestProgressSerializer(serializers.ModelSerializer):
 
 class QuestLineSerializer(serializers.ModelSerializer):
     problems = ProblemSerializer(many=True, read_only=True)
+    problem_count = serializers.SerializerMethodField()
     skill_name = serializers.CharField(source='skill.name', read_only=True)
     assigned_class_name = serializers.SerializerMethodField()
     assigned_class = serializers.SerializerMethodField()
@@ -471,10 +472,14 @@ class QuestLineSerializer(serializers.ModelSerializer):
         elif not user.is_superuser:
             progress = progress.filter(class_ref__teacher__school_id=user.school_id) if user.school_id else progress.none()
         return QuestProgressSerializer(progress, many=True).data
+
+    def get_problem_count(self, obj):
+        annotated = getattr(obj, 'problem_count', None)
+        return annotated if annotated is not None else obj.problems.count()
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
+        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problem_count', 'problems', 'progress']
 
 
 class HomeworkSummarySerializer(QuestLineSerializer):

@@ -388,7 +388,7 @@ export default function ProfileScreen() {
                   detail={refreshing ? 'Retrying...' : 'Check your connection. Tap to retry.'}
                 />
               </TouchableOpacity>
-            ) : badgeCatalog.length === 0 && badges.length === 0 ? (
+            ) : badges.length === 0 ? (
               <Empty
                 icon="medal-outline"
                 title="Your collection starts here"
@@ -396,39 +396,24 @@ export default function ProfileScreen() {
               />
             ) : (
               <View style={styles.grid}>
-                {(badgeCatalog.length ? badgeCatalog : badges.map(item => ({
-                  id: item.achievement.badge_name,
-                  badge_name: item.achievement.badge_name,
-                  description: item.achievement.description,
-                }))).map((definition) => {
-                  const earned = badges.some(item => item.achievement.badge_name === definition.badge_name);
-                  return (
+                {badges.map((item) => (
                   <TouchableOpacity
-                    key={definition.id}
-                    style={[styles.badge, !earned && styles.badgeLocked]}
+                    key={item.id}
+                    style={styles.badge}
                     activeOpacity={0.75}
                     onPress={() =>
-                      Alert.alert(
-                        earned ? definition.badge_name : `Locked: ${definition.badge_name}`,
-                        definition.description,
-                      )
+                      Alert.alert(item.achievement.badge_name, item.achievement.description)
                     }
                   >
                     <View style={styles.badgeGlow}>
-                      <AchievementBadge name={definition.badge_name} size={76} />
-                      {!earned && (
-                        <View style={styles.badgeLockOverlay}>
-                          <MaterialCommunityIcons name="lock" size={24} color="#FFF" />
-                        </View>
-                      )}
+                      <AchievementBadge name={item.achievement.badge_name} size={76} />
                     </View>
                     <Text style={styles.badgeName} numberOfLines={2}>
-                      {definition.badge_name}
+                      {item.achievement.badge_name}
                     </Text>
-                    <Text style={styles.badgeHint}>{earned ? 'Earned · Tap to view' : 'Tap to learn how'}</Text>
+                    <Text style={styles.badgeHint}>Earned · Tap to view</Text>
                   </TouchableOpacity>
-                  );
-                })}
+                ))}
               </View>
             )}
           </View>
@@ -898,7 +883,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 9,
   },
-  badgeLocked: { backgroundColor: '#F3F0EA', borderColor: '#DDD6CC' },
   badgeGlow: {
     width: 82,
     height: 82,
@@ -907,12 +891,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  badgeLockOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(62, 53, 49, 0.58)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   badgeName: {
     color: '#614252',

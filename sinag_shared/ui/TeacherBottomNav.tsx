@@ -36,11 +36,12 @@ export function TeacherBottomNav({
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const bottomInset = Math.max(insets.bottom, 8);
-  const barHeight = 64 + bottomInset + Math.max(0, fontScale - 1) * 16;
+  const barHeight = 56 + bottomInset + Math.max(0, fontScale - 1) * 16;
 
   const tabs: { key: TeacherTabKey; label: string; icon: keyof typeof Feather.glyphMap; badge?: number }[] = [
     { key: 'today', label: 'Today', icon: 'sun' },
     { key: 'classes', label: 'Classes', icon: 'layers' },
+    { key: 'heatmap', label: 'Heatmap', icon: 'grid' },
     { key: 'review', label: 'Review', icon: 'check-square', badge: pendingReviewCount },
     { key: 'profile', label: 'Profile', icon: 'user' },
   ];
@@ -91,23 +92,16 @@ export function TeacherBottomNav({
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: '#FFFDF8',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1.5,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
     borderColor: colors.line,
-    paddingTop: 7,
+    paddingTop: 3,
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    shadowColor: '#3D2230',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   tabItem: {
     flex: 1,
@@ -118,15 +112,15 @@ const styles = StyleSheet.create({
   iconFrame: {
     width: 44,
     height: 32,
-    borderRadius: 12,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
   },
   iconFrameActive: {
-    backgroundColor: colors.brandSoft,
-    borderColor: '#E7BFCA',
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
   },
   label: {
     fontSize: 11.5,

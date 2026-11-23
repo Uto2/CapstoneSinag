@@ -90,8 +90,10 @@ function RootLayoutNav() {
       <Stack.Screen name="force-password-change" />
       <Stack.Screen name="join-class" />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="teacher/dashboard" />
-      <Stack.Screen name="teacher/profile" />
+      <Stack.Screen name="teacher/dashboard" options={{ animation: 'none' }} />
+      <Stack.Screen name="teacher/profile" options={{ animation: 'none' }} />
+      <Stack.Screen name="teacher/review-queue" options={{ animation: 'none' }} />
+      <Stack.Screen name="teacher/heatmap" options={{ animation: 'none' }} />
       <Stack.Screen name="teacher/change-password" />
       <Stack.Screen name="teacher/class/[classId]" />
     </Stack>

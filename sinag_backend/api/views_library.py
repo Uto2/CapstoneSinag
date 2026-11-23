@@ -45,6 +45,7 @@ from sinag_core.learning_materials import (
 from sinag_core.models import (
     Enrollment,
     LessonItem,
+    LessonItemProgress,
     LessonModule,
     LessonReadingProgress,
     SinagUser,
@@ -53,6 +54,21 @@ from .access import require_class_access
 
 PDF_TOKEN_SALT = "sinag-library-pdf-material"
 PDF_TOKEN_MAX_AGE = 3600  # 1 hour reading/download lease
+
+
+def _poll_options(item):
+    """Return stable, student-safe option ids and labels for a formative poll."""
+    raw_options = (item.content or {}).get("options") or []
+    options = []
+    for index, option in enumerate(raw_options):
+        if isinstance(option, dict):
+            option_id = str(option.get("id") or f"opt_{index}")
+            label = option.get("label") or option.get("text") or option.get("value") or option_id
+        else:
+            option_id = f"opt_{index}"
+            label = option
+        options.append({"id": option_id, "label": str(label)})
+    return options
 
 
 def _resolve_student_enrollment(user):
@@ -292,6 +308,73 @@ class StudentModuleLibraryView(APIView):
                 "read_modules": read_count,
                 "pdf_available_modules": pdf_available_count,
                 "modules": modules_payload,
+            }
+        )
+
+
+class StudentLibraryPollsView(APIView):
+    """GET /api/v1/library/polls/
+
+    Lists published formative polls for the student's class. Polls deliberately
+    live in their own Library section and are never returned as quizzes.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        enrollment = _resolve_student_enrollment(request.user)
+        if not enrollment:
+            return Response(
+                {"error": "You are not enrolled in any class."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        classroom = enrollment.enrolled_class
+        polls = list(
+            LessonItem.objects.filter(
+                module__class_ref=classroom,
+                module__is_published=True,
+                type="poll",
+                status="published",
+            )
+            .select_related("module__skill")
+            .order_by("module__order", "order", "created_at")
+        )
+        progress = {
+            row.item_id: row
+            for row in LessonItemProgress.objects.filter(
+                student=request.user,
+                item_id__in=[poll.pk for poll in polls],
+            )
+        }
+
+        payload = []
+        for poll in polls:
+            record = progress.get(poll.pk)
+            content = poll.content or {}
+            skill = poll.module.skill
+            payload.append(
+                {
+                    "id": str(poll.pk),
+                    "title": poll.title,
+                    "question": str(content.get("question") or content.get("prompt") or poll.title),
+                    "options": _poll_options(poll),
+                    "module_id": str(poll.module_id),
+                    "module_title": poll.module.title,
+                    "term_number": int(getattr(skill, "term_number", 1) or 1),
+                    "answered": bool(record and record.poll_choice),
+                    "your_choice": record.poll_choice if record else None,
+                    "created_at": poll.created_at.isoformat(),
+                }
+            )
+
+        return Response(
+            {
+                "class_id": str(classroom.pk),
+                "class_name": classroom.name,
+                "polls": payload,
+                "total_polls": len(payload),
+                "answered_polls": sum(1 for poll in payload if poll["answered"]),
             }
         )
 

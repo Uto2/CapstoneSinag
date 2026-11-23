@@ -3,6 +3,7 @@
 
 def module_summary(module, completed, availability):
     items = [item for item in module.items.all() if item.status == 'published' and item.type != 'poll']
+    ordered_items = sorted(items, key=lambda row: (row.order, row.created_at))
     completed_count = sum(item.pk in completed for item in items)
     locked = not availability['available']
     return {
@@ -17,6 +18,12 @@ def module_summary(module, completed, availability):
             {'id': str(item.pk), 'title': item.title, 'type': item.type, 'order': item.order,
              'resource_url': item.resource_url, 'has_document': bool(item.document), 'quest_id': str(item.quest_id) if item.quest_id else None,
              'is_completed': item.pk in completed}
-            for item in sorted(items, key=lambda row: (row.order, row.created_at)) if not locked
+            for item in ordered_items if not locked
+        ],
+        'locked_items': [
+            {'id': str(item.pk), 'title': item.title, 'type': item.type, 'order': item.order,
+             'is_locked': True, 'is_completed': False}
+            for item in ordered_items
+            if locked and item.type in ('note', 'ai_lesson', 'activity')
         ],
     }

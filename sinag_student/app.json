@@ -4,22 +4,22 @@
     "slug": "sinag-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/sinag-app-icon.png",
+    "icon": "../sinag_shared/assets/sinag-symbol.png",
     "scheme": "sinagstudent",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/sinag-app-icon.png"
+      "icon": "../sinag_shared/assets/sinag-symbol.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFD85A",
-        "foregroundImage": "./assets/images/sinag-adaptive-icon.png"
+        "backgroundColor": "#FFF8EF",
+        "foregroundImage": "../sinag_shared/assets/sinag-symbol.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/sinag-favicon.png"
+      "favicon": "../sinag_shared/assets/sinag-symbol.png"
     },
     "plugins": [
       "expo-router",
@@ -27,7 +27,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFD85A",
-          "image": "./assets/images/sinag-splash-logo.png",
+          "image": "../sinag_shared/assets/sinag-learning.png",
           "imageWidth": 230
         }
       ],

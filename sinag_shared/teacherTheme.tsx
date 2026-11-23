@@ -9,13 +9,13 @@ import { MaterialIcons } from '@expo/vector-icons';
  * and Deep Violet reserved exclusively for SINAG AI Co-Pilot.
  */
 export const teacherColors = {
-  canvas: '#FFF8EA',
+  canvas: '#FCF6ED',
   surface: '#FFFFFF',
   surfaceWarm: '#FFFDF7',
   surfaceSubtle: '#FAF2E1',
   surfaceMuted: '#F3E7CE',
-  border: '#EED9B4',
-  borderSubtle: '#F5E7CE',
+  border: '#E9E0D5',
+  borderSubtle: '#F0E8DE',
   borderStrong: '#D7A76A',
 
   primary: '#7A304A',
@@ -66,10 +66,10 @@ export const teacherColors = {
 
 export const teacherCardShadow = {
   shadowColor: '#3D2230',
-  shadowOpacity: 0.06,
+  shadowOpacity: 0.025,
   shadowRadius: 10,
   shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
+  elevation: 1,
 };
 
 export function gradePalette(gradeLevel: number) {
@@ -227,17 +227,13 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     backgroundColor: teacherColors.surface,
-    borderRadius: 16,
-    padding: 13,
+    borderRadius: 0,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: teacherColors.border,
   },
-  kpiTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
+  kpiTopRow: { display: 'none' },
   kpiIconWrap: {
     width: 34,
     height: 34,
@@ -247,22 +243,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   kpiValue: {
-    fontSize: 22,
-    lineHeight: 26,
+    fontSize: 18,
+    lineHeight: 22,
     fontWeight: '800',
     color: teacherColors.ink,
     fontVariant: ['tabular-nums'],
   },
   kpiLabel: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '700',
     color: teacherColors.inkSecondary,
     marginTop: 2,
   },
-  kpiSubtitle: {
-    fontSize: 11,
-    color: teacherColors.inkMuted,
-    marginTop: 2,
-    lineHeight: 15,
-  },
+  kpiSubtitle: { display: 'none' },
 });

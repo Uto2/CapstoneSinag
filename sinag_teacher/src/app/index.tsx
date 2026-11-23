@@ -1,10 +1,11 @@
-import { LightArt, learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
+import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -60,19 +61,15 @@ export default function TeacherLoginScreen() {
         <View style={[styles.orb, styles.yellowOrb]} />
 
         <ScrollView style={{ width: '100%', flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled"><View style={styles.content}>
-          <View style={styles.brand}>
-            <View style={styles.logo}>
-              <LightArt kind="teacher" size={100} />
-            </View>
-            <Text style={styles.brandName}>SINAG</Text>
-            <Text style={styles.portal}>TEACHER PORTAL</Text>
-          </View>
-
           <View style={styles.card}>
-            <Text style={styles.title}>Welcome Back, Teacher!</Text>
+            <View style={{ maxWidth: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+              <Image source={require('../../../sinag_shared/assets/sinag-symbol.png')} style={{ width: 32, height: 32 }} resizeMode="contain" accessibilityLabel="SINAG" />
+              <Text style={[styles.title, { flexShrink: 1, textAlign: 'center' }]}>Welcome Back, Teacher!</Text>
+              <View style={{ width: 32 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            </View>
             <Text style={styles.subtitle}>Sign in to guide your learners' math journey.</Text>
 
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 12 }}>Teacher ID, username or email</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 4 }}>Teacher ID, username or email</Text>
             <View style={styles.inputRow}>
               <MaterialIcons name="person-outline" size={22} color="#707884" />
               <TextInput
@@ -137,11 +134,11 @@ const styles = learningStyles({
   content: { width: '100%', maxWidth: 420, paddingHorizontal: 24 },
   brand: { alignItems: 'center', marginBottom: 24 },
   logo: { width: 96, height: 96, borderRadius: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', elevation: 3, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 14 },
-  brandName: { color: '#874723', fontSize: 30, fontWeight: '800', letterSpacing: 4, marginTop: 12 },
+  brandName: { color: '#25242A', fontSize: 36, fontWeight: '900', letterSpacing: -2, marginBottom: 6 },
   portal: { color: '#6B7787', fontSize: 11, fontWeight: '700', letterSpacing: 2, marginTop: 2 },
   card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 28, borderWidth: 1, borderColor: '#FFFFFF', padding: 24, elevation: 5, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
   title: { color: '#17212B', fontSize: 21, fontWeight: '800', textAlign: 'center' },
-  subtitle: { color: '#66717F', fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6, marginBottom: 20 },
+  subtitle: { color: '#66717F', fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6, marginBottom: 8 },
   inputRow: { minHeight: 54, borderRadius: 27, backgroundColor: '#EDF1F5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, marginTop: 12 },
   input: { color: '#17212B', flex: 1, fontSize: 16, marginLeft: 11, paddingVertical: 12 },
   forgot: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 4 },

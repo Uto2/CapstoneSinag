@@ -87,7 +87,7 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
       <Ellipse cx={360} cy={470} rx={60} ry={8} fill="#F4FFEF" opacity={0.3} />
     </Svg>
     <View style={s.topBar}>
-      <View style={s.brand}><MaterialIcons name="explore" size={20} color="#793750" /><Text style={s.brandText}>SINAG<Text style={s.grade}> / GRADE {grade ?? '—'}</Text></Text></View>
+      <View style={s.brand}><Image source={require('../../../sinag_shared/assets/sinag-symbol.png')} style={{ width: 64, height: 60 }} resizeMode="contain" accessibilityLabel="SINAG Learning" /><Text style={s.grade}>GRADE {grade ?? '—'}</Text></View>
       <View style={s.starWallet} accessibilityLabel={`${xp} experience points`}><MaterialIcons name="stars" size={20} color="#865022" /><Text style={s.walletText}>{xp.toLocaleString()} XP</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Adventure settings" onPress={() => setSettings(true)} style={s.settings}><MaterialIcons name="settings" size={23} color="#FFF4DB" /></Pressable>
     </View>
@@ -174,7 +174,8 @@ const s = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 6, alignItems: 'center' },
-  brandText: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 16 }, grade: { fontSize: 10, letterSpacing: 0.5 },
+  brandText: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 16 },
+  grade: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 18, letterSpacing: 0.8 },
   starWallet: { flexDirection: 'row', gap: 4, alignItems: 'center', backgroundColor: '#FFF2CF', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 2, borderColor: '#EBC775' },
   walletText: { color: '#713345', fontWeight: '900', fontSize: 16 },
   settings: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#78466A', borderWidth: 2, borderColor: '#A67B9C', alignItems: 'center', justifyContent: 'center' },

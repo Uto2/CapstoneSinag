@@ -29,7 +29,7 @@ const { TeacherBottomNav } = load('sinag_shared/ui/TeacherBottomNav.tsx', {
   '../teacherNavigation': load('sinag_shared/teacherNavigation.ts'),
 });
 for (const [host, app, prefix] of [['combined','sinag_student','/teacher'], ['standalone','sinag_teacher','']]) {
-  for (const from of ['today','classes','review','profile']) {
+  for (const from of ['today','classes','review','heatmap','profile']) {
     let local;
     const dashboard = ['today','classes'].includes(from);
     const bar = TeacherBottomNav({host, activeTab: from, onDashboardTab: dashboard ? t => { local = t; } : undefined});
@@ -40,7 +40,7 @@ for (const [host, app, prefix] of [['combined','sinag_student','/teacher'], ['st
       if (to === from) { assert.equal(destination, undefined); assert.equal(local, undefined); continue; }
       const dashboardTarget = ['today','classes'].includes(to);
       if (dashboard && dashboardTarget) { assert.equal(local, to); assert.equal(destination, undefined); continue; }
-      const screen = dashboardTarget ? 'dashboard' : to === 'review' ? 'review-queue' : 'profile';
+      const screen = dashboardTarget ? 'dashboard' : to === 'review' ? 'review-queue' : to;
       assert.equal(destination.pathname, prefix + '/' + screen);
       assert.equal(destination.params?.tab, dashboardTarget ? to : undefined);
       const entry = fs.readFileSync(path.join(root,app,'src/app',destination.pathname+'.tsx'),'utf8');
@@ -48,4 +48,4 @@ for (const [host, app, prefix] of [['combined','sinag_student','/teacher'], ['st
     }
   }
 }
-console.log('Passed all four teacher tab destinations from every tab in both apps.');
+console.log('Passed all five teacher tab destinations from every tab in both apps.');

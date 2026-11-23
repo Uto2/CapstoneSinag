@@ -64,10 +64,13 @@ export default function LoginScreen() {
             <View style={styles.sunGlowTop} />
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
-              <Image source={require('../../assets/images/sinag-logo.png')} style={styles.logo} resizeMode="contain" />
               <View style={styles.glassPanel}>
                 <View style={styles.heading}>
-                  <Text style={styles.title}>Welcome Back!</Text>
+                  <View style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 7 }}>
+                    <Image source={require('../../../sinag_shared/assets/sinag-symbol.png')} style={{ width: 32, height: 32 }} resizeMode="contain" accessibilityLabel="SINAG" />
+                    <Text style={[styles.title, { flexShrink: 1, textAlign: 'center', marginBottom: 0 }]}>Welcome Back!</Text>
+                    <View style={{ width: 32 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                  </View>
                   <Text style={styles.subtitle}>Sign in to continue your learning journey.</Text>
                 </View>
 
@@ -130,8 +133,9 @@ const styles = StyleSheet.create({
   sunGlowBottom: { position: 'absolute', bottom: -150, right: -110, width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(255, 207, 130, 0.16)' },
   main: { width: '100%', maxWidth: 350, alignSelf: 'center', alignItems: 'center' },
   logo: { width: 112, height: 84, marginBottom: 12 },
+  brandName: { color: '#25242A', fontSize: 36, fontWeight: '900', letterSpacing: -2, marginBottom: 18 },
   glassPanel: { width: '100%', paddingHorizontal: 22, paddingVertical: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
-  heading: { alignItems: 'center', marginBottom: 22 },
+  heading: { alignItems: 'center', marginBottom: 8 },
   title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
   subtitle: { color: '#72584E', fontSize: 15, textAlign: 'center' },
   inputContainer: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFF5DC', borderColor: '#E9B83F', borderWidth: 1, marginTop: 8 },

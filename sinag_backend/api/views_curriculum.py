@@ -16,7 +16,7 @@ from datetime import timedelta
 
 import random
 import string
-from .access import TeacherWritesStudentReads, require_module_access, require_item_access, require_quest_access, require_teacher_quest_access
+from .access import TeacherWritesStudentReads, require_class_access, require_module_access, require_item_access, require_quest_access, require_teacher_quest_access
 from rest_framework.exceptions import PermissionDenied, ValidationError as APIValidationError
 
 from .device_sessions import token_hash
@@ -963,7 +963,9 @@ class PollResponseView(APIView):
             return Response({'error': 'Only students can respond to polls.'}, status=403)
 
         item = get_object_or_404(LessonItem, id=item_id, type='poll', status='published')
-        require_item_access(request.user, item)
+        if not item.module.is_published:
+            raise PermissionDenied('This poll is not published.')
+        require_class_access(request.user, item.module.class_ref)
         choice = str(request.data.get('choice', '')).strip()
         if not choice:
             return Response({'error': 'choice is required.'}, status=400)

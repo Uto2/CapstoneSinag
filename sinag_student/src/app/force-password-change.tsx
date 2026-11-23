@@ -88,7 +88,7 @@ export default function ForcePasswordChangeScreen() {
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
               <Image
-                source={require('../../assets/images/sinag-logo.png')}
+                source={require('../../../sinag_shared/assets/sinag-symbol.png')}
                 style={styles.logo}
                 resizeMode="contain"
               />

@@ -1,4 +1,4 @@
-import { topicTitle, lessonTitle } from '../../lib/topicTitle';
+import { topicTitle } from '../../lib/topicTitle';
 import { AppAlert, light } from '../../../../sinag_shared/mobileUI';
 import { TermRelease } from '../../components/TermStrip';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -23,7 +23,6 @@ import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
 import IslandAdventure, { adventureAction } from '../../components/IslandAdventure';
 import { masteryPresentation, MasteryStatus } from '../../lib/masteryPresentation';
-import RecommendationCard from '../../components/RecommendationCard';
 
 type LessonModule = {
   id: string;
@@ -48,6 +47,16 @@ type LessonModule = {
     order: number;
     quest_id: string | null;
     is_completed: boolean;
+    is_locked?: boolean;
+  }>;
+  locked_items?: Array<{
+    id: string;
+    title: string;
+    type: string;
+    order: number;
+    quest_id?: string | null;
+    is_completed?: boolean;
+    is_locked?: boolean;
   }>;
 };
 
@@ -275,6 +284,30 @@ export default function SkillTreeScreen() {
     a.term_number - b.term_number || (a.week_start ?? 999) - (b.week_start ?? 999)
   ), [filteredSkills]);
 
+  const openModuleContent = (module: LessonModule, practice = false) => {
+    const items = [...(module.items ?? [])].sort((a, b) => a.order - b.order);
+    const readingItems = items.filter(item => item.type === 'ai_lesson' || item.type === 'note');
+    const reading = practice ? undefined : readingItems.find(item => !item.is_completed);
+    if (reading) {
+      router.push({ pathname: '/quest/lesson', params: { itemId: reading.id } } as any);
+      return;
+    }
+    const quizzes = items.filter(item => item.type === 'activity' && item.quest_id);
+    const quiz = practice ? quizzes[0] : quizzes.find(item => !item.is_completed) ?? quizzes[0];
+    if (quiz?.quest_id) {
+      router.push({
+        pathname: '/quest/quiz',
+        params: {
+          questId: quiz.quest_id,
+          completionItemId: quiz.id,
+          ...(practice ? { practice: '1' } : {}),
+        },
+      } as any);
+      return;
+    }
+    router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: module.id } } as any);
+  };
+
   const playTopic = (topic: EnrichedSkillNode) => {
     const action = adventureAction(topic);
     if (action === 'LOCKED') { setActiveSkill(topic); return; }
@@ -287,22 +320,7 @@ export default function SkillTreeScreen() {
       ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
       : lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
     if (!current) { setActiveSkill(topic); return; }
-    const quizzes = [...(current.items ?? [])]
-      .filter(item => item.type === 'activity' && item.quest_id)
-      .sort((a, b) => a.order - b.order);
-    const quiz = action === 'REPLAY' ? quizzes[0] : quizzes.find(item => !item.is_completed) ?? quizzes[0];
-    if (!quiz?.quest_id) {
-      router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: current.id } } as any);
-      return;
-    }
-    router.push({
-      pathname: '/quest/quiz',
-      params: {
-        questId: quiz.quest_id,
-        completionItemId: quiz.id,
-        ...(action === 'REPLAY' ? { practice: '1' } : {}),
-      },
-    } as any);
+    openModuleContent(current, action === 'REPLAY');
   };
 
   useJourneyReady('student.skill-tree', !loading && !!library && !error);
@@ -383,11 +401,6 @@ export default function SkillTreeScreen() {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.sheetEyebrow}>
-                      TRIMESTER {activeSkill.term_number}
-                      {activeSkill.week_label ? ` · ${activeSkill.week_label.toUpperCase()}` : activeSkill.deped_code ? ` · ${activeSkill.deped_code}` : ''}
-                      {activeSkill.domain ? ` · ${activeSkill.domain.toUpperCase()}` : ''}
-                    </Text>
                     <Text style={styles.sheetTitle}>{topicTitle(activeSkill.display_name || activeSkill.name)}</Text>
                   </View>
                   <TouchableOpacity
@@ -406,9 +419,6 @@ export default function SkillTreeScreen() {
                   contentContainerStyle={styles.sheetScrollContent}
                   showsVerticalScrollIndicator={false}
                 >
-                  {/* Mastery & Progress Meters */}
-                  {!activeSkill.is_locked && <RecommendationCard skillId={activeSkill.id} />}
-
                   {activeSkill.is_locked && (
                     <View style={styles.lockAlert}>
                       <View style={styles.lockAlertIcon}>
@@ -497,97 +507,147 @@ export default function SkillTreeScreen() {
                     </View>
                   )}
 
-                  {/* Modules Inside This Skill */}
-                  <Text style={styles.sectionHeader}>
-                    LESSONS IN THIS TOPIC ({activeSkill.modules.length})
-                  </Text>
-                  {activeSkill.modules.length === 0 ? (
-                    <View style={styles.noModulesBox}>
-                      <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />
-                      <Text style={styles.noModulesTitle}>No lessons published yet</Text>
-                      <Text style={styles.noModulesSub}>
-                        Your teacher hasn’t published a lesson under this topic yet.
-                      </Text>
-                    </View>
-                  ) : (
-                    [...activeSkill.modules].sort((a, b) => a.order - b.order).map((mod, index) => {
-                      const pct =
-                        mod.total_items > 0
-                          ? Math.round((mod.completed_items / mod.total_items) * 100)
-                          : 0;
-                      const lockedMessage = mod.lock_reason === 'prerequisite_incomplete'
-                        ? `Complete Module ${index} first to unlock Module ${index + 1}.`
-                        : mod.lock_reason === 'prerequisite_not_mastered'
-                          ? 'More mastery is needed. Complete the prerequisite topic first.'
-                          : availabilityMessage(mod.availability);
-                      return (
+                  {(() => {
+                    const orderedModules = [...activeSkill.modules].sort((a, b) => a.order - b.order);
+                    const allEntries = orderedModules.flatMap(module => {
+                      const rawItems = module.is_locked
+                        ? (module.locked_items ?? module.items ?? [])
+                        : (module.items ?? []);
+                      return [...rawItems]
+                        .sort((a, b) => a.order - b.order)
+                        .map(item => ({
+                          item,
+                          module,
+                          locked: Boolean(activeSkill.is_locked || module.is_locked || item.is_locked),
+                        }));
+                    });
+                    const materials = allEntries.filter(
+                      ({ item }) => item.type === 'ai_lesson' || item.type === 'note',
+                    );
+                    const quizzes = allEntries.filter(
+                      ({ item, locked }) => item.type === 'activity' && (locked || Boolean(item.quest_id)),
+                    );
+                    return <>
+                      <Text style={styles.sectionHeader}>LESSONS AND NOTES ({materials.length})</Text>
+                      {materials.length === 0 ? (
+                        <View style={styles.noModulesBox}>
+                          <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />
+                          <Text style={styles.noModulesTitle}>No lesson published yet</Text>
+                          <Text style={styles.noModulesSub}>Your teacher has not published a lesson or lesson note for this topic.</Text>
+                        </View>
+                      ) : materials.map(({ item, locked }) => (
                         <TouchableOpacity
-                          key={mod.id}
+                          key={item.id}
                           accessibilityRole="button"
-                          accessibilityState={{ disabled: mod.is_locked }}
-                          accessibilityLabel={`Module ${index + 1}: ${lessonTitle(mod.title)}. ${mod.is_locked ? lockedMessage : 'Available'}`}
-                          disabled={mod.is_locked}
+                          accessibilityState={{ disabled: locked }}
+                          accessibilityLabel={`${item.type === 'ai_lesson' ? 'Lesson' : 'Lesson note'}: ${item.title}${locked ? ', locked' : ''}`}
+                          disabled={locked}
+                          activeOpacity={0.85}
                           style={[
                             styles.sheetModuleCard,
-                            mod.is_complete && styles.sheetModuleComplete,
-                            mod.is_locked && styles.sheetModuleLocked,
+                            !locked && item.is_completed && styles.sheetModuleComplete,
+                            locked && styles.sheetModuleLocked,
                           ]}
-                          activeOpacity={0.85}
                           onPress={() => {
+                            if (locked) return;
+                            setActiveSkill(null);
+                            router.push({ pathname: '/quest/lesson', params: { itemId: item.id } } as any);
+                          }}
+                        >
+                          <View
+                            style={[
+                              styles.sheetModuleIcon,
+                              locked
+                                ? { backgroundColor: '#E7E2DA' }
+                                : item.is_completed
+                                  ? { backgroundColor: '#DCFCE7' }
+                                  : { backgroundColor: '#F4E8FF' },
+                            ]}
+                          >
+                            <MaterialIcons
+                              name={locked ? 'lock' : item.is_completed ? 'check-circle' : item.type === 'ai_lesson' ? 'auto-awesome' : 'description'}
+                              size={22}
+                              color={locked ? '#78716C' : item.is_completed ? '#15803D' : '#7A304A'}
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.sheetModuleTitle, locked && styles.sheetModuleTitleLocked]}>{item.title}</Text>
+                            <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
+                              {item.type === 'ai_lesson' ? 'Lesson' : 'Lesson note'}
+                              {locked ? ' · Locked' : item.is_completed ? ' · Completed' : ''}
+                            </Text>
+                          </View>
+                          <MaterialIcons
+                            name={locked ? 'lock-outline' : 'chevron-right'}
+                            size={locked ? 20 : 22}
+                            color={locked ? '#8A817A' : '#7A304A'}
+                          />
+                        </TouchableOpacity>
+                      ))}
+
+                      <Text style={[styles.sectionHeader, { marginTop: 14 }]}>QUIZZES ({quizzes.length})</Text>
+                      {quizzes.length === 0 ? (
+                        <View style={styles.noModulesBox}>
+                          <MaterialIcons name="quiz" size={26} color="#D97706" />
+                          <Text style={styles.noModulesTitle}>No quiz published yet</Text>
+                          <Text style={styles.noModulesSub}>Your teacher has not published a quiz for this topic yet.</Text>
+                        </View>
+                      ) : quizzes.map(({ item, locked }) => (
+                        <TouchableOpacity
+                          key={item.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: locked }}
+                          accessibilityLabel={`Quiz: ${item.title}${locked ? ', locked' : ''}`}
+                          disabled={locked}
+                          activeOpacity={0.85}
+                          style={[
+                            styles.sheetModuleCard,
+                            !locked && item.is_completed && styles.sheetModuleComplete,
+                            locked && styles.sheetModuleLocked,
+                          ]}
+                          onPress={() => {
+                            if (locked || !item.quest_id) return;
                             setActiveSkill(null);
                             router.push({
-                              pathname: '/curriculum/module/[moduleId]',
-                              params: { moduleId: mod.id },
+                              pathname: '/quest/quiz',
+                              params: {
+                                questId: item.quest_id,
+                                completionItemId: item.id,
+                              },
                             } as any);
                           }}
                         >
                           <View
                             style={[
                               styles.sheetModuleIcon,
-                              mod.is_complete
-                                ? { backgroundColor: '#DCFCE7' }
-                                : mod.is_locked
-                                  ? { backgroundColor: '#EAE4D8' }
+                              locked
+                                ? { backgroundColor: '#E7E2DA' }
+                                : item.is_completed
+                                  ? { backgroundColor: '#DCFCE7' }
                                   : { backgroundColor: '#FFE9CF' },
                             ]}
                           >
                             <MaterialIcons
-                              name={
-                                mod.is_complete
-                                  ? 'check-circle'
-                                  : mod.is_locked
-                                    ? 'lock'
-                                    : 'play-arrow'
-                              }
+                              name={locked ? 'lock' : item.is_completed ? 'check-circle' : 'quiz'}
                               size={22}
-                              color={
-                                mod.is_complete
-                                  ? '#15803D'
-                                  : mod.is_locked
-                                    ? '#78716C'
-                                    : '#7A304A'
-                              }
+                              color={locked ? '#78716C' : item.is_completed ? '#15803D' : '#7A304A'}
                             />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={[styles.sheetModuleTitle, mod.is_locked && styles.sheetModuleTitleLocked]}>Module {index + 1}: {lessonTitle(mod.title)}</Text>
-                            <Text style={[styles.sheetModuleMeta, mod.is_locked && styles.sheetModuleMetaLocked]}>
-                              {mod.is_locked
-                                ? 'Unlock this topic to access the lesson.'
-                                : mod.total_items > 0
-                                  ? `${mod.completed_items}/${mod.total_items} activities completed (${pct}%)`
-                                  : 'Open lesson'}
+                            <Text style={[styles.sheetModuleTitle, locked && styles.sheetModuleTitleLocked]}>{item.title}</Text>
+                            <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
+                              Quiz{locked ? ' · Locked' : item.is_completed ? ' · Completed' : ' · Tap to start'}
                             </Text>
                           </View>
                           <MaterialIcons
-                            name={mod.is_locked ? 'lock-outline' : 'chevron-right'}
-                            size={22}
-                            color={mod.is_locked ? '#9B948C' : '#7A304A'}
+                            name={locked ? 'lock-outline' : 'chevron-right'}
+                            size={locked ? 20 : 22}
+                            color={locked ? '#8A817A' : '#7A304A'}
                           />
                         </TouchableOpacity>
-                      );
-                    })
-                  )}
+                      ))}
+                    </>;
+                  })()}
                 </ScrollView>
               </View>
             </SafeAreaView>

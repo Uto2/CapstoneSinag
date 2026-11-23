@@ -465,10 +465,10 @@ class ReleasedContentQuerySet(models.QuerySet):
 
     def bulk_create(self, objs, **kwargs):
         from django.db import transaction
-        from api.core_releases import lock_instance
+        from api.core_releases import lock_instances
         objs = list(objs)
         with transaction.atomic():
-            for obj in sorted(objs,key=lambda x:str(x.pk)): lock_instance(obj)
+            lock_instances(objs)
             return self._guarded_bulk_create(objs, **kwargs)
 
     def _guarded_bulk_create(self, objs, **kwargs):

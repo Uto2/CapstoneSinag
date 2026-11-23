@@ -285,6 +285,23 @@ class HeatmapAndQuizStartPerformanceTests(APITestCase):
         for key, cell in hm_map.items():
             for field in ('p_l', 'is_mastered', 'mastery_status', 'independent_count', 'needs_help', 'difficulty'):
                 self.assertEqual(cell[field], full_map[key][field])
+            self.assertIn('independent_correct', cell)
+
+        # Lazy-loaded cell drill-down returns micro-skills and enforces class enrollment scope.
+        cell_res = self.client.get(
+            f'/api/v1/classes/{self.classroom.pk}/analytics/cell/',
+            {'student_id': str(self.student.pk), 'skill_id': str(self.skill.pk)},
+        )
+        self.assertEqual(cell_res.status_code, 200, cell_res.data)
+        self.assertEqual(cell_res.data['student_id'], str(self.student.pk))
+        self.assertIn('micro_skills', cell_res.data)
+        self.assertIn('remediation_state', cell_res.data)
+        outsider = SinagUser.objects.create_user(username='hm-outsider', role='student', school=self.school)
+        bad_cell = self.client.get(
+            f'/api/v1/classes/{self.classroom.pk}/analytics/cell/',
+            {'student_id': str(outsider.pk), 'skill_id': str(self.skill.pk)},
+        )
+        self.assertEqual(bad_cell.status_code, 404)
 
     def test_quest_attempts_history_stays_bounded_with_many_runs(self):
         from sinag_core.models import QuestAttempt

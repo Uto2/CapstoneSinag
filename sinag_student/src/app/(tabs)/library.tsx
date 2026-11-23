@@ -35,6 +35,11 @@ type LibraryHomework = {
   id: string;
   name: string;
   skill_name: string;
+  skill_display_name?: string;
+  skill_term_number?: number;
+  skill_week_label?: string;
+  problem_count?: number;
+  is_teacher_quiz?: boolean;
   assignment_id: string | null;
   completion_item_id: string | null;
   due_date: string | null;
@@ -343,12 +348,18 @@ export default function LibraryScreen() {
     ['1', '2', '3'].includes(term ?? '') ? Number(term) : 1,
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [section, setSection] = useState<'materials' | 'homework'>(
-    () => tab === 'homework' ? 'homework' : 'materials',
+  const [section, setSection] = useState<'materials' | 'homework' | 'quizzes'>(
+    () => (tab === 'homework' ? 'homework' : tab === 'quizzes' ? 'quizzes' : 'materials'),
   );
-  const [homework, setHomework] = useState<LibraryHomework[]>(
-    () => studentReads.peek<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data?.modules ?? [],
-  );
+  const [homework, setHomework] = useState<LibraryHomework[]>(() => {
+    const cached = studentReads.peek<{ modules?: LibraryHomework[]; teacher_quizzes?: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data;
+    return (cached?.modules ?? []).filter((m) => !m.is_teacher_quiz);
+  });
+  const [teacherQuizzes, setTeacherQuizzes] = useState<LibraryHomework[]>(() => {
+    const cached = studentReads.peek<{ modules?: LibraryHomework[]; teacher_quizzes?: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data;
+    if (Array.isArray(cached?.teacher_quizzes)) return cached.teacher_quizzes;
+    return (cached?.modules ?? []).filter((m) => Boolean(m.is_teacher_quiz));
+  });
   const [classModules, setClassModules] = useState<ClassLessonModule[]>(
     () => studentReads.peek<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/')?.data?.modules ?? [],
   );
@@ -364,6 +375,7 @@ export default function LibraryScreen() {
 
   useEffect(() => {
     if (tab === 'homework') setSection('homework');
+    else if (tab === 'quizzes') setSection('quizzes');
   }, [tab]);
 
   const [library, setLibrary] = useState<StudentModuleLibraryResponse | null>(
@@ -388,7 +400,7 @@ export default function LibraryScreen() {
       const [libraryResult, classModsResult, homeworkResult] = await Promise.allSettled([
         readGet<StudentModuleLibraryResponse>('/library/modules/', { force: true }),
         readGet<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/', { force: true }),
-        readGet<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1', { force: true }),
+        readGet<{ modules: LibraryHomework[]; teacher_quizzes?: LibraryHomework[] }>('/classes/my-modules/?summary=1', { force: true }),
       ]);
       if (!current()) return;
       if (libraryResult.status === 'fulfilled') {
@@ -407,7 +419,12 @@ export default function LibraryScreen() {
         setClassSkills(classModsResult.value.data?.skills ?? []);
       }
       if (homeworkResult.status === 'fulfilled') {
-        setHomework(homeworkResult.value.data?.modules ?? []);
+        const allModules = homeworkResult.value.data?.modules ?? [];
+        const tq = Array.isArray(homeworkResult.value.data?.teacher_quizzes)
+          ? homeworkResult.value.data.teacher_quizzes
+          : allModules.filter((m) => Boolean(m.is_teacher_quiz));
+        setTeacherQuizzes(tq);
+        setHomework(allModules.filter((m) => !m.is_teacher_quiz));
       }
     } finally {
       if (current()) {
@@ -670,8 +687,13 @@ export default function LibraryScreen() {
 
   const visibleHomework = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return homework.filter((item) => !q || `${item.name} ${item.skill_name}`.toLowerCase().includes(q));
+    return homework.filter((item) => !q || `${item.name} ${item.skill_display_name || item.skill_name}`.toLowerCase().includes(q));
   }, [homework, searchQuery]);
+
+  const visibleQuizzes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return teacherQuizzes.filter((item) => !q || `${item.name} ${item.skill_display_name || item.skill_name}`.toLowerCase().includes(q));
+  }, [teacherQuizzes, searchQuery]);
 
   const totalModules = library?.total_modules ?? 0;
   const readModules = library?.read_modules ?? 0;
@@ -731,8 +753,8 @@ export default function LibraryScreen() {
           onPress={() => setSection('materials')}
           style={[styles.sectionTab, section === 'materials' && styles.sectionTabActive]}
         >
-          <Feather name="book-open" size={15} color={section === 'materials' ? '#FFFFFF' : '#7A304A'} />
-          <Text style={[styles.sectionTabText, section === 'materials' && styles.sectionTabTextActive]}>Learning</Text>
+          <Feather name="book-open" size={14} color={section === 'materials' ? '#FFFFFF' : '#7A304A'} />
+          <Text numberOfLines={1} style={[styles.sectionTabText, section === 'materials' && styles.sectionTabTextActive]}>Learning</Text>
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="tab"
@@ -740,10 +762,22 @@ export default function LibraryScreen() {
           onPress={() => setSection('homework')}
           style={[styles.sectionTab, section === 'homework' && styles.sectionTabActive]}
         >
-          <Feather name="clipboard" size={15} color={section === 'homework' ? '#FFFFFF' : '#7A304A'} />
-          <Text style={[styles.sectionTabText, section === 'homework' && styles.sectionTabTextActive]}>Assignments</Text>
+          <Feather name="clipboard" size={14} color={section === 'homework' ? '#FFFFFF' : '#7A304A'} />
+          <Text numberOfLines={1} style={[styles.sectionTabText, section === 'homework' && styles.sectionTabTextActive]}>Homework</Text>
           {homework.length > 0 ? (
             <View style={styles.sectionCount}><Text style={styles.sectionCountText}>{homework.length}</Text></View>
+          ) : null}
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: section === 'quizzes' }}
+          onPress={() => setSection('quizzes')}
+          style={[styles.sectionTab, section === 'quizzes' && styles.sectionTabActive]}
+        >
+          <MaterialIcons name="quiz" size={15} color={section === 'quizzes' ? '#FFFFFF' : '#7A304A'} />
+          <Text numberOfLines={1} style={[styles.sectionTabText, section === 'quizzes' && styles.sectionTabTextActive]}>Quizzes</Text>
+          {teacherQuizzes.length > 0 ? (
+            <View style={styles.sectionCount}><Text style={styles.sectionCountText}>{teacherQuizzes.length}</Text></View>
           ) : null}
         </TouchableOpacity>
       </View>
@@ -806,7 +840,13 @@ export default function LibraryScreen() {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder={section === 'materials' ? 'Search lessons...' : 'Search assignments...'}
+              placeholder={
+                section === 'materials'
+                  ? 'Search lessons...'
+                  : section === 'quizzes'
+                    ? 'Search teacher quizzes...'
+                    : 'Search homework...'
+              }
               placeholderTextColor="#9A8478"
               style={styles.searchInput}
             />
@@ -821,20 +861,43 @@ export default function LibraryScreen() {
             ) : null}
           </View>
 
-          {(section === 'materials' ? learningFeed.length : visibleHomework.length) === 0 ? (
+          {section === 'quizzes' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3E8FF', borderWidth: 1, borderColor: '#DDD6FE', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 }}>
+              <MaterialIcons name="quiz" size={15} color="#6D28D9" />
+              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#5B21B6' }}>
+                Teacher-created quizzes · Separate from Skill Tree mastery
+              </Text>
+            </View>
+          )}
+
+          {(section === 'materials'
+            ? learningFeed.length
+            : section === 'quizzes'
+              ? visibleQuizzes.length
+              : visibleHomework.length) === 0 ? (
             <View style={styles.emptyBox}>
-              <MaterialIcons name={section === 'materials' ? 'menu-book' : 'assignment'} size={44} color="#E9BC58" />
+              <MaterialIcons
+                name={section === 'materials' ? 'menu-book' : section === 'quizzes' ? 'quiz' : 'assignment'}
+                size={44}
+                color="#E9BC58"
+              />
               <Text style={styles.emptyTitle}>
                 {searchQuery.trim()
-                  ? `No matching ${section === 'materials' ? 'lessons' : 'assignments'}`
-                  : section === 'materials' ? 'No learning materials in this term' : 'No assignments yet'}
+                  ? `No matching ${section === 'materials' ? 'lessons' : section === 'quizzes' ? 'quizzes' : 'homework'}`
+                  : section === 'materials'
+                    ? 'No learning materials in this term'
+                    : section === 'quizzes'
+                      ? 'No teacher quizzes yet'
+                      : 'No homework yet'}
               </Text>
               <Text style={styles.emptySub}>
                 {searchQuery.trim()
                   ? 'Try a different keyword or clear your search.'
                   : section === 'materials'
                     ? 'Switch to another term tab above to browse your grade’s learning materials.'
-                    : 'Your teacher’s assigned homework quests will appear here.'}
+                    : section === 'quizzes'
+                      ? 'Quizzes created by your teacher will appear here (separate from your Skill Tree).'
+                      : 'Your teacher’s assigned homework quests will appear here.'}
               </Text>
             </View>
           ) : (
@@ -859,13 +922,18 @@ export default function LibraryScreen() {
                     }
                   />
                 ),
-              ) : visibleHomework.map((item) => {
+              ) : (section === 'quizzes' ? visibleQuizzes : visibleHomework).map((item) => {
                 const completed = item.progress?.some((entry) => entry.status === 'completed');
                 const overdue = !completed && item.progress?.some((entry) => entry.status === 'overdue');
                 const available = item.availability?.available !== false;
+                const topicLine = [
+                  item.skill_term_number ? `Term ${item.skill_term_number}` : null,
+                  item.skill_display_name || item.skill_name || 'Mathematics',
+                  item.problem_count ? `${item.problem_count} ${item.problem_count === 1 ? 'Q' : 'Qs'}` : null,
+                ].filter(Boolean).join(' · ');
                 return (
                   <TouchableOpacity
-                    key={item.assignment_id || item.id}
+                    key={item.assignment_id || item.completion_item_id || item.id}
                     accessibilityRole="button"
                     disabled={!available}
                     onPress={() => router.push({
@@ -878,9 +946,15 @@ export default function LibraryScreen() {
                     } as any)}
                     style={[styles.pollCard, completed && styles.pollCardAnswered, !available && styles.disabledCard]}
                   >
-                    <View style={styles.pollIcon}><Feather name={completed ? 'check' : 'clipboard'} size={18} color="#7A304A" /></View>
+                    <View style={[styles.pollIcon, section === 'quizzes' && !completed && { backgroundColor: '#F3E8FF' }]}>
+                      {section === 'quizzes' && !completed ? (
+                        <MaterialIcons name="quiz" size={18} color="#6D28D9" />
+                      ) : (
+                        <Feather name={completed ? 'check' : 'clipboard'} size={18} color="#7A304A" />
+                      )}
+                    </View>
                     <View style={styles.pollCardCopy}>
-                      <Text style={styles.pollModule} numberOfLines={1}>{item.skill_name || 'Mathematics'}</Text>
+                      <Text style={styles.pollModule} numberOfLines={1}>{topicLine}</Text>
                       <Text style={styles.pollTitle} numberOfLines={2}>{item.name}</Text>
                       <Text style={[styles.pollStatus, completed && styles.pollStatusAnswered]}>
                         {completed ? 'Completed' : !available ? (item.availability?.detail || 'Not available yet') : overdue ? 'Overdue' : item.due_date ? `Due ${new Date(item.due_date).toLocaleDateString()}` : 'Ready to start'}

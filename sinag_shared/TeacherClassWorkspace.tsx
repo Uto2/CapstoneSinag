@@ -30,7 +30,46 @@ type Student = {
   last_login_date?: string | null; level?: number;
 };
 type Enrollment = { id: string; student: Student; enrolled_at: string };
-type EducationalQuest = { id: string; name: string; skill_name: string; due_date: string | null; problem_count?: number; problems?: unknown[]; progress?: any[] };
+type EducationalQuest = {
+  id: string;
+  name: string;
+  skill?: string;
+  skill_name: string;
+  skill_display_name?: string;
+  skill_term_number?: number;
+  skill_deped_code?: string;
+  skill_week_label?: string;
+  skill_week_start?: number | null;
+  source_kind?: 'teacher_ai' | 'deped_starter';
+  is_teacher_quiz?: boolean;
+  is_assigned?: boolean;
+  due_date: string | null;
+  problem_count?: number;
+  problems?: unknown[];
+  progress?: any[];
+};
+type RemedialAssignmentItem = {
+  id: string;
+  assignment_id: string;
+  quest_id: string;
+  name: string;
+  skill: string;
+  skill_name: string;
+  skill_display_name?: string;
+  skill_term_number?: number;
+  skill_deped_code?: string;
+  skill_week_label?: string;
+  skill_week_start?: number | null;
+  target_student_id: string;
+  target_student_name: string;
+  remedial_kind: 'practice' | 'followup' | 'mastery_followup';
+  remedial_label: string;
+  status: 'completed' | 'in_progress' | 'overdue' | 'pending';
+  completed_at: string | null;
+  due_date: string | null;
+  assigned_at: string | null;
+  problem_count?: number;
+};
 
 const LESSON_QUICK_CHIPS = [
   'Simplify explanation for struggling learners',
@@ -78,24 +117,62 @@ export default function TeacherClassWorkspace({
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(workspaceTab(initialTab ?? defaultTab));
   const [assignedQuests, setAssignedQuests] = useState<EducationalQuest[]>([]);
+  const [remedialAssignments, setRemedialAssignments] = useState<RemedialAssignmentItem[]>([]);
   const [availableQuests, setAvailableQuests] = useState<EducationalQuest[]>([]);
+  const [teacherQuizzesAssigned, setTeacherQuizzesAssigned] = useState<EducationalQuest[]>([]);
+  const [teacherQuizzesReady, setTeacherQuizzesReady] = useState<EducationalQuest[]>([]);
   const [questsLoading, setQuestsLoading] = useState(false);
+  const [homeworkSubTab, setHomeworkSubTab] = useState<'assigned' | 'remedials' | 'library'>('assigned');
+  const [homeworkTermFilter, setHomeworkTermFilter] = useState<'all' | 1 | 2 | 3>('all');
+  const [homeworkSort, setHomeworkSort] = useState<'due' | 'term' | 'pending'>('due');
+  const [remedialStatusFilter, setRemedialStatusFilter] = useState<'active' | 'completed' | 'all'>('all');
+  const [remedialSort, setRemedialSort] = useState<'topic' | 'student' | 'newest'>('topic');
+  const [librarySourceFilter, setLibrarySourceFilter] = useState<'all' | 'teacher_ai' | 'deped_starter'>('all');
+  const [librarySort, setLibrarySort] = useState<'topic' | 'alpha' | 'problems'>('topic');
+  const [expandedHwGroups, setExpandedHwGroups] = useState<Set<string>>(() => new Set());
   const [pendingReviewCount, setPendingReviewCount] = useState(0);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(() => new Set());
   const [expandedModuleId, setExpandedModuleId] = useState<string | null>(null);
   const [termFilter, setTermFilter] = useState<'all' | 1 | 2 | 3>('all');
 
   // Multi-Question AI Quiz Generator State
+  const QUIZ_COUNT_PRESETS = [1, 3, 5, 8, 10, 15, 20] as const;
+  const MIN_QUIZ_QUESTIONS = 1;
+  const MAX_QUIZ_QUESTIONS = 20;
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [skills, setSkills] = useState<{ id: string; name: string; term_number: number }[]>([]);
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [quizTargetModule, setQuizTargetModule] = useState<{ id: string; title: string } | null>(null);
-  const [quizQuestionCount, setQuizQuestionCount] = useState<1 | 3 | 5>(5);
+  const [quizQuestionCountInput, setQuizQuestionCountInput] = useState<string>('5');
   const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('mixed');
   const [quizDifficulty, setQuizDifficulty] = useState<'easy' | 'average' | 'challenging'>('average');
   const [quizFocus, setQuizFocus] = useState('');
   const [tieredDraft,setTieredDraft]=useState(false);
   const [generating, setGenerating] = useState(false);
+  const [quizGenError, setQuizGenError] = useState('');
+  const [quizGenSuccess, setQuizGenSuccess] = useState<{ title: string; note: string } | null>(null);
+
+  const quizCountState = useMemo(() => {
+    const raw = quizQuestionCountInput.trim();
+    if (!raw) {
+      return { value: null as number | null, error: `Enter how many questions to generate (${MIN_QUIZ_QUESTIONS}–${MAX_QUIZ_QUESTIONS}).` };
+    }
+    if (raw.startsWith('-')) {
+      return { value: null as number | null, error: `Minimum is ${MIN_QUIZ_QUESTIONS} question.` };
+    }
+    if (!/^\d+$/.test(raw)) {
+      return { value: null as number | null, error: `Whole numbers only (${MIN_QUIZ_QUESTIONS} to ${MAX_QUIZ_QUESTIONS}).` };
+    }
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < MIN_QUIZ_QUESTIONS) {
+      return { value: null as number | null, error: `Minimum is ${MIN_QUIZ_QUESTIONS} question.` };
+    }
+    if (parsed > MAX_QUIZ_QUESTIONS) {
+      return { value: null as number | null, error: `Maximum is ${MAX_QUIZ_QUESTIONS} questions per draft so AI stays fast and accurate.` };
+    }
+    return { value: parsed, error: '' };
+  }, [quizQuestionCountInput]);
+  const quizQuestionCount = quizCountState.value;
   const [topicChangeNotice, setTopicChangeNotice] = useState('');
   const [questSearch, setQuestSearch] = useState('');
   const [expandedQuestIds, setExpandedQuestIds] = useState<string[]>([]);
@@ -115,6 +192,8 @@ export default function TeacherClassWorkspace({
 
   // Curriculum Skills & Modules
   const [classSkills, setClassSkills] = useState<any[]>([]);
+  const classSkillsRef = useRef<any[]>([]);
+  classSkillsRef.current = classSkills;
   const [classModules, setClassModules] = useState<any[]>([]);
   const curriculumSections = useMemo(() => {
     const terms = termFilter === 'all' ? ([1, 2, 3] as const) : ([termFilter] as const);
@@ -203,6 +282,37 @@ export default function TeacherClassWorkspace({
   const pendingAddTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingItemActionRef = useRef<(() => void) | null>(null);
   const pendingItemTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingGenerateActionRef = useRef<(() => void) | null>(null);
+  const pendingGenerateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const generateScrollRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (quizGenError || quizGenSuccess) {
+      generateScrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [quizGenError, quizGenSuccess]);
+
+  const flushPendingGenerateAction = useCallback(() => {
+    if (pendingGenerateTimerRef.current) {
+      clearTimeout(pendingGenerateTimerRef.current);
+      pendingGenerateTimerRef.current = null;
+    }
+    const action = pendingGenerateActionRef.current;
+    pendingGenerateActionRef.current = null;
+    action?.();
+  }, []);
+
+  const closeGenerateModalThen = useCallback((action?: () => void) => {
+    if (pendingGenerateTimerRef.current) {
+      clearTimeout(pendingGenerateTimerRef.current);
+      pendingGenerateTimerRef.current = null;
+    }
+    pendingGenerateActionRef.current = action ?? null;
+    setShowGenerateModal(false);
+    if (action) {
+      pendingGenerateTimerRef.current = setTimeout(flushPendingGenerateAction, Platform.OS === 'ios' ? 420 : 80);
+    }
+  }, [flushPendingGenerateAction]);
 
   const flushPendingAddAction = useCallback(() => {
     if (pendingAddTimerRef.current) {
@@ -251,6 +361,7 @@ export default function TeacherClassWorkspace({
   useEffect(() => () => {
     if (pendingAddTimerRef.current) clearTimeout(pendingAddTimerRef.current);
     if (pendingItemTimerRef.current) clearTimeout(pendingItemTimerRef.current);
+    if (pendingGenerateTimerRef.current) clearTimeout(pendingGenerateTimerRef.current);
   }, []);
 
   // AI Lesson Initial Generation Modal
@@ -273,6 +384,16 @@ export default function TeacherClassWorkspace({
     setExpandedTopics(new Set()); setExpandedModuleId(null);
     setSkills([]); setSelectedSkill(null); setQuizTargetModule(null); setTopicChangeNotice('');
     setQuizFocus(''); setTieredDraft(false); setShowGenerateModal(false);
+    setQuizGenError(''); setQuizGenSuccess(null);
+    setAssignedQuests([]); setRemedialAssignments([]); setAvailableQuests([]); setTeacherQuizzesAssigned([]); setTeacherQuizzesReady([]);
+    setHomeworkSubTab('assigned');
+    setHomeworkTermFilter('all');
+    setHomeworkSort('due');
+    setRemedialStatusFilter('all');
+    setRemedialSort('topic');
+    setLibrarySourceFilter('all');
+    setLibrarySort('topic');
+    setExpandedHwGroups(new Set());
     setQuestSearch(''); setExpandedQuestIds([]);
   }, [classId, viewerId]);
 
@@ -301,13 +422,216 @@ export default function TeacherClassWorkspace({
       }));
   }, [skills, classSkills, classroom?.grade_level]);
 
+  const toggleHwGroup = useCallback((key: string) => {
+    setExpandedHwGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const filteredAssignedQuests = useMemo(() => {
+    const q = questSearch.trim().toLowerCase();
+    const list = assignedQuests.filter((quest) => {
+      if (homeworkTermFilter !== 'all' && (quest.skill_term_number || 1) !== homeworkTermFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return `${quest.name} ${quest.skill_display_name || quest.skill_name} ${quest.skill_week_label || ''} term ${quest.skill_term_number || 1}`
+        .toLowerCase()
+        .includes(q);
+    });
+    const pendingRatio = (quest: EducationalQuest) => {
+      const total = quest.progress?.length || roster.length || 1;
+      const done = quest.progress?.filter((p: any) => p.status === 'completed').length || 0;
+      return done / total;
+    };
+    return [...list].sort((a, b) => {
+      if (homeworkSort === 'due') {
+        const at = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+        const bt = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+        return at - bt || a.name.localeCompare(b.name);
+      }
+      if (homeworkSort === 'pending') {
+        return pendingRatio(a) - pendingRatio(b) || a.name.localeCompare(b.name);
+      }
+      return (
+        (a.skill_term_number || 1) - (b.skill_term_number || 1) ||
+        (a.skill_week_start ?? 999) - (b.skill_week_start ?? 999) ||
+        (a.skill_display_name || a.skill_name || '').localeCompare(b.skill_display_name || b.skill_name || '') ||
+        a.name.localeCompare(b.name)
+      );
+    });
+  }, [assignedQuests, homeworkTermFilter, homeworkSort, questSearch, roster.length]);
+
+  const groupedAssignedByTerm = useMemo(() => {
+    const map = new Map<number, EducationalQuest[]>();
+    for (const q of filteredAssignedQuests) {
+      const term = q.skill_term_number || 1;
+      const list = map.get(term) ?? [];
+      list.push(q);
+      map.set(term, list);
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([term, quests]) => ({ term, quests }));
+  }, [filteredAssignedQuests]);
+
+  const activeRemedialCount = useMemo(
+    () => remedialAssignments.filter((r) => r.status !== 'completed').length,
+    [remedialAssignments],
+  );
+
+  const filteredRemedials = useMemo(() => {
+    const q = questSearch.trim().toLowerCase();
+    const statusOrder: Record<string, number> = { in_progress: 0, overdue: 1, pending: 2, completed: 3 };
+    const list = remedialAssignments.filter((r) => {
+      if (homeworkTermFilter !== 'all' && (r.skill_term_number || 1) !== homeworkTermFilter) {
+        return false;
+      }
+      if (remedialStatusFilter === 'active' && r.status === 'completed') return false;
+      if (remedialStatusFilter === 'completed' && r.status !== 'completed') return false;
+      if (!q) return true;
+      return `${r.name} ${r.skill_display_name || r.skill_name} ${r.skill_week_label || ''} ${r.target_student_name} ${r.remedial_label} term ${r.skill_term_number || 1}`
+        .toLowerCase()
+        .includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (remedialSort === 'newest') {
+        const at = a.assigned_at ? new Date(a.assigned_at).getTime() : 0;
+        const bt = b.assigned_at ? new Date(b.assigned_at).getTime() : 0;
+        return bt - at || (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+      }
+      if (remedialSort === 'student') {
+        return (
+          (a.target_student_name || '').localeCompare(b.target_student_name || '') ||
+          (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9) ||
+          (a.skill_term_number || 1) - (b.skill_term_number || 1)
+        );
+      }
+      return (
+        (a.skill_term_number || 1) - (b.skill_term_number || 1) ||
+        (a.skill_week_start ?? 999) - (b.skill_week_start ?? 999) ||
+        (a.skill_display_name || a.skill_name || '').localeCompare(b.skill_display_name || b.skill_name || '') ||
+        (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9) ||
+        (a.target_student_name || '').localeCompare(b.target_student_name || '')
+      );
+    });
+  }, [remedialAssignments, homeworkTermFilter, remedialStatusFilter, remedialSort, questSearch]);
+
+  const groupedRemedials = useMemo(() => {
+    if (remedialSort === 'newest') {
+      return [] as Array<{ key: string; title: string; subtitle: string; badge: string; items: RemedialAssignmentItem[] }>;
+    }
+    const map = new Map<string, { key: string; title: string; subtitle: string; sortTerm: number; sortWeek: number; items: RemedialAssignmentItem[] }>();
+    for (const rem of filteredRemedials) {
+      const termNum = rem.skill_term_number || 1;
+      const topic = rem.skill_display_name || rem.skill_name || 'Mathematics';
+      const key = remedialSort === 'student'
+        ? `rem-student:${rem.target_student_id || rem.target_student_name}`
+        : `rem-topic:${termNum}:${rem.skill || topic}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.items.push(rem);
+      } else {
+        map.set(key, {
+          key,
+          title: remedialSort === 'student' ? rem.target_student_name : topic,
+          subtitle:
+            remedialSort === 'student'
+              ? `${Array.from(new Set(filteredRemedials.filter((x) => (x.target_student_id || x.target_student_name) === (rem.target_student_id || rem.target_student_name)).map((x) => `Term ${x.skill_term_number || 1}`))).join(' · ')}`
+              : [`Term ${termNum}`, rem.skill_week_label || null].filter(Boolean).join(' · '),
+          sortTerm: termNum,
+          sortWeek: rem.skill_week_start ?? 999,
+          items: [rem],
+        });
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) =>
+        remedialSort === 'student'
+          ? a.title.localeCompare(b.title)
+          : a.sortTerm - b.sortTerm || a.sortWeek - b.sortWeek || a.title.localeCompare(b.title),
+      )
+      .map((g) => {
+        const doneCount = g.items.filter((i) => i.status === 'completed').length;
+        const pendingCount = g.items.length - doneCount;
+        const badge = pendingCount > 0 ? `${pendingCount} active` : `${doneCount} done`;
+        return { key: g.key, title: g.title, subtitle: g.subtitle, badge, items: g.items };
+      });
+  }, [filteredRemedials, remedialSort]);
+
   const filteredAvailableQuests = useMemo(() => {
     const q = questSearch.trim().toLowerCase();
-    if (!q) return availableQuests;
-    return availableQuests.filter((quest) =>
-      `${quest.name} ${quest.skill_name}`.toLowerCase().includes(q),
-    );
-  }, [availableQuests, questSearch]);
+    const list = availableQuests.filter((quest) => {
+      if (homeworkTermFilter !== 'all' && (quest.skill_term_number || 1) !== homeworkTermFilter) {
+        return false;
+      }
+      if (librarySourceFilter !== 'all') {
+        const src = quest.source_kind || 'deped_starter';
+        if (src !== librarySourceFilter) return false;
+      }
+      if (!q) return true;
+      return `${quest.name} ${quest.skill_display_name || quest.skill_name} ${quest.skill_week_label || ''} term ${quest.skill_term_number || 1}`
+        .toLowerCase()
+        .includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (librarySort === 'alpha') {
+        return a.name.localeCompare(b.name);
+      }
+      if (librarySort === 'problems') {
+        const ap = a.problem_count ?? a.problems?.length ?? 0;
+        const bp = b.problem_count ?? b.problems?.length ?? 0;
+        return bp - ap || a.name.localeCompare(b.name);
+      }
+      return (
+        (a.skill_term_number || 1) - (b.skill_term_number || 1) ||
+        (a.skill_week_start ?? 999) - (b.skill_week_start ?? 999) ||
+        (a.skill_display_name || a.skill_name || '').localeCompare(b.skill_display_name || b.skill_name || '') ||
+        a.name.localeCompare(b.name)
+      );
+    });
+  }, [availableQuests, questSearch, homeworkTermFilter, librarySourceFilter, librarySort]);
+
+  const groupedAvailableQuests = useMemo(() => {
+    const byTerm = new Map<
+      number,
+      Map<string, { key: string; topic: string; weekLabel: string; weekStart: number; quests: EducationalQuest[] }>
+    >();
+    for (const quest of filteredAvailableQuests) {
+      const term = quest.skill_term_number || 1;
+      const topic = quest.skill_display_name || quest.skill_name || 'Mathematics';
+      const topicKey = `lib:${term}:${quest.skill || topic}`;
+      let topics = byTerm.get(term);
+      if (!topics) {
+        topics = new Map();
+        byTerm.set(term, topics);
+      }
+      const existing = topics.get(topicKey);
+      if (existing) {
+        existing.quests.push(quest);
+      } else {
+        topics.set(topicKey, {
+          key: topicKey,
+          topic,
+          weekLabel: quest.skill_week_label || '',
+          weekStart: quest.skill_week_start ?? 999,
+          quests: [quest],
+        });
+      }
+    }
+    return Array.from(byTerm.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([term, topics]) => {
+        const topicGroups = Array.from(topics.values()).sort(
+          (a, b) => a.weekStart - b.weekStart || a.topic.localeCompare(b.topic),
+        );
+        const total = topicGroups.reduce((sum, g) => sum + g.quests.length, 0);
+        return { term, total, topicGroups };
+      });
+  }, [filteredAvailableQuests]);
 
   const activityQuestOptions = useMemo<ChoiceOption[]>(() => {
     return availableQuests.map((quest) => ({
@@ -372,9 +696,158 @@ export default function TeacherClassWorkspace({
     if (!classId) return;
     setQuestsLoading(true);
     try {
-      const response = await api.get(`/classes/${classId}/educational-quests/`);
-      setAssignedQuests(response.data.assigned ?? []);
-      setAvailableQuests(response.data.available ?? []);
+      const [response, skillsRes] = await Promise.all([
+        api.get(`/classes/${classId}/educational-quests/`),
+        classSkillsRef.current.length > 0
+          ? Promise.resolve({ data: classSkillsRef.current })
+          : api.get(`/classes/${classId}/skills/`).catch(() => ({ data: [] })),
+      ]);
+      const skillList: any[] = Array.isArray(skillsRes.data) ? skillsRes.data : [];
+      if (classSkillsRef.current.length === 0 && skillList.length > 0) {
+        setClassSkills(skillList);
+      }
+      const skillById = new Map<string, any>(skillList.map((s: any) => [String(s.id), s]));
+      const skillByName = new Map<string, any>(skillList.map((s: any) => [String(s.name || '').toLowerCase(), s]));
+      const enrichQuest = (q: EducationalQuest): EducationalQuest => {
+        const meta = (q.skill ? skillById.get(String(q.skill)) : null)
+          || skillByName.get(String(q.skill_name || '').toLowerCase());
+        return {
+          ...q,
+          skill_display_name: q.skill_display_name || meta?.display_name || q.skill_name,
+          skill_term_number: q.skill_term_number || meta?.term_number || 1,
+          skill_week_label: q.skill_week_label || meta?.week_label || '',
+          skill_week_start: q.skill_week_start ?? meta?.week_start ?? null,
+          skill_deped_code: q.skill_deped_code || meta?.deped_code || '',
+        };
+      };
+
+      const rawAssigned: EducationalQuest[] = (response.data.assigned ?? []).map(enrichQuest);
+      const rawAvailable: EducationalQuest[] = (response.data.available ?? []).map(enrichQuest);
+
+      if (Array.isArray(response.data.remedials)) {
+        setAssignedQuests(rawAssigned);
+        setRemedialAssignments(response.data.remedials);
+        setAvailableQuests(rawAvailable);
+        const tqObj = response.data.teacher_quizzes;
+        if (tqObj && typeof tqObj === 'object') {
+          setTeacherQuizzesAssigned((tqObj.assigned ?? []).map(enrichQuest));
+          setTeacherQuizzesReady((tqObj.ready ?? []).map(enrichQuest));
+        } else {
+          setTeacherQuizzesAssigned(
+            rawAssigned.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
+          );
+          setTeacherQuizzesReady(
+            rawAvailable.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
+          );
+        }
+      } else {
+        // Fallback for older backend servers (e.g. live Azure before backend deploy):
+        // pull student-targeted BKT remedials & follow-ups out of `assigned` cleanly.
+        const plansRes = await api.get(`/remediations/?class_id=${classId}`).catch(() => ({ data: [] }));
+        const plans: any[] = Array.isArray(plansRes.data) ? plansRes.data : [];
+        const planByQuestId = new Map<string, { plan: any; kind: 'practice' | 'followup'; label: string }>();
+        for (const plan of plans) {
+          if (plan?.practice?.quest_id) {
+            planByQuestId.set(String(plan.practice.quest_id), { plan, kind: 'practice', label: 'Remedial Practice' });
+          }
+          if (plan?.followup?.quest_id) {
+            planByQuestId.set(String(plan.followup.quest_id), {
+              plan,
+              kind: 'followup',
+              label: plan.practice ? 'Remedial Follow-up' : 'BKT Remedial',
+            });
+          }
+        }
+
+        const hwOnly: EducationalQuest[] = [];
+        const extractedRemedials: RemedialAssignmentItem[] = [];
+        const seenRemQuestIds = new Set<string>();
+
+        for (const q of rawAssigned) {
+          const matchedPlan = planByQuestId.get(String(q.id));
+          const progressList = Array.isArray(q.progress) ? q.progress : [];
+          // On older backends, AI mastery follow-ups have due_date=null and a single targeted student in progress.
+          const looksLikeTargetedFollowup = !q.due_date && progressList.length === 1;
+          if (matchedPlan || looksLikeTargetedFollowup) {
+            seenRemQuestIds.add(String(q.id));
+            const p0 = progressList[0];
+            const remStatus: RemedialAssignmentItem['status'] =
+              p0?.status === 'completed'
+                ? 'completed'
+                : p0?.status === 'overdue'
+                  ? 'overdue'
+                  : 'pending';
+            extractedRemedials.push({
+              id: matchedPlan ? String(matchedPlan.plan[matchedPlan.kind]?.id || q.id) : String(q.id),
+              assignment_id: matchedPlan ? String(matchedPlan.plan[matchedPlan.kind]?.id || q.id) : String(q.id),
+              quest_id: String(q.id),
+              name: q.name,
+              skill: String(q.skill || matchedPlan?.plan?.skill_id || ''),
+              skill_name: q.skill_name,
+              skill_display_name: q.skill_display_name || q.skill_name,
+              skill_term_number: q.skill_term_number || 1,
+              skill_week_label: q.skill_week_label || '',
+              skill_week_start: q.skill_week_start ?? null,
+              target_student_id: String(matchedPlan?.plan?.student_id || p0?.student || ''),
+              target_student_name: matchedPlan?.plan?.student_name || p0?.student_name || 'Targeted Student',
+              remedial_kind: matchedPlan ? matchedPlan.kind : 'mastery_followup',
+              remedial_label: matchedPlan ? matchedPlan.label : 'BKT Remedial',
+              status: remStatus,
+              completed_at: p0?.completed_at || null,
+              due_date: q.due_date,
+              assigned_at: matchedPlan?.plan?.released_at || null,
+              problem_count: q.problem_count ?? q.problems?.length ?? 0,
+            });
+          } else {
+            hwOnly.push(q);
+          }
+        }
+
+        // Also surface any released RemediationPlan assignments that were excluded from `assigned` on older backends
+        for (const plan of plans) {
+          for (const kind of ['practice', 'followup'] as const) {
+            const asgn = plan?.[kind];
+            if (!asgn?.quest_id || seenRemQuestIds.has(String(asgn.quest_id))) continue;
+            seenRemQuestIds.add(String(asgn.quest_id));
+            const meta = skillById.get(String(plan.skill_id));
+            const isDone = kind === 'followup'
+              ? (plan.state === 'followup_complete' || plan.followup_attempt_state === 'finalized')
+              : plan.practice_attempt_state === 'finalized';
+            extractedRemedials.push({
+              id: String(asgn.id),
+              assignment_id: String(asgn.id),
+              quest_id: String(asgn.quest_id),
+              name: asgn.name || plan.skill_name,
+              skill: String(plan.skill_id || ''),
+              skill_name: plan.skill_name || meta?.name || '',
+              skill_display_name: meta?.display_name || plan.skill_name || '',
+              skill_term_number: meta?.term_number || 1,
+              skill_week_label: meta?.week_label || '',
+              skill_week_start: meta?.week_start ?? null,
+              target_student_id: String(plan.student_id || ''),
+              target_student_name: plan.student_name || 'Targeted Student',
+              remedial_kind: kind,
+              remedial_label: kind === 'practice' ? 'Remedial Practice' : (plan.practice ? 'Remedial Follow-up' : 'BKT Remedial'),
+              status: isDone ? 'completed' : 'pending',
+              completed_at: null,
+              due_date: null,
+              assigned_at: plan.released_at || null,
+              problem_count: 1,
+            });
+          }
+        }
+
+        const availOnly = rawAvailable.filter((q) => !planByQuestId.has(String(q.id)));
+        setAssignedQuests(hwOnly);
+        setRemedialAssignments(extractedRemedials);
+        setAvailableQuests(availOnly);
+        setTeacherQuizzesAssigned(
+          hwOnly.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
+        );
+        setTeacherQuizzesReady(
+          availOnly.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
+        );
+      }
     } catch (error: any) {
       Alert.alert(
         'Could not load homework',
@@ -980,11 +1453,14 @@ export default function TeacherClassWorkspace({
   const openGenerateQuizForModule = (moduleId: string | null) => {
     if (!classId) return;
     const mod = classModules.find((m) => m.id === moduleId);
-    setQuizTargetModule(mod ? { id: mod.id, title: mod.title } : null);
+    // Teacher-generated AI quizzes belong to Homework / Quest Library (never the BKT Skill Tree).
+    setQuizTargetModule(null);
     setSelectedSkill(mod ? mod.skill : null);
     setTopicChangeNotice('');
+    setQuizGenError('');
+    setQuizGenSuccess(null);
     setTieredDraft(false);
-    setQuizQuestionCount(5);
+    setQuizQuestionCountInput('5');
     setQuizFormat('mixed');
     setQuizDifficulty('average');
     setQuizFocus('');
@@ -999,12 +1475,14 @@ export default function TeacherClassWorkspace({
       setQuizTargetModule(null);
       setSelectedSkill(null);
       setTieredDraft(false);
-      setQuizQuestionCount(5);
+      setQuizQuestionCountInput('5');
       setQuizFormat('mixed');
       setQuizDifficulty('average');
       setQuizFocus('');
       setTopicChangeNotice('');
     }
+    setQuizGenError('');
+    setQuizGenSuccess(null);
     setGenerating(false);
     setShowGenerateModal(true);
     void ensureSkillsLoaded();
@@ -1013,12 +1491,18 @@ export default function TeacherClassWorkspace({
   useEffect(() => {
     const tab = workspaceTab(initialTab ?? defaultTab);
     setActiveTab(tab);
-    if (tab === 'quests') void loadQuests();
+    if (tab === 'quests' || tab === 'quizzes') void loadQuests();
   }, [classId, initialTab, defaultTab, loadQuests]);
 
   const generateQuiz = async () => {
-    if (!selectedSkill && !quizTargetModule) return;
+    if ((!selectedSkill && !quizTargetModule) || generating) return;
+    if (quizQuestionCount === null) {
+      setQuizGenError(quizCountState.error || `Enter a whole number of questions between ${MIN_QUIZ_QUESTIONS} and ${MAX_QUIZ_QUESTIONS}.`);
+      return;
+    }
     setGenerating(true);
+    setQuizGenError('');
+    setQuizGenSuccess(null);
     try {
       await api.post('/rag/generate-quiz/', {
         skill_id: selectedSkill || undefined,
@@ -1029,29 +1513,25 @@ export default function TeacherClassWorkspace({
         difficulty: quizDifficulty,
         focus_context: quizFocus.trim() || undefined,
       }, { timeout: AI_REQUEST_TIMEOUT_MS });
-      setShowGenerateModal(false);
       setTopicChangeNotice('');
       if (!quizTargetModule) {
-        setSelectedSkill(null);
         setQuizFocus('');
       }
       refreshReviewSummary();
       const destinationNote = quizTargetModule
         ? `Once you approve it in the AI Review Queue, it will publish directly inside "${quizTargetModule.title}".`
-        : 'Review, adjust with AI Co-Pilot, and approve it in your AI Review Queue before assigning to students.';
-      const showDraftReadyAlert = () => {
-        if (reviewQueueRoute) {
-          Alert.alert('Quiz Draft Sent for Teacher Approval', destinationNote, [
-            { text: 'Later', style: 'cancel' },
-            { text: 'Review & Chat Now', onPress: () => router.push(reviewQueueRoute as any) },
-          ]);
-        } else {
-          Alert.alert('Quiz Draft Ready for Review', destinationNote);
-        }
-      };
-      setTimeout(showDraftReadyAlert, 180);
+        : 'Review, adjust with AI Co-Pilot, and approve it in your AI Review Queue. Once approved, it appears in your Quizzes tab ready to assign to your class (separate from Skill Tree & BKT mastery).';
+      setQuizGenSuccess({
+        title: 'Quiz Draft Sent for Teacher Approval',
+        note: destinationNote,
+      });
     } catch (error: any) {
-      Alert.alert('Generation failed', formatTeacherError(error, 'Please try again.'));
+      setQuizGenError(
+        formatTeacherError(
+          error,
+          'AI quiz drafting failed or timed out. Please try again (or try 3 questions).',
+        ),
+      );
     } finally {
       setGenerating(false);
     }
@@ -1060,7 +1540,7 @@ export default function TeacherClassWorkspace({
   const selectTab = (tab: WorkspaceTab) => {
     if (tab === 'roster' || tab === 'curriculum' || tab === 'analytics') beginJourney(`teacher.${tab}`);
     setActiveTab(tab);
-    if (tab === 'quests') void loadQuests();
+    if (tab === 'quests' || tab === 'quizzes') void loadQuests();
   };
 
   const [loadingFiveModuleExpansion, setLoadingFiveModuleExpansion] = useState(false);
@@ -1214,22 +1694,26 @@ export default function TeacherClassWorkspace({
         )}
       </View>
 
-      {/* 4-Tab Segmented Workspace Navigation */}
+      {/* 5-Tab Segmented Workspace Navigation */}
       <View style={styles.tabs}>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'roster' }} onPress={() => selectTab('roster')} style={[styles.tab, activeTab === 'roster' && styles.activeTab]}>
-          <MaterialIcons name="groups" size={15} color={activeTab === 'roster' ? teacherColors.primary : teacherColors.inkMuted} />
+          <MaterialIcons name="groups" size={14} color={activeTab === 'roster' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'roster' ? styles.activeTabText : styles.tabText}>Students</Text>
         </Pressable>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'curriculum' }} onPress={() => selectTab('curriculum')} style={[styles.tab, activeTab === 'curriculum' && styles.activeTab]}>
-          <MaterialIcons name="menu-book" size={15} color={activeTab === 'curriculum' ? teacherColors.primary : teacherColors.inkMuted} />
+          <MaterialIcons name="menu-book" size={14} color={activeTab === 'curriculum' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'curriculum' ? styles.activeTabText : styles.tabText}>Content</Text>
         </Pressable>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'quests' }} onPress={() => selectTab('quests')} style={[styles.tab, activeTab === 'quests' && styles.activeTab]}>
-          <MaterialIcons name="assignment" size={15} color={activeTab === 'quests' ? teacherColors.primary : teacherColors.inkMuted} />
+          <MaterialIcons name="assignment" size={14} color={activeTab === 'quests' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Homework</Text>
         </Pressable>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'quizzes' }} onPress={() => selectTab('quizzes')} style={[styles.tab, activeTab === 'quizzes' && styles.activeTab]}>
+          <MaterialIcons name="quiz" size={14} color={activeTab === 'quizzes' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'quizzes' ? styles.activeTabText : styles.tabText}>Quizzes</Text>
+        </Pressable>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'analytics' }} onPress={() => selectTab('analytics')} style={[styles.tab, activeTab === 'analytics' && styles.activeTab]}>
-          <MaterialIcons name="insights" size={15} color={activeTab === 'analytics' ? teacherColors.primary : teacherColors.inkMuted} />
+          <MaterialIcons name="insights" size={14} color={activeTab === 'analytics' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'analytics' ? styles.activeTabText : styles.tabText}>Insights</Text>
         </Pressable>
       </View>
@@ -1790,187 +2274,905 @@ export default function TeacherClassWorkspace({
           contentContainerStyle={styles.workspaceContent}
           refreshControl={<RefreshControl refreshing={questsLoading} onRefresh={loadQuests} />}
         >
-          <Text style={styles.workspaceTitle}>Homework</Text>
-
-          <Text style={styles.questSectionTitle}>ASSIGNED HOMEWORK</Text>
-          {!assignedQuests.length && !questsLoading && (
-            <View style={styles.smallEmpty}>
-              <MaterialIcons name="assignment" size={28} color={teacherColors.inkSubtle} />
-              <Text style={styles.smallEmptyTitle}>No homework assigned</Text>
-              <Text style={styles.smallEmptyText}>Choose a quest from the library below.</Text>
+          {/* Top Header + Primary Generate Homework CTA */}
+          <View style={styles.hwTopHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Homework</Text>
+              <Text style={styles.hwSectionSub}>
+                Create & assign class Homework, or track BKT Remedials
+              </Text>
             </View>
-          )}
-          {assignedQuests.map((quest: any) => {
-            const completedCount = quest.progress?.filter((p: any) => p.status === 'completed').length || 0;
-            const totalCount = quest.progress?.length || roster.length;
-            const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Generate AI Homework"
+              onPress={openGenerateModal}
+              style={({ pressed }) => [styles.generatePrimaryCta, pressed && styles.pressed]}
+            >
+              <MaterialIcons name="auto-awesome" size={16} color="#FFFFFF" />
+              <Text style={styles.generatePrimaryCtaText}>Generate</Text>
+            </Pressable>
+          </View>
+
+          {/* 3-Subtab Switcher: Assigned Homework | BKT Remedials | Quest Library */}
+          <View style={styles.hwSubTabRow}>
+            {([
+              { id: 'assigned', label: 'Homework', count: assignedQuests.length },
+              { id: 'remedials', label: 'Remedials', count: remedialAssignments.length, highlight: activeRemedialCount > 0 },
+              { id: 'library', label: 'Quest Library', count: availableQuests.length },
+            ] as const).map((sub) => {
+              const active = homeworkSubTab === sub.id;
+              return (
+                <Pressable
+                  key={sub.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setHomeworkSubTab(sub.id)}
+                  style={[styles.hwSubTab, active && styles.hwSubTabActive]}
+                >
+                  <Text numberOfLines={1} style={[styles.hwSubTabText, active && styles.hwSubTabTextActive]}>
+                    {sub.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.hwSubTabCount,
+                      active && styles.hwSubTabCountActive,
+                      'highlight' in sub && sub.highlight && !active && { backgroundColor: teacherColors.aiVioletSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.hwSubTabCountText,
+                        active && styles.hwSubTabCountTextActive,
+                        'highlight' in sub && sub.highlight && !active && { color: teacherColors.aiViolet },
+                      ]}
+                    >
+                      {sub.count}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Shared Term Filter Pills */}
+          <View style={[styles.termFilterRow, { marginBottom: 10 }]}>
+            {([
+              { id: 'all', label: 'All Terms' },
+              { id: 1, label: 'Term 1' },
+              { id: 2, label: 'Term 2' },
+              { id: 3, label: 'Term 3' },
+            ] as const).map((t) => {
+              const active = homeworkTermFilter === t.id;
+              return (
+                <Pressable
+                  key={String(t.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setHomeworkTermFilter(t.id)}
+                  style={[styles.termFilterPill, active && styles.termFilterPillActive]}
+                >
+                  <Text style={[styles.termFilterPillText, active && styles.termFilterPillTextActive]}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Shared Search Bar */}
+          <View style={[styles.rosterSearchRow, { marginTop: 0, marginBottom: 10 }]}>
+            <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
+            <TextInput
+              value={questSearch}
+              onChangeText={setQuestSearch}
+              placeholder={
+                homeworkSubTab === 'assigned'
+                  ? 'Search homework by title, topic, or week...'
+                  : homeworkSubTab === 'remedials'
+                    ? 'Search remedials by student, topic, or title...'
+                    : 'Search quest library by title, topic, or week...'
+              }
+              placeholderTextColor={teacherColors.inkSubtle}
+              style={styles.rosterSearchInput}
+            />
+            {questSearch.length > 0 && (
+              <Pressable onPress={() => setQuestSearch('')}>
+                <MaterialIcons name="close" size={17} color={teacherColors.inkSubtle} />
+              </Pressable>
+            )}
+          </View>
+
+          {/* ========== SUB-TAB 1: CLASS HOMEWORK ========== */}
+          {homeworkSubTab === 'assigned' && (() => {
+            const renderHomeworkCard = (quest: any) => {
+              const completedCount = quest.progress?.filter((p: any) => p.status === 'completed').length || 0;
+              const totalCount = quest.progress?.length || roster.length;
+              const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+              const topicLabel = quest.skill_display_name || quest.skill_name;
+              const termNum = quest.skill_term_number || 1;
+              return (
+                <View key={quest.id} style={[styles.questCard, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+                    <View style={styles.questIcon}>
+                      <MaterialIcons name="assignment-turned-in" size={22} color={teacherColors.primary} />
+                    </View>
+                    <View style={styles.questCopy}>
+                      <View style={styles.questTagRow}>
+                        <View style={[styles.questTagPill, styles.questTagHomework]}>
+                          <Text style={[styles.questTagText, { color: teacherColors.primary }]}>HOMEWORK</Text>
+                        </View>
+                        <View style={[styles.questTagPill, styles.questTagTerm]}>
+                          <Text style={[styles.questTagText, { color: teacherColors.inkSecondary }]}>TERM {termNum}</Text>
+                        </View>
+                        {quest.skill_week_label ? (
+                          <Text style={styles.questWeekText}>{quest.skill_week_label}</Text>
+                        ) : null}
+                      </View>
+                      <Text style={styles.questName}>{quest.name}</Text>
+                      <Text style={styles.questMeta}>
+                        {topicLabel} {'·'} Due {quest.due_date ? new Date(quest.due_date).toLocaleDateString() : 'not set'}
+                      </Text>
+
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <StudioProgressBar value={pct} tone="success" height={7} />
+                        </View>
+                        <Text style={{ fontSize: 11, color: teacherColors.inkMuted, fontWeight: '800' }}>
+                          {completedCount}/{totalCount} submitted
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      accessibilityLabel={`Remove ${quest.name}`}
+                      onPress={() => unassignQuest(quest)}
+                      style={styles.questRemove}
+                    >
+                      <MaterialIcons name="close" size={18} color={teacherColors.danger} />
+                    </Pressable>
+                  </View>
+
+                  {quest.progress && quest.progress.length > 0 && (
+                    <View style={styles.submissionDrawer}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          setExpandedQuestIds((prev) =>
+                            prev.includes(quest.id)
+                              ? prev.filter((id) => id !== quest.id)
+                              : [...prev, quest.id],
+                          )
+                        }
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                      >
+                        <Text style={[styles.submissionHeaderLabel, { marginBottom: 0 }]}>
+                          STUDENT SUBMISSIONS ({quest.progress.length})
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.primary }}>
+                            {expandedQuestIds.includes(quest.id) ? 'Hide details' : 'Show details'}
+                          </Text>
+                          <MaterialIcons
+                            name={expandedQuestIds.includes(quest.id) ? 'expand-less' : 'expand-more'}
+                            size={18}
+                            color={teacherColors.primary}
+                          />
+                        </View>
+                      </Pressable>
+                      {expandedQuestIds.includes(quest.id) && quest.progress.map((p: any) => (
+                        <View key={p.id} style={styles.submissionRow}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <MaterialIcons
+                              name={p.status === 'completed' ? 'check-circle' : p.status === 'overdue' ? 'error' : 'schedule'}
+                              size={16}
+                              color={
+                                p.status === 'completed'
+                                  ? teacherColors.success
+                                  : p.status === 'overdue'
+                                    ? teacherColors.danger
+                                    : teacherColors.inkSubtle
+                              }
+                            />
+                            <Text style={styles.submissionStudentName}>{p.student_name}</Text>
+                          </View>
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '800',
+                              color:
+                                p.status === 'completed'
+                                  ? teacherColors.success
+                                  : p.status === 'overdue'
+                                    ? teacherColors.danger
+                                    : teacherColors.inkSubtle,
+                            }}
+                          >
+                            {p.status === 'completed'
+                              ? p.completed_at
+                                ? new Date(p.completed_at).toLocaleDateString()
+                                : 'Done'
+                              : p.status === 'overdue'
+                                ? 'Overdue'
+                                : 'Pending'}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              );
+            };
 
             return (
-              <View key={quest.id} style={[styles.questCard, { flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
-                  <View style={styles.questIcon}>
-                    <MaterialIcons name="assignment-turned-in" size={22} color={teacherColors.primary} />
+              <>
+                <View style={styles.hwSortBar}>
+                  <Text style={styles.hwSortLabel}>SORT:</Text>
+                  {([
+                    { id: 'due', label: 'Due Soon' },
+                    { id: 'term', label: 'Term & Topic' },
+                    { id: 'pending', label: 'Most Pending' },
+                  ] as const).map((opt) => {
+                    const active = homeworkSort === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        onPress={() => setHomeworkSort(opt.id)}
+                        style={[styles.hwSortChip, active && styles.hwSortChipActive]}
+                      >
+                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.hwSectionSub, { marginBottom: 10 }]}>
+                  Class-wide Homework · Graded with XP · Does not affect BKT mastery
+                </Text>
+
+                {!filteredAssignedQuests.length && !questsLoading ? (
+                  <View style={styles.smallEmpty}>
+                    <MaterialIcons name="assignment" size={30} color={teacherColors.inkSubtle} />
+                    <Text style={styles.smallEmptyTitle}>
+                      {assignedQuests.length === 0 ? 'No class homework assigned yet' : 'No matching homework'}
+                    </Text>
+                    <Text style={styles.smallEmptyText}>
+                      {assignedQuests.length === 0
+                        ? 'Tap "Generate" above to draft a new AI quiz (approve in Review Queue), or assign an existing quiz from Quest Library.'
+                        : 'Try clearing your search or switching the Term filter.'}
+                    </Text>
+                    {assignedQuests.length === 0 && (
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                        <Pressable onPress={() => setHomeworkSubTab('library')} style={styles.hwEmptySecondaryBtn}>
+                          <MaterialIcons name="auto-stories" size={15} color={teacherColors.primary} />
+                          <Text style={styles.hwEmptySecondaryText}>Open Quest Library</Text>
+                        </Pressable>
+                        <Pressable onPress={openGenerateModal} style={styles.generateButton}>
+                          <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
+                          <Text style={styles.generateButtonText}>Generate AI Quiz</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                ) : homeworkSort === 'term' ? (
+                  groupedAssignedByTerm.map((group) => {
+                    const gKey = `hw-term:${group.term}`;
+                    const collapsed = expandedHwGroups.has(gKey);
+                    return (
+                      <View key={gKey} style={{ marginBottom: 10 }}>
+                        <Pressable onPress={() => toggleHwGroup(gKey)} style={styles.hwGroupHeader}>
+                          <MaterialIcons name={collapsed ? 'folder' : 'folder-open'} size={17} color={teacherColors.primary} />
+                          <Text style={styles.hwGroupTitle}>Term {group.term}</Text>
+                          <View style={styles.hwGroupCountPill}>
+                            <Text style={styles.hwGroupCountText}>{group.quests.length}</Text>
+                          </View>
+                          <MaterialIcons name={collapsed ? 'expand-more' : 'expand-less'} size={20} color={teacherColors.inkMuted} />
+                        </Pressable>
+                        {!collapsed && group.quests.map(renderHomeworkCard)}
+                      </View>
+                    );
+                  })
+                ) : (
+                  filteredAssignedQuests.map(renderHomeworkCard)
+                )}
+              </>
+            );
+          })()}
+
+          {/* ========== SUB-TAB 2: BKT REMEDIALS & FOLLOW-UPS ========== */}
+          {homeworkSubTab === 'remedials' && (() => {
+            const renderRemedialCard = (rem: RemedialAssignmentItem) => {
+              const topicLabel = rem.skill_display_name || rem.skill_name;
+              const termNum = rem.skill_term_number || 1;
+              const statusTone =
+                rem.status === 'completed'
+                  ? { bg: teacherColors.successSoft, fg: teacherColors.success, label: rem.completed_at ? `Done ${new Date(rem.completed_at).toLocaleDateString()}` : 'Completed' }
+                  : rem.status === 'in_progress'
+                    ? { bg: '#FEF3C7', fg: '#B45309', label: 'In Progress' }
+                    : rem.status === 'overdue'
+                      ? { bg: teacherColors.dangerSoft, fg: teacherColors.danger, label: 'Overdue' }
+                      : { bg: teacherColors.aiVioletSoft, fg: teacherColors.aiViolet, label: 'Pending' };
+              return (
+                <View key={rem.assignment_id} style={[styles.questCard, styles.remedialAssignCard]}>
+                  <View style={[styles.questIcon, { backgroundColor: teacherColors.aiVioletSoft }]}>
+                    <MaterialIcons name="auto-awesome" size={20} color={teacherColors.aiViolet} />
                   </View>
                   <View style={styles.questCopy}>
-                    <Text style={styles.questName}>{quest.name}</Text>
-                    <Text style={styles.questMeta}>
-                      {quest.skill_name} {'·'} Due {quest.due_date ? new Date(quest.due_date).toLocaleDateString() : 'not set'}
-                    </Text>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10 }}>
-                      <View style={{ flex: 1 }}>
-                        <StudioProgressBar value={pct} tone="success" height={7} />
+                    <View style={styles.questTagRow}>
+                      <View style={[styles.questTagPill, styles.questTagRemedial]}>
+                        <Text style={[styles.questTagText, { color: teacherColors.aiViolet }]}>
+                          {rem.remedial_label.toUpperCase()}
+                        </Text>
                       </View>
-                      <Text style={{ fontSize: 11, color: teacherColors.inkMuted, fontWeight: '800' }}>
-                        {completedCount}/{totalCount} submitted
-                      </Text>
+                      <View style={[styles.questTagPill, styles.questTagTerm]}>
+                        <Text style={[styles.questTagText, { color: teacherColors.inkSecondary }]}>TERM {termNum}</Text>
+                      </View>
+                      {rem.skill_week_label ? (
+                        <Text style={styles.questWeekText}>{rem.skill_week_label}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.questName}>{rem.name}</Text>
+                    <Text style={styles.questMeta}>
+                      {topicLabel} {'·'} {rem.problem_count ?? 0} {(rem.problem_count ?? 0) === 1 ? 'problem' : 'problems'}
+                    </Text>
+                    <View style={styles.remedialFooterRow}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+                        <MaterialIcons name="person" size={14} color={teacherColors.aiViolet} />
+                        <Text style={styles.remedialStudentLabel} numberOfLines={1}>
+                          For: {rem.target_student_name}
+                        </Text>
+                      </View>
+                      <View style={[styles.questTagPill, { backgroundColor: statusTone.bg }]}>
+                        <Text style={[styles.questTagText, { color: statusTone.fg }]}>{statusTone.label}</Text>
+                      </View>
                     </View>
                   </View>
+                </View>
+              );
+            };
+
+            const isSearching = questSearch.trim().length > 0;
+            return (
+              <>
+                <View style={[styles.hwSortBar, { justifyContent: 'space-between' }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                    {([
+                      { id: 'all', label: `All (${remedialAssignments.length})` },
+                      { id: 'active', label: `Active (${activeRemedialCount})` },
+                      { id: 'completed', label: `Done (${remedialAssignments.length - activeRemedialCount})` },
+                    ] as const).map((st) => {
+                      const active = remedialStatusFilter === st.id;
+                      return (
+                        <Pressable
+                          key={st.id}
+                          onPress={() => setRemedialStatusFilter(st.id)}
+                          style={[styles.hwSortChip, active && styles.hwSortChipPurple]}
+                        >
+                          <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextPurple]}>
+                            {st.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   <Pressable
-                    accessibilityLabel={`Remove ${quest.name}`}
-                    onPress={() => unassignQuest(quest)}
-                    style={styles.questRemove}
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: remediationRoute, params: { classId } } as any)}
+                    style={styles.remedialLinkBtn}
                   >
-                    <MaterialIcons name="close" size={18} color={teacherColors.danger} />
+                    <MaterialIcons name="healing" size={14} color={teacherColors.aiViolet} />
+                    <Text style={styles.remedialLinkBtnText}>Manage</Text>
                   </Pressable>
                 </View>
 
-                {quest.progress && quest.progress.length > 0 && (
-                  <View style={styles.submissionDrawer}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() =>
-                        setExpandedQuestIds((prev) =>
-                          prev.includes(quest.id)
-                            ? prev.filter((id) => id !== quest.id)
-                            : [...prev, quest.id],
-                        )
-                      }
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
-                    >
-                      <Text style={[styles.submissionHeaderLabel, { marginBottom: 0 }]}>
-                        STUDENT SUBMISSIONS ({quest.progress.length})
-                      </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: teacherColors.primary }}>
-                          {expandedQuestIds.includes(quest.id) ? 'Hide details' : 'Show details'}
+                <View style={styles.hwSortBar}>
+                  <Text style={styles.hwSortLabel}>GROUP / SORT:</Text>
+                  {([
+                    { id: 'topic', label: 'By Topic' },
+                    { id: 'student', label: 'By Student' },
+                    { id: 'newest', label: 'Newest' },
+                  ] as const).map((opt) => {
+                    const active = remedialSort === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        onPress={() => setRemedialSort(opt.id)}
+                        style={[styles.hwSortChip, active && styles.hwSortChipPurple]}
+                      >
+                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextPurple]}>
+                          {opt.label}
                         </Text>
-                        <MaterialIcons
-                          name={expandedQuestIds.includes(quest.id) ? 'expand-less' : 'expand-more'}
-                          size={18}
-                          color={teacherColors.primary}
-                        />
-                      </View>
-                    </Pressable>
-                    {expandedQuestIds.includes(quest.id) && quest.progress.map((p: any) => (
-                      <View key={p.id} style={styles.submissionRow}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <MaterialIcons
-                            name={p.status === 'completed' ? 'check-circle' : p.status === 'overdue' ? 'error' : 'schedule'}
-                            size={16}
-                            color={
-                              p.status === 'completed'
-                                ? teacherColors.success
-                                : p.status === 'overdue'
-                                  ? teacherColors.danger
-                                  : teacherColors.inkSubtle
-                            }
-                          />
-                          <Text style={styles.submissionStudentName}>{p.student_name}</Text>
-                        </View>
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '800',
-                            color:
-                              p.status === 'completed'
-                                ? teacherColors.success
-                                : p.status === 'overdue'
-                                  ? teacherColors.danger
-                                  : teacherColors.inkSubtle,
-                          }}
-                        >
-                          {p.status === 'completed'
-                            ? p.completed_at
-                              ? new Date(p.completed_at).toLocaleDateString()
-                              : 'Done'
-                            : p.status === 'overdue'
-                              ? 'Overdue'
-                              : 'Pending'}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            );
-          })}
+                      </Pressable>
+                    );
+                  })}
+                </View>
 
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.questSectionTitle, { marginTop: 0, marginBottom: 0 }]}>QUEST LIBRARY ({availableQuests.length})</Text>
-            <Pressable onPress={openGenerateModal} style={styles.generateButton}>
-              <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
-              <Text style={styles.generateButtonText}>AI QUIZ GENERATOR</Text>
-            </Pressable>
-          </View>
-          {availableQuests.length > 0 && (
-            <View style={[styles.rosterSearchRow, { marginTop: 0, marginBottom: 12 }]}>
-              <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
-              <TextInput
-                value={questSearch}
-                onChangeText={setQuestSearch}
-                placeholder="Filter quest library by title or curriculum topic..."
-                placeholderTextColor={teacherColors.inkSubtle}
-                style={styles.rosterSearchInput}
-              />
-              {questSearch.length > 0 && (
-                <Pressable onPress={() => setQuestSearch('')}>
-                  <MaterialIcons name="close" size={17} color={teacherColors.inkSubtle} />
-                </Pressable>
-              )}
-            </View>
-          )}
-          {!availableQuests.length && !questsLoading && (
-            <View style={styles.smallEmpty}>
-              <Text style={styles.smallEmptyTitle}>No grade-level quests available</Text>
-              <Text style={styles.smallEmptyText}>
-                Use the AI Quiz Generator above to draft a multi-question quiz for Grade {classroom.grade_level}.
-              </Text>
-            </View>
-          )}
-          {availableQuests.length > 0 && !filteredAvailableQuests.length && !questsLoading && (
-            <View style={styles.smallEmpty}>
-              <Text style={styles.smallEmptyTitle}>No matching quests</Text>
-              <Text style={styles.smallEmptyText}>
-                No quests in the library matched "{questSearch.trim()}".
-              </Text>
-            </View>
-          )}
-          {filteredAvailableQuests.map((quest) => (
-            <Pressable
-              key={quest.id}
-              onPress={() => assignQuest(quest)}
-              style={styles.questCard}
-            >
-              <View style={[styles.questIcon, styles.questIconAvailable]}>
-                <MaterialIcons name="auto-stories" size={22} color={teacherColors.accentGoldText} />
-              </View>
-              <View style={styles.questCopy}>
-                <Text style={styles.questName}>{quest.name}</Text>
-                <Text style={styles.questMeta}>
-                  {quest.skill_name} {'·'} {quest.problem_count ?? quest.problems?.length ?? 0} {(quest.problem_count ?? quest.problems?.length ?? 0) === 1 ? 'problem' : 'problems'}
+                <Text style={[styles.hwSectionSub, { marginBottom: 10 }]}>
+                  Student-targeted BKT mastery checks · Updates Skill Tree mastery · Hidden from student Assignments
                 </Text>
-              </View>
-              <View style={styles.assignButton}>
-                <MaterialIcons name="add" size={20} color="#FFFFFF" />
-              </View>
-            </Pressable>
-          ))}
+
+                {!filteredRemedials.length && !questsLoading ? (
+                  <View style={[styles.smallEmpty, { backgroundColor: '#FAF5FF', borderColor: '#E9D5FF' }]}>
+                    <MaterialIcons name="healing" size={28} color={teacherColors.aiViolet} />
+                    <Text style={styles.smallEmptyTitle}>
+                      {remedialAssignments.length === 0 ? 'No BKT remedials yet' : 'No matching remedials'}
+                    </Text>
+                    <Text style={styles.smallEmptyText}>
+                      {remedialAssignments.length === 0
+                        ? 'Approved student remedials and BKT follow-up quizzes appear here, organized by Topic or Student.'
+                        : 'Try switching status filter (All / Active / Done) or clearing search.'}
+                    </Text>
+                  </View>
+                ) : remedialSort === 'newest' ? (
+                  filteredRemedials.map(renderRemedialCard)
+                ) : (
+                  groupedRemedials.map((group, idx) => {
+                    // Auto-expand while searching or if there are <= 2 groups; otherwise tap to expand so long lists stay compact.
+                    const isExpanded = isSearching || groupedRemedials.length <= 2
+                      ? !expandedHwGroups.has(`collapse:${group.key}`)
+                      : expandedHwGroups.has(group.key) || (idx === 0 && expandedHwGroups.size === 0);
+                    const toggleKey = isSearching || groupedRemedials.length <= 2 ? `collapse:${group.key}` : group.key;
+                    return (
+                      <View key={group.key} style={{ marginBottom: 10 }}>
+                        <Pressable
+                          onPress={() => toggleHwGroup(toggleKey)}
+                          style={[styles.hwGroupHeader, styles.hwGroupHeaderPurple]}
+                        >
+                          <MaterialIcons
+                            name={remedialSort === 'student' ? 'person' : isExpanded ? 'folder-open' : 'folder'}
+                            size={18}
+                            color={teacherColors.aiViolet}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.hwGroupTitle} numberOfLines={1}>{group.title}</Text>
+                            {!!group.subtitle && (
+                              <Text style={styles.hwGroupSub} numberOfLines={1}>{group.subtitle}</Text>
+                            )}
+                          </View>
+                          <View style={[styles.hwGroupCountPill, { backgroundColor: teacherColors.aiVioletSoft }]}>
+                            <Text style={[styles.hwGroupCountText, { color: teacherColors.aiViolet }]}>
+                              {group.items.length} · {group.badge}
+                            </Text>
+                          </View>
+                          <MaterialIcons name={isExpanded ? 'expand-less' : 'expand-more'} size={20} color={teacherColors.aiViolet} />
+                        </Pressable>
+                        {isExpanded && group.items.map(renderRemedialCard)}
+                      </View>
+                    );
+                  })
+                )}
+              </>
+            );
+          })()}
+
+          {/* ========== SUB-TAB 3: QUEST LIBRARY ========== */}
+          {homeworkSubTab === 'library' && (() => {
+            const renderLibraryCard = (quest: EducationalQuest) => {
+              const topicLabel = quest.skill_display_name || quest.skill_name;
+              const isTeacherAI = quest.source_kind === 'teacher_ai';
+              const problemCount = quest.problem_count ?? quest.problems?.length ?? 0;
+              return (
+                <Pressable
+                  key={quest.id}
+                  onPress={() => assignQuest(quest)}
+                  style={styles.questCard}
+                >
+                  <View style={[styles.questIcon, isTeacherAI ? { backgroundColor: teacherColors.aiVioletSoft } : styles.questIconAvailable]}>
+                    <MaterialIcons
+                      name={isTeacherAI ? 'auto-awesome' : 'auto-stories'}
+                      size={21}
+                      color={isTeacherAI ? teacherColors.aiViolet : teacherColors.accentGoldText}
+                    />
+                  </View>
+                  <View style={styles.questCopy}>
+                    <View style={styles.questTagRow}>
+                      <View style={[styles.questTagPill, isTeacherAI ? styles.questTagRemedial : styles.questTagStarter]}>
+                        <Text style={[styles.questTagText, { color: isTeacherAI ? teacherColors.aiViolet : teacherColors.accentGoldText }]}>
+                          {isTeacherAI ? 'TEACHER / AI' : 'DEPED STARTER'}
+                        </Text>
+                      </View>
+                      <View style={[styles.questTagPill, styles.questTagTerm]}>
+                        <Text style={[styles.questTagText, { color: teacherColors.inkSecondary }]}>
+                          TERM {quest.skill_term_number || 1}
+                        </Text>
+                      </View>
+                      {quest.skill_week_label ? (
+                        <Text style={styles.questWeekText}>{quest.skill_week_label}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.questName}>{quest.name}</Text>
+                    <Text style={styles.questMeta}>
+                      {topicLabel} {'·'} {problemCount} {problemCount === 1 ? 'problem' : 'problems'}
+                    </Text>
+                  </View>
+                  <View style={styles.assignButton}>
+                    <MaterialIcons name="add" size={20} color="#FFFFFF" />
+                  </View>
+                </Pressable>
+              );
+            };
+
+            const isSearching = questSearch.trim().length > 0;
+            return (
+              <>
+                <View style={styles.hwSortBar}>
+                  {([
+                    { id: 'all', label: 'All Sources' },
+                    { id: 'teacher_ai', label: 'My AI / Teacher' },
+                    { id: 'deped_starter', label: 'DepEd Starter' },
+                  ] as const).map((src) => {
+                    const active = librarySourceFilter === src.id;
+                    return (
+                      <Pressable
+                        key={src.id}
+                        onPress={() => setLibrarySourceFilter(src.id)}
+                        style={[styles.hwSortChip, active && styles.hwSortChipActive]}
+                      >
+                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
+                          {src.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.hwSortBar}>
+                  <Text style={styles.hwSortLabel}>SORT:</Text>
+                  {([
+                    { id: 'topic', label: 'Term & Topic' },
+                    { id: 'alpha', label: 'A–Z' },
+                    { id: 'problems', label: 'Most Problems' },
+                  ] as const).map((opt) => {
+                    const active = librarySort === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        onPress={() => setLibrarySort(opt.id)}
+                        style={[styles.hwSortChip, active && styles.hwSortChipActive]}
+                      >
+                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.hwSectionSub, { marginBottom: 10 }]}>
+                  Reusable Grade {classroom.grade_level} quizzes · Tap any quiz (+ button) to assign as Class Homework, or tap Generate above to create a new one.
+                </Text>
+
+                {!filteredAvailableQuests.length && !questsLoading ? (
+                  <View style={styles.smallEmpty}>
+                    <Text style={styles.smallEmptyTitle}>
+                      {availableQuests.length === 0 ? 'No grade-level quests available' : 'No matching quests'}
+                    </Text>
+                    <Text style={styles.smallEmptyText}>
+                      {availableQuests.length === 0
+                        ? `Tap Generate above to draft a new homework quiz for Grade ${classroom.grade_level}.`
+                        : 'Try clearing your search or switching Term / Source filters.'}
+                    </Text>
+                  </View>
+                ) : librarySort !== 'topic' ? (
+                  filteredAvailableQuests.map(renderLibraryCard)
+                ) : (
+                  groupedAvailableQuests.map((termGroup) => (
+                    <View key={termGroup.term} style={{ marginBottom: 10 }}>
+                      <View style={styles.libraryTermDivider}>
+                        <Text style={styles.libraryTermDividerText}>
+                          TERM {termGroup.term} · {termGroup.total} {termGroup.total === 1 ? 'QUEST' : 'QUESTS'}
+                        </Text>
+                      </View>
+                      {termGroup.topicGroups.map((tg) => {
+                        const isExpanded = isSearching || expandedHwGroups.has(tg.key);
+                        return (
+                          <View key={tg.key} style={{ marginBottom: 8 }}>
+                            <Pressable onPress={() => toggleHwGroup(tg.key)} style={styles.hwGroupHeader}>
+                              <MaterialIcons
+                                name={isExpanded ? 'folder-open' : 'folder'}
+                                size={17}
+                                color={teacherColors.primary}
+                              />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.hwGroupTitle} numberOfLines={2}>{tg.topic}</Text>
+                                {!!tg.weekLabel && (
+                                  <Text style={styles.hwGroupSub} numberOfLines={1}>{tg.weekLabel}</Text>
+                                )}
+                              </View>
+                              <View style={styles.hwGroupCountPill}>
+                                <Text style={styles.hwGroupCountText}>
+                                  {tg.quests.length} {tg.quests.length === 1 ? 'quiz' : 'quizzes'}
+                                </Text>
+                              </View>
+                              <MaterialIcons
+                                name={isExpanded ? 'expand-less' : 'expand-more'}
+                                size={20}
+                                color={teacherColors.inkMuted}
+                              />
+                            </Pressable>
+                            {isExpanded && tg.quests.map(renderLibraryCard)}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ))
+                )}
+              </>
+            );
+          })()}
+
           {questsLoading && <ActivityIndicator style={styles.questLoader} color={teacherColors.primary} />}
         </ScrollView>
       )}
 
-      {/* ================= TAB 4: INSIGHTS (ANALYTICS) ================= */}
+      {/* ================= TAB 4: QUIZZES (NON-BKT TEACHER QUIZZES) ================= */}
+      {activeTab === 'quizzes' && (
+        <ScrollView
+          contentContainerStyle={styles.workspaceContent}
+          refreshControl={<RefreshControl refreshing={questsLoading} onRefresh={loadQuests} />}
+        >
+          <View style={styles.hwTopHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Quizzes</Text>
+              <Text style={styles.hwSectionSub}>
+                Teacher-generated quizzes · Separate from Skill Tree & BKT mastery
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Generate AI Quiz"
+              onPress={openGenerateModal}
+              style={({ pressed }) => [styles.generatePrimaryCta, pressed && styles.pressed]}
+            >
+              <MaterialIcons name="auto-awesome" size={16} color="#FFFFFF" />
+              <Text style={styles.generatePrimaryCtaText}>Generate</Text>
+            </Pressable>
+          </View>
+
+          {pendingReviewCount > 0 && reviewQueueRoute ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(reviewQueueRoute as any)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: teacherColors.aiVioletSoft,
+                borderWidth: 1,
+                borderColor: teacherColors.aiVioletBorder,
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 12,
+              }}
+            >
+              <MaterialIcons name="rate-review" size={17} color={teacherColors.aiViolet} />
+              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: teacherColors.aiViolet }}>
+                {pendingReviewCount} pending AI {pendingReviewCount === 1 ? 'draft' : 'drafts'} awaiting approval
+              </Text>
+              <MaterialIcons name="chevron-right" size={18} color={teacherColors.aiViolet} />
+            </Pressable>
+          ) : null}
+
+          {/* Shared Term Filter Pills */}
+          <View style={[styles.termFilterRow, { marginBottom: 10 }]}>
+            {([
+              { id: 'all', label: 'All Terms' },
+              { id: 1, label: 'Term 1' },
+              { id: 2, label: 'Term 2' },
+              { id: 3, label: 'Term 3' },
+            ] as const).map((t) => {
+              const active = homeworkTermFilter === t.id;
+              return (
+                <Pressable
+                  key={String(t.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setHomeworkTermFilter(t.id)}
+                  style={[styles.termFilterPill, active && styles.termFilterPillActive]}
+                >
+                  <Text style={[styles.termFilterPillText, active && styles.termFilterPillTextActive]}>
+                    {t.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Search Bar */}
+          <View style={styles.search}>
+            <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
+            <TextInput
+              value={questSearch}
+              onChangeText={setQuestSearch}
+              placeholder="Search teacher quizzes or topics…"
+              placeholderTextColor={teacherColors.inkSubtle}
+              style={styles.searchInput}
+            />
+            {questSearch ? (
+              <Pressable accessibilityLabel="Clear search" onPress={() => setQuestSearch('')}>
+                <MaterialIcons name="close" size={18} color={teacherColors.inkMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {(() => {
+            const q = questSearch.trim().toLowerCase();
+            const matchesQuiz = (item: EducationalQuest) => {
+              if (homeworkTermFilter !== 'all' && Number(item.skill_term_number) !== homeworkTermFilter) {
+                return false;
+              }
+              if (!q) return true;
+              const hay = `${item.name} ${item.skill_display_name || item.skill_name || ''} ${item.skill_week_label || ''}`.toLowerCase();
+              return hay.includes(q);
+            };
+            const activeList = teacherQuizzesAssigned.filter(matchesQuiz);
+            const readyList = teacherQuizzesReady.filter(matchesQuiz);
+
+            if (!questsLoading && activeList.length === 0 && readyList.length === 0) {
+              return (
+                <View style={styles.smallEmpty}>
+                  <MaterialIcons name="quiz" size={34} color={teacherColors.aiViolet} />
+                  <Text style={styles.smallEmptyTitle}>
+                    {q || homeworkTermFilter !== 'all' ? 'No matching quizzes' : 'No teacher quizzes yet'}
+                  </Text>
+                  <Text style={styles.smallEmptyText}>
+                    Generate an AI quiz draft, approve it in the Review Queue, and assign it here — separate from Skill Tree & BKT mastery.
+                  </Text>
+                  <Pressable onPress={openGenerateModal} style={[styles.generateButton, { marginTop: 12 }]}>
+                    <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
+                    <Text style={styles.generateButtonText}>Generate AI Quiz</Text>
+                  </Pressable>
+                </View>
+              );
+            }
+
+            return (
+              <>
+                {activeList.length > 0 && (
+                  <>
+                    <View style={styles.hwGroupHeader}>
+                      <MaterialIcons name="check-circle" size={16} color={teacherColors.success} />
+                      <Text style={styles.hwGroupTitle}>Live for Class</Text>
+                      <View style={styles.hwGroupCountPill}>
+                        <Text style={styles.hwGroupCountText}>{activeList.length}</Text>
+                      </View>
+                    </View>
+                    {activeList.map((quest) => {
+                      const progress = Array.isArray(quest.progress) ? quest.progress : [];
+                      const done = progress.filter((p: any) => p.status === 'completed').length;
+                      const total = progress.length || learnerCount;
+                      const expanded = expandedQuestIds.includes(quest.id);
+                      const metaLine = [
+                        quest.skill_term_number ? `Term ${quest.skill_term_number}` : null,
+                        quest.skill_week_label || null,
+                        quest.skill_display_name || quest.skill_name || null,
+                      ].filter(Boolean).join(' · ');
+                      return (
+                        <View key={quest.id} style={styles.questCard}>
+                          <Pressable
+                            onPress={() =>
+                              setExpandedQuestIds((prev) =>
+                                prev.includes(quest.id) ? prev.filter((id) => id !== quest.id) : [...prev, quest.id],
+                              )
+                            }
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <View style={{ flex: 1 }}>
+                                {!!metaLine && (
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.primary, marginBottom: 2 }} numberOfLines={1}>
+                                    {metaLine}
+                                  </Text>
+                                )}
+                                <Text style={styles.questName}>{quest.name}</Text>
+                              </View>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                {quest.problem_count != null && (
+                                  <View style={styles.hwGroupCountPill}>
+                                    <Text style={styles.hwGroupCountText}>{quest.problem_count} Q</Text>
+                                  </View>
+                                )}
+                                <MaterialIcons
+                                  name={expanded ? 'expand-less' : 'expand-more'}
+                                  size={20}
+                                  color={teacherColors.inkMuted}
+                                />
+                              </View>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.primary }}>
+                                {done}/{total} submitted
+                              </Text>
+                              <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
+                                {quest.due_date ? `Due ${new Date(quest.due_date).toLocaleDateString()}` : 'Non-BKT Quiz'}
+                              </Text>
+                            </View>
+                          </Pressable>
+                          {expanded && progress.length > 0 && (
+                            <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, paddingTop: 8, gap: 6 }}>
+                              {progress.map((p: any) => (
+                                <View key={p.id || p.student} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                  <Text style={{ fontSize: 12, color: teacherColors.ink, fontWeight: '600' }}>
+                                    {p.student_name || p.student_username || 'Student'}
+                                  </Text>
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: '800',
+                                      color:
+                                        p.status === 'completed'
+                                          ? teacherColors.success
+                                          : p.status === 'overdue'
+                                            ? teacherColors.danger
+                                            : teacherColors.inkMuted,
+                                    }}
+                                  >
+                                    {p.status === 'completed' ? 'Submitted' : p.status === 'overdue' ? 'Overdue' : 'Pending'}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </>
+                )}
+
+                {readyList.length > 0 && (
+                  <>
+                    <View style={[styles.hwGroupHeader, activeList.length > 0 && { marginTop: 12 }]}>
+                      <MaterialIcons name="auto-awesome" size={16} color={teacherColors.aiViolet} />
+                      <Text style={styles.hwGroupTitle}>Ready to Assign</Text>
+                      <View style={styles.hwGroupCountPill}>
+                        <Text style={styles.hwGroupCountText}>{readyList.length}</Text>
+                      </View>
+                    </View>
+                    {readyList.map((quest) => {
+                      const metaLine = [
+                        quest.skill_term_number ? `Term ${quest.skill_term_number}` : null,
+                        quest.skill_week_label || null,
+                        quest.skill_display_name || quest.skill_name || null,
+                      ].filter(Boolean).join(' · ');
+                      return (
+                        <View key={quest.id} style={styles.questCard}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <View style={{ flex: 1 }}>
+                              {!!metaLine && (
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.primary, marginBottom: 2 }} numberOfLines={1}>
+                                  {metaLine}
+                                </Text>
+                              )}
+                              <Text style={styles.questName}>{quest.name}</Text>
+                              <Text style={{ fontSize: 11.5, color: teacherColors.inkMuted, marginTop: 3 }}>
+                                {quest.problem_count ?? 0} {(quest.problem_count ?? 0) === 1 ? 'problem' : 'problems'} · Non-BKT Quiz
+                              </Text>
+                            </View>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                setAssignmentMode('assessment');
+                                setQuestToAssign(quest);
+                              }}
+                              style={styles.generatePrimaryCta}
+                            >
+                              <Text style={styles.generatePrimaryCtaText}>Assign</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </>
+                )}
+              </>
+            );
+          })()}
+
+          {questsLoading && <ActivityIndicator style={styles.questLoader} color={teacherColors.primary} />}
+        </ScrollView>
+      )}
+
+      {/* ================= TAB 5: INSIGHTS (ANALYTICS) ================= */}
       {activeTab === 'analytics' && (
         <TeacherInsights
           api={api}
@@ -2171,9 +3373,9 @@ export default function TeacherClassWorkspace({
             >
               <MaterialIcons name="quiz" size={24} color={teacherColors.aiViolet} />
               <View style={{ marginLeft: 14, flex: 1 }}>
-                <Text style={styles.addItemSheetOptionTitle}>AI quiz draft</Text>
+                <Text style={styles.addItemSheetOptionTitle}>AI homework quiz draft</Text>
                 <Text style={styles.addItemSheetOptionSub}>
-                  Generate questions for review.
+                  For Homework / Quest Library (separate from Skill Tree & BKT mastery).
                 </Text>
               </View>
             </Pressable>
@@ -2796,7 +3998,13 @@ export default function TeacherClassWorkspace({
       </Modal>
 
       {/* Multi-Question AI Quiz Generator Modal */}
-      <ChoiceSheetHostModal animationType="slide" transparent visible={showGenerateModal} onRequestClose={() => setShowGenerateModal(false)}>
+      <ChoiceSheetHostModal
+        animationType="slide"
+        transparent
+        visible={showGenerateModal}
+        onDismiss={flushPendingGenerateAction}
+        onRequestClose={() => closeGenerateModalThen()}
+      >
         <SheetBackdrop style={styles.overlay}>
           <View style={[styles.sheet, { height: '90%' }]}>
             <View style={styles.sheetHeader}>
@@ -2809,8 +4017,7 @@ export default function TeacherClassWorkspace({
                 </Text>
               </View>
               <Pressable
-                disabled={generating}
-                onPress={() => setShowGenerateModal(false)}
+                onPress={() => closeGenerateModalThen()}
                 accessibilityRole="button"
                 accessibilityLabel="Close panel"
                 style={styles.closeBtn}
@@ -2819,7 +4026,39 @@ export default function TeacherClassWorkspace({
               </Pressable>
             </View>
 
-            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <ScrollView ref={generateScrollRef} style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {!!quizGenError && (
+                <View style={styles.errorBannerBox}>
+                  <Text accessibilityRole="alert" style={styles.errorBannerText}>{quizGenError}</Text>
+                </View>
+              )}
+
+              {!!quizGenSuccess && (
+                <View style={styles.quizSuccessBox}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <MaterialIcons name="check-circle" size={20} color={teacherColors.success} />
+                    <Text style={styles.quizSuccessTitle}>{quizGenSuccess.title}</Text>
+                  </View>
+                  <Text style={styles.quizSuccessNote}>{quizGenSuccess.note}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                    {reviewQueueRoute ? (
+                      <Pressable
+                        onPress={() => closeGenerateModalThen(() => router.push(reviewQueueRoute as any))}
+                        style={[styles.confirmButton, { flex: 1, height: 42, marginTop: 0, backgroundColor: teacherColors.aiViolet }]}
+                      >
+                        <Text style={[styles.addText, { fontSize: 12.5 }]}>Review & Chat Now</Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      onPress={() => setQuizGenSuccess(null)}
+                      style={[styles.confirmButton, { flex: reviewQueueRoute ? 0.75 : 1, height: 42, marginTop: 0, backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.border }]}
+                    >
+                      <Text style={[styles.addText, { fontSize: 12.5, color: teacherColors.ink }]}>Generate Another</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
               <Text style={styles.configLabel}>STEP 1 · CHOOSE QUIZ GENERATION MODE</Text>
               <View style={{flexDirection:'row',gap:8,marginBottom:14}}>
                 {[false,true].map(adaptive=>{
@@ -2829,7 +4068,7 @@ export default function TeacherClassWorkspace({
                       key={String(adaptive)}
                       accessibilityRole="radio"
                       accessibilityState={{selected:active}}
-                      onPress={()=>setTieredDraft(adaptive)}
+                      onPress={()=>{ setTieredDraft(adaptive); setQuizGenError(''); setQuizGenSuccess(null); }}
                       style={[styles.choiceChip, active && styles.choiceChipActive]}
                     >
                       <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
@@ -2861,30 +4100,109 @@ export default function TeacherClassWorkspace({
                   notice={topicChangeNotice}
                   onChange={(nextId) => {
                     setTopicChangeNotice('');
+                    setQuizGenError('');
+                    setQuizGenSuccess(null);
                     setSelectedSkill(nextId);
                   }}
                 />
               </View>
 
-              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onVisualModeInvalidated={(_mode, msg)=>setTopicChangeNotice(msg)} onReview={()=>{setShowGenerateModal(false);refreshReviewSummary();if(reviewQueueRoute)router.push(reviewQueueRoute as any);}}/>}
+              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onVisualModeInvalidated={(_mode, msg)=>setTopicChangeNotice(msg)} onReview={()=>{refreshReviewSummary();closeGenerateModalThen(()=>{if(reviewQueueRoute)router.push(reviewQueueRoute as any);});}}/>}
               {!tieredDraft&&<>
-              <Text style={styles.configLabel}>NUMBER OF QUESTIONS</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-                {([1, 3, 5] as const).map((cnt) => (
-                  <Pressable
-                    key={cnt}
-                    onPress={() => setQuizQuestionCount(cnt)}
-                    style={[styles.choiceChip, quizQuestionCount === cnt && styles.choiceChipActive]}
-                  >
-                    <Text style={[styles.choiceChipText, quizQuestionCount === cnt && styles.choiceChipTextActive]}>
-                      {cnt} {cnt === 1 ? 'Question' : 'Questions'}
-                    </Text>
-                  </Pressable>
-                ))}
+              <Text style={styles.configLabel}>NUMBER OF QUESTIONS ({MIN_QUIZ_QUESTIONS}–{MAX_QUIZ_QUESTIONS})</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                {QUIZ_COUNT_PRESETS.map((cnt) => {
+                  const active = quizQuestionCount === cnt;
+                  return (
+                    <Pressable
+                      key={cnt}
+                      disabled={generating}
+                      onPress={() => {
+                        setQuizQuestionCountInput(String(cnt));
+                        setQuizGenError('');
+                      }}
+                      style={[styles.countPresetChip, active && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
+                        {cnt}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
+              <View style={styles.customCountRow}>
+                <Text style={styles.customCountLabel}>Custom amount</Text>
+                <View style={styles.customCountControls}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease question count"
+                    disabled={generating || (quizQuestionCount !== null && quizQuestionCount <= MIN_QUIZ_QUESTIONS)}
+                    onPress={() => {
+                      const base = quizQuestionCount ?? MIN_QUIZ_QUESTIONS;
+                      const next = Math.max(MIN_QUIZ_QUESTIONS, base - 1);
+                      setQuizQuestionCountInput(String(next));
+                      setQuizGenError('');
+                    }}
+                    style={[
+                      styles.stepperBtn,
+                      (generating || (quizQuestionCount !== null && quizQuestionCount <= MIN_QUIZ_QUESTIONS)) && styles.disabled,
+                    ]}
+                  >
+                    <MaterialIcons name="remove" size={18} color={teacherColors.ink} />
+                  </Pressable>
+                  <TextInput
+                    accessibilityLabel="Custom number of questions"
+                    value={quizQuestionCountInput}
+                    onChangeText={(txt) => {
+                      setQuizQuestionCountInput(txt.replace(/\s+/g, ''));
+                      setQuizGenError('');
+                    }}
+                    editable={!generating}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                    placeholder="1–20"
+                    placeholderTextColor={teacherColors.inkSubtle}
+                    style={[
+                      styles.customCountInput,
+                      !!quizCountState.error && styles.customCountInputError,
+                    ]}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase question count"
+                    disabled={generating || (quizQuestionCount !== null && quizQuestionCount >= MAX_QUIZ_QUESTIONS)}
+                    onPress={() => {
+                      const base = quizQuestionCount ?? 0;
+                      const next = Math.min(MAX_QUIZ_QUESTIONS, Math.max(MIN_QUIZ_QUESTIONS, base + 1));
+                      setQuizQuestionCountInput(String(next));
+                      setQuizGenError('');
+                    }}
+                    style={[
+                      styles.stepperBtn,
+                      (generating || (quizQuestionCount !== null && quizQuestionCount >= MAX_QUIZ_QUESTIONS)) && styles.disabled,
+                    ]}
+                  >
+                    <MaterialIcons name="add" size={18} color={teacherColors.ink} />
+                  </Pressable>
+                </View>
+              </View>
+              {!!quizCountState.error ? (
+                <Text accessibilityRole="alert" style={styles.countTrapErrorText}>
+                  {quizCountState.error}
+                </Text>
+              ) : quizQuestionCount !== null && quizQuestionCount > 10 ? (
+                <Text style={styles.countHelperHintText}>
+                  Generating {quizQuestionCount} questions takes a bit longer (~20–40s). Keep this window open until it finishes.
+                </Text>
+              ) : (
+                <Text style={styles.countHelperText}>
+                  Pick a quick preset or type any whole number from {MIN_QUIZ_QUESTIONS} to {MAX_QUIZ_QUESTIONS}.
+                </Text>
+              )}
+
               <Text style={styles.configLabel}>QUESTION FORMAT</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
                 {([
                   { id: 'mixed', label: 'Mixed' },
                   { id: 'multiple_choice', label: 'Multiple Choice' },
@@ -2892,6 +4210,7 @@ export default function TeacherClassWorkspace({
                 ] as const).map((opt) => (
                   <Pressable
                     key={opt.id}
+                    disabled={generating}
                     onPress={() => setQuizFormat(opt.id)}
                     style={[styles.choiceChip, quizFormat === opt.id && styles.choiceChipActive]}
                   >
@@ -2899,6 +4218,13 @@ export default function TeacherClassWorkspace({
                   </Pressable>
                 ))}
               </View>
+              <Text style={styles.countHelperText}>
+                {quizFormat === 'scaffolded'
+                  ? 'Every question will be broken into 2–3 guided step-by-step inputs.'
+                  : quizFormat === 'multiple_choice'
+                    ? 'Every question will have 4 choices with one exact correct option.'
+                    : 'Balanced mix of multiple-choice and multi-step scaffolded questions.'}
+              </Text>
 
               <Text style={styles.configLabel}>DIFFICULTY</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
@@ -2909,6 +4235,7 @@ export default function TeacherClassWorkspace({
                 ] as const).map((opt) => (
                   <Pressable
                     key={opt.id}
+                    disabled={generating}
                     onPress={() => setQuizDifficulty(opt.id)}
                     style={[styles.choiceChip, quizDifficulty === opt.id && styles.choiceChipActive]}
                   >
@@ -2932,17 +4259,40 @@ export default function TeacherClassWorkspace({
             </ScrollView>
 
             {!tieredDraft && (
-              <Pressable
-                disabled={(!selectedSkill && !quizTargetModule) || generating}
-                onPress={generateQuiz}
-                style={[
-                  styles.confirmButton,
-                  { backgroundColor: teacherColors.aiViolet },
-                  ((!selectedSkill && !quizTargetModule) || generating) && styles.disabled,
-                ]}
-              >
-                {generating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.addText}>GENERATE {quizQuestionCount}-QUESTION DRAFT</Text>}
-              </Pressable>
+              <>
+                {!!quizGenError && (
+                  <Text
+                    numberOfLines={2}
+                    style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.danger, marginTop: 6, textAlign: 'center' }}
+                  >
+                    {quizGenError}
+                  </Text>
+                )}
+                <Pressable
+                  disabled={(!selectedSkill && !quizTargetModule) || generating || quizQuestionCount === null}
+                  onPress={generateQuiz}
+                  style={[
+                    styles.confirmButton,
+                    { backgroundColor: teacherColors.aiViolet },
+                    ((!selectedSkill && !quizTargetModule) || generating || quizQuestionCount === null) && styles.disabled,
+                  ]}
+                >
+                  {generating ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <Text style={styles.addText}>
+                        GENERATING {quizQuestionCount} {quizQuestionCount === 1 ? 'QUESTION' : 'QUESTIONS'}…
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.addText}>
+                      {quizQuestionCount !== null
+                        ? `GENERATE ${quizQuestionCount}-QUESTION DRAFT`
+                        : `ENTER ${MIN_QUIZ_QUESTIONS}–${MAX_QUIZ_QUESTIONS} QUESTIONS`}
+                    </Text>
+                  )}
+                </Pressable>
+              </>
             )}
           </View>
         </SheetBackdrop>
@@ -3197,21 +4547,12 @@ export default function TeacherClassWorkspace({
                 <MaterialIcons name="close" size={23} color={teacherColors.inkMuted} />
               </Pressable>
             </View>
-            <Text style={{ fontSize: 14, color: teacherColors.ink, fontWeight: '800', marginBottom: 15 }}>
-              When should this be due?
+            <Text style={{ fontSize: 12, color: teacherColors.inkMuted, marginBottom: 14, lineHeight: 17 }}>
+              Class Homework is graded and awards XP to students, without changing their Skill Tree BKT mastery.
             </Text>
-            <Pressable
-              style={styles.pickRow}
-              onPress={() => setAssignmentMode(assignmentMode === 'assessment' ? 'practice' : 'assessment')}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: assignmentMode === 'practice' }}
-            >
-              <MaterialIcons name={assignmentMode === 'practice' ? 'auto-stories' : 'timer'} size={22} color={teacherColors.primary} />
-              <View style={styles.studentCopy}>
-                <Text style={styles.studentName}>{assignmentMode === 'practice' ? 'Untimed practice' : 'Assessment · 15 minutes'}</Text>
-                <Text style={styles.studentMeta}>Tap to change timing. Reopening keeps the original assessment deadline.</Text>
-              </View>
-            </Pressable>
+            <Text style={{ fontSize: 14, color: teacherColors.ink, fontWeight: '800', marginBottom: 12 }}>
+              When should this homework be due?
+            </Text>
 
             <Pressable style={styles.pickRow} onPress={() => confirmAssign(1)}>
               <MaterialIcons name="event" size={22} color={teacherColors.primary} />
@@ -3922,8 +5263,258 @@ const styles = StyleSheet.create({
   tipText: { flex: 1, color: teacherColors.inkSecondary, fontSize: 12, lineHeight: 18 },
 
   // Homework / Quests Tab
+  hwTopHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 12,
+  },
+  generatePrimaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: teacherColors.aiViolet,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 12,
+    gap: 6,
+  },
+  generatePrimaryCtaText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  hwSubTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: teacherColors.surfaceMuted,
+    padding: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    marginBottom: 12,
+  },
+  hwSubTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
+  hwSubTabActive: {
+    backgroundColor: teacherColors.surface,
+    ...teacherCardShadow,
+  },
+  hwSubTabText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: teacherColors.inkMuted,
+    flexShrink: 1,
+  },
+  hwSubTabTextActive: {
+    color: teacherColors.primary,
+    fontWeight: '900',
+  },
+  hwSubTabCount: {
+    minWidth: 20,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+    backgroundColor: teacherColors.borderSubtle,
+    alignItems: 'center',
+  },
+  hwSubTabCountActive: {
+    backgroundColor: teacherColors.primarySoft,
+  },
+  hwSubTabCountText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: teacherColors.inkMuted,
+  },
+  hwSubTabCountTextActive: {
+    color: teacherColors.primary,
+  },
+  hwSortBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  hwSortLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: teacherColors.inkSubtle,
+    letterSpacing: 0.6,
+    marginRight: 2,
+  },
+  hwSortChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  hwSortChipActive: {
+    backgroundColor: teacherColors.primarySoft,
+    borderColor: teacherColors.primary,
+  },
+  hwSortChipPurple: {
+    backgroundColor: teacherColors.aiVioletSoft,
+    borderColor: teacherColors.aiViolet,
+  },
+  hwSortChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: teacherColors.inkMuted,
+  },
+  hwSortChipTextActive: {
+    color: teacherColors.primary,
+    fontWeight: '800',
+  },
+  hwSortChipTextPurple: {
+    color: teacherColors.aiViolet,
+    fontWeight: '800',
+  },
+  hwGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  hwGroupHeaderPurple: {
+    backgroundColor: '#FAF5FF',
+    borderColor: '#E9D5FF',
+  },
+  hwGroupTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: teacherColors.ink,
+  },
+  hwGroupSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: teacherColors.inkMuted,
+    marginTop: 1,
+  },
+  hwGroupCountPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: teacherColors.surfaceMuted,
+  },
+  hwGroupCountText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: teacherColors.inkSecondary,
+  },
+  hwEmptySecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 11,
+  },
+  hwEmptySecondaryText: {
+    color: teacherColors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
   questSectionTitle: { color: teacherColors.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: 8, marginBottom: 10 },
+  hwSectionHeaderBlock: { marginTop: 2, marginBottom: 10 },
+  hwSectionSub: { fontSize: 11.5, color: teacherColors.inkMuted, lineHeight: 16 },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
+  remedialLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: teacherColors.aiVioletSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.aiVioletBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    gap: 4,
+  },
+  remedialLinkBtnText: { color: teacherColors.aiViolet, fontSize: 11, fontWeight: '800' },
+  remedialAssignCard: {
+    backgroundColor: '#FDFBFF',
+    borderColor: '#E9D5FF',
+  },
+  remedialFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 7,
+  },
+  remedialStudentLabel: { fontSize: 12, fontWeight: '800', color: teacherColors.ink },
+  questTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginBottom: 4,
+  },
+  questTagPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  questTagHomework: { backgroundColor: teacherColors.primarySoft },
+  questTagRemedial: { backgroundColor: teacherColors.aiVioletSoft },
+  questTagStarter: { backgroundColor: teacherColors.goldSoft },
+  questTagTerm: { backgroundColor: teacherColors.surfaceMuted },
+  questTagText: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.5 },
+  questWeekText: { fontSize: 10.5, fontWeight: '700', color: teacherColors.inkMuted },
+  libraryTermDivider: {
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+    marginBottom: 8,
+  },
+  libraryTermDividerText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: teacherColors.primary,
+    letterSpacing: 0.6,
+  },
+  quizSuccessBox: {
+    backgroundColor: teacherColors.successSoft,
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 14,
+    padding: 13,
+    marginBottom: 14,
+  },
+  quizSuccessTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#166534',
+    flex: 1,
+  },
+  quizSuccessNote: {
+    fontSize: 12,
+    color: '#166534',
+    lineHeight: 17,
+  },
   generateButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4163,6 +5754,63 @@ const styles = StyleSheet.create({
   choiceChipActive: { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.primary, borderWidth: 1.5 },
   choiceChipText: { fontSize: 12, fontWeight: '800', color: teacherColors.inkMuted, textAlign: 'center' },
   choiceChipTextActive: { color: teacherColors.primary },
+  countPresetChip: {
+    minWidth: 46,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: teacherColors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: teacherColors.surfaceMuted,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 6,
+  },
+  customCountLabel: { fontSize: 12, fontWeight: '700', color: teacherColors.ink },
+  customCountControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepperBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customCountInput: {
+    width: 64,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1.5,
+    borderColor: teacherColors.border,
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '800',
+    color: teacherColors.ink,
+    paddingVertical: 0,
+  },
+  customCountInputError: {
+    borderColor: teacherColors.danger,
+    backgroundColor: teacherColors.dangerSoft,
+    color: teacherColors.danger,
+  },
+  countTrapErrorText: { fontSize: 11.5, fontWeight: '700', color: teacherColors.danger, marginBottom: 12 },
+  countHelperHintText: { fontSize: 11.5, fontWeight: '600', color: teacherColors.warning, marginBottom: 12 },
+  countHelperText: { fontSize: 11.5, color: teacherColors.inkMuted, marginBottom: 12 },
 
   noteTitleInput: {
     fontSize: 18,

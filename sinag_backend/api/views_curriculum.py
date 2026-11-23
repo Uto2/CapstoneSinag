@@ -800,7 +800,7 @@ class MyLessonModulesView(APIView):
             .filter(class_ref=classroom)
             .select_related('skill')
             .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only(
-                'id', 'module_id', 'status', 'title', 'type', 'order', 'resource_url', 'document', 'quest_id', 'created_at',
+                'id', 'module_id', 'status', 'title', 'type', 'order', 'resource_url', 'document', 'quest_id', 'ai_generated', 'created_at',
             )))
             .order_by('order', 'created_at')
         )
@@ -820,7 +820,14 @@ class MyLessonModulesView(APIView):
         for mod in modules:
             availability = module_status(request.user, mod, availability_context)
             from .module_summaries import module_summary
-            result.append(module_summary(mod, completed_item_ids, availability))
+            result.append(
+                module_summary(
+                    mod,
+                    completed_item_ids,
+                    availability,
+                    excluded_quest_ids=availability_context.excluded_teacher_quest_ids,
+                )
+            )
 
         from sinag_core.curriculum_sequence import get_skill_curriculum_placement
         grade_skills = availability_context.topics

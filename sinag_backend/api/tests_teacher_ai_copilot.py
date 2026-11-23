@@ -522,6 +522,7 @@ class TeacherAICoPilotTests(APITestCase):
         )
         self.assertEqual(self.client.delete(f'/api/v1/modules/{empty_mod.pk}/').status_code, 204)
 
+    @patch.dict('os.environ', {'AZURE_OPENAI_API_KEY': '', 'OPENROUTER_API_KEY': ''})
     @patch('rag_engine.utils.client')
     def test_rag_utils_refine_parsers_and_remediation_single_problem_guard(self, mock_client_fn):
         doc = CurriculumDocument.objects.create(
@@ -654,7 +655,8 @@ class TeacherAICoPilotTests(APITestCase):
         draft_quiz_module.refresh_from_db()
         self.assertTrue(draft_quiz_module.is_published)
         self.client.force_authenticate(self.student)
-        self.assertEqual(len(self.student_module_items(draft_quiz_module)), 1)
+        # Teacher-generated AI quizzes stay excluded from the student Skill Tree modules (non-BKT Homework/Library only).
+        self.assertEqual(len(self.student_module_items(draft_quiz_module)), 0)
 
     @patch('rag_engine.utils.generate_module_lesson_draft')
     def test_reading_ai_lesson_is_accessible_before_previous_topic_mastered_while_quiz_stays_locked(

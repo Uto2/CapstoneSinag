@@ -304,9 +304,34 @@ export default function TeacherDashboardScreen({
     [classes],
   );
 
+  const sortedClasses = useMemo(
+    () =>
+      [...classes].sort(
+        (a, b) =>
+          Number(a.grade_level ?? 99) - Number(b.grade_level ?? 99) ||
+          a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+      ),
+    [classes],
+  );
+
+  const availableGrades = useMemo(() => {
+    const grades = new Set<number>();
+    for (const item of sortedClasses) {
+      const g = Number(item.grade_level);
+      if (Number.isFinite(g) && g > 0) grades.add(g);
+    }
+    return Array.from(grades).sort((a, b) => a - b);
+  }, [sortedClasses]);
+
+  useEffect(() => {
+    if (gradeFilter !== 'all' && !availableGrades.includes(gradeFilter)) {
+      setGradeFilter('all');
+    }
+  }, [gradeFilter, availableGrades]);
+
   const filteredClasses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return classes.filter((item) => {
+    return sortedClasses.filter((item) => {
       if (gradeFilter !== 'all' && Number(item.grade_level) !== gradeFilter) return false;
       if (!q) return true;
       return (
@@ -315,14 +340,34 @@ export default function TeacherDashboardScreen({
         `grade ${item.grade_level}`.includes(q)
       );
     });
-  }, [classes, gradeFilter, searchQuery]);
+  }, [sortedClasses, gradeFilter, searchQuery]);
 
-  const displayedClasses = useMemo(() => {
+  type ClassListRow =
+    | { kind: 'header'; key: string; grade: number; count: number }
+    | { kind: 'class'; key: string; item: Classroom };
+
+  const displayedRows = useMemo<ClassListRow[]>(() => {
     if (dashboardTab === 'today') {
-      return classes.slice(0, 3);
+      return sortedClasses.slice(0, 3).map((item) => ({ kind: 'class', key: item.id, item }));
     }
-    return filteredClasses;
-  }, [classes, dashboardTab, filteredClasses]);
+    const rows: ClassListRow[] = [];
+    const grouped = new Map<number, Classroom[]>();
+    for (const item of filteredClasses) {
+      const g = Number(item.grade_level) || 0;
+      const bucket = grouped.get(g) ?? [];
+      bucket.push(item);
+      grouped.set(g, bucket);
+    }
+    const sortedGrades = Array.from(grouped.keys()).sort((a, b) => a - b);
+    for (const g of sortedGrades) {
+      const items = grouped.get(g) ?? [];
+      rows.push({ kind: 'header', key: `grade-header-${g}`, grade: g, count: items.length });
+      for (const item of items) {
+        rows.push({ kind: 'class', key: item.id, item });
+      }
+    }
+    return rows;
+  }, [sortedClasses, dashboardTab, filteredClasses]);
 
   const openReview = () => router.replace(teacherTabRoute(host, 'review'));
   const listHeader = (
@@ -364,11 +409,30 @@ export default function TeacherDashboardScreen({
         </Pressable>
       </View>
       {dashboardTab === 'classes' && <>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {(['all', 7, 8, 9, 10] as const).map(level => <Pressable key={level} accessibilityRole="button" accessibilityState={{ selected: gradeFilter === level }} onPress={() => setGradeFilter(level)} style={[styles.filter, gradeFilter === level && styles.filterActive]}><Text style={[styles.filterText, gradeFilter === level && { color: '#FFFFFF' }]}>{level === 'all' ? 'All' : `Grade ${level}`}</Text></Pressable>)}
-        </ScrollView>
+        {availableGrades.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {(['all', ...availableGrades] as const).map(level => {
+              const count = level === 'all'
+                ? sortedClasses.length
+                : sortedClasses.filter(item => Number(item.grade_level) === level).length;
+              return (
+                <Pressable
+                  key={String(level)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: gradeFilter === level }}
+                  onPress={() => setGradeFilter(level)}
+                  style={[styles.filter, gradeFilter === level && styles.filterActive]}
+                >
+                  <Text style={[styles.filterText, gradeFilter === level && { color: '#FFFFFF' }]}>
+                    {level === 'all' ? `All (${count})` : `G${level} (${count})`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
         <View style={styles.search}><MaterialIcons name="search" size={19} color={teacherColors.inkMuted} /><TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Search class name or code" placeholderTextColor={teacherColors.inkMuted} style={styles.searchInput} />{searchQuery ? <Pressable accessibilityLabel="Clear search" onPress={() => setSearchQuery('')}><MaterialIcons name="close" size={18} color={teacherColors.inkMuted} /></Pressable> : null}</View>
-        <Pressable onPress={() => { setBatchError(''); setSelectedClasses(classes.map(item => item.id)); setShowOpenTerm(true); }} style={styles.batchTrigger}>
+        <Pressable onPress={() => { setBatchError(''); setSelectedClasses(sortedClasses.map(item => item.id)); setShowOpenTerm(true); }} style={styles.batchTrigger}>
           <MaterialIcons name="lock-open" size={18} color={teacherColors.primary} /><Text style={styles.buttonText}>Open term</Text>
         </Pressable>
       </>}
@@ -378,8 +442,8 @@ export default function TeacherDashboardScreen({
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <FlatList
-        data={displayedClasses}
-        keyExtractor={item => item.id}
+        data={displayedRows}
+        keyExtractor={row => row.key}
         ListHeaderComponent={listHeader}
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={teacherColors.primary} onRefresh={() => { setRefreshing(true); void loadClasses(true); }} />}
@@ -394,9 +458,21 @@ export default function TeacherDashboardScreen({
             onReview={openReview}
           />
         </> : undefined}
-        renderItem={({ item, index }) => (
+        renderItem={({ item: row, index }) => {
+          if (row.kind === 'header') {
+            return (
+              <View style={[styles.gradeSectionHeader, index > 0 && { marginTop: 6 }]}>
+                <Text style={styles.gradeSectionTitle}>Grade {row.grade}</Text>
+                <Text style={styles.gradeSectionCount}>
+                  {row.count} {row.count === 1 ? 'class' : 'classes'}
+                </Text>
+              </View>
+            );
+          }
+          const item = row.item;
+          return (
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`} onPress={() => router.push(`${classRoutePrefix}/${item.id}` as any)}
-            style={({ pressed }) => [styles.classCard, dashboardTab === 'today' && styles.todayCard, dashboardTab === 'today' && index === 0 && styles.firstRow, dashboardTab === 'today' && index === displayedClasses.length - 1 && styles.lastRow, pressed && { opacity: 0.7 }]}>
+            style={({ pressed }) => [styles.classCard, dashboardTab === 'today' && styles.todayCard, dashboardTab === 'today' && index === 0 && styles.firstRow, dashboardTab === 'today' && index === displayedRows.length - 1 && styles.lastRow, pressed && { opacity: 0.7 }]}>
             <View style={styles.row}>
               <View style={styles.initial}><Text style={styles.initialText}>{item.name.slice(0, 1).toUpperCase()}</Text></View>
               <View style={{ flex: 1 }}><Text style={styles.className}>{item.name}</Text><Text style={styles.meta}>Grade {item.grade_level} / {item.student_count ?? 0} {item.student_count === 1 ? 'learner' : 'learners'}</Text></View>
@@ -446,14 +522,15 @@ export default function TeacherDashboardScreen({
               </View>
             </>}
           </Pressable>
-        )}
+          );
+        }}
       />
       {showOpenTerm && <Modal transparent animationType="none" visible onRequestClose={() => { if (!openingTerm) setShowOpenTerm(false); }}>
         <View style={styles.modalBackdrop}><View style={[styles.sheet, { maxHeight: '85%' }]}>
           <View style={[styles.row, { justifyContent: 'space-between' }]}><Text style={styles.title}>Open term</Text><Pressable disabled={openingTerm} onPress={() => setShowOpenTerm(false)} accessibilityLabel="Close"><MaterialIcons name="close" size={24} color={teacherColors.primary} /></Pressable></View>
           <View style={[styles.row, { marginVertical: 16 }]}>{([1, 2, 3] as const).map(term => <Pressable key={term} disabled={openingTerm} onPress={() => setBatchTerm(term)} style={[styles.filter, batchTerm === term && styles.filterActive]}><Text style={[styles.filterText, batchTerm === term && { color: '#FFFFFF' }]}>Term {term}</Text></Pressable>)}</View>
-          <Pressable disabled={openingTerm || !classes.length} style={styles.batchSelect} onPress={() => setSelectedClasses(selectedClasses.length === classes.length ? [] : classes.map(item => item.id))}><Text style={styles.buttonText}>{selectedClasses.length === classes.length && classes.length ? 'Deselect all' : 'Select all classes'}</Text><Text style={styles.meta}>{selectedClasses.length} selected</Text></Pressable>
-          <ScrollView>{classes.map(item => <Pressable key={item.id} disabled={openingTerm} onPress={() => setSelectedClasses(previous => previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id])} style={styles.batchSelect}>
+          <Pressable disabled={openingTerm || !sortedClasses.length} style={styles.batchSelect} onPress={() => setSelectedClasses(selectedClasses.length === sortedClasses.length ? [] : sortedClasses.map(item => item.id))}><Text style={styles.buttonText}>{selectedClasses.length === sortedClasses.length && sortedClasses.length ? 'Deselect all' : 'Select all classes'}</Text><Text style={styles.meta}>{selectedClasses.length} selected</Text></Pressable>
+          <ScrollView>{sortedClasses.map(item => <Pressable key={item.id} disabled={openingTerm} onPress={() => setSelectedClasses(previous => previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id])} style={styles.batchSelect}>
             <MaterialIcons name={selectedClasses.includes(item.id) ? 'check-box' : 'check-box-outline-blank'} size={24} color={teacherColors.primary} />
             <View style={{ flex: 1 }}><Text style={styles.className}>{item.name}</Text><Text style={styles.meta}>Grade {item.grade_level}</Text></View>
             <Text style={styles.meta}>{(item as any)[`term${batchTerm}_locked`] ? 'Locked' : 'Already open'}</Text>
@@ -724,6 +801,9 @@ const styles = StyleSheet.create({
   filterText: { fontSize: 12, fontWeight: '600', color: teacherColors.ink },
   search: { marginHorizontal: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: teacherColors.border, borderRadius: 12, backgroundColor: '#FFFFFF', paddingHorizontal: 12 },
   searchInput: { flex: 1, minHeight: 44, color: teacherColors.ink, fontSize: 14 },
+  gradeSectionHeader: { marginHorizontal: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gradeSectionTitle: { fontSize: 12.5, fontWeight: '800', color: teacherColors.primary, letterSpacing: 0.6, textTransform: 'uppercase' },
+  gradeSectionCount: { fontSize: 11.5, fontWeight: '600', color: teacherColors.inkMuted },
   classCard: { marginHorizontal: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: teacherColors.border, borderRadius: 14, backgroundColor: '#FFFFFF' },
   todayCard: { marginBottom: 12, borderRadius: 20, borderBottomWidth: 1, paddingVertical: 16 },
   firstRow: {},

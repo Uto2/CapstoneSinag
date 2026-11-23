@@ -552,7 +552,7 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertNotIn(remedial_quest_id, [row['id'] for row in assignments_res.data['modules']])
 
         # Even while a Skill Tree remedial is pending, class Homework stays startable and does not touch BKT.
-        from sinag_core.models import QuestAssignment, QuestLine
+        from sinag_core.models import QuestAssignment, QuestLine, Skill
         hw_quest = QuestLine.objects.create(
             skill=self.skill,
             name='Class Homework During Remedial',
@@ -607,4 +607,472 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(done.status_code, 200, done.data)
         self.assertTrue(done.data['mastery_eligible'])
         self.assertGreater(UserMastery.objects.get(user=self.student, skill=self.skill).p_l, before_pl)
+
+        # Teacher Homework endpoint (/educational-quests/) segregates class Homework,
+        # BKT Remedials, and Quest Library cleanly with term/topic metadata.
+        self.client.force_authenticate(self.teacher)
+        lib_quest_t2 = QuestLine.objects.create(
+            skill=Skill.objects.create(name='Term 2 Topic', grade_level=7, term_number=2),
+            name='Term 2 Library Set',
+            created_by=self.teacher,
+        )
+        lib_prob_t2 = Problem.objects.create(quest=lib_quest_t2, text='2 * 5 = ?')
+        ScaffoldedStep.objects.create(
+            problem=lib_prob_t2, skill=lib_quest_t2.skill, step_order=1,
+            instruction='Multiply.', expected_regex='^10$', expected_display='10', xp_reward=10,
+        )
+        lib_quest_t1 = QuestLine.objects.create(
+            skill=self.skill,
+            name='Term 1 Library Set',
+            created_by=self.teacher,
+        )
+        lib_prob_t1 = Problem.objects.create(quest=lib_quest_t1, text='3 + 4 = ?')
+        ScaffoldedStep.objects.create(
+            problem=lib_prob_t1, skill=self.skill, step_order=1,
+            instruction='Add.', expected_regex='^7$', expected_display='7', xp_reward=10,
+        )
+
+        teacher_hw = self.client.get(f'/api/v1/classes/{self.classroom.pk}/educational-quests/')
+        self.assertEqual(teacher_hw.status_code, 200, teacher_hw.data)
+        assigned_ids = [row['id'] for row in teacher_hw.data['assigned']]
+        remedial_qids = [row['quest_id'] for row in teacher_hw.data['remedials']]
+        available_ids = [row['id'] for row in teacher_hw.data['available']]
+        self.assertIn(str(hw_quest.pk), assigned_ids)
+        self.assertNotIn(remedial_quest_id, assigned_ids)
+        self.assertIn(remedial_quest_id, remedial_qids)
+        self.assertNotIn(remedial_quest_id, available_ids)
+        rem_row = next(r for r in teacher_hw.data['remedials'] if r['quest_id'] == remedial_quest_id)
+        self.assertEqual(rem_row['target_student_id'], str(self.student.pk))
+        self.assertEqual(rem_row['skill_term_number'], 1)
+        self.assertEqual(rem_row['status'], 'completed')
+        # Quest Library is sorted by Term (Term 1 before Term 2)
+        self.assertLess(available_ids.index(str(lib_quest_t1.pk)), available_ids.index(str(lib_quest_t2.pk)))
+
+    def test_generate_quiz_item_sanitizes_numeric_answers_and_null_fields_on_5q_scaffolded(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rag_engine.utils import generate_quiz_item
+
+        raw_llm = json.dumps({
+            'quest_name': 'Easy Scaffolded Set ' + ('x' * 120),
+            'problems': [
+                {
+                    'problem_text': f'Compute {i} + {i + 1}',
+                    'diagram_type': 'none',
+                    'diagram_data': '',
+                    'diagram_alt_text': None,
+                    'steps': [
+                        {
+                            'instruction': 'Add the two numbers.',
+                            'step_type': 'text_input',
+                            'options': None,
+                            'answer_plain': 2 * i + 1,
+                            'answer_latex': None,
+                            'hints': ['Combine the addends.'],
+                        }
+                    ],
+                }
+                for i in range(1, 6)
+            ],
+        })
+        fake_ctx = SimpleNamespace(__str__=lambda self: 'DepEd reference', metadata={'sources': []})
+        fake_resp = SimpleNamespace(text=raw_llm, usage_metadata=SimpleNamespace(total_token_count=100))
+        with patch('rag_engine.utils._context', return_value=fake_ctx), \
+             patch('rag_engine.utils._openrouter_generate', return_value=(fake_resp, 'test-model')), \
+             patch.dict('os.environ', {'OPENROUTER_API_KEY': 'test-key', 'AZURE_OPENAI_API_KEY': ''}):
+            result = generate_quiz_item(
+                self.skill.name,
+                grade_level=7,
+                question_count=5,
+                question_format='scaffolded',
+                difficulty='easy',
+            )
+        self.assertEqual(len(result['problems']), 5)
+        self.assertLessEqual(len(result['quest_name']), 100)
+        self.assertEqual(result['problems'][0]['steps'][0]['answer_plain'], '3')
+
+    def test_azure_openai_generate_and_query_embedding_cache(self):
+        import io
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rag_engine import utils as rag_utils
+
+        self.assertEqual(
+            rag_utils._build_azure_openai_url('https://sinag.openai.azure.com/', 'gpt-4.1-mini', '2024-10-21'),
+            'https://sinag.openai.azure.com/openai/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21',
+        )
+        self.assertEqual(
+            rag_utils._build_azure_openai_url('https://sinag.openai.azure.com/openai/v1/', 'gpt-4.1-mini', '2024-10-21'),
+            'https://sinag.openai.azure.com/openai/v1/chat/completions',
+        )
+        self.assertEqual(
+            rag_utils._build_azure_openai_url('https://sikmab3-2576-resource.services.ai.azure.com/api/projects/sikmab3-2576', 'gpt-4.1-mini', '2024-10-21'),
+            'https://sikmab3-2576-resource.services.ai.azure.com/openai/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21',
+        )
+        self.assertEqual(
+            rag_utils._build_azure_openai_url('https://sikmab3-2576-resource.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview', 'gpt-4.1-mini', '2024-10-21'),
+            'https://sikmab3-2576-resource.cognitiveservices.azure.com/openai/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21',
+        )
+
+        captured = {}
+
+        class _FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({
+                    'choices': [{'message': {'content': '{"ok": true}'}}],
+                    'usage': {'prompt_tokens': 12, 'completion_tokens': 8, 'total_tokens': 20},
+                }).encode('utf-8')
+
+        def _fake_urlopen(req, timeout=None):
+            captured['url'] = req.full_url
+            captured['headers'] = dict(req.header_items())
+            captured['body'] = json.loads(req.data.decode('utf-8'))
+            return _FakeResp()
+
+        env = {
+            'AZURE_OPENAI_ENDPOINT': 'https://sikmab3-2576-resource.openai.azure.com/',
+            'AZURE_OPENAI_API_KEY': 'test-azure-key',
+            'AZURE_OPENAI_DEPLOYMENT': 'gpt-4.1-mini',
+            'AZURE_OPENAI_API_VERSION': '2024-10-21',
+        }
+        with patch.dict('os.environ', env), patch('urllib.request.urlopen', side_effect=_fake_urlopen):
+            out = rag_utils._generate('test_azure', 'Return JSON.', parse=rag_utils._json, json_output=True)
+
+        self.assertEqual(out['ok'], True)
+        self.assertEqual(out.metadata['generation_model'], 'azure/gpt-4.1-mini')
+        self.assertIn('/openai/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21', captured['url'])
+        self.assertEqual(captured['headers'].get('Api-key'), 'test-azure-key')
+
+        rag_utils._QUERY_EMBEDDING_CACHE.clear()
+        embed_calls = {'n': 0}
+
+        class _FakeEmbedClient:
+            def close(self):
+                pass
+
+            @property
+            def models(self):
+                def _embed(model, contents):
+                    embed_calls['n'] += 1
+                    return SimpleNamespace(embeddings=[SimpleNamespace(values=[0.25, 0.75])])
+                return SimpleNamespace(embed_content=_embed)
+
+        with patch('rag_engine.utils.embedding_client', side_effect=lambda: _FakeEmbedClient()):
+            v1 = rag_utils.get_embedding('Adding Integers')
+            v2 = rag_utils.get_embedding('Adding Integers')
+        self.assertEqual(v1, [0.25, 0.75])
+        self.assertEqual(v2, [0.25, 0.75])
+        self.assertEqual(embed_calls['n'], 1)
+
+    def test_scaffolded_format_enforces_multi_step_and_question_count_trappings(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rag_engine.utils import generate_quiz_item
+
+        # 1. Endpoint trappings: reject invalid counts (0, negative, >20, decimal, non-digit, blank, bool)
+        self.client.force_authenticate(self.teacher)
+        for bad_count in [0, -3, 21, 99, '0', '-5', '25', '3.5', 'abc', '', True]:
+            res = self.client.post(
+                '/api/v1/rag/generate-quiz/',
+                {
+                    'skill_id': str(self.skill.pk),
+                    'class_id': str(self.classroom.pk),
+                    'question_count': bad_count,
+                    'question_format': 'scaffolded',
+                    'difficulty': 'easy',
+                },
+                format='json',
+            )
+            self.assertEqual(res.status_code, 400, f'Expected 400 for question_count={bad_count!r}, got {res.status_code}')
+
+        # 2. Scaffolded format compliance: 1st LLM response returns 1-step non-scaffolded problems;
+        #    generate_quiz_item must auto-retry with strict correction and return 2-step scaffolded problems.
+        non_scaffolded_resp = SimpleNamespace(
+            text=json.dumps({
+                'quest_name': 'Too Simple',
+                'problems': [
+                    {
+                        'problem_text': f'Solve {i}x = {2 * i}',
+                        'diagram_type': 'none',
+                        'diagram_data': None,
+                        'diagram_alt_text': '',
+                        'steps': [{'instruction': 'Solve for x', 'step_type': 'text_input', 'options': [], 'answer_plain': '2', 'answer_latex': '2', 'hints': ['Divide.']}],
+                    }
+                    for i in range(1, 4)
+                ],
+            }),
+            usage_metadata=SimpleNamespace(total_token_count=120),
+        )
+        proper_scaffolded_resp = SimpleNamespace(
+            text=json.dumps({
+                'quest_name': 'Scaffolded Easy Equations',
+                'problems': [
+                    {
+                        'problem_text': f'Solve {i}x + 3 = {2 * i + 3}',
+                        'diagram_type': 'none',
+                        'diagram_data': None,
+                        'diagram_alt_text': '',
+                        'steps': [
+                            {'instruction': 'Subtract 3 from both sides.', 'step_type': 'text_input', 'options': [], 'answer_plain': str(2 * i), 'answer_latex': str(2 * i), 'hints': ['Isolate the x term.']},
+                            {'instruction': f'Divide by {i} to find x.', 'step_type': 'text_input', 'options': [], 'answer_plain': '2', 'answer_latex': '2', 'hints': ['Divide both sides.']},
+                        ],
+                    }
+                    for i in range(1, 4)
+                ],
+            }),
+            usage_metadata=SimpleNamespace(total_token_count=220),
+        )
+        fake_ctx = SimpleNamespace(__str__=lambda self: 'DepEd reference', metadata={'sources': []})
+        call_prompts = []
+
+        def _fake_azure(endpoint, prompt, **kwargs):
+            call_prompts.append(prompt)
+            return (non_scaffolded_resp if len(call_prompts) == 1 else proper_scaffolded_resp), 'azure/gpt-4.1-mini'
+
+        env = {
+            'AZURE_OPENAI_ENDPOINT': 'https://example.openai.azure.com/',
+            'AZURE_OPENAI_API_KEY': 'test-key',
+            'AZURE_OPENAI_DEPLOYMENT': 'gpt-4.1-mini',
+        }
+        with patch('rag_engine.utils._context', return_value=fake_ctx), \
+             patch('rag_engine.utils._azure_openai_generate', side_effect=_fake_azure), \
+             patch.dict('os.environ', env):
+            result = generate_quiz_item(
+                self.skill.name,
+                grade_level=7,
+                question_count=3,
+                question_format='scaffolded',
+                difficulty='easy',
+            )
+        self.assertEqual(len(call_prompts), 2)
+        self.assertIn('CRITICAL CORRECTION', call_prompts[1])
+        self.assertEqual(len(result['problems']), 3)
+        for prob in result['problems']:
+            self.assertGreaterEqual(len(prob['steps']), 2)
+            for step in prob['steps']:
+                self.assertEqual(step['step_type'], 'text_input')
+
+    def test_spaced_equation_answer_compacted_under_twelve_separator_limit_and_validation_retry(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rag_engine.utils import generate_quiz_item
+
+        # 1. Spaced equation with >12 spaces is compacted automatically instead of failing
+        #    "Use at most twelve optional whitespace separators."
+        spaced_resp = SimpleNamespace(
+            text=json.dumps({
+                'quest_name': 'Spaced Equation Set',
+                'problems': [
+                    {
+                        'problem_text': 'Find the sum of the first 8 even numbers.',
+                        'diagram_type': 'none',
+                        'diagram_data': None,
+                        'diagram_alt_text': '',
+                        'steps': [
+                            {
+                                'instruction': 'Write the sum expression.',
+                                'step_type': 'text_input',
+                                'options': [],
+                                'answer_plain': '2 + 4 + 6 + 8 + 10 + 12 + 14 + 16 = 72',
+                                'answer_latex': '2+4+6+8+10+12+14+16=72',
+                                'hints': ['List the first eight even numbers.'],
+                            },
+                            {
+                                'instruction': 'Compute the final total.',
+                                'step_type': 'text_input',
+                                'options': [],
+                                'answer_plain': '72',
+                                'answer_latex': '72',
+                                'hints': ['Add them together.'],
+                            },
+                        ],
+                    }
+                ],
+            }),
+            usage_metadata=SimpleNamespace(total_token_count=150),
+        )
+        fake_ctx = SimpleNamespace(__str__=lambda self: 'DepEd reference', metadata={'sources': []})
+        env = {
+            'AZURE_OPENAI_ENDPOINT': 'https://example.openai.azure.com/',
+            'AZURE_OPENAI_API_KEY': 'test-key',
+            'AZURE_OPENAI_DEPLOYMENT': 'gpt-4.1-mini',
+        }
+        with patch('rag_engine.utils._context', return_value=fake_ctx), \
+             patch('rag_engine.utils._azure_openai_generate', return_value=(spaced_resp, 'azure/gpt-4.1-mini')), \
+             patch.dict('os.environ', env):
+            out = generate_quiz_item(
+                self.skill.name,
+                grade_level=7,
+                question_count=1,
+                question_format='scaffolded',
+                difficulty='easy',
+            )
+        self.assertEqual(out['steps'][0]['answer_plain'], '2+4+6+8+10+12+14+16=72')
+        self.assertEqual(out['steps'][1]['answer_plain'], '72')
+
+        # 2. If 1st response still fails DRF ValidationError (e.g. >12 prose words), auto-retry recovers cleanly
+        prose_bad_resp = SimpleNamespace(
+            text=json.dumps({
+                'quest_name': 'Prose Answer Fail',
+                'problem_text': 'Explain the slope.',
+                'diagram_type': 'none',
+                'diagram_data': None,
+                'diagram_alt_text': '',
+                'steps': [
+                    {
+                        'instruction': 'Step 1',
+                        'step_type': 'text_input',
+                        'options': [],
+                        'answer_plain': 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen',
+                        'answer_latex': '',
+                        'hints': ['Keep short.'],
+                    },
+                    {
+                        'instruction': 'Step 2',
+                        'step_type': 'text_input',
+                        'options': [],
+                        'answer_plain': '3',
+                        'answer_latex': '3',
+                        'hints': ['Final value.'],
+                    },
+                ],
+            }),
+            usage_metadata=SimpleNamespace(total_token_count=120),
+        )
+        attempts = []
+
+        def _fake_retry(endpoint, prompt, **kwargs):
+            attempts.append(prompt)
+            return (prose_bad_resp if len(attempts) == 1 else spaced_resp), 'azure/gpt-4.1-mini'
+
+        with patch('rag_engine.utils._context', return_value=fake_ctx), \
+             patch('rag_engine.utils._azure_openai_generate', side_effect=_fake_retry), \
+             patch.dict('os.environ', env):
+            recovered = generate_quiz_item(
+                self.skill.name,
+                grade_level=7,
+                question_count=1,
+                question_format='scaffolded',
+                difficulty='easy',
+            )
+        self.assertEqual(len(attempts), 2)
+        self.assertIn('FAILED VALIDATION', attempts[1])
+        self.assertEqual(recovered['steps'][1]['answer_plain'], '72')
+
+    def test_teacher_generated_quiz_excluded_from_skill_tree_and_never_changes_mastery(self):
+        from uuid import uuid4
+        from django.utils import timezone
+        from sinag_core.models import (
+            LessonItem, LessonModule, LessonReviewQueue, LessonTemplate,
+            QuestLine, RemediationPlan, UserMastery,
+        )
+        from verification_engine.publication import review_draft
+        from api.topic_sessions import candidate
+
+        module = LessonModule.objects.create(
+            class_ref=self.classroom,
+            skill=self.skill,
+            title='Topic 1 Module',
+            order=1,
+            is_published=True,
+        )
+        # Create and approve a teacher-generated AI quiz (even with target_module_id set!)
+        tpl = LessonTemplate.objects.create(
+            created_by=self.teacher,
+            target_class=self.classroom,
+            skill=self.skill,
+            content_payload={
+                'quest_name': 'Teacher AI Extra Quiz',
+                'problems': [
+                    {
+                        'problem_text': 'Compute 10 + 5',
+                        'diagram_type': 'none',
+                        'diagram_data': None,
+                        'diagram_alt_text': '',
+                        'steps': [{
+                            'instruction': 'Add the numbers.',
+                            'step_type': 'text_input',
+                            'options': [],
+                            'answer_plain': '15',
+                            'answer_latex': '15',
+                            'hints': ['Sum them.'],
+                        }],
+                    }
+                ],
+            },
+            generation_metadata={'target_module_id': str(module.pk)},
+            tier='low_confidence',
+        )
+        queue = LessonReviewQueue.objects.create(template=tpl, skill=self.skill, tier='low_confidence', status='pending')
+        pub = review_draft(self.teacher, queue.pk, 'approved')
+        ai_quest = QuestLine.objects.get(pk=pub['quest_id'])
+        ai_item = LessonItem.objects.get(pk=pub['activity_item_id'])
+        ai_step = ai_quest.problems.first().steps.first()
+
+        # 1. Excluded from Student Skill Tree (/classes/my-lesson-modules/) and Topic Session PLAY candidate
+        self.client.force_authenticate(self.student)
+        tree_res = self.client.get('/api/v1/classes/my-lesson-modules/')
+        self.assertEqual(tree_res.status_code, 200)
+        mod_row = next(m for m in tree_res.data['modules'] if m['id'] == str(module.pk))
+        returned_item_ids = [it['id'] for it in mod_row['items']]
+        self.assertNotIn(str(ai_item.pk), returned_item_ids)
+        cand = candidate(self.student, self.classroom, self.skill)
+        self.assertTrue(cand is None or cand.get('quest_id') != str(ai_quest.pk))
+
+        # 1b. Appears in the student's non-BKT Quizzes tab (/classes/my-modules/?summary=1 -> teacher_quizzes)
+        lib_res = self.client.get('/api/v1/classes/my-modules/', {'summary': '1'})
+        self.assertEqual(lib_res.status_code, 200)
+        tq_ids = [row['id'] for row in lib_res.data.get('teacher_quizzes', [])]
+        self.assertIn(str(ai_quest.pk), tq_ids)
+
+        # 2. Answering the teacher-generated quiz (correct OR wrong) NEVER increases or decreases BKT mastery or triggers remediation
+        mastery, _ = UserMastery.objects.get_or_create(user=self.student, skill=self.skill, defaults={'p_l': 0.55})
+        mastery.p_l = 0.55
+        mastery.consecutive_failures = 0
+        mastery.save(update_fields=['p_l', 'consecutive_failures'])
+
+        start_res = self.client.post(
+            f'/api/v1/quests/{ai_quest.pk}/start/',
+            {'completion_item_id': str(ai_item.pk)},
+            format='json',
+        )
+        self.assertEqual(start_res.status_code, 200, start_res.data)
+        attempt_id = start_res.data['attempt_id']
+
+        submit_res = self.client.post(
+            '/api/v1/bkt/interaction/',
+            {
+                'event_id': str(uuid4()),
+                'occurred_at': timezone.now().isoformat(),
+                'attempt_id': attempt_id,
+                'completion_item_id': str(ai_item.pk),
+                'step_id': str(ai_step.pk),
+                'answer': '999',  # wrong answer — must NOT decrease mastery or trigger remediation!
+            },
+            format='json',
+        )
+        self.assertEqual(submit_res.status_code, 200, submit_res.data)
+        self.assertFalse(submit_res.data['is_correct'])
+        self.assertFalse(submit_res.data['mastery_eligible'])
+        self.assertEqual(submit_res.data['evidence_exclusion_reason'], 'teacher_quiz')
+        self.assertFalse(submit_res.data['needs_remedial'])
+        mastery.refresh_from_db()
+        self.assertAlmostEqual(mastery.p_l, 0.55, places=4)
+        self.assertEqual(mastery.consecutive_failures, 0)
+        self.assertFalse(RemediationPlan.objects.filter(source_attempt_id=attempt_id).exists())
+
+
+
+
+
 

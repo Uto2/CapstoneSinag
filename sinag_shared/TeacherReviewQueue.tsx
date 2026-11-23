@@ -409,7 +409,7 @@ export default function TeacherReviewQueue({
   };
 
   const addProblem = () => {
-    if (!editState || editState.problems.length >= (editingItem?.template?.generation_metadata?.tiered_pool?15:10)) return;
+    if (!editState || editState.problems.length >= (editingItem?.template?.generation_metadata?.tiered_pool?15:20)) return;
     setEditState({
       ...editState,
       problems: [
@@ -548,9 +548,9 @@ export default function TeacherReviewQueue({
       const updated = serializeEditPayload();
       await api.patch(`/teacher/review-queue/${itemToSave.id}/update-content/`, {
         content_payload: updated,
-      });
+      }, { timeout: 60000 });
       if (andApprove) {
-        const { data } = await api.post(`/teacher/review-queue/${itemToSave.id}/approve/`);
+        const { data } = await api.post(`/teacher/review-queue/${itemToSave.id}/approve/`, undefined, { timeout: 60000 });
         let msg = data.message || 'Approved quiz published.';
         if (itemToSave.template?.remediation) {
           const released = await api.post(`/remediations/${itemToSave.template.remediation}/release/`).catch(() => null);
@@ -637,7 +637,7 @@ export default function TeacherReviewQueue({
     }
     setNotice('Approving quiz…');
     try {
-      const { data } = await api.post(`/teacher/review-queue/${id}/approve/`);
+      const { data } = await api.post(`/teacher/review-queue/${id}/approve/`, undefined, { timeout: 60000 });
       let msg = data.message || 'Approved content is retained in your private library.';
       if (targetItem?.template?.remediation) {
         const released = await api.post(`/remediations/${targetItem.template.remediation}/release/`).catch(() => null);
@@ -1897,7 +1897,7 @@ export default function TeacherReviewQueue({
               {!editingItem?.template?.remediation && (
                 <Pressable onPress={addProblem} style={[styles.secondaryAddBtn, { justifyContent: 'center', paddingVertical: 12, marginTop: 12 }]}>
                   <MaterialIcons name="add-circle-outline" size={18} color="#874723" />
-                  <Text style={styles.secondaryAddText}>Add Another Problem ({editState?.problems.length || 0}/{editingItem?.template?.generation_metadata?.tiered_pool?15:10})</Text>
+                  <Text style={styles.secondaryAddText}>Add Another Problem ({editState?.problems.length || 0}/{editingItem?.template?.generation_metadata?.tiered_pool?15:20})</Text>
                 </Pressable>
               )}
 

@@ -183,6 +183,7 @@ def class_heatmap(classroom, params):
                 'is_mastered': bool(mastery and probability >= MASTERY_THRESHOLD),
                 'mastery_status': 'not_assessed' if mastery is None else 'mastered' if probability >= MASTERY_THRESHOLD else 'learning',
                 'independent_count': ind_count,
+                'independent_correct': ind_correct,
                 'needs_help': bool(struggle),
                 'struggle_trigger': struggle.trigger if struggle else None,
                 'struggle_status': struggle.status if struggle else None,
@@ -212,6 +213,61 @@ def class_heatmap(classroom, params):
                 'week_label': skill_bow_map[skill.pk]['week_label'],
             }
             for skill in skills
+        ],
+    }
+
+
+def heatmap_cell_detail(classroom, student_id, skill_id):
+    """Lightweight on-demand drill-down for one (student, skill) heatmap cell."""
+    from django.shortcuts import get_object_or_404
+    from sinag_core.models import Enrollment, MicroSkill, UserMicroSkillMastery
+
+    enrollment = get_object_or_404(
+        Enrollment.objects.select_related('student'),
+        enrolled_class=classroom,
+        student_id=student_id,
+    )
+    skill = get_object_or_404(Skill, pk=skill_id, grade_level=classroom.grade_level)
+    student = enrollment.student
+
+    micro_skills = list(MicroSkill.objects.filter(skill=skill, is_active=True).order_by('sort_order', 'name'))
+    micro_masteries = {
+        row.micro_skill_id: row
+        for row in UserMicroSkillMastery.objects.filter(user=student, micro_skill__in=micro_skills)
+    }
+    plan = (
+        RemediationPlan.objects
+        .filter(source_attempt__class_ref=classroom, source_attempt__student=student, skill=skill)
+        .select_related('practice_attempt', 'followup_attempt')
+        .order_by('-created_at')
+        .first()
+    )
+    if not plan:
+        remediation_state = 'none'
+    elif plan.followup_attempt and plan.followup_attempt.completed_at:
+        remediation_state = 'followup_complete'
+    elif plan.practice_attempt and plan.practice_attempt.completed_at:
+        remediation_state = 'followup_ready'
+    elif plan.released_at:
+        remediation_state = 'practice_ready'
+    else:
+        remediation_state = 'awaiting_teacher'
+
+    return {
+        'student_id': str(student.pk),
+        'skill_id': str(skill.pk),
+        'mastery_threshold': MASTERY_THRESHOLD,
+        'remediation_state': remediation_state,
+        'micro_skills': [
+            {
+                'id': str(ms.pk),
+                'code': ms.code,
+                'name': ms.name,
+                'p_l': micro_masteries[ms.pk].p_l if ms.pk in micro_masteries else None,
+                'observations': micro_masteries[ms.pk].observations if ms.pk in micro_masteries else 0,
+                'is_mastered': bool(ms.pk in micro_masteries and micro_masteries[ms.pk].p_l >= MASTERY_THRESHOLD),
+            }
+            for ms in micro_skills
         ],
     }
 

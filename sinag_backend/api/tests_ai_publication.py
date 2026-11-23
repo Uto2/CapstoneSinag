@@ -64,7 +64,7 @@ class AIReviewPublicationTests(APITestCase):
 
     def test_failed_publication_rolls_back_status_template_and_content(self):
         queue = self.draft()
-        with patch('verification_engine.publication.ScaffoldedStep.objects.create', side_effect=RuntimeError('failed publication')):
+        with patch('verification_engine.publication.ScaffoldedStep.objects.bulk_create', side_effect=RuntimeError('failed publication')):
             with self.assertRaises(RuntimeError):
                 self.approve(queue)
         queue.refresh_from_db(); queue.template.refresh_from_db()

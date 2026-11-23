@@ -167,6 +167,9 @@ def _normalized_problem(problem_data, *, problem_index=None, allow_incomplete=Fa
     }
 
 
+MAX_FIXED_QUIZ_PROBLEMS = 20
+
+
 def normalized_payload(payload, skill=None):
     if isinstance(payload,dict) and payload.get('schema')=='sinag://ai/tiered-pool/v1':
         if not skill:raise ValidationError('Tiered pools require a trusted topic context.')
@@ -182,7 +185,7 @@ def normalized_payload(payload, skill=None):
                 raise ValidationError('The draft declares a different skill or grade from its review context.')
         if skill.domain and 'domain' in payload and str(payload['domain']).strip().casefold() != skill.domain.strip().casefold():
             raise ValidationError('The draft domain does not match its skill.')
-    if len(json.dumps(payload, default=str)) > 120000:
+    if len(json.dumps(payload, default=str)) > 240000:
         raise ValidationError('Quiz content is too large.')
     title = payload.get('quest_name') or ''
     if not isinstance(title, str):
@@ -192,8 +195,8 @@ def normalized_payload(payload, skill=None):
         raise ValidationError('Provide a title (up to 100 characters), problem text and at least one answered step.')
     raw_problems = payload.get('problems')
     if raw_problems is not None:
-        if not isinstance(raw_problems, list) or not 1 <= len(raw_problems) <= 10:
-            raise ValidationError('A quiz draft must contain between 1 and 10 problems.')
+        if not isinstance(raw_problems, list) or not 1 <= len(raw_problems) <= MAX_FIXED_QUIZ_PROBLEMS:
+            raise ValidationError(f'A quiz draft must contain between 1 and {MAX_FIXED_QUIZ_PROBLEMS} problems.')
         normalized_problems = [_normalized_problem(p, problem_index=idx) for idx, p in enumerate(raw_problems)]
         first = normalized_problems[0]
         result = {
@@ -316,8 +319,16 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         assigned_class=target_module.class_ref if target_module else None,
     )
     problems_list = payload.get('problems') or [payload]
+    micro_skills_by_code = (
+        {m.code: m for m in template.skill.micro_skills.filter(is_active=True)}
+        if tiered else {}
+    )
+    problem_objs = []
+    step_objs = []
+    hint_objs = []
+    hint_meta = template.generation_metadata or {}
     for prob_data in problems_list:
-        problem = Problem.objects.create(
+        problem = Problem(
             quest=quest,
             text=prob_data['problem_text'],
             **({'difficulty_tier':prob_data['difficulty_tier'],'family_id':prob_data['family_id']} if tiered else {}),
@@ -328,11 +339,12 @@ def review_draft(user, queue_id, decision, edited_payload=None):
             diagram_data=prob_data.get('diagram_data') or '',
             diagram_alt_text=prob_data.get('diagram_alt_text') or '',
         )
+        problem_objs.append(problem)
         for index, step in enumerate(prob_data['steps']):
-            step_obj = ScaffoldedStep.objects.create(
+            step_obj = ScaffoldedStep(
                 problem=problem,
                 skill=template.skill,
-                **({'micro_skill':template.skill.micro_skills.get(code=step['micro_skill_code'],is_active=True),'presentation':step['presentation']} if tiered else {}),
+                **({'micro_skill':micro_skills_by_code[step['micro_skill_code']],'presentation':step['presentation']} if tiered else {}),
                 step_order=index + 1,
                 expected_regex=step['regex'],
                 instruction=step.get('instruction', ''),
@@ -342,27 +354,43 @@ def review_draft(user, queue_id, decision, edited_payload=None):
                 expected_display=step.get('answer_latex') or step.get('answer_plain') or step.get('expected_display', '') or (step.get('answer_spec',{}).get('expected','') if isinstance(step.get('answer_spec',{}).get('expected'),str) and len(step['answer_spec']['expected'])<=255 else ''),
                 xp_reward=10,
             )
+            step_objs.append(step_obj)
             for h_idx, h_text in enumerate(step.get('hints') or []):
-                Hint.objects.create(
+                hint_objs.append(Hint(
                     step=step_obj,
                     student=None,
                     attempt=None,
                     hint_text=h_text,
                     hint_order=h_idx + 1,
                     xp_cost=2 if h_idx == 0 else 3,
-                    generation_metadata=template.generation_metadata or {},
-                )
+                    generation_metadata=hint_meta,
+                ))
+    if problem_objs:
+        Problem.objects.bulk_create(problem_objs)
+    if step_objs:
+        ScaffoldedStep.objects.bulk_create(step_objs)
+    if hint_objs:
+        Hint.objects.bulk_create(hint_objs)
     if tiered:
         from api.completion import quest_snapshot,content_version
         from bkt_engine.runtime import pool_from_snapshot
         from api.assessment_policy import review_fingerprint
-        from sinag_core.models import MicroSkill
-        micros={str(m.pk):m.code for m in MicroSkill.objects.filter(skill=template.skill,is_active=True)}
+        micros={str(m.pk):m.code for m in micro_skills_by_code.values()}
         snapshot=quest_snapshot(quest);pool_from_snapshot(snapshot)
+        reviewed_at_iso = timezone.now().isoformat()
+        steps_by_id = {str(s.pk): s for s in step_objs}
+        steps_to_update = []
         for row in snapshot:
-            meta={'purpose':'independent_assessment' if row['presentation']=='direct' else 'practice','support_level':'none' if row['presentation']=='direct' else 'scaffold','family_id':row['family_id'],'subskill_id':micros[row['micro_skill_id']],'review_status':'approved','reviewed_by':str(user.pk),'reviewed_at':timezone.now().isoformat()}
+            meta={'purpose':'independent_assessment' if row['presentation']=='direct' else 'practice','support_level':'none' if row['presentation']=='direct' else 'scaffold','family_id':row['family_id'],'subskill_id':micros[row['micro_skill_id']],'review_status':'approved','reviewed_by':str(user.pk),'reviewed_at':reviewed_at_iso}
             row['assessment_metadata']=meta;meta['review_fingerprint']=review_fingerprint(row)
-            ScaffoldedStep.objects.filter(pk=row['id']).update(assessment_metadata=meta)
+            step_inst = steps_by_id.get(str(row['id']))
+            if step_inst is not None:
+                step_inst.assessment_metadata = meta
+                steps_to_update.append(step_inst)
+            else:
+                ScaffoldedStep.objects.filter(pk=row['id']).update(assessment_metadata=meta)
+        if steps_to_update:
+            ScaffoldedStep.objects.bulk_update(steps_to_update, ['assessment_metadata'])
         template.generation_metadata={**template.generation_metadata,'draft_fingerprint':fingerprint(payload),'approved_content_version':content_version(quest_snapshot(quest))}
     now = timezone.now()
     template.published_quest = quest; template.content_payload = payload

@@ -126,7 +126,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        classes = Class.objects.select_related('teacher').annotate(enrollment_count=Count('enrollments'))
+        classes = Class.objects.select_related('teacher').annotate(enrollment_count=Count('enrollments')).order_by('grade_level', 'name')
         if user.role == 'teacher':
             return classes.filter(teacher=user)
         elif user.role == 'student':
@@ -328,24 +328,230 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     def educational_quests(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
         from django.db.models import Count
-        assigned = QuestLine.objects.filter(
-            assignments__class_ref=classroom, assignments__is_active=True,
-        ).select_related('skill').prefetch_related('progress__student').annotate(problem_count=Count('problems', distinct=True))
-        available = QuestLine.objects.filter(
-            lesson_items__isnull=True, skill__grade_level=classroom.grade_level,
-        ).exclude(
-            assignments__class_ref=classroom, assignments__is_active=True,
-        ).filter(
-            Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user),
-        ).select_related('skill').annotate(problem_count=Count('problems', distinct=True))
-        targeted = LessonTemplate.objects.filter(remediation__isnull=False, published_quest__isnull=False).values('published_quest_id')
-        assigned = assigned.exclude(pk__in=targeted)
-        available = available.exclude(pk__in=targeted)
+        from sinag_core.curriculum_sequence import (
+            get_skill_curriculum_placement,
+            skill_curriculum_sort_key,
+        )
+        from sinag_core.models import QuestAssignment, QuestAttempt, QuestProgress, RemediationPlan
+
+        # Identify ALL targeted remedial / BKT follow-up quests so they never mix into
+        # class-wide Homework or the reusable Quest Library.
+        remediation_quest_ids = set(
+            LessonTemplate.objects.filter(
+                Q(remediation__isnull=False)
+                | Q(generation_metadata__mastery_followup=True)
+                | Q(generation_metadata__origin='mastery_followup'),
+                published_quest__isnull=False,
+            ).values_list('published_quest_id', flat=True)
+        )
+        remediation_quest_ids.update(
+            QuestLine.objects.filter(content_origin='remediation').values_list('pk', flat=True)
+        )
+        for p_qid, f_qid in RemediationPlan.objects.filter(
+            source_attempt__class_ref=classroom
+        ).values_list('practice_assignment__quest_id', 'followup_assignment__quest_id'):
+            if p_qid:
+                remediation_quest_ids.add(p_qid)
+            if f_qid:
+                remediation_quest_ids.add(f_qid)
+        targeted_assignment_quest_ids = set(
+            QuestAssignment.objects.filter(
+                class_ref=classroom, target_student__isnull=False,
+            ).values_list('quest_id', flat=True)
+        )
+        excluded_from_homework = remediation_quest_ids | targeted_assignment_quest_ids
+
+        # 1. Class-wide Assigned Homework (target_student IS NULL only, never remedials)
+        assigned = list(
+            QuestLine.objects.filter(
+                assignments__class_ref=classroom,
+                assignments__is_active=True,
+                assignments__target_student__isnull=True,
+            )
+            .exclude(pk__in=excluded_from_homework)
+            .select_related('skill')
+            .prefetch_related('progress__student')
+            .annotate(problem_count=Count('problems', distinct=True))
+            .distinct()
+        )
+        assigned.sort(key=lambda q: (skill_curriculum_sort_key(q.skill), (q.name or '').lower()))
+
+        # 2. Segregated BKT Remedials & Follow-Ups (student-targeted assignments in this class)
+        targeted_assignments = list(
+            QuestAssignment.objects.filter(
+                class_ref=classroom,
+                is_active=True,
+                target_student__isnull=False,
+            )
+            .select_related('quest__skill', 'target_student')
+            .order_by('-assigned_at')
+        )
+        targeted_ids = [a.pk for a in targeted_assignments]
+        targeted_quest_ids = list({a.quest_id for a in targeted_assignments})
+        problem_counts = dict(
+            QuestLine.objects.filter(pk__in=targeted_quest_ids)
+            .annotate(problem_count=Count('problems', distinct=True))
+            .values_list('pk', 'problem_count')
+        )
+        plan_by_assignment = {}
+        if targeted_ids:
+            for plan in RemediationPlan.objects.filter(
+                Q(practice_assignment_id__in=targeted_ids) | Q(followup_assignment_id__in=targeted_ids)
+            ).only('id', 'practice_assignment_id', 'followup_assignment_id', 'origin'):
+                if plan.practice_assignment_id in targeted_ids:
+                    plan_by_assignment[plan.practice_assignment_id] = ('practice', 'Remedial Practice')
+                if plan.followup_assignment_id in targeted_ids:
+                    kind = 'followup' if plan.practice_assignment_id else 'mastery_followup'
+                    label = 'Remedial Follow-up' if plan.practice_assignment_id else 'BKT Remedial'
+                    plan_by_assignment[plan.followup_assignment_id] = (kind, label)
+        progress_by_pair = {
+            (row.quest_id, row.student_id): row
+            for row in QuestProgress.objects.filter(
+                class_ref=classroom,
+                quest_id__in=targeted_quest_ids,
+            )
+        }
+        attempts_by_assignment = {}
+        if targeted_ids:
+            for att in QuestAttempt.objects.filter(
+                class_ref=classroom,
+                assignment_id__in=targeted_ids,
+            ).only('assignment_id', 'state', 'completed_at').order_by('-started_at'):
+                attempts_by_assignment.setdefault(att.assignment_id, att)
+
+        now = timezone.now()
+        remedials_payload = []
+        status_rank = {'in_progress': 0, 'pending': 1, 'overdue': 2, 'completed': 3}
+        for a in targeted_assignments:
+            quest = a.quest
+            skill = quest.skill
+            student = a.target_student
+            bow = get_skill_curriculum_placement(
+                skill.deped_code,
+                grade_level=skill.grade_level,
+                term_number=skill.term_number,
+                domain=skill.domain or '',
+            )
+            kind, label = plan_by_assignment.get(a.pk, ('mastery_followup', 'BKT Remedial'))
+            prog = progress_by_pair.get((a.quest_id, a.target_student_id))
+            att = attempts_by_assignment.get(a.pk)
+            completed_at = None
+            if (att and att.completed_at) or (prog and prog.status == 'completed'):
+                rem_status = 'completed'
+                completed_at = (att.completed_at if att and att.completed_at else prog.completed_at if prog else None)
+            elif att and att.state == 'in_progress':
+                rem_status = 'in_progress'
+            elif a.due_date and a.due_date < now:
+                rem_status = 'overdue'
+            else:
+                rem_status = 'pending'
+            student_name = (f"{student.first_name} {student.last_name}".strip() or student.username) if student else ''
+            remedials_payload.append({
+                '_sort': (
+                    skill_curriculum_sort_key(skill),
+                    status_rank.get(rem_status, 9),
+                    student_name.lower(),
+                ),
+                'id': str(a.pk),
+                'assignment_id': str(a.pk),
+                'quest_id': str(quest.pk),
+                'name': quest.name,
+                'skill': str(skill.pk),
+                'skill_name': skill.name,
+                'skill_display_name': bow.get('display_name') or skill.name,
+                'skill_term_number': skill.term_number,
+                'skill_deped_code': skill.deped_code or '',
+                'skill_week_label': bow.get('week_label') or '',
+                'skill_week_start': bow.get('week_start'),
+                'target_student_id': str(a.target_student_id),
+                'target_student_name': student_name,
+                'remedial_kind': kind,
+                'remedial_label': label,
+                'status': rem_status,
+                'completed_at': completed_at.isoformat() if completed_at else None,
+                'due_date': a.due_date.isoformat() if a.due_date else None,
+                'assigned_at': a.assigned_at.isoformat() if a.assigned_at else None,
+                'problem_count': problem_counts.get(quest.pk, 0),
+            })
+        remedials_payload.sort(key=lambda row: row['_sort'])
+        for row in remedials_payload:
+            row.pop('_sort', None)
+
+        # 3. Reusable Quest Library (sorted by Term -> Week -> Topic -> Title)
+        available = list(
+            QuestLine.objects.filter(
+                lesson_items__isnull=True,
+                skill__grade_level=classroom.grade_level,
+            )
+            .exclude(
+                assignments__class_ref=classroom,
+                assignments__is_active=True,
+                assignments__target_student__isnull=True,
+            )
+            .exclude(pk__in=excluded_from_homework)
+            .filter(
+                Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user),
+            )
+            .select_related('skill')
+            .annotate(problem_count=Count('problems', distinct=True))
+            .distinct()
+        )
+        available.sort(key=lambda q: (skill_curriculum_sort_key(q.skill), (q.name or '').lower()))
+
         from .serializers import HomeworkSummarySerializer
-        context = {'request': request, 'classroom': classroom}
+        from .mastery import teacher_generated_quest_ids
+        context = {'request': request, 'classroom': classroom, 'class_wide_only': True}
+        assigned_ids = {q.pk for q in assigned}
+        # Also include any previously published module AI quizzes so they show up in the Teacher Quizzes tab.
+        module_ai_quest_ids = set(
+            LessonItem.objects.filter(
+                module__class_ref=classroom,
+                type='activity',
+                status='published',
+                ai_generated=True,
+                quest__isnull=False,
+            ).values_list('quest_id', flat=True)
+        ) - excluded_from_homework
+        extra_module_quizzes = list(
+            QuestLine.objects.filter(pk__in=(module_ai_quest_ids - assigned_ids))
+            .select_related('skill')
+            .prefetch_related('progress__student')
+            .annotate(problem_count=Count('problems', distinct=True))
+            .distinct()
+        )
+        all_candidates = assigned + available + extra_module_quizzes
+        teacher_ai_ids = teacher_generated_quest_ids([q.pk for q in all_candidates])
+
+        assigned_data = HomeworkSummarySerializer(assigned, many=True, context=context).data
+        for q, row in zip(assigned, assigned_data):
+            row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+
+        available_data = HomeworkSummarySerializer(available, many=True, context=context).data
+        for q, row in zip(available, available_data):
+            row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+
+        extra_data = HomeworkSummarySerializer(extra_module_quizzes, many=True, context=context).data
+        for q, row in zip(extra_module_quizzes, extra_data):
+            row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+
+        teacher_quizzes_assigned = [
+            {**row, 'is_assigned': True}
+            for row in (assigned_data + extra_data)
+            if row.get('is_teacher_quiz')
+        ]
+        teacher_quizzes_ready = [
+            {**row, 'is_assigned': False}
+            for row in available_data
+            if row.get('is_teacher_quiz')
+        ]
         return Response({
-            'assigned': HomeworkSummarySerializer(assigned, many=True, context=context).data,
-            'available': HomeworkSummarySerializer(available, many=True, context=context).data,
+            'assigned': assigned_data,
+            'remedials': remedials_payload,
+            'available': available_data,
+            'teacher_quizzes': {
+                'assigned': teacher_quizzes_assigned,
+                'ready': teacher_quizzes_ready,
+            },
         })
 
     @action(detail=True, methods=['get'], url_path='skills')
@@ -466,6 +672,19 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         if request.query_params.get('view') == 'heatmap':
             return Response(class_heatmap(classroom, request.query_params))
         return Response(class_insights(classroom, request.query_params))
+
+    @action(detail=True, methods=['get'], url_path='analytics/cell')
+    def analytics_cell(self, request, pk=None):
+        from rest_framework import serializers as drf_serializers
+        from .insights import heatmap_cell_detail
+        classroom = self._teacher_class(request, pk)
+        raw_student = request.query_params.get('student_id')
+        raw_skill = request.query_params.get('skill_id')
+        if not raw_student or not raw_skill:
+            raise APIValidationError('student_id and skill_id are required.')
+        student_id = drf_serializers.UUIDField().run_validation(raw_student)
+        skill_id = drf_serializers.UUIDField().run_validation(raw_skill)
+        return Response(heatmap_cell_detail(classroom, student_id, skill_id))
 
     @action(detail=True, methods=['post'], url_path='assign-quest')
     @transaction.atomic
@@ -662,7 +881,7 @@ class MyClassModulesView(APIView):
         all_class_modules = list(
             LessonModule.objects.filter(class_ref=classroom)
             .select_related('skill', 'prerequisite')
-            .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only('id', 'module_id', 'status', 'type')))
+            .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only('id', 'module_id', 'status', 'type', 'ai_generated', 'quest_id')))
         )
         completed_item_ids = set(
             LessonItemProgress.objects.filter(student=request.user, item__module__class_ref=classroom)
@@ -706,20 +925,88 @@ class MyClassModulesView(APIView):
                     contexts[quest.pk] = None
                     statuses[quest.pk] = {'available': False, **error.detail}
         from .serializers import HomeworkSummarySerializer
+        from .mastery import teacher_generated_quest_ids
+        from sinag_core.models import QuestAttempt, QuestProgress
+
+        # Also surface any teacher-generated AI quizzes previously published into a class module
+        # so they live cleanly in the student's non-BKT "Quizzes" tab (never the Skill Tree).
+        module_ai_items = list(
+            LessonItem.objects.filter(
+                module__class_ref=classroom,
+                module__is_published=True,
+                type='activity',
+                status='published',
+                ai_generated=True,
+                quest__isnull=False,
+            ).select_related('quest__skill', 'module__class_ref__teacher', 'module__skill', 'module__prerequisite')
+        )
+        candidate_ids = [q.pk for q in accessible] + [it.quest_id for it in module_ai_items]
+        teacher_ai_ids = teacher_generated_quest_ids(candidate_ids)
+
         serializer_type = HomeworkSummarySerializer if summary_only else QuestLineSerializer
         serialized = serializer_type(
             accessible,
             many=True,
             context={'request': request, 'classroom': classroom, 'class_wide_only': True},
         ).data
+        teacher_quizzes = []
+        seen_quiz_ids = set()
         for quest, payload in zip(accessible, serialized):
+            is_tq = quest.pk in teacher_ai_ids
             payload['completion_item_id'] = contexts[quest.pk]
             payload['availability'] = statuses[quest.pk]
+            payload['is_teacher_quiz'] = is_tq
             if not summary_only and not statuses[quest.pk]['available']:
                 payload['problems'] = []
+            if is_tq:
+                teacher_quizzes.append(dict(payload))
+                seen_quiz_ids.add(quest.pk)
+
+        extra_quests = []
+        extra_item_by_quest = {}
+        for item in module_ai_items:
+            if item.quest_id in seen_quiz_ids:
+                continue
+            if item.quest_id not in teacher_ai_ids:
+                continue
+            seen_quiz_ids.add(item.quest_id)
+            extra_quests.append(item.quest)
+            extra_item_by_quest[item.quest_id] = item
+        if extra_quests:
+            extra_qs = list(
+                QuestLine.objects.filter(pk__in=[q.pk for q in extra_quests])
+                .select_related('skill', 'assigned_class')
+                .annotate(problem_count=Count('problems', distinct=True))
+                .order_by('skill__term_number', 'name')
+            )
+            completed_attempt_quests = set(
+                QuestAttempt.objects.filter(
+                    student=request.user,
+                    class_ref=classroom,
+                    quest_id__in=[q.pk for q in extra_qs],
+                    completed_at__isnull=False,
+                ).values_list('quest_id', flat=True)
+            )
+            extra_serialized = HomeworkSummarySerializer(
+                extra_qs,
+                many=True,
+                context={'request': request, 'classroom': classroom, 'class_wide_only': True},
+            ).data
+            for quest, payload in zip(extra_qs, extra_serialized):
+                item = extra_item_by_quest[quest.pk]
+                is_done = item.pk in completed_item_ids or quest.pk in completed_attempt_quests
+                payload['completion_item_id'] = str(item.pk)
+                payload['availability'] = {'available': True, 'code': None, 'detail': None, 'next_action': None}
+                payload['is_teacher_quiz'] = True
+                if is_done and not any(p.get('status') == 'completed' for p in (payload.get('progress') or [])):
+                    payload['progress'] = [{'status': 'completed'}]
+                teacher_quizzes.append(payload)
+
+        teacher_quizzes.sort(key=lambda row: (row.get('skill_term_number') or 99, (row.get('name') or '').lower()))
         return Response({
             "class_id": str(classroom.id),
             "class_name": classroom.name,
             "grade_level": classroom.grade_level,
             "modules": serialized,
+            "teacher_quizzes": teacher_quizzes,
         })

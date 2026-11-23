@@ -92,8 +92,10 @@ class SubmitInteractionView(APIView):
             return Response({'error': str(error)}, status=400)
         prior_interactions = list(Interaction.objects.filter(user=user, step=step).values('attempt_id', 'is_correct'))
         seen_step = bool(prior_interactions)
+        from api.mastery import is_teacher_generated_quiz
         exclusion = (
             'practice' if attempt.mode == 'practice'
+            else 'teacher_quiz' if is_teacher_generated_quiz(attempt.quest)
             else 'homework' if is_homework_attempt(attempt)
             else 'hinted' if ever_hinted
             else 'previously_seen' if seen_step

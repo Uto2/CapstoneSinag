@@ -88,8 +88,18 @@ def candidate(user, classroom, skill):
                 'completion_item_id': str(item.pk) if item else None}
         except PermissionDenied:
             continue
-    for item in LessonItem.objects.filter(module__class_ref=classroom, module__skill=skill,
-            type='activity', status='published', quest__isnull=False).exclude(quest_id__in=seen).select_related('quest'):
+    from .mastery import teacher_generated_quest_ids
+    activity_items = list(
+        LessonItem.objects.filter(
+            module__class_ref=classroom, module__skill=skill,
+            type='activity', status='published', quest__isnull=False,
+            ai_generated=False,
+        ).exclude(quest_id__in=seen).select_related('quest')
+    )
+    excluded_teacher_quests = teacher_generated_quest_ids([it.quest_id for it in activity_items])
+    for item in activity_items:
+        if item.quest_id in excluded_teacher_quests:
+            continue
         try:
             require_quest_access(user, item.quest, item.pk)
             if not has_fresh_questions(item.quest, exposed):

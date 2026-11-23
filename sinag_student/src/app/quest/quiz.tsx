@@ -80,6 +80,7 @@ export default function QuizScreen() {
 
   // Scaffolding State
   const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [savedStepAnswers, setSavedStepAnswers] = useState<Record<string, string>>({});
   const [textAnswer, setTextAnswer] = useState('');
   const [chipAnswer, setChipAnswer] = useState('');
   const [hint, setHint] = useState<string | null>(null);
@@ -278,11 +279,13 @@ export default function QuizScreen() {
         return;
       }
       // Assessment mode: advance immediately without a blocking popup modal!
+      if (activeStep?.id) setSavedStepAnswers(prev => ({ ...prev, [activeStep.id]: answer }));
       showInlineToast('recorded', 'Response recorded · Full answer breakdown available at the end of the quiz.', 2200);
       advanceStep(updatedFailedTopics);
       return;
     }
 
+    if (activeStep?.id) setSavedStepAnswers(prev => ({ ...prev, [activeStep.id]: answer }));
     showInlineToast('correct', isPractice ? 'Correct! Moving to next step.' : 'Response recorded · Moving to next step.', 1800);
     advanceStep(failedTopics);
   };
@@ -406,7 +409,6 @@ export default function QuizScreen() {
   }
 
   const questionText = latexToReadable(currentQuestion?.text || "");
-  const completedSteps = steps.slice(0, activeStepIdx);
   const currentAnswer = activeStep?.step_type === 'multiple_choice' ? chipAnswer : textAnswer;
 
 
@@ -503,55 +505,122 @@ export default function QuizScreen() {
           </Text>
         </View>
 
-        {/* Completed Steps */}
-        {completedSteps.map((step: any, idx: number) => (
-          <View key={step.id} className="mb-4 bg-light-soft/20 p-4 rounded-2xl border border-light-primary/20">
-            <View className="flex-row items-start mb-2">
-              <MaterialIcons name="check-circle" size={20} color="#16a34a" style={{ marginTop: 2, marginRight: 8 }} />
-              <Text className="flex-1 text-light-heading font-bold opacity-80">
-                {step.instruction || `Step ${idx + 1}`}
-              </Text>
-            </View>
-            <View className="bg-light-card/60 p-3 rounded-xl ml-7 border border-light-border">
-              <Text className="text-light-primary font-bold">
-                {"Response saved"}
-              </Text>
-            </View>
-          </View>
-        ))}
-
-        {/* Active Step */}
-        {activeStep && (
-          <View className="mb-6">
-            {!!distinctInstruction(questionText, activeStep.instruction) && <Text className="text-lg font-bold text-light-heading mb-3 ml-1">
-              {distinctInstruction(questionText, activeStep.instruction)}
-            </Text>}
-            
-            <StepCard step={{...activeStep,widget_config:currentQuestion?.visual_widget_config}} answer={activeStep.step_type === 'multiple_choice' ? chipAnswer : textAnswer} onChange={activeStep.step_type === 'multiple_choice' ? setChipAnswer : setTextAnswer} disabled={pendingValidation || isSubmitting} />
-            
-            <TouchableOpacity disabled={offlineLoaded} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
-              <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
-              <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint? (-2 XP)'}</Text>
-            </TouchableOpacity>
-
-            {isHintLoading && (
-              <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200 flex-row items-center">
-                <ActivityIndicator size="small" color="#d97706" />
-                <Text className="text-amber-800 ml-3 font-medium">SINAG AI is preparing a hint...</Text>
-              </View>
-            )}
-
-            {hint && (
-              <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200">
-                <View className="flex-row items-center mb-1.5">
-                  <MaterialIcons name="auto-awesome" size={16} color="#d97706" />
-                  <Text className="text-amber-800 font-bold ml-2 uppercase tracking-wider text-xs">AI Hint</Text>
-                </View>
-                <Text className="text-amber-900 leading-6">{latexToReadable(hint)}</Text>
-              </View>
-            )}
+        {/* All Scaffolded Steps — always visible (Completed, Current, and Upcoming) */}
+        {steps.length > 1 && (
+          <View className="flex-row items-center justify-between mb-3 px-1">
+            <Text className="text-xs font-extrabold uppercase tracking-wider text-light-primary">
+              Scaffolded Steps ({steps.length} Steps)
+            </Text>
+            <Text className="text-xs font-semibold text-light-muted">
+              Complete in order
+            </Text>
           </View>
         )}
+
+        {steps.map((step: any, idx: number) => {
+          const isCompleted = idx < activeStepIdx;
+          const isActive = idx === activeStepIdx;
+          const stepTitle = latexToReadable(distinctInstruction(questionText, step.instruction) || step.instruction || `Step ${idx + 1}`);
+
+          if (isCompleted) {
+            const recorded = savedStepAnswers[step.id];
+            return (
+              <View key={step.id || `step-${idx}`} className="mb-3.5 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200">
+                <View className="flex-row items-center justify-between mb-1.5">
+                  <View className="flex-row items-center">
+                    <MaterialIcons name="check-circle" size={18} color="#16a34a" style={{ marginRight: 6 }} />
+                    <Text className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                      Step {idx + 1} of {steps.length} · Completed
+                    </Text>
+                  </View>
+                </View>
+                {!!stepTitle && (
+                  <Text className="text-light-heading font-bold text-base mb-2 opacity-85">
+                    {stepTitle}
+                  </Text>
+                )}
+                <View className="bg-white/80 px-3 py-2.5 rounded-xl border border-emerald-200/80">
+                  <Text className="text-emerald-800 font-bold text-sm">
+                    {recorded ? `Your answer: ${recorded}` : 'Response saved'}
+                  </Text>
+                </View>
+              </View>
+            );
+          }
+
+          if (isActive) {
+            return (
+              <View
+                key={step.id || `step-${idx}`}
+                className={steps.length > 1 ? 'mb-4 bg-light-card p-4 rounded-2xl border-2 border-light-primary shadow-sm' : 'mb-6'}
+              >
+                {steps.length > 1 && (
+                  <View className="flex-row items-center mb-2">
+                    <View className="bg-light-primary px-2.5 py-0.5 rounded-full">
+                      <Text className="text-white text-[11px] font-extrabold uppercase tracking-wider">
+                        Step {idx + 1} of {steps.length} · Current
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                {!!distinctInstruction(questionText, step.instruction) && (
+                  <Text className="text-lg font-bold text-light-heading mb-3 ml-0.5">
+                    {latexToReadable(distinctInstruction(questionText, step.instruction))}
+                  </Text>
+                )}
+
+                <StepCard
+                  step={{ ...step, widget_config: currentQuestion?.visual_widget_config }}
+                  answer={step.step_type === 'multiple_choice' ? chipAnswer : textAnswer}
+                  onChange={step.step_type === 'multiple_choice' ? setChipAnswer : setTextAnswer}
+                  disabled={pendingValidation || isSubmitting}
+                />
+
+                <TouchableOpacity disabled={offlineLoaded} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
+                  <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
+                  <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint? (-2 XP)'}</Text>
+                </TouchableOpacity>
+
+                {isHintLoading && (
+                  <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200 flex-row items-center">
+                    <ActivityIndicator size="small" color="#d97706" />
+                    <Text className="text-amber-800 ml-3 font-medium">SINAG AI is preparing a hint...</Text>
+                  </View>
+                )}
+
+                {hint && (
+                  <View className="mt-3 p-4 bg-amber-50 rounded-xl border border-amber-200">
+                    <View className="flex-row items-center mb-1.5">
+                      <MaterialIcons name="auto-awesome" size={16} color="#d97706" />
+                      <Text className="text-amber-800 font-bold ml-2 uppercase tracking-wider text-xs">AI Hint</Text>
+                    </View>
+                    <Text className="text-amber-900 leading-6">{latexToReadable(hint)}</Text>
+                  </View>
+                )}
+              </View>
+            );
+          }
+
+          // Upcoming scaffolded step — always shown clearly so students see the full problem breakdown
+          return (
+            <View key={step.id || `step-${idx}`} className="mb-3.5 bg-light-soft/50 p-4 rounded-2xl border border-light-border">
+              <View className="flex-row items-center justify-between mb-1.5">
+                <View className="flex-row items-center">
+                  <MaterialIcons name="radio-button-unchecked" size={17} color="#7A304A" style={{ marginRight: 6, opacity: 0.7 }} />
+                  <Text className="text-xs font-extrabold uppercase tracking-wider text-light-muted">
+                    Step {idx + 1} of {steps.length} · Up Next
+                  </Text>
+                </View>
+                <Text className="text-[11px] font-semibold text-light-muted">
+                  Unlocks after Step {activeStepIdx + 1}
+                </Text>
+              </View>
+              <Text className="text-base font-bold text-light-heading/85 leading-6">
+                {stepTitle}
+              </Text>
+            </View>
+          );
+        })}
 
       </ScrollView>
 

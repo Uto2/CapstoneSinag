@@ -26,9 +26,23 @@ class ModuleAvailabilityContext:
         from .topic_progression import ordered_topics, previous_topics
         self.topics = ordered_topics(classroom)
         self.previous_topics = previous_topics(self.topics)
-        self.topic_targets = {str(module.skill_id) for module in modules
-            if module.is_published and any(item.type == 'activity' and item.quest_id
-                for item in module.items.all() if item.status == 'published')}
+        from .mastery import teacher_generated_quest_ids
+        activity_quest_ids = [
+            item.quest_id
+            for module in modules
+            for item in module.items.all()
+            if item.status == 'published' and item.type == 'activity' and item.quest_id
+        ]
+        self.excluded_teacher_quest_ids = teacher_generated_quest_ids(activity_quest_ids)
+        self.topic_targets = {
+            str(module.skill_id) for module in modules
+            if module.is_published and any(
+                item.type == 'activity' and item.quest_id
+                and not item.ai_generated
+                and item.quest_id not in self.excluded_teacher_quest_ids
+                for item in module.items.all() if item.status == 'published'
+            )
+        }
         self.overrides = {}
         self.quest_reviews = {}
         for grant in LearningAccessOverride.objects.filter(
@@ -39,7 +53,12 @@ class ModuleAvailabilityContext:
         self.published_items = {}
         for module in modules:
             module.class_ref = classroom
-            self.published_items[module.pk] = [item for item in module.items.all() if item.status == 'published' and item.type != 'poll']
+            self.published_items[module.pk] = [
+                item for item in module.items.all()
+                if item.status == 'published'
+                and item.type != 'poll'
+                and not (item.type == 'activity' and (item.ai_generated or item.quest_id in self.excluded_teacher_quest_ids))
+            ]
 
     def check_scope(self, user, classroom):
         if self.owner != (user.pk, user.role, user.school_id, classroom.pk):

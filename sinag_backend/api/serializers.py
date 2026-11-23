@@ -410,11 +410,45 @@ class QuestLineSerializer(serializers.ModelSerializer):
     problems = ProblemSerializer(many=True, read_only=True)
     problem_count = serializers.SerializerMethodField()
     skill_name = serializers.CharField(source='skill.name', read_only=True)
+    skill_display_name = serializers.SerializerMethodField()
+    skill_term_number = serializers.IntegerField(source='skill.term_number', read_only=True)
+    skill_deped_code = serializers.CharField(source='skill.deped_code', read_only=True)
+    skill_week_label = serializers.SerializerMethodField()
+    skill_week_start = serializers.SerializerMethodField()
+    source_kind = serializers.SerializerMethodField()
     assigned_class_name = serializers.SerializerMethodField()
     assigned_class = serializers.SerializerMethodField()
     assignment_id = serializers.SerializerMethodField()
     due_date = serializers.SerializerMethodField()
     progress = serializers.SerializerMethodField()
+
+    def _skill_bow(self, obj):
+        cache = getattr(self, '_bow_cache', None)
+        if cache is None:
+            cache = self._bow_cache = {}
+        sid = obj.skill_id
+        if sid not in cache:
+            from sinag_core.curriculum_sequence import get_skill_curriculum_placement
+            s = obj.skill
+            cache[sid] = get_skill_curriculum_placement(
+                s.deped_code,
+                grade_level=s.grade_level,
+                term_number=s.term_number,
+                domain=s.domain or '',
+            )
+        return cache[sid]
+
+    def get_skill_display_name(self, obj):
+        return self._skill_bow(obj).get('display_name') or obj.skill.name
+
+    def get_skill_week_label(self, obj):
+        return self._skill_bow(obj).get('week_label') or ''
+
+    def get_skill_week_start(self, obj):
+        return self._skill_bow(obj).get('week_start')
+
+    def get_source_kind(self, obj):
+        return 'teacher_ai' if obj.created_by_id else 'deped_starter'
 
     def assignment(self, obj):
         cache = getattr(self, '_assignment_cache', None)
@@ -482,7 +516,12 @@ class QuestLineSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problem_count', 'problems', 'progress']
+        fields = [
+            'id', 'name', 'delivery_mode', 'skill', 'skill_name', 'skill_display_name',
+            'skill_term_number', 'skill_deped_code', 'skill_week_label', 'skill_week_start',
+            'source_kind', 'assigned_class', 'assigned_class_name', 'assignment_id',
+            'due_date', 'xp_multiplier', 'problem_count', 'problems', 'progress',
+        ]
 
 
 class HomeworkSummarySerializer(QuestLineSerializer):

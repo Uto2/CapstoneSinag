@@ -112,9 +112,12 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
     previous = list(Interaction.objects.filter(user=user, step=step).values('attempt_id','is_correct'))
     ever_seen = bool(previous)
     assisted = problem['id'] in s['assisted_problems'] or not direct
+    from api.mastery import is_teacher_generated_quiz
+    teacher_quiz_run = is_teacher_generated_quiz(attempt.quest)
     homework_run = is_homework_attempt(attempt)
     exclusion = (
         'practice' if attempt.mode == 'practice'
+        else 'teacher_quiz' if teacher_quiz_run
         else 'homework' if homework_run
         else 'scaffolded_assessment' if assisted
         else 'previously_seen' if ever_seen
@@ -186,10 +189,10 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
     s['terminal_reason']=reason; attempt.terminal_reason=reason
     if reason: s['next_step_id']=None
     unlocked = []
-    if reason == 'fast_track' and not was_mastered:
+    if not homework_run and reason == 'fast_track' and not was_mastered:
         unlocked = newly_unlocked(user, classroom, row['skill_id'])
     s['unlocked_skill_ids']=unlocked
-    s['skipped_direct_items']=max(0,len(pool)-s['served_direct']) if reason=='fast_track' else 0
+    s['skipped_direct_items']=max(0,len(pool)-s['served_direct']) if (not homework_run and reason=='fast_track') else 0
     if mastery and eligible:
         mastery.p_l=topic_p; mastery.current_tier=s['tier']; mastery.model_version=MODEL_VERSION
         mastery.is_mastered=(was_mastered and topic_p>=.95) or reason=='fast_track'
@@ -202,7 +205,7 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         xp=max(1,row['xp_reward']//2) if hint_count else row['xp_reward']
         post_reward(user,f'step:{step.pk}',xp,'step_completion',metadata={'attempt_id':str(attempt.pk),'event_id':str(event_id)})
     bonus=0
-    if reason=='fast_track' and not RewardLedger.objects.filter(user=user,source_key=f'mastery:{row["skill_id"]}').exists():
+    if not homework_run and reason=='fast_track' and not RewardLedger.objects.filter(user=user,source_key=f'mastery:{row["skill_id"]}').exists():
         bonus=min(100,50+5*max(0,len(pool)-s['served_direct']))
         post_reward(user,f'mastery:{row["skill_id"]}',bonus,'mastery_bonus',metadata={'attempt_id':str(attempt.pk),'event_id':str(event_id)})
     interaction=Interaction.objects.create(user=user,step=step,attempt=attempt,is_correct=correct,used_hint=bool(hint_count),xp_awarded=xp,normalized_answer=normalized,

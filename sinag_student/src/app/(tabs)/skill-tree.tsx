@@ -786,7 +786,7 @@ export default function SkillTreeScreen() {
 
                     const totalItems = moduleGroups.reduce((sum, g) => sum + g.entries.length, 0);
                     return <>
-                      <Text style={styles.sectionHeader}>MODULES & LESSONS ({totalItems})</Text>
+                      <Text style={styles.sectionHeader}>LESSON & PRACTICE ({totalItems})</Text>
                       {moduleGroups.length === 0 ? (
                         <View style={styles.noModulesBox}>
                           <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />

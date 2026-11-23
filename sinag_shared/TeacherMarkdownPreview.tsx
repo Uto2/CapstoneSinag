@@ -11,7 +11,7 @@ export function formatTeacherError(error: any, fallback = 'Something went wrong.
   const data = error?.response?.data;
   if (!data) {
     if (error?.code === 'ECONNABORTED' || /timeout of \d+ms exceeded/i.test(String(error?.message || ''))) {
-      return 'The AI request timed out while waiting for the server. Refresh to check if your draft finished saving, or try again.';
+      return 'The request timed out while waiting for the server. Refresh to check if your changes finished saving, or try again.';
     }
     return error?.message || fallback;
   }

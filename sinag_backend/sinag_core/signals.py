@@ -30,7 +30,7 @@ def populate_homework_roster(sender, instance, created, **kwargs):
     QuestProgress.objects.bulk_create([
         QuestProgress(student_id=instance.student_id, quest=assignment.quest, class_ref_id=instance.enrolled_class_id,
                       status='overdue' if assignment.due_date and assignment.due_date < timezone.now() else 'pending')
-        for assignment in instance.enrolled_class.quest_assignments.filter(is_active=True)
+        for assignment in instance.enrolled_class.quest_assignments.filter(is_active=True, target_student__isnull=True)
     ], ignore_conflicts=True)
 
 

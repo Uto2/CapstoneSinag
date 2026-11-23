@@ -8,8 +8,14 @@ MASTERY_SEQUENCE_CODES = {
 }
 
 
-def module_summary(module, completed, availability):
-    items = [item for item in module.items.all() if item.status == 'published' and item.type != 'poll']
+def module_summary(module, completed, availability, *, excluded_quest_ids=None):
+    excluded = excluded_quest_ids or set()
+    items = [
+        item for item in module.items.all()
+        if item.status == 'published'
+        and item.type != 'poll'
+        and not (item.type == 'activity' and (getattr(item, 'ai_generated', False) or item.quest_id in excluded))
+    ]
     ordered_items = sorted(items, key=lambda row: (row.order, row.created_at))
     completed_count = sum(item.pk in completed for item in items)
     locked = not availability['available']

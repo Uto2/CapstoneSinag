@@ -506,7 +506,7 @@ class GenerateHintView(APIView):
 
 class GenerateQuizItemView(APIView):
     """
-    Triggers the RAG AI to generate a quiz (1-5 problems) for a specific skill.
+    Triggers the RAG AI to generate a quiz (1-20 problems) for a specific skill.
     The generated content is automatically sent to the Teacher Review Queue.
     """
     permission_classes = [permissions.IsAuthenticated]
@@ -520,7 +520,7 @@ class GenerateQuizItemView(APIView):
         from rest_framework import serializers
         from rest_framework.exceptions import ValidationError
         from sinag_core.models import LessonModule
-        from verification_engine.publication import draft_class, normalized_payload
+        from verification_engine.publication import MAX_FIXED_QUIZ_PROBLEMS, draft_class, normalized_payload
 
         module_id = request.data.get('module_id')
         target_module = None
@@ -547,7 +547,27 @@ class GenerateQuizItemView(APIView):
 
         gen_kwargs = {'grade_level': skill.grade_level, 'domain': skill.domain}
         if 'question_count' in request.data and request.data.get('question_count') is not None:
-            gen_kwargs['question_count'] = serializers.IntegerField(min_value=1, max_value=5).run_validation(request.data.get('question_count'))
+            raw_count = request.data.get('question_count')
+            if isinstance(raw_count, bool) or isinstance(raw_count, float):
+                raise ValidationError({'question_count': f'Enter a whole number of questions between 1 and {MAX_FIXED_QUIZ_PROBLEMS}.'})
+            if isinstance(raw_count, str):
+                cleaned_count = raw_count.strip()
+                if not cleaned_count:
+                    raise ValidationError({'question_count': f'Enter how many questions to generate (1 to {MAX_FIXED_QUIZ_PROBLEMS}).'})
+                if cleaned_count.startswith('-'):
+                    raise ValidationError({'question_count': 'Minimum is 1 question.'})
+                if not cleaned_count.isdigit():
+                    raise ValidationError({'question_count': f'Enter a whole number of questions between 1 and {MAX_FIXED_QUIZ_PROBLEMS}.'})
+                parsed_count = int(cleaned_count)
+            elif isinstance(raw_count, int):
+                parsed_count = raw_count
+            else:
+                raise ValidationError({'question_count': f'Enter a whole number of questions between 1 and {MAX_FIXED_QUIZ_PROBLEMS}.'})
+            if parsed_count < 1:
+                raise ValidationError({'question_count': 'Minimum is 1 question.'})
+            if parsed_count > MAX_FIXED_QUIZ_PROBLEMS:
+                raise ValidationError({'question_count': f'Maximum is {MAX_FIXED_QUIZ_PROBLEMS} questions per quiz draft.'})
+            gen_kwargs['question_count'] = parsed_count
         if request.data.get('question_format'):
             gen_kwargs['question_format'] = serializers.ChoiceField(choices=['mixed', 'multiple_choice', 'scaffolded']).run_validation(request.data.get('question_format'))
         if request.data.get('difficulty'):
@@ -563,6 +583,9 @@ class GenerateQuizItemView(APIView):
             metadata = {
                 **generation_metadata(quiz_payload, skill),
                 'revision_history': [],
+                'requested_question_count': gen_kwargs.get('question_count', 1),
+                'requested_question_format': gen_kwargs.get('question_format', 'mixed'),
+                'requested_difficulty': gen_kwargs.get('difficulty', 'average'),
             }
             if target_module:
                 metadata['target_module_id'] = str(target_module.pk)
@@ -613,6 +636,8 @@ class GenerateQuizItemView(APIView):
         except NoCurriculumContextError as e:
             return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
         except Exception:
+            import logging
+            logging.getLogger(__name__).exception('AI quiz drafting failed for skill=%s', skill.pk)
             return Response({'error': 'AI quiz drafting failed. No quiz was published.'}, status=503)
 
 

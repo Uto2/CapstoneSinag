@@ -23,6 +23,35 @@ def lock_instance(obj):
             raise ValidationError('Add replacement problems in a new quest, not a shipped quest.')
 
 
+def lock_instances(objs):
+    """Batched equivalent of calling lock_instance() on homogeneous Problem/ScaffoldedStep rows."""
+    if not objs:
+        return
+    from sinag_core.models import Problem, released_problem_ids
+    model = type(objs[0])
+    is_problem = model is Problem
+    pks = [obj.pk for obj in objs if obj.pk is not None]
+    if is_problem:
+        quest_ids = {obj.quest_id for obj in objs if obj.quest_id is not None}
+    else:
+        problem_ids = {obj.problem_id for obj in objs if obj.problem_id is not None}
+        quest_ids = set(Problem.objects.filter(pk__in=problem_ids).values_list('quest_id', flat=True)) if problem_ids else set()
+    existing_rows = (
+        list(model.objects.filter(pk__in=pks).values_list('pk', 'quest_id' if is_problem else 'problem__quest_id'))
+        if pks else []
+    )
+    existing_pks = {pk for pk, _ in existing_rows}
+    quest_ids.update(qid for _, qid in existing_rows if qid is not None)
+    if quest_ids:
+        lock_quests(quest_ids)
+    if is_problem:
+        new_quest_ids = {obj.quest_id for obj in objs if obj.quest_id is not None and obj.pk not in existing_pks}
+        if new_quest_ids:
+            released_ids = released_problem_ids()
+            if released_ids and Problem.objects.filter(quest_id__in=new_quest_ids, pk__in=released_ids).exists():
+                raise ValidationError('Add replacement problems in a new quest, not a shipped quest.')
+
+
 def lock_content_queryset(qs):
     key = 'quest_id' if qs.model.__name__ == 'Problem' else 'problem__quest_id'
     lock_quests(qs.values_list(key,flat=True))

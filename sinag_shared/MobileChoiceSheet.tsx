@@ -53,12 +53,14 @@ export function ChoiceSheetHostModal({
   animationType = 'slide',
   transparent = true,
   onRequestClose,
+  onDismiss,
   children,
 }: {
   visible: boolean;
   animationType?: 'none' | 'slide' | 'fade';
   transparent?: boolean;
   onRequestClose: () => void;
+  onDismiss?: () => void;
   children: React.ReactNode;
 }) {
   const [activeSheet, setActiveSheet] = useState<ChoiceSheetContentProps | null>(null);
@@ -75,13 +77,12 @@ export function ChoiceSheetHostModal({
 
   const contextValue = useMemo(() => ({ setSheet }), [setSheet]);
 
-  if (!visible) return null;
-
   return (
     <Modal
-      visible
+      visible={visible}
       transparent={transparent}
       animationType={animationType}
+      onDismiss={onDismiss}
       onRequestClose={() => {
         if (activeSheet) {
           const cancel = activeSheet.onCancel;
@@ -92,16 +93,18 @@ export function ChoiceSheetHostModal({
         }
       }}
     >
-      <ChoiceSheetHostContext.Provider value={contextValue}>
-        <View style={{ flex: 1 }}>
-          {children}
-          {activeSheet ? (
-            <View style={styles.inlineOverlay}>
-              <MobileChoiceSheetBody {...activeSheet} />
-            </View>
-          ) : null}
-        </View>
-      </ChoiceSheetHostContext.Provider>
+      {visible ? (
+        <ChoiceSheetHostContext.Provider value={contextValue}>
+          <View style={{ flex: 1 }}>
+            {children}
+            {activeSheet ? (
+              <View style={styles.inlineOverlay}>
+                <MobileChoiceSheetBody {...activeSheet} />
+              </View>
+            ) : null}
+          </View>
+        </ChoiceSheetHostContext.Provider>
+      ) : null}
     </Modal>
   );
 }
@@ -586,29 +589,30 @@ export function MobileChoiceSheet(
   }, [host]);
 
   if (host) return null;
-  if (!visible) return null;
 
   return (
     <Modal
-      visible
+      visible={visible}
       transparent
       animationType="slide"
       onRequestClose={stableCancel}
     >
-      <MobileChoiceSheetBody
-        title={title}
-        subtitle={subtitle}
-        contextBanner={contextBanner}
-        options={options}
-        selectedId={selectedId}
-        onSelect={stableSelect}
-        onCancel={stableCancel}
-        searchable={searchable}
-        searchPlaceholder={searchPlaceholder}
-        emptyTitle={emptyTitle}
-        emptyMessage={emptyMessage}
-        tone={tone}
-      />
+      {visible ? (
+        <MobileChoiceSheetBody
+          title={title}
+          subtitle={subtitle}
+          contextBanner={contextBanner}
+          options={options}
+          selectedId={selectedId}
+          onSelect={stableSelect}
+          onCancel={stableCancel}
+          searchable={searchable}
+          searchPlaceholder={searchPlaceholder}
+          emptyTitle={emptyTitle}
+          emptyMessage={emptyMessage}
+          tone={tone}
+        />
+      ) : null}
     </Modal>
   );
 }

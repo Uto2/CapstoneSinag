@@ -26,15 +26,15 @@ export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'IMPROVE' |
   return 'PLAY';
 }
 
-export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onRefresh, refreshing, error }: {
+export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onLogout, error }: {
   topics: T[]; grade?: number; xp?: number; terms?: TermRelease[]; selectedTerm: number | null;
   onTerm: (term: number | null) => void; onDetails: (topic: T) => void; onPlay: (topic: T) => void;
-  onRefresh: () => void; refreshing: boolean; error: string;
+  onLogout: () => Promise<void> | void; error: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [motion, setMotion] = useState(true);
-  const [soundEffects, setSoundEffects] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const float = useRef(new Animated.Value(0)).current;
   const [focused, setFocused] = useState(true);
@@ -171,9 +171,24 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
             })}
           </View>
           <View style={s.settingRow}><Text style={s.settingText}>Island animations</Text><View style={s.switchSlot}><Switch accessibilityLabel="Island animations" value={motion && !reducedMotion} disabled={reducedMotion} onValueChange={setMotion} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
-          <View style={s.settingRow}><Text style={s.settingText}>Sound effects</Text><View style={s.switchSlot}><Switch accessibilityLabel="Sound effects" value={soundEffects} onValueChange={setSoundEffects} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
           {reducedMotion && <Text style={s.motionNote}>Reduced motion follows your device settings.</Text>}
-          <Pressable accessibilityRole="button" disabled={refreshing} onPress={onRefresh} style={s.refresh}><Text style={s.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh progress'}</Text></Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={loggingOut}
+            onPress={async () => {
+              if (loggingOut) return;
+              setLoggingOut(true);
+              setSettings(false);
+              try {
+                await onLogout();
+              } finally {
+                setLoggingOut(false);
+              }
+            }}
+            style={s.refresh}
+          >
+            <Text style={s.refreshText}>{loggingOut ? 'Logging out…' : 'Log out'}</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>

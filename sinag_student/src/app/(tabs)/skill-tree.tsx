@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import StudentScreen from '../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../context/AuthContext';
 import { readGet } from '../../lib/api';
 import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
@@ -131,6 +132,7 @@ function getDomainIcon(domain: string, name: string): keyof typeof MaterialIcons
 
 export default function SkillTreeScreen() {
   const router = useRouter();
+  const { logout } = useAuth();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
   const [activeSkill, setActiveSkill] = useState<EnrichedSkillNode | null>(null);
   const [library, setLibrary] = useState<ModuleLibrary | null>(
@@ -138,7 +140,6 @@ export default function SkillTreeScreen() {
   );
   const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
   const [error, setError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
   const [playerXp, setPlayerXp] = useState(
     () => studentReads.peek<PlayerProfile>('/auth/profile/')?.data.current_xp ?? 0,
   );
@@ -164,15 +165,14 @@ export default function SkillTreeScreen() {
     } finally {
       if (request === sequence.current) {
         setLoading(false);
-        setRefreshing(false);
       }
     }
   }, []);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    void load(true);
-  }, [load]);
+  const handleLogout = useCallback(async () => {
+    await logout();
+    router.replace('/sign-in');
+  }, [logout, router]);
 
   useReadRefresh(
     useCallback(() => {
@@ -354,8 +354,7 @@ export default function SkillTreeScreen() {
           onTerm={setSelectedTerm}
           onDetails={setActiveSkill}
           onPlay={playTopic}
-          onRefresh={onRefresh}
-          refreshing={refreshing}
+          onLogout={handleLogout}
           error={error}
         />
       )}

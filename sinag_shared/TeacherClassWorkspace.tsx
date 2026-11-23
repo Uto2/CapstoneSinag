@@ -90,7 +90,7 @@ export default function TeacherClassWorkspace({
   const [skills, setSkills] = useState<{ id: string; name: string; term_number: number }[]>([]);
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [quizTargetModule, setQuizTargetModule] = useState<{ id: string; title: string } | null>(null);
-  const [quizQuestionCount, setQuizQuestionCount] = useState<1 | 3 | 5>(3);
+  const [quizQuestionCount, setQuizQuestionCount] = useState<1 | 3 | 5>(5);
   const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('mixed');
   const [quizDifficulty, setQuizDifficulty] = useState<'easy' | 'average' | 'challenging'>('average');
   const [quizFocus, setQuizFocus] = useState('');
@@ -981,7 +981,7 @@ export default function TeacherClassWorkspace({
     setSelectedSkill(mod ? mod.skill : null);
     setTopicChangeNotice('');
     setTieredDraft(false);
-    setQuizQuestionCount(3);
+    setQuizQuestionCount(5);
     setQuizFormat('mixed');
     setQuizDifficulty('average');
     setQuizFocus('');
@@ -996,7 +996,7 @@ export default function TeacherClassWorkspace({
       setQuizTargetModule(null);
       setSelectedSkill(null);
       setTieredDraft(false);
-      setQuizQuestionCount(3);
+      setQuizQuestionCount(5);
       setQuizFormat('mixed');
       setQuizDifficulty('average');
       setQuizFocus('');

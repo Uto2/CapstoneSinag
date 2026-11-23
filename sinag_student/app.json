@@ -8,9 +8,12 @@
     "scheme": "sinagstudent",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "app.sinagedu.mobile",
       "icon": "./assets/images/sinag-app-icon.png"
     },
     "android": {
+      "package": "app.sinagedu.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#C66A25",
         "foregroundImage": "./assets/images/sinag-adaptive-icon.png"

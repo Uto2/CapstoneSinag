@@ -3,3 +3,6 @@
 *.zip binary
 *.docx binary
 *.sh text eol=lf
+sinag_shared/math_engine/** text eol=lf
+sinag_student/public/math_engine/** text eol=lf
+sinag_teacher/public/math_engine/** text eol=lf

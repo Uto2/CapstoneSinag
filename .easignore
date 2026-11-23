@@ -1,0 +1,21 @@
+# EAS Build archive ignore rules (keeps only sinag_student + sinag_shared for fast cloud builds)
+.git/
+**/node_modules/
+**/.expo/
+**/dist/
+**/web-build/
+dist_web/
+output/
+sinag_backend/
+sinag_admin/
+sinag_appadmin/
+sinag_teacher/
+scripts/
+.github/
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+sinag_student/.env
+sinag_student/.env.local
+sinag_student/assets/images/island_batches/

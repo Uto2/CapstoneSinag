@@ -1,5 +1,5 @@
 export type Accuracy = { correct: number; denominator: number; value: number | null };
-export type SkillInsight = { skill_id: string; skill_name: string; p_l: number | null; mastery_status: string;
+export type SkillInsight = { skill_id: string; skill_name: string; skill_display_name?: string; term_number?: number; week_label?: string; p_l: number | null; mastery_status: string;
   observation_count: number; independent_count: number; independent_accuracy: Accuracy; first_accuracy: Accuracy; difficulty: string };
 export type StudentInsight = { id: string; username: string; first_name: string; last_name: string;
   observation_count: number; independent_accuracy: Accuracy; first_accuracy: Accuracy; finalized_attempts: number;

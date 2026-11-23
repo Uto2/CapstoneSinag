@@ -201,8 +201,12 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         enrollment = Enrollment.objects.get(enrolled_class=classroom, student=student)
 
         # Mastery stats
+        from sinag_core.curriculum_sequence import skill_curriculum_sort_key
         from sinag_core.models import UserMastery
-        masteries = UserMastery.objects.filter(user=student, skill__grade_level=classroom.grade_level).select_related('skill')
+        masteries = sorted(
+            UserMastery.objects.filter(user=student, skill__grade_level=classroom.grade_level).select_related('skill'),
+            key=lambda m: skill_curriculum_sort_key(m.skill),
+        )
         mastery_data = [
             {
                 'skill_name': m.skill.name,
@@ -264,32 +268,68 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='educational-quests')
     def educational_quests(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        assigned = QuestLine.objects.filter(assignments__class_ref=classroom, assignments__is_active=True).select_related('skill').prefetch_related('problems__steps__hints')
-        available = QuestLine.objects.filter(lesson_items__isnull=True, skill__grade_level=classroom.grade_level).exclude(assignments__class_ref=classroom, assignments__is_active=True).filter(Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user)).select_related('skill').prefetch_related('problems__steps__hints')
+        from django.db.models import Count
+        assigned = QuestLine.objects.filter(
+            assignments__class_ref=classroom, assignments__is_active=True,
+        ).select_related('skill').prefetch_related('progress__student').annotate(problem_count=Count('problems', distinct=True))
+        available = QuestLine.objects.filter(
+            lesson_items__isnull=True, skill__grade_level=classroom.grade_level,
+        ).exclude(
+            assignments__class_ref=classroom, assignments__is_active=True,
+        ).filter(
+            Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user),
+        ).select_related('skill').annotate(problem_count=Count('problems', distinct=True))
         targeted = LessonTemplate.objects.filter(remediation__isnull=False, published_quest__isnull=False).values('published_quest_id')
         assigned = assigned.exclude(pk__in=targeted)
         available = available.exclude(pk__in=targeted)
-        return Response({'assigned': QuestLineSerializer(assigned, many=True, context={'request': request, 'classroom': classroom}).data, 'available': QuestLineSerializer(available, many=True, context={'request': request, 'classroom': classroom}).data})
+        from .serializers import HomeworkSummarySerializer
+        context = {'request': request, 'classroom': classroom}
+        return Response({
+            'assigned': HomeworkSummarySerializer(assigned, many=True, context=context).data,
+            'available': HomeworkSummarySerializer(available, many=True, context=context).data,
+        })
 
     @action(detail=True, methods=['get'], url_path='skills')
     def skills(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        skills = Skill.objects.filter(grade_level=classroom.grade_level)
-        if skills.filter(deped_code__isnull=False).exclude(deped_code='').exists():
-            skills = skills.filter(
-                (Q(deped_code__isnull=False) & ~Q(deped_code=''))
-                | Q(modules__class_ref=classroom)
-                | Q(parent_skill__isnull=False)
-                | Q(sub_skills__isnull=False)
-            ).distinct()
-        skills = skills.order_by('term_number', 'name')
-        data = [{'id': str(s.id), 'name': s.name, 'term_number': s.term_number, 'grade_level': s.grade_level} for s in skills]
+        from sinag_core.curriculum_sequence import get_skill_curriculum_placement
+        from .topic_progression import ordered_topics
+
+        skills = ordered_topics(classroom)
+        data = []
+        for s in skills:
+            bow = get_skill_curriculum_placement(
+                s.deped_code,
+                grade_level=s.grade_level,
+                term_number=s.term_number,
+                domain=s.domain or '',
+            )
+            data.append({
+                'id': str(s.id),
+                'name': s.name,
+                'display_name': bow['display_name'] or s.name,
+                'term_number': s.term_number,
+                'grade_level': s.grade_level,
+                'domain': bow['domain'] or s.domain or '',
+                'deped_code': s.deped_code or '',
+                'week_start': bow['week_start'],
+                'week_end': bow['week_end'],
+                'week_label': bow['week_label'],
+            })
         return Response(data)
 
     @action(detail=True, methods=['get'])
     def curriculum(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        modules = LessonModule.objects.filter(class_ref=classroom).prefetch_related('items')
+        from sinag_core.curriculum_sequence import skill_curriculum_sort_key
+
+        modules = list(
+            LessonModule.objects
+            .filter(class_ref=classroom)
+            .select_related('skill')
+            .prefetch_related('items')
+        )
+        modules.sort(key=lambda mod: (skill_curriculum_sort_key(mod.skill), mod.order, mod.created_at))
         serializer = LessonModuleSerializer(modules, many=True)
         return Response(serializer.data)
 
@@ -447,7 +487,7 @@ class JoinClassView(APIView):
 
 
 class MyClassLeaderboardView(APIView):
-    """Rank students by XP in the current class or the student's school."""
+    """Rank students by XP in their class or school-wide grade cohort."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -478,6 +518,7 @@ class MyClassLeaderboardView(APIView):
         }
         if scope == 'school':
             student_filter['school'] = school
+            student_filter['enrollments__enrolled_class__grade_level'] = enrollment.enrolled_class.grade_level
         else:
             student_filter['enrollments__enrolled_class'] = enrollment.enrolled_class
 
@@ -520,6 +561,7 @@ class MyClassLeaderboardView(APIView):
             "class_name": enrollment.enrolled_class.name,
             "school_id": str(school.id) if school else None,
             "school_name": school.name if school else None,
+            "grade_level": enrollment.enrolled_class.grade_level,
             "scope": scope,
             "rankings": rankings,
         })
@@ -547,11 +589,26 @@ class MyClassModulesView(APIView):
         classroom = enrollment.enrolled_class
         from .access import require_class_access
         require_class_access(request.user, classroom)
+        from django.db.models import Count, Prefetch
+        from .availability import ModuleAvailabilityContext, result as avail_result
+        all_class_modules = list(
+            LessonModule.objects.filter(class_ref=classroom)
+            .select_related('skill', 'prerequisite')
+            .prefetch_related(Prefetch('items', queryset=LessonItem.objects.only('id', 'module_id', 'status', 'type')))
+        )
+        completed_item_ids = set(
+            LessonItemProgress.objects.filter(student=request.user, item__module__class_ref=classroom)
+            .values_list('item_id', flat=True)
+        )
+        availability_context = ModuleAvailabilityContext(
+            request.user, classroom, all_class_modules, completed_item_ids, scope=avail_result()
+        )
         modules = (
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
             .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user),
                     assignments__class_ref=classroom, assignments__is_active=True)
             .select_related('skill', 'assigned_class')
+            .annotate(problem_count=Count('problems', distinct=True))
             .order_by('skill__term_number', 'name').distinct()
         )
         if not summary_only:
@@ -563,11 +620,11 @@ class MyClassModulesView(APIView):
             try:
                 assignment = quest.assignments.filter(class_ref=classroom, is_active=True).filter(
                     Q(target_student=request.user) | Q(target_student__isnull=True)).order_by('target_student_id').first()
-                require_quest_access(request.user, quest, assignment_id=assignment.pk)
+                require_quest_access(request.user, quest, assignment_id=assignment.pk, context=availability_context)
                 contexts[quest.pk] = None
-                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published'):
+                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published').select_related('module__class_ref__teacher', 'module__skill', 'module__prerequisite'):
                     try:
-                        require_item_access(request.user, item)
+                        require_item_access(request.user, item, context=availability_context)
                         contexts[quest.pk] = str(item.pk)
                         break
                     except PermissionDenied:

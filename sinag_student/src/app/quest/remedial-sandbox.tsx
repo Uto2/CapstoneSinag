@@ -15,7 +15,7 @@ export default function Remediation() {
  return <Screen><AppHeader title="Topic review" onBack={()=>router.back()}/>
  {error?<Card><Text>{error}</Text><ChunkyButton title="Retry" onPress={load}/></Card>:!topic?<ActivityIndicator/>:<Card>
  <Text style={{fontSize:22,fontWeight:'800'}}>{topicTitle(topic.title)}</Text>
- <Text style={{marginVertical:16}}>{topic.status==='awaiting_teacher'?'Awaiting teacher approval.':topic.status==='mastered'?'Topic mastered':'Continue answering this topic.'}</Text>
- <ChunkyButton title={topic.status==='awaiting_teacher'?'Refresh':'Continue'} onPress={()=>topic.status==='awaiting_teacher'?load():router.replace({pathname:'/quest/topic',params:{skillId:topic.skill_id}} as any)}/>
+ <Text style={{marginVertical:16}}>{topic.status==='awaiting_teacher'?'A remedial lesson is required. Awaiting teacher approval.':topic.status==='mastered'?'100% — Mastered':'Your remedial lesson is ready.'}</Text>
+ <ChunkyButton title={topic.status==='awaiting_teacher'?'Refresh status':'Start Review'} onPress={()=>topic.status==='awaiting_teacher'?load():router.replace({pathname:'/quest/topic',params:{skillId:topic.skill_id}} as any)}/>
  </Card>}</Screen>;
 }

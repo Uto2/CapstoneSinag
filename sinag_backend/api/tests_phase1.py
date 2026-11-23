@@ -169,7 +169,9 @@ class AssignmentCompletionTests(APITestCase):
         self.assertEqual(response.data['xp_awarded'], 50)
         self.assertEqual(self.client.post(url).data['xp_awarded'], 0)
         self.assertEqual(ModuleCompletion.objects.count(), 1)
-        self.assertEqual(UserAchievement.objects.filter(user=self.student).count(), 1)
+        names = set(UserAchievement.objects.filter(user=self.student).values_list(
+            'achievement__badge_name', flat=True))
+        self.assertEqual(names, {'Completed: Unit', 'First Steps', 'Quest Starter'})
         self.assertFalse(LessonItemProgress.objects.filter(item=self.poll).exists())
 
     def test_poll_cannot_be_completed_without_answer(self):

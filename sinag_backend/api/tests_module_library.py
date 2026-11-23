@@ -16,6 +16,7 @@ Verifies:
 6. Full preservation of existing quiz items, QuestLines, attempts, and separate
    quiz/quest endpoints.
 """
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from django.test import TestCase
@@ -28,6 +29,7 @@ from sinag_core.curriculum_inventory import (
 from sinag_core.deped_starter_modules import provision_starter_modules_for_class
 from sinag_core.learning_materials import (
     LEARNING_MATERIALS_ROOT,
+    PACKAGE_PDF_ATTACHMENTS,
     VERIFIED_PDF_DOCUMENTS,
     verify_all_attached_pdfs,
 )
@@ -35,6 +37,7 @@ from sinag_core.models import (
     Class,
     Enrollment,
     LessonItem,
+    LessonItemProgress,
     LessonModule,
     LessonReadingProgress,
     Problem,
@@ -87,6 +90,58 @@ class StudentModuleLibraryTests(TestCase):
         client.force_authenticate(user=user)
         return client
 
+    def test_formative_polls_have_a_separate_student_library_feed(self):
+        classroom = self.classes[7]
+        student = self.students[7]
+        skill = Skill.objects.create(name="Formative Poll Topic", grade_level=7, term_number=1)
+        module = LessonModule.objects.create(
+            class_ref=classroom,
+            skill=skill,
+            title="Poll Check-in",
+            is_published=True,
+        )
+        poll = LessonItem.objects.create(
+            module=module,
+            type="poll",
+            status="published",
+            title="Quick check",
+            content={
+                "question": "Which idea feels clearest?",
+                "options": ["Angles", "Polygons"],
+            },
+        )
+        LessonItem.objects.create(
+            module=module,
+            type="activity",
+            status="published",
+            title="This quiz is not a poll",
+        )
+
+        client = self._client_for(student)
+        response = client.get("/api/v1/library/polls/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_polls"], 1)
+        self.assertEqual(response.data["polls"][0]["id"], str(poll.pk))
+        self.assertEqual(response.data["polls"][0]["options"][0], {"id": "opt_0", "label": "Angles"})
+        self.assertFalse(response.data["polls"][0]["answered"])
+
+        submitted = client.post(
+            f"/api/v1/items/{poll.pk}/poll-response/",
+            {"choice": "opt_0"},
+            format="json",
+        )
+        self.assertEqual(submitted.status_code, 200)
+        self.assertTrue(
+            LessonItemProgress.objects.filter(
+                student=student,
+                item=poll,
+                poll_choice="opt_0",
+            ).exists()
+        )
+        refreshed = client.get("/api/v1/library/polls/")
+        self.assertTrue(refreshed.data["polls"][0]["answered"])
+        self.assertEqual(refreshed.data["polls"][0]["your_choice"], "opt_0")
+
     def test_verified_pdfs_and_inventory_metadata_integrity(self):
         self.assertEqual(verify_all_attached_pdfs(), [])
         # Strict verified DepEd teaching module invariant:
@@ -126,12 +181,12 @@ class StudentModuleLibraryTests(TestCase):
         self.assertEqual(m2["sinag_term"], 1)
         self.assertNotIn("answer_key_pages", m2)
 
-    def test_grades_7_to_10_verified_attachments_shared_pages_and_missing_honesty(self):
-        # Grade 7: newly filled Volumes & Scientific Notation + honest missing Financial Planning & Rates
+    def test_grades_7_to_10_verified_attachments_shared_pages_and_full_coverage(self):
+        # Grade 7: 100% coverage across all modules (including MATATAG Financial Planning & Rates/Speed)
         g7_client = self._client_for(self.students[7])
-        g7_by_pkg = {
-            m["package_id"]: m for m in g7_client.get("/api/v1/library/modules/").data["modules"]
-        }
+        g7_modules = g7_client.get("/api/v1/library/modules/").data["modules"]
+        g7_by_pkg = {m["package_id"]: m for m in g7_modules}
+        self.assertTrue(all(m["pdf"]["available"] for m in g7_modules))
         vol7 = g7_by_pkg["deped-g7-t2-volumes-of-solids"]
         self.assertTrue(vol7["pdf"]["available"])
         self.assertEqual(vol7["pdf"]["start_page"], 7)
@@ -142,15 +197,20 @@ class StudentModuleLibraryTests(TestCase):
         self.assertTrue(sci7["pdf"]["available"])
         self.assertEqual(sci7["pdf"]["start_page"], 7)
 
-        for missing_g7 in ("deped-g7-t1-financial-planning", "deped-g7-t1-rates-and-speed"):
-            self.assertFalse(g7_by_pkg[missing_g7]["pdf"]["available"])
-            self.assertEqual(g7_by_pkg[missing_g7]["pdf"]["status_label"], "PDF not yet available.")
+        fin7 = g7_by_pkg["deped-g7-t1-financial-planning"]
+        self.assertTrue(fin7["pdf"]["available"])
+        self.assertEqual(fin7["pdf"]["status_label"], "PDF • Available to read")
+        self.assertEqual(fin7["pdf"]["start_page"], 3)
 
-        # Grade 8: verified USLeM/SLeMs + newly filled Pythagorean, Triangle Inequalities, Variability, Counting + shared Volumes
+        rates7 = g7_by_pkg["deped-g7-t1-rates-and-speed"]
+        self.assertTrue(rates7["pdf"]["available"])
+        self.assertEqual(rates7["pdf"]["start_page"], 10)
+
+        # Grade 8: 100% coverage across all modules (including MATATAG Consumer Mathematics)
         g8_client = self._client_for(self.students[8])
-        g8_by_pkg = {
-            m["package_id"]: m for m in g8_client.get("/api/v1/library/modules/").data["modules"]
-        }
+        g8_modules = g8_client.get("/api/v1/library/modules/").data["modules"]
+        g8_by_pkg = {m["package_id"]: m for m in g8_modules}
+        self.assertTrue(all(m["pdf"]["available"] for m in g8_modules))
         ct = g8_by_pkg["deped-g8-t1-central-tendency"]
         self.assertTrue(ct["pdf"]["available"])
         self.assertEqual(ct["attribution"]["original_grade"], 7)
@@ -171,8 +231,9 @@ class StudentModuleLibraryTests(TestCase):
         self.assertTrue(g8_by_pkg["deped-g8-t3-counting-principle-probability"]["pdf"]["available"])
 
         consumer = g8_by_pkg["deped-g8-t2-consumer-mathematics"]
-        self.assertFalse(consumer["pdf"]["available"])
-        self.assertEqual(consumer["pdf"]["status_label"], "PDF not yet available.")
+        self.assertTrue(consumer["pdf"]["available"])
+        self.assertEqual(consumer["pdf"]["status_label"], "PDF • Available to read")
+        self.assertEqual(consumer["attribution"]["original_grade"], 8)
 
         # Grade 9: 100% coverage across all 25 modules (9 USLeM/SLeMs + 11 verified DepEd teaching modules)
         g9_client = self._client_for(self.students[9])
@@ -184,11 +245,11 @@ class StudentModuleLibraryTests(TestCase):
         self.assertEqual(g9_by_pkg["deped-g9-t2-triangle-congruence"]["attribution"]["original_grade"], 8)
         self.assertEqual(g9_by_pkg["deped-g9-t3-right-triangle-trig"]["pdf"]["start_page"], 7)
 
-        # Grade 10: verified USLeM/SLeMs + newly filled Oblique Triangles & Probability Events + honest missing 3 topics
+        # Grade 10: 100% coverage across all modules (including Transformations, Absolute Value & Financial Math)
         g10_client = self._client_for(self.students[10])
-        g10_by_pkg = {
-            m["package_id"]: m for m in g10_client.get("/api/v1/library/modules/").data["modules"]
-        }
+        g10_modules = g10_client.get("/api/v1/library/modules/").data["modules"]
+        g10_by_pkg = {m["package_id"]: m for m in g10_modules}
+        self.assertTrue(all(m["pdf"]["available"] for m in g10_modules))
         self.assertTrue(g10_by_pkg["deped-g10-t1-oblique-triangles"]["pdf"]["available"])
         self.assertEqual(g10_by_pkg["deped-g10-t1-oblique-triangles"]["attribution"]["original_grade"], 9)
         self.assertTrue(g10_by_pkg["deped-g10-t3-probability-events"]["pdf"]["available"])
@@ -203,19 +264,30 @@ class StudentModuleLibraryTests(TestCase):
         self.assertEqual(chords["pdf"]["start_page"], 1)
         self.assertEqual(sectors["pdf"]["start_page"], 8)
 
-        for missing_g10 in (
-            "deped-g10-t1-geometric-transformations",
-            "deped-g10-t1-absolute-value",
-            "deped-g10-t3-financial-mathematics",
-        ):
-            self.assertFalse(g10_by_pkg[missing_g10]["pdf"]["available"])
-            self.assertEqual(g10_by_pkg[missing_g10]["pdf"]["status_label"], "PDF not yet available.")
+        self.assertEqual(
+            g10_by_pkg["deped-g10-t1-geometric-transformations"]["attribution"]["original_grade"],
+            10,
+        )
+        self.assertEqual(
+            g10_by_pkg["deped-g10-t1-absolute-value"]["attribution"]["original_grade"],
+            10,
+        )
+        self.assertEqual(
+            g10_by_pkg["deped-g10-t3-financial-mathematics"]["attribution"]["original_grade"],
+            11,
+        )
 
         # Stream real PDF bytes for newly added modules across Grades 7–10
         for grade, pkg_id in (
+            (7, "deped-g7-t1-financial-planning"),
+            (7, "deped-g7-t1-rates-and-speed"),
             (7, "deped-g7-t2-volumes-of-solids"),
+            (8, "deped-g8-t2-consumer-mathematics"),
             (8, "deped-g8-t2-pythagorean-theorem"),
             (9, "deped-g9-t3-right-triangle-trig"),
+            (10, "deped-g10-t1-geometric-transformations"),
+            (10, "deped-g10-t1-absolute-value"),
+            (10, "deped-g10-t3-financial-mathematics"),
             (10, "deped-g10-t3-probability-events"),
         ):
             client = self._client_for(self.students[grade])
@@ -336,10 +408,10 @@ class StudentModuleLibraryTests(TestCase):
         self.assertTrue(poly["pdf"]["available"])
         self.assertIn("USLeM-Gr7_Q3_Wk5", poly["attribution"]["original_title"])
 
-        # Financial Planning (Week 5) has no verified USLeM/SLeM PDF yet -> honest status label
+        # Financial Planning (Week 5) has the verified MATATAG Grade 7 Q1 Week 5 PDF attached
         fin = next(m for m in t1 if m["package_id"] == "deped-g7-t1-financial-planning")
-        self.assertFalse(fin["pdf"]["available"])
-        self.assertEqual(fin["pdf"]["status_label"], "PDF not yet available.")
+        self.assertTrue(fin["pdf"]["available"])
+        self.assertEqual(fin["pdf"]["status_label"], "PDF • Available to read")
 
         # Check Second Term example from spec: Unit conversions -> Weeks 1-2 (first in Term 2!)
         t2 = [m for m in modules if m["sinag_term"] == 2]
@@ -539,6 +611,42 @@ class StudentModuleLibraryTests(TestCase):
         self.assertEqual(admin_res.data[0]["week_label"], "Week 1")
         self.assertEqual(admin_res.data[-1]["week_label"], "Week 10")
 
+        # Teacher Knowledge Heatmap (/analytics/), Teacher Content (/skills/), and Admin Mastery Heatmap
+        # must match the Student Skill Tree order 1-to-1 across Grades 7–10
+        teacher_client = self._client_for(self.teacher)
+        admin_mastery_res = self._client_for(admin).get("/api/v1/admin/analytics/mastery/")
+        self.assertEqual(admin_mastery_res.status_code, 200)
+        admin_mastery_skills = admin_mastery_res.data["skills"]
+
+        for grade in (7, 8, 9, 10):
+            classroom = self.classes[grade]
+            student_tree_res = self._client_for(self.students[grade]).get("/api/v1/classes/my-lesson-modules/")
+            self.assertEqual(student_tree_res.status_code, 200)
+            expected_ids = [s["id"] for s in student_tree_res.data["skills"]]
+            expected_codes = [s["deped_code"] for s in student_tree_res.data["skills"]]
+
+            # Knowledge Heatmap (/classes/<id>/analytics/)
+            heatmap_res = teacher_client.get(f"/api/v1/classes/{classroom.pk}/analytics/")
+            self.assertEqual(heatmap_res.status_code, 200)
+            self.assertEqual([s["id"] for s in heatmap_res.data["skills"]], expected_ids)
+            self.assertEqual([s["deped_code"] for s in heatmap_res.data["skills"]], expected_codes)
+            self.assertEqual(
+                [s["skill_id"] for s in heatmap_res.data["students"][0]["skill_insights"]],
+                expected_ids,
+            )
+
+            # Teacher Content (/classes/<id>/skills/)
+            content_skills_res = teacher_client.get(f"/api/v1/classes/{classroom.pk}/skills/")
+            self.assertEqual(content_skills_res.status_code, 200)
+            self.assertEqual([s["id"] for s in content_skills_res.data], expected_ids)
+            self.assertEqual([s["deped_code"] for s in content_skills_res.data], expected_codes)
+
+            # Admin Mastery Heatmap (/admin/analytics/mastery/)
+            grade_admin_ids = [
+                s["id"] for s in admin_mastery_skills if s["grade_level"] == grade
+            ]
+            self.assertEqual(grade_admin_ids, expected_ids)
+
     def test_pdf_inline_streaming_download_and_range_requests(self):
         g7_client = self._client_for(self.students[7])
         detail = g7_client.get("/api/v1/library/modules/deped-g7-t1-percentages/")
@@ -575,8 +683,10 @@ class StudentModuleLibraryTests(TestCase):
         self.assertEqual(len(range_res.content), 16)
         self.assertTrue(range_res.content.startswith(b"%PDF-"))
 
-        # Missing PDF lesson returns honest 404 on pdf-link (never substitutes notes)
-        missing = g7_client.get("/api/v1/library/modules/deped-g7-t1-financial-planning/pdf-link/")
+        # Unattached PDF lesson returns honest 404 on pdf-link (never substitutes notes)
+        with patch.dict(PACKAGE_PDF_ATTACHMENTS, clear=False) as patched:
+            patched.pop("deped-g7-t1-financial-planning", None)
+            missing = g7_client.get("/api/v1/library/modules/deped-g7-t1-financial-planning/pdf-link/")
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(missing.data["status_label"], "PDF not yet available.")
 

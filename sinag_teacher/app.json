@@ -21,6 +21,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "ios": {
+      "icon": "./assets/images/sinag-app-icon.png"
+    },
+    "web": {
+      "favicon": "./assets/images/sinag-icon-emblem.png"
     }
   }
 }

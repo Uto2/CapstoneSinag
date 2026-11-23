@@ -143,11 +143,12 @@ def pending_activity(user, classroom, skill):
         purpose = 'followup' if plan.practice_attempt_id and plan.practice_attempt.completed_at else 'practice'
         assignment = getattr(plan, f'{purpose}_assignment')
         if plan.released_at and assignment and assignment.is_active:
-            return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk), 'route': '/quest/quiz'}
+            return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
+                'route': '/quest/quiz', 'support_kind': 'remedial'}
         # Unreleased drafts are visible in the student's targeted review.
         if not plan.released_at:
             return {'quest_id': str(plan.source_attempt.quest_id), 'attempt_id': str(plan.source_attempt_id),
-                'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox'}
+                'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox', 'support_kind': 'remedial'}
     for job in AIDraftJob.objects.filter(kind=KIND, source_attempt__student=user,
             source_attempt__class_ref=classroom, source_attempt__quest__skill=skill).exclude(
                 status='cancelled').select_related('source_attempt').order_by('source_attempt__started_at'):
@@ -155,9 +156,9 @@ def pending_activity(user, classroom, skill):
         if followup['status'] == 'completed':
             continue
         if followup['status'] == 'ready':
-            return {**followup, 'route': '/quest/quiz'}
+            return {**followup, 'route': '/quest/quiz', 'support_kind': 'followup'}
         return {'quest_id': str(job.source_attempt.quest_id), 'attempt_id': str(job.source_attempt_id),
-            'route': '/quest/victory'}
+            'route': '/quest/victory', 'support_kind': 'followup'}
     return None
 
 
@@ -210,6 +211,18 @@ def validate_fresh(payload, attempt):
         raise ValidationError('Follow-up must contain distinct, unseen math problems.')
 
 
+def followup_question_count(user_id, skill_id):
+    mastery = UserMastery.objects.filter(user_id=user_id, skill_id=skill_id).only('p_l').first()
+    p_l = mastery.p_l if mastery else 0.0
+    if p_l >= 0.85:
+        return 2
+    if p_l >= 0.60:
+        return 3
+    if p_l >= 0.30:
+        return 4
+    return 5
+
+
 def generate(job):
     attempt = source(job)
     if not needs_followup(attempt):
@@ -226,7 +239,8 @@ def generate(job):
         return generate_tiered_pool(skill, per_tier=3, visual_mode='none', focus_context=focus,
                                    avoid=exposed(attempt.class_ref))
     return generate_quiz_item(skill.name, grade_level=skill.grade_level, domain=skill.domain,
-        deped_code=skill.deped_code or '', purpose='assessment', question_count=1,
+        deped_code=skill.deped_code or '', purpose='assessment',
+        question_count=followup_question_count(attempt.student_id, skill.pk),
         question_format='multiple_choice', evidence=evidence, focus_context=focus,
         avoid_problems=sorted(avoided_questions(attempt)))
 

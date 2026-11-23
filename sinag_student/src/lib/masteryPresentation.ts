@@ -3,6 +3,8 @@ export type MasteryStatus = 'not_assessed' | 'learning' | 'mastered';
 export type SkillStrength = 'new' | 'learning' | 'strong' | 'mastered';
 export type SkillStrengthLabel = 'New' | 'Learning' | 'Strong' | 'Mastered';
 
+export const BKT_MASTERY_TARGET = 0.95;
+
 export interface MasteryPresentationResult {
   probability: number | null;
   percent: number | null;
@@ -26,8 +28,13 @@ export function masteryPresentation(probability: unknown, status?: string): Mast
   const known = (status === 'learning' || status === 'mastered') &&
     typeof probability === 'number' && Number.isFinite(probability) && probability >= 0 && probability <= 1;
   const value = known ? (probability as number) : null;
-  const percent = value === null ? null : Math.round(value * 100);
-  const mastered = value !== null && value >= 0.95 && status === 'mastered';
+  const mastered = value !== null && value >= BKT_MASTERY_TARGET && status === 'mastered';
+  // Present progress toward the target. Only backend-confirmed mastery is 100%.
+  const percent = value === null
+    ? null
+    : mastered
+      ? 100
+      : Math.min(99, Math.round((value / BKT_MASTERY_TARGET) * 100));
 
   let strength: SkillStrength = 'new';
   let strengthLabel: SkillStrengthLabel = 'New';
@@ -52,7 +59,9 @@ export function masteryPresentation(probability: unknown, status?: string): Mast
   return {
     probability: value,
     percent,
-    label: value === null ? (status === 'not_assessed' ? 'Not assessed' : 'Mastery unavailable') : `${percent}%`,
+    label: value === null
+      ? (status === 'not_assessed' ? 'Not assessed' : 'Mastery unavailable')
+      : mastered ? '100% — Mastered' : `${percent}%`,
     mastered,
     strength,
     strengthLabel,

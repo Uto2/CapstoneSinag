@@ -29,8 +29,8 @@ def require_module_access(user, module):
     require_status(module_status(user, module))
 
 
-def require_item_access(user, item):
-    require_status(item_status(user, item))
+def require_item_access(user, item, context=None):
+    require_status(item_status(user, item, context))
 
 
 def require_teacher_quest_access(user, quest):
@@ -44,7 +44,7 @@ def require_teacher_quest_access(user, quest):
         raise PermissionDenied('This quest belongs to another teacher’s curriculum.')
 
 
-def require_quest_access(user, quest, item_id=None, assignment_id=None):
+def require_quest_access(user, quest, item_id=None, assignment_id=None, context=None):
     from .availability import quest_review_status
     require_status(quest_review_status(quest))
     # Linked curriculum quests must use a published, released activity context.
@@ -76,7 +76,8 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None):
             'module__class_ref__teacher', 'module__skill', 'module__prerequisite'
         ):
             try:
-                require_item_access(user, item)
+                item_ctx = context if context and context.owner == (user.pk, user.role, user.school_id, item.module.class_ref_id) else None
+                require_item_access(user, item, context=item_ctx)
                 return item.module.class_ref
             except PermissionDenied as error:
                 denied.append(error)
@@ -99,7 +100,8 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None):
     for assignment in assignments:
         classroom = assignment.class_ref
         try:
-            require_status(learning_status(user, classroom, quest.skill, assignment=assignment))
+            assign_ctx = context if context and context.owner == (user.pk, user.role, user.school_id, classroom.pk) else None
+            require_status(learning_status(user, classroom, quest.skill, assignment=assignment, context=assign_ctx))
             return classroom
         except PermissionDenied as error:
             denied.append(error)

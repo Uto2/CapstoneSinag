@@ -78,7 +78,7 @@ export default function TeacherLoginScreen() {
             <Text style={styles.title}>Welcome Back, Teacher!</Text>
             <Text style={styles.subtitle}>Sign in to guide your learners' math journey.</Text>
 
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 12 }}>Teacher ID, username or email</Text>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#64384B', marginTop: 4 }}>Teacher ID, username or email</Text>
             <View style={styles.inputRow}>
               <MaterialIcons name="person-outline" size={22} color="#707884" />
               <TextInput
@@ -147,7 +147,7 @@ const styles = learningStyles({
   portal: { color: '#6B7787', fontSize: 11, fontWeight: '700', letterSpacing: 2, marginTop: 2 },
   card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 28, borderWidth: 1, borderColor: '#FFFFFF', padding: 24, elevation: 5, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
   title: { color: '#17212B', fontSize: 21, fontWeight: '800', textAlign: 'center' },
-  subtitle: { color: '#66717F', fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6, marginBottom: 20 },
+  subtitle: { color: '#66717F', fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 6, marginBottom: 8 },
   inputRow: { minHeight: 54, borderRadius: 27, backgroundColor: '#EDF1F5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, marginTop: 12 },
   input: { color: '#17212B', flex: 1, fontSize: 16, marginLeft: 11, paddingVertical: 12 },
   forgot: { alignSelf: 'flex-end', paddingVertical: 12, paddingHorizontal: 4 },

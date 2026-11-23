@@ -163,6 +163,11 @@ class AchievementViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AchievementSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        from .achievements import BADGES, ensure_catalog
+        ensure_catalog()
+        return Achievement.objects.filter(badge_name__in=BADGES).order_by('badge_name')
+
 
 class UserAchievementViewSet(viewsets.ReadOnlyModelViewSet):
     """View achievements unlocked by the current user."""
@@ -170,4 +175,7 @@ class UserAchievementViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return UserAchievement.objects.filter(user=self.request.user).select_related('achievement').order_by('-awarded_at')
+        from .achievements import BADGES, ensure_catalog
+        ensure_catalog()
+        return UserAchievement.objects.filter(user=self.request.user,
+            achievement__badge_name__in=BADGES).select_related('achievement').order_by('-awarded_at')

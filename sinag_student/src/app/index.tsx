@@ -64,7 +64,7 @@ export default function LoginScreen() {
             <View style={styles.sunGlowTop} />
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
-              <Image source={require('../../assets/images/sinag-logo.png')} style={styles.logo} resizeMode="contain" />
+              <Image source={require('../../assets/images/sinag-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="SINAG Logo" />
               <View style={styles.glassPanel}>
                 <View style={styles.heading}>
                   <Text style={styles.title}>Welcome Back!</Text>
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   main: { width: '100%', maxWidth: 350, alignSelf: 'center', alignItems: 'center' },
   logo: { width: 144, height: 152, marginBottom: 10 },
   glassPanel: { width: '100%', paddingHorizontal: 22, paddingVertical: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
-  heading: { alignItems: 'center', marginBottom: 22 },
+  heading: { alignItems: 'center', marginBottom: 16 },
   title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },
   subtitle: { color: '#72584E', fontSize: 15, textAlign: 'center' },
   inputContainer: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderRadius: 26, backgroundColor: '#FFF5DC', borderColor: '#E9B83F', borderWidth: 1, marginTop: 8 },

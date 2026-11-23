@@ -4,7 +4,8 @@ import { LayoutChangeEvent, View, ScrollView, Text, useWindowDimensions, Modal, 
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import api from '../../lib/api';
+import api, { readGet } from '../../lib/api';
+import { studentReads } from '../../lib/serverReads';
 import { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys } from '../../components/ProfileBannerImage';
 import { InventoryItem, ShopCategory, ShopItem, shopItemName } from '../../components/shop/shop-types';
@@ -61,12 +62,26 @@ export default function ShopScreen() {
   const { width: screenWidth, height: screenHeight, fontScale } = useWindowDimensions();
   const [viewport, setViewport] = useState({ width: screenWidth, height: screenHeight - 120 });
   const [category, setCategory] = useState<ShopCategory>('frames');
-  const [items, setItems] = useState<ShopItem[]>([]);
-  const [ownedIds, setOwnedIds] = useState<string[]>([]);
-  const [xp, setXp] = useState<number | null>(null);
-  const [unlimitedXp, setUnlimitedXp] = useState(false);
-  const [accountReady, setAccountReady] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<ShopItem[]>(() => {
+    const cached = studentReads.peek<ShopItem[] | { results: ShopItem[] }>('/shop/')?.data;
+    const list = cached ? (Array.isArray(cached) ? cached : cached.results) : null;
+    return Array.isArray(list) ? list : [];
+  });
+  const [ownedIds, setOwnedIds] = useState<string[]>(() => {
+    const cached = studentReads.peek<InventoryItem[] | { results: InventoryItem[] }>('/inventory/')?.data;
+    const owned = cached ? (Array.isArray(cached) ? cached : cached.results) : null;
+    return Array.isArray(owned) ? owned.map((entry) => entry.item.id) : [];
+  });
+  const [xp, setXp] = useState<number | null>(
+    () => studentReads.peek<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/')?.data?.current_xp ?? null,
+  );
+  const [unlimitedXp, setUnlimitedXp] = useState<boolean>(
+    () => Boolean(studentReads.peek<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/')?.data?.unlimited_xp),
+  );
+  const [accountReady, setAccountReady] = useState<boolean>(() =>
+    Boolean(studentReads.peek('/auth/profile/') && studentReads.peek('/inventory/')),
+  );
+  const [loading, setLoading] = useState<boolean>(() => !studentReads.peek('/shop/'));
   const [error, setError] = useState(false);
   const [buying, setBuying] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
@@ -97,9 +112,17 @@ export default function ShopScreen() {
   }
 
   /** Fetch the catalog and show an in-place retry message if it fails. */
-  const loadCatalog = useCallback(async function loadCatalog() {
+  const loadCatalog = useCallback(async function loadCatalog(force = false) {
+    const cached = studentReads.peek<ShopItem[] | { results: ShopItem[] }>('/shop/');
+    if (cached) {
+      const cachedItems = Array.isArray(cached.data) ? cached.data : cached.data.results;
+      if (Array.isArray(cachedItems) && cachedItems.every((item) => item && typeof item.asset_key === 'string')) {
+        setItems(cachedItems);
+        setLoading(false);
+      }
+    }
     try {
-      const response = await api.get<ShopItem[] | { results: ShopItem[] }>('/shop/');
+      const response = await readGet<ShopItem[] | { results: ShopItem[] }>('/shop/', { force });
       const shopItems = Array.isArray(response.data) ? response.data : response.data.results;
 
       if (
@@ -112,18 +135,29 @@ export default function ShopScreen() {
       setItems(shopItems);
       setError(false);
     } catch {
-      setError(true);
+      if (!cached) setError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
   /** Refresh the student's XP and owned items. */
-  const loadAccount = useCallback(async function loadAccount() {
+  const loadAccount = useCallback(async function loadAccount(force = false) {
+    const cachedProfile = studentReads.peek<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/');
+    const cachedInventory = studentReads.peek<InventoryItem[] | { results: InventoryItem[] }>('/inventory/');
+    if (cachedProfile && cachedInventory) {
+      const cachedOwned = Array.isArray(cachedInventory.data) ? cachedInventory.data : cachedInventory.data.results;
+      if (Array.isArray(cachedOwned) && cachedOwned.every((entry) => entry && entry.item && typeof entry.item.id === 'string')) {
+        setXp(cachedProfile.data.current_xp);
+        setUnlimitedXp(cachedProfile.data.unlimited_xp);
+        setOwnedIds(cachedOwned.map((entry) => entry.item.id));
+        setAccountReady(true);
+      }
+    }
     try {
       const [profile, inventory] = await Promise.all([
-        api.get<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/'),
-        api.get<InventoryItem[] | { results: InventoryItem[] }>('/inventory/'),
+        readGet<{ current_xp: number; unlimited_xp: boolean }>('/auth/profile/', { force }),
+        readGet<InventoryItem[] | { results: InventoryItem[] }>('/inventory/', { force }),
       ]);
       const owned = Array.isArray(inventory.data) ? inventory.data : inventory.data.results;
 
@@ -139,7 +173,7 @@ export default function ShopScreen() {
       setOwnedIds(owned.map((entry) => entry.item.id));
       setAccountReady(true);
     } catch {
-      setAccountReady(false);
+      if (!(cachedProfile && cachedInventory)) setAccountReady(false);
     }
   }, []);
 
@@ -158,7 +192,7 @@ export default function ShopScreen() {
       await api.post('/shop/buy/', { item_id: item.id });
       setOwnedIds((current) => [...new Set([...current, item.id])]);
       if (!unlimitedXp) setXp((current) => (current === null ? null : current - item.xp_cost));
-      await loadAccount();
+      await loadAccount(true);
     } catch (requestError: any) {
       Alert.alert('Purchase failed', requestError.response?.data?.error || 'Please try again.');
     } finally {

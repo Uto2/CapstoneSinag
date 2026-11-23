@@ -10,7 +10,11 @@ vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.Mo
 const present = output.exports.masteryPresentation;
 assert.equal(present(null, 'not_assessed').label, 'Not assessed');
 assert.equal(present(0, 'learning').label, '0%');
+assert.equal(present(.76, 'learning').percent, 80);
+assert.equal(present(.88, 'learning').percent, 93);
+assert.equal(present(.9499, 'learning').percent, 99);
 assert.equal(present(.96, 'mastered').mastered, true);
+assert.equal(present(.96, 'mastered').label, '100% — Mastered');
 for (const probability of [.95, .99, 1]) {
   const pending = present(probability, 'learning');
   assert.equal(pending.mastered, false, 'Probability alone cannot bypass backend evidence requirements');

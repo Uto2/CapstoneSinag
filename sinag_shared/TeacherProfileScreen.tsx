@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,7 +14,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppAlert as Alert, MobileScreen as SafeAreaView } from './mobileUI';
-import { StudioBadge, teacherCardShadow, teacherColors } from './teacherTheme';
+import { teacherCardShadow, teacherColors } from './teacherTheme';
 import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
 
@@ -59,6 +60,7 @@ export default function TeacherProfileScreen({
   loginRedirectRoute,
 }: Props) {
   const router = useRouter();
+  const [editingAccount, setEditingAccount] = useState(false);
   const [username, setUsername] = useState(teacher?.username ?? '');
   const [firstName, setFirstName] = useState(teacher?.first_name ?? '');
   const [lastName, setLastName] = useState(teacher?.last_name ?? '');
@@ -138,6 +140,7 @@ export default function TeacherProfileScreen({
         last_name: data.last_name,
         school_code: data.school_code,
       });
+      setEditingAccount(false);
       Alert.alert('Profile updated', 'Your changes have been saved.');
     } catch (error: any) {
       const details = error?.response?.data ?? null;
@@ -176,19 +179,17 @@ export default function TeacherProfileScreen({
     `${firstName.charAt(0)}${lastName.charAt(0) || username.charAt(0) || 'T'}`.toUpperCase();
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         {/* Clean Studio Top Bar */}
         <View style={styles.header}>
-          <View style={styles.headerMark}>
-            <MaterialIcons name="verified-user" size={20} color={teacherColors.primary} />
-          </View>
+
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerEyebrow}>SINAG STUDIO</Text>
-            <Text style={styles.headerTitle}>Educator Profile</Text>
+            
+            <Text style={styles.headerTitle}>Profile</Text>
           </View>
         </View>
 
@@ -203,8 +204,6 @@ export default function TeacherProfileScreen({
             <>
               {/* Cohesive Warm SINAG Educator Hero Card */}
               <View style={styles.profileHero}>
-                <View style={styles.heroOrbLarge} />
-                <View style={styles.heroOrbSmall} />
                 <View style={styles.avatar}>
                   <Text style={styles.avatarText}>{initials}</Text>
                 </View>
@@ -222,8 +221,66 @@ export default function TeacherProfileScreen({
                 </View>
               </View>
 
-              {/* Personal Info Card */}
-              <View style={styles.card}>
+              <Text style={styles.groupLabel}>ACCOUNT</Text>
+              <View style={styles.accountList}>
+                {[{ label: 'Personal information', value: [firstName, lastName].filter(Boolean).join(' '), icon: 'person-outline' },
+                  { label: 'Username', value: '@' + username, icon: 'alternate-email' },
+                  { label: 'School code', value: schoolCode || 'Not assigned', icon: 'apartment' }].map(row => (
+                  <Pressable key={row.label} disabled={row.label === 'School code'} onPress={() => setEditingAccount(true)} style={styles.accountRow} accessibilityRole="button">
+                    <View style={styles.accountIcon}><MaterialIcons name={row.icon as any} size={18} color={teacherColors.primary} /></View>
+                    <Text style={styles.accountLabel}>{row.label}</Text>
+                    <Text numberOfLines={1} style={styles.accountValue}>{row.value}</Text>
+                    <MaterialIcons name="chevron-right" size={17} color={teacherColors.primary} />
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.groupLabel}>SECURITY</Text>
+              {/* Password & Security Card */}
+              <View style={styles.securityCard}>
+                <Pressable
+                  onPress={() => router.push(changePasswordRoute as any)}
+                  style={({ pressed }) => [
+                    styles.securityRow,
+                    pressed && styles.rowPressed,
+                  ]}
+                >
+                  <View style={styles.lockIcon}>
+                    <MaterialIcons
+                      name="lock-reset"
+                      size={20}
+                      color={teacherColors.inkSecondary}
+                    />
+                  </View>
+                  <View style={styles.securityRowCopy}>
+                    <Text style={styles.securityRowText}>Change password</Text>
+                  </View>
+                  <MaterialIcons
+                    name="chevron-right"
+                    size={22}
+                    color={teacherColors.inkMuted}
+                  />
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={confirmLogout}
+                style={({ pressed }) => [
+                  styles.logoutButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <MaterialIcons name="logout" size={19} color={teacherColors.danger} />
+                <Text style={styles.logoutText}>Sign out</Text>
+              </Pressable>
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {editingAccount && <Modal transparent animationType="none" visible onRequestClose={() => { if (!saving) setEditingAccount(false); }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(32,18,26,0.4)', padding: 16 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: '85%' }} contentContainerStyle={styles.card}>
+                <Pressable disabled={saving} accessibilityLabel="Close profile editor" onPress={() => setEditingAccount(false)} style={{ alignSelf: 'flex-end', padding: 10 }}><MaterialIcons name="close" size={24} color={teacherColors.primary} /></Pressable>
                 <View style={styles.cardHeading}>
                   <View style={styles.cardHeadingIcon}>
                     <MaterialIcons name="person-outline" size={20} color={teacherColors.primary} />
@@ -231,7 +288,7 @@ export default function TeacherProfileScreen({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.cardTitle}>Personal Information</Text>
                     <Text style={styles.cardSubtitle}>
-                      Update how your name appears to enrolled learners
+                      Shown to your students
                     </Text>
                   </View>
                 </View>
@@ -286,7 +343,6 @@ export default function TeacherProfileScreen({
                     <Text style={styles.schoolLabel}>SCHOOL CODE</Text>
                     <Text style={styles.schoolValue}>{schoolCode || 'Not assigned'}</Text>
                   </View>
-                  <StudioBadge label="VERIFIED" tone="gold" icon="lock-outline" />
                 </View>
 
                 <Pressable
@@ -307,64 +363,9 @@ export default function TeacherProfileScreen({
                     </>
                   )}
                 </Pressable>
-              </View>
-
-              {/* Password & Security Card */}
-              <View style={styles.securityCard}>
-                <View style={styles.securityHeading}>
-                  <View style={styles.securityIcon}>
-                    <MaterialIcons name="shield" size={20} color={teacherColors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.securityTitle}>Password & Security</Text>
-                    <Text style={styles.securitySubtitle}>
-                      Keep your teacher account protected
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => router.push(changePasswordRoute as any)}
-                  style={({ pressed }) => [
-                    styles.securityRow,
-                    pressed && styles.rowPressed,
-                  ]}
-                >
-                  <View style={styles.lockIcon}>
-                    <MaterialIcons
-                      name="lock-reset"
-                      size={20}
-                      color={teacherColors.inkSecondary}
-                    />
-                  </View>
-                  <View style={styles.securityRowCopy}>
-                    <Text style={styles.securityRowText}>Change password</Text>
-                    <Text style={styles.securityRowHint}>
-                      Update your account password
-                    </Text>
-                  </View>
-                  <MaterialIcons
-                    name="chevron-right"
-                    size={22}
-                    color={teacherColors.inkMuted}
-                  />
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={confirmLogout}
-                style={({ pressed }) => [
-                  styles.logoutButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <MaterialIcons name="logout" size={19} color={teacherColors.danger} />
-                <Text style={styles.logoutText}>LOG OUT</Text>
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-
+              </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>}
       <TeacherBottomNav
         activeTab="profile"
         pendingReviewCount={pendingReviews}
@@ -375,6 +376,12 @@ export default function TeacherProfileScreen({
 }
 
 const styles = StyleSheet.create({
+  groupLabel: { marginTop: 18, marginBottom: 8, color: teacherColors.inkMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
+  accountList: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: teacherColors.border, overflow: 'hidden' },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: teacherColors.borderSubtle },
+  accountIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: teacherColors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  accountLabel: { color: teacherColors.ink, fontSize: 12, fontWeight: '600', flexShrink: 0 },
+  accountValue: { flex: 1, textAlign: 'right', color: teacherColors.inkMuted, fontSize: 10 },
   screen: {
     flex: 1,
     backgroundColor: teacherColors.canvas,
@@ -383,14 +390,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    minHeight: 64,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    backgroundColor: '#FFFDF8',
-    borderBottomWidth: 1,
+    backgroundColor: teacherColors.canvas,
+    borderBottomWidth: 0,
     borderBottomColor: teacherColors.border,
   },
   headerEyebrow: {
@@ -416,18 +423,18 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 18,
-    paddingTop: 16,
+    paddingHorizontal: 14,
+    paddingTop: 12,
     paddingBottom: 36,
   },
   loader: {
     marginTop: 96,
   },
   profileHero: {
-    minHeight: 116,
-    borderRadius: 20,
+    minHeight: 96,
+    borderRadius: 14,
     backgroundColor: teacherColors.primary,
-    padding: 20,
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     overflow: 'hidden',
@@ -454,9 +461,9 @@ const styles = StyleSheet.create({
     opacity: 0.2,
   },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: teacherColors.surface,
@@ -502,9 +509,9 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: teacherColors.surface,
-    borderRadius: 20,
-    padding: 20,
-    marginTop: 16,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 12,
     borderWidth: 1,
     borderColor: teacherColors.border,
     ...teacherCardShadow,
@@ -625,9 +632,9 @@ const styles = StyleSheet.create({
   },
   securityCard: {
     backgroundColor: teacherColors.surface,
-    borderRadius: 20,
-    padding: 18,
-    marginTop: 16,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 12,
     borderWidth: 1,
     borderColor: teacherColors.border,
     ...teacherCardShadow,

@@ -41,11 +41,12 @@ function RankingRow({ student }: { student: RankEntry }) {
 
 type Props = {
   scope: RankScope; select: (scope: RankScope) => void; rankings: RankEntry[];
+  gradeLevel?: number;
   title: string | null | undefined; loading: boolean; refreshing: boolean; error: string;
   refresh: () => void; retry: () => void;
 };
 
-export default function RankingsBoard({ scope, select, rankings, title, loading, refreshing, error, refresh, retry }: Props) {
+export default function RankingsBoard({ scope, select, rankings, gradeLevel, title, loading, refreshing, error, refresh, retry }: Props) {
   const [height, setHeight] = useState(560);
   const myRank = rankings.find(student => student.is_me);
   return <View style={styles.board} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
@@ -60,7 +61,7 @@ export default function RankingsBoard({ scope, select, rankings, title, loading,
           : <>
             <View style={styles.listHeader}>
               <View style={styles.headerMeta}>
-                <View style={styles.scopeLabel}><MaterialIcons name={scope === 'class' ? 'groups' : 'school'} size={20} color="#A15F38" /><Text style={styles.eyebrow}>{scope === 'class' ? 'My Class' : 'Whole School'}</Text></View>
+                <View style={styles.scopeLabel}><MaterialIcons name={scope === 'class' ? 'groups' : 'school'} size={20} color="#A15F38" /><Text style={styles.eyebrow}>{scope === 'class' ? 'My Class' : `School Grade ${gradeLevel ?? ''}`.trim()}</Text></View>
                 <View style={styles.countBadge}><MaterialIcons name="people" size={16} color="#98532C" /><Text style={styles.countText}>{rankings.length}</Text></View>
               </View>
               <Text style={styles.className} accessibilityRole="header" numberOfLines={2}>{title || 'Top learners'}</Text>
@@ -72,7 +73,7 @@ export default function RankingsBoard({ scope, select, rankings, title, loading,
       {!loading && !error && <View style={styles.standing}><Text style={styles.standingValue}>{myRank ? `You: #${myRank.rank}  ·  ${myRank.xp.toLocaleString()} XP` : 'Complete quests to join the rankings'}</Text></View>}
     </View>
     <View style={[styles.footer, { height: height * 0.13, paddingBottom: height * 0.025 }]} accessibilityRole="tablist">
-      {([{ value: 'class', label: 'My Class', icon: 'groups' }, { value: 'school', label: 'Whole School', icon: 'school' }] as const).map(tab => <TouchableOpacity key={tab.value} accessibilityRole="tab" accessibilityState={{ selected: scope === tab.value }} onPress={() => select(tab.value)} style={[styles.tab, scope === tab.value && styles.selectedTab]}>
+      {([{ value: 'class', label: 'My Class', icon: 'groups' }, { value: 'school', label: gradeLevel ? `Grade ${gradeLevel}` : 'My Grade', icon: 'school' }] as const).map(tab => <TouchableOpacity key={tab.value} accessibilityRole="tab" accessibilityState={{ selected: scope === tab.value }} onPress={() => select(tab.value)} style={[styles.tab, scope === tab.value && styles.selectedTab]}>
         <MaterialIcons name={tab.icon} size={20} color={scope === tab.value ? '#7B381F' : '#FFF2DB'} /><Text style={[styles.tabText, scope === tab.value && styles.selectedText]}>{tab.label}</Text>
       </TouchableOpacity>)}
     </View>

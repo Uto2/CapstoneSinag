@@ -177,6 +177,10 @@ class MasteryFollowupTests(APITestCase):
         self.assertEqual(response.data['code'], 'pending_remediation')
         self.assertEqual(response.data['pending_activity']['attempt_id'], str(attempt.pk))
         self.assertEqual(AIDraftJob.objects.filter(kind=KIND).count(), 1)
+        replay = self.client.post(f'/api/v1/quests/{self.quest.pk}/start/',
+            {'completion_item_id': str(self.activity.pk), 'practice': True}, format='json')
+        self.assertEqual(replay.status_code, 403)
+        self.assertEqual(replay.data['code'], 'pending_remediation')
 
     def second_student(self):
         self.outsider.school = self.school
@@ -259,6 +263,45 @@ class MasteryFollowupTests(APITestCase):
         self.assertEqual(self.client.post(url).status_code, 200)
         self.assertEqual(status(attempt)['status'], 'awaiting_teacher')
         self.assertEqual(LessonReviewQueue.objects.count(), 2)
+
+    def test_followup_question_count_scales_with_mastery(self):
+        from .mastery_followup import followup_question_count
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
+        mastery = UserMastery.objects.create(user=self.student, skill=self.skill, p_l=.25)
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
+        mastery.p_l = .45; mastery.save()
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 4)
+        mastery.p_l = .70; mastery.save()
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 3)
+        mastery.p_l = .88; mastery.save()
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 2)
+
+    def test_multi_step_scaffolded_problem_updates_bkt_once_on_final_step(self):
+        step2 = ScaffoldedStep.objects.create(problem=self.problem, skill=self.skill, step_order=2, expected_regex='2')
+        start = self.client.post(f'/api/v1/quests/{self.quest.pk}/start/',
+            {'completion_item_id': str(self.activity.pk)}, format='json')
+        self.assertEqual(start.status_code, 200, start.data)
+        attempt_id = start.data['attempt_id']
+
+        r1 = self.client.post('/api/v1/bkt/interaction/', {
+            'event_id': str(uuid4()), 'occurred_at': timezone.now().isoformat(),
+            'step_id': str(self.step.pk), 'answer': '2',
+            'completion_item_id': str(self.activity.pk), 'attempt_id': attempt_id,
+        }, format='json')
+        self.assertEqual(r1.status_code, 200, r1.data)
+        self.assertFalse(r1.data['mastery_eligible'])
+        self.assertEqual(r1.data['evidence_exclusion_reason'], 'scaffolded_step')
+        self.assertFalse(UserMastery.objects.filter(user=self.student, skill=self.skill).exists())
+
+        r2 = self.client.post('/api/v1/bkt/interaction/', {
+            'event_id': str(uuid4()), 'occurred_at': timezone.now().isoformat(),
+            'step_id': str(step2.pk), 'answer': '2',
+            'completion_item_id': str(self.activity.pk), 'attempt_id': attempt_id,
+        }, format='json')
+        self.assertEqual(r2.status_code, 200, r2.data)
+        self.assertTrue(r2.data['mastery_eligible'])
+        self.assertAlmostEqual(r2.data['bkt_probability'], .6927, places=4)
+        self.assertFalse(r2.data['is_mastered'])
 
 
 class AdaptiveMasteryFollowupTests(APITestCase):

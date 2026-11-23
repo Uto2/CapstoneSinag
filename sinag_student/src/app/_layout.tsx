@@ -15,7 +15,7 @@ import { createSyncScheduler } from '../lib/syncScheduler';
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootLayoutNav() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isHydrating } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const [splashTimeElapsed, setSplashTimeElapsed] = useState(false);
@@ -86,11 +86,11 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments]);
 
-  const splashExiting = !isLoading && splashTimeElapsed;
+  const splashExiting = !isLoading && !isHydrating && splashTimeElapsed;
 
   // Protected screens must not send requests before stored authentication has
   // restored its account scope. Keep AppSplash mounted continuously so its
-  // entrance animation never resets when auth finishes restoring.
+  // entrance animation never resets when auth/hydration finishes.
   return (
     <View style={styles.root}>
       {!isLoading && (
@@ -102,8 +102,10 @@ function RootLayoutNav() {
           <Stack.Screen name="force-password-change" />
           <Stack.Screen name="join-class" />
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="teacher/dashboard" />
-          <Stack.Screen name="teacher/profile" />
+          <Stack.Screen name="teacher/dashboard" options={{ animation: 'none' }} />
+          <Stack.Screen name="teacher/profile" options={{ animation: 'none' }} />
+          <Stack.Screen name="teacher/review-queue" options={{ animation: 'none' }} />
+          <Stack.Screen name="teacher/heatmap" options={{ animation: 'none' }} />
           <Stack.Screen name="teacher/change-password" />
           <Stack.Screen name="teacher/class/[classId]" />
         </Stack>

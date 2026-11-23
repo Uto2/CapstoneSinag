@@ -49,6 +49,39 @@ def content_version(snapshot):
     return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def attempt_problems(attempt):
+    """Return the frozen run content without grading keys or expected answers."""
+    ordered = sorted(attempt.content_snapshot, key=lambda row: (
+        row.get('review_order', len(attempt.content_snapshot)), str(row['id'])))
+    problems = []
+    by_id = {}
+    for row in ordered:
+        problem_id = str(row['problem_id'])
+        problem = by_id.get(problem_id)
+        if problem is None:
+            problem = {
+                'id': problem_id,
+                'text': row['problem__text'],
+                'diagram_type': row.get('problem__diagram_type', ''),
+                'diagram_data': row.get('problem__diagram_data', {}),
+                'diagram_alt_text': row.get('problem__diagram_alt_text', ''),
+                'visual_widget_config': row.get('widget_config', {}),
+                'steps': [],
+            }
+            by_id[problem_id] = problem
+            problems.append(problem)
+        problem['steps'].append({
+            'id': str(row['id']),
+            'step_order': row['step_order'],
+            'xp_reward': row['xp_reward'],
+            'instruction': row['instruction'],
+            'step_type': row['step_type'],
+            'options': row['options'],
+            'hints': [],
+        })
+    return problems
+
+
 def review_snapshot(attempt):
     """Use saved presentation order without changing snapshots or grading keys."""
     rows = attempt.content_snapshot
@@ -177,9 +210,12 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         if not attempt:
             from .mastery_followup import pending_activity
             pending = pending_activity(user, classroom, quest.skill)
-            if not practice and not topic_entry and pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None)):
+            pending_mismatch = pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None))
+            if pending_mismatch and (pending.get('support_kind') == 'remedial' or not topic_entry):
                 raise PermissionDenied({'code': 'pending_remediation',
-                    'detail': 'Continue your pending follow-up for this skill before starting a new quest.',
+                    'detail': ('A remedial lesson is required. Awaiting teacher approval.'
+                        if pending.get('route') == '/quest/remedial-sandbox'
+                        else 'Complete your remedial lesson before continuing this quiz.'),
                     'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
@@ -283,6 +319,9 @@ def complete_item_locked(user, item, poll_choice=None, *, attempt=None):
                 'completion_item_id': str(item.pk), 'module_completion_id': str(claim.pk),
                 'new_badge_award_ids': [str(award.pk)] if awarded else [],
             })
+    if created:
+        from .achievements import evaluate_badges
+        evaluate_badges(user, attempt=attempt)
     return {'status': 'completed', 'module_complete': all_complete, 'xp_awarded': xp,
             'completed_at': progress.completed_at.isoformat()}, created
 
@@ -330,4 +369,6 @@ def finalize_attempt(user, attempt):
     if attempt.item_id:
         require_item_access(user, attempt.item)
         result, _ = complete_item_locked(user, attempt.item, attempt=attempt)
+    from .achievements import evaluate_badges
+    evaluate_badges(user, attempt=attempt)
     return {**result, 'quest_complete': True, 'attempt_id': str(attempt.pk), 'mastery_followup': followup_status(attempt)}

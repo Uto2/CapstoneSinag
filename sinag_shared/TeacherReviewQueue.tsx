@@ -2,10 +2,11 @@ import MathEngineView from './visual/MathEngineView';
 import { validWidget, type WidgetConfig } from './visual/bridge';
 import { AppAlert as Alert, MobileScreen as SafeAreaView, SheetBackdrop } from './mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable,
+  ActivityIndicator, FlatList, Modal, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { latexToReadable } from './latexToReadable';
@@ -219,6 +220,8 @@ export default function TeacherReviewQueue({
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
   const [queue, setQueue] = useState<LessonReview[]>([]);
+  const reviewInsets = useSafeAreaInsets();
+  const [reviewSelection, setReviewSelection] = useState<{ kind: 'quizzes' | 'lessons'; id: string } | null>(null);
   const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>([]);
   const [pendingCounts, setPendingCounts] = useState({ quizzes: 0, lessons: 0 });
   const [loading, setLoading] = useState(true);
@@ -226,7 +229,36 @@ export default function TeacherReviewQueue({
   const queueLoad = useRef(0);
   const [notice, setNotice] = useState('');
   const [errorText, setErrorText] = useState('');
-  const [expandedQuizIds, setExpandedQuizIds] = useState<Record<string, boolean>>({});
+  const [quizProblemIndex, setQuizProblemIndex] = useState(0);
+  const reviewScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const pendingReviewActionRef = useRef<(() => void) | null>(null);
+  const pendingReviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingReviewAction = useCallback(() => {
+    if (pendingReviewTimerRef.current) {
+      clearTimeout(pendingReviewTimerRef.current);
+      pendingReviewTimerRef.current = null;
+    }
+    const action = pendingReviewActionRef.current;
+    pendingReviewActionRef.current = null;
+    action?.();
+  }, []);
+
+  const closeReviewThen = useCallback((action?: () => void) => {
+    if (pendingReviewTimerRef.current) {
+      clearTimeout(pendingReviewTimerRef.current);
+      pendingReviewTimerRef.current = null;
+    }
+    pendingReviewActionRef.current = action ?? null;
+    setReviewSelection(null);
+    if (action) {
+      pendingReviewTimerRef.current = setTimeout(flushPendingReviewAction, Platform.OS === 'ios' ? 400 : 50);
+    }
+  }, [flushPendingReviewAction]);
+
+  useEffect(() => () => {
+    if (pendingReviewTimerRef.current) clearTimeout(pendingReviewTimerRef.current);
+  }, []);
 
   // Quiz Manual Edit & AI Co-Pilot Modal
   const [editingItem, setEditingItem] = useState<LessonReview | null>(null);
@@ -315,7 +347,13 @@ export default function TeacherReviewQueue({
     void loadQueue();
   }, [loadQueue]);
 
+  const [editorQuestion, setEditorQuestion] = useState(0);
+  const [showAdvancedEditor, setShowAdvancedEditor] = useState(false);
+  const editorScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+
   const openQuizStudio = (item: LessonReview) => {
+    setEditorQuestion(0);
+    setShowAdvancedEditor(false);
     setQuizModalError('');
     setQuizModalNotice('');
     setQuizPrompt('');
@@ -464,31 +502,37 @@ export default function TeacherReviewQueue({
 
   const saveEdit = async (andApprove = false) => {
     if (!editingItem || !editState) return;
+    const itemToSave = editingItem;
     setSaving(true);
     setQuizModalError('');
     setQuizModalNotice('');
     try {
       const updated = serializeEditPayload();
-      await api.patch(`/teacher/review-queue/${editingItem.id}/update-content/`, {
+      await api.patch(`/teacher/review-queue/${itemToSave.id}/update-content/`, {
         content_payload: updated,
       });
       if (andApprove) {
-        const { data } = await api.post(`/teacher/review-queue/${editingItem.id}/approve/`);
+        const { data } = await api.post(`/teacher/review-queue/${itemToSave.id}/approve/`);
         let msg = data.message || 'Approved quiz published.';
-        if (editingItem.template?.remediation) {
-          const released = await api.post(`/remediations/${editingItem.template.remediation}/release/`).catch(() => null);
+        if (itemToSave.template?.remediation) {
+          const released = await api.post(`/remediations/${itemToSave.template.remediation}/release/`).catch(() => null);
           if (released) {
             msg = 'Both remediation drafts approved — remedial plan has been automatically released to the student!';
           }
         }
+        setReviewSelection(null);
         setEditingItem(null);
+        if (statusFilter === 'pending') {
+          setQueue((prev) => prev.filter((item) => item.id !== itemToSave.id));
+          setPendingCounts((prev) => ({ ...prev, quizzes: Math.max(0, prev.quizzes - 1) }));
+        }
         setNotice(msg);
-        Alert.alert('Quiz approved', msg);
       } else {
+        setReviewSelection(null);
         setEditingItem(null);
         setNotice('Changes saved. Draft remains pending teacher approval.');
       }
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
       setQuizModalError(formatTeacherError(error, 'Failed to save changes. Check that every step has a valid answer.'));
     } finally {
@@ -544,10 +588,17 @@ export default function TeacherReviewQueue({
 
   const approveLesson = async (id: string) => {
     if (reviewingId) return;
+    const targetItem = queue.find((i) => i.id === id);
+    const wasPending = statusFilter === 'pending';
     setReviewingId(id);
     setErrorText('');
+    setReviewSelection(null);
+    if (wasPending) {
+      setQueue((prev) => prev.filter((item) => item.id !== id));
+      setPendingCounts((prev) => ({ ...prev, quizzes: Math.max(0, prev.quizzes - 1) }));
+    }
+    setNotice('Approving quiz…');
     try {
-      const targetItem = queue.find((i) => i.id === id);
       const { data } = await api.post(`/teacher/review-queue/${id}/approve/`);
       let msg = data.message || 'Approved content is retained in your private library.';
       if (targetItem?.template?.remediation) {
@@ -557,10 +608,11 @@ export default function TeacherReviewQueue({
         }
       }
       setNotice(msg);
-      Alert.alert('Quiz approved', msg);
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
+      setNotice('');
       setErrorText(formatTeacherError(error, 'Failed to approve. The draft remains available.'));
+      void loadQueue();
     } finally {
       setReviewingId(null);
     }
@@ -568,14 +620,23 @@ export default function TeacherReviewQueue({
 
   const rejectLesson = async (id: string) => {
     if (reviewingId) return;
+    const wasPending = statusFilter === 'pending';
     setReviewingId(id);
     setErrorText('');
+    setReviewSelection(null);
+    if (wasPending) {
+      setQueue((prev) => prev.filter((item) => item.id !== id));
+      setPendingCounts((prev) => ({ ...prev, quizzes: Math.max(0, prev.quizzes - 1) }));
+    }
+    setNotice('Rejecting draft…');
     try {
       await api.post(`/teacher/review-queue/${id}/reject/`);
       setNotice('Rejected draft retained in history.');
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
+      setNotice('');
       setErrorText(formatTeacherError(error, 'Failed to reject. The draft remains available.'));
+      void loadQueue();
     } finally {
       setReviewingId(null);
     }
@@ -649,21 +710,33 @@ export default function TeacherReviewQueue({
 
   const handleApproveModuleLesson = async () => {
     if (!activeLesson) return;
+    const lessonToApprove = activeLesson;
+    const titleToSave = lessonTitle.trim();
+    const markdownToSave = lessonMarkdown;
+    const wasPending = statusFilter === 'pending';
     setActingLesson(true);
     setLessonModalError('');
+    setReviewSelection(null);
+    setActiveLesson(null);
+    if (wasPending) {
+      setLessonItems((prev) => prev.filter((item) => item.id !== lessonToApprove.id));
+      setPendingCounts((prev) => ({ ...prev, lessons: Math.max(0, prev.lessons - 1) }));
+    }
+    setNotice('Approving lesson…');
     try {
-      if (activeLesson.status === 'rejected') {
-        await api.patch(`/items/${activeLesson.id}/reopen-review/`);
+      if (lessonToApprove.status === 'rejected') {
+        await api.patch(`/items/${lessonToApprove.id}/reopen-review/`);
       }
-      await api.patch(`/items/${activeLesson.id}/approve/`, {
-        title: lessonTitle.trim(),
-        content: { text: lessonMarkdown },
+      await api.patch(`/items/${lessonToApprove.id}/approve/`, {
+        title: titleToSave,
+        content: { text: markdownToSave },
       });
-      setActiveLesson(null);
       setNotice('AI Module Lesson approved and published to your class module.');
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
-      setLessonModalError(formatTeacherError(error, 'Could not approve lesson.'));
+      setNotice('');
+      setErrorText(formatTeacherError(error, 'Could not approve lesson.'));
+      void loadQueue();
     } finally {
       setActingLesson(false);
     }
@@ -678,9 +751,10 @@ export default function TeacherReviewQueue({
         title: lessonTitle.trim(),
         content: { text: lessonMarkdown },
       });
+      setReviewSelection(null);
       setActiveLesson(null);
       setNotice('Draft edits saved. Lesson remains pending teacher approval.');
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
       setLessonModalError(formatTeacherError(error, 'Could not save draft changes.'));
     } finally {
@@ -690,15 +764,25 @@ export default function TeacherReviewQueue({
 
   const handleRejectModuleLesson = async () => {
     if (!activeLesson) return;
+    const lessonToReject = activeLesson;
+    const wasPending = statusFilter === 'pending';
     setActingLesson(true);
     setLessonModalError('');
+    setReviewSelection(null);
+    setActiveLesson(null);
+    if (wasPending) {
+      setLessonItems((prev) => prev.filter((item) => item.id !== lessonToReject.id));
+      setPendingCounts((prev) => ({ ...prev, lessons: Math.max(0, prev.lessons - 1) }));
+    }
+    setNotice('Rejecting lesson draft…');
     try {
-      await api.delete(`/items/${activeLesson.id}/reject/`);
-      setActiveLesson(null);
+      await api.delete(`/items/${lessonToReject.id}/reject/`);
       setNotice('Lesson draft rejected and retained in Rejected history.');
-      await loadQueue();
+      void loadQueue();
     } catch (error: any) {
-      setLessonModalError(formatTeacherError(error, 'Could not reject lesson.'));
+      setNotice('');
+      setErrorText(formatTeacherError(error, 'Could not reject lesson.'));
+      void loadQueue();
     } finally {
       setActingLesson(false);
     }
@@ -708,9 +792,8 @@ export default function TeacherReviewQueue({
     const cp = item.template?.content_payload;
     const problems = extractProblems(cp);
     const meta = item.template?.generation_metadata;
-    const revCount = meta?.revision_history?.length || 0;
-    const isExpanded = Boolean(expandedQuizIds[item.id]);
-    const visibleProblems = problems.length > 1 && !isExpanded ? problems.slice(0, 1) : problems;
+    const currentProblem = Math.min(quizProblemIndex, Math.max(0, problems.length - 1));
+    const visibleProblems = problems.slice(currentProblem, currentProblem + 1);
     const createdIso = item.created_at || item.template?.created_at;
     const createdLabel = formatCreatedAt(createdIso);
     const relativeAge = formatRelativeAge(createdIso);
@@ -796,11 +879,6 @@ export default function TeacherReviewQueue({
             {item.template?.remediation ? (
               <Text style={styles.metaLine}>Targeted Remediation ({item.template.purpose}) · release through student’s recorded plan.</Text>
             ) : null}
-            {meta ? (
-              <Text style={styles.metaLine}>
-                {meta.sources?.length || 0} DepEd RAG chunks · Grade {meta.grade ?? '—'}{revCount > 0 ? ` · ${revCount} AI revision${revCount === 1 ? '' : 's'}` : ''}
-              </Text>
-            ) : null}
             {meta?.last_change_summary ? (
               <View style={styles.summaryBanner}>
                 <MaterialIcons name="chat" size={14} color={teacherColors.aiViolet} />
@@ -808,7 +886,9 @@ export default function TeacherReviewQueue({
               </View>
             ) : null}
 
-            {visibleProblems.map((prob, pIdx) => (
+            {visibleProblems.map((prob, offset) => {
+              const pIdx = currentProblem + offset;
+              return (
               <View key={pIdx} style={styles.problemCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
                   {problems.length > 1 ? (
@@ -821,9 +901,7 @@ export default function TeacherReviewQueue({
                       <View style={styles.countPill}>
                         <Text style={styles.countPillText}>Tier: {(prob.difficulty_tier || 'unset').toUpperCase()}</Text>
                       </View>
-                      {prob.family_id ? (
-                        <Text style={{ fontSize: 11, color: teacherColors.inkMuted, fontWeight: '700' }}>Family {prob.family_id}</Text>
-                      ) : null}
+
                     </View>
                   ) : null}
                 </View>
@@ -844,7 +922,7 @@ export default function TeacherReviewQueue({
 
                 {prob.steps && prob.steps.length > 0 && (
                   <View style={styles.stepsArea}>
-                    <Text style={styles.stepsLabel}>STEPS & EXPECTED ANSWERS</Text>
+                    <Text style={styles.stepsLabel}>Answers & hints</Text>
                     {prob.steps.map((step: Step, idx: number) => {
                       const stepHints = normalizeHints(step.hints);
                       const activeMicroSkills = meta?.micro_skills || [];
@@ -858,43 +936,11 @@ export default function TeacherReviewQueue({
                             <Text style={styles.stepBadgeText}>{idx + 1}</Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                              <Text style={styles.stepTypeTag}>
-                                {step.step_type === 'multiple_choice'
-                                  ? 'MULTIPLE CHOICE'
-                                  : step.step_type === 'widget'
-                                  ? 'VISUAL WIDGET'
-                                  : 'TEXT / MATH INPUT'}
+                            {(isMissingTag || isInvalidTag) && (
+                              <Text style={{ color: teacherColors.danger, fontSize: 12, marginBottom: 6 }}>
+                                {isMissingTag ? 'Skill required ? edit to assign.' : 'Skill needs correction ? edit to fix.'}
                               </Text>
-                              {meta?.tiered_pool ? (
-                                <View
-                                  style={{
-                                    paddingHorizontal: 8,
-                                    paddingVertical: 2,
-                                    borderRadius: 999,
-                                    backgroundColor: isMissingTag || isInvalidTag ? teacherColors.dangerSoft : teacherColors.successSoft,
-                                    borderWidth: 1,
-                                    borderColor: isMissingTag || isInvalidTag ? teacherColors.dangerBorder : teacherColors.successBorder,
-                                  }}
-                                >
-                                  <Text
-                                    style={{
-                                      fontSize: 10,
-                                      fontWeight: '800',
-                                      color: isMissingTag || isInvalidTag ? teacherColors.danger : teacherColors.success,
-                                    }}
-                                  >
-                                    {isMissingTag
-                                      ? 'Missing micro-skill tag'
-                                      : isInvalidTag
-                                        ? `Invalid tag: ${stepCode}`
-                                        : matchedSkill
-                                          ? `${matchedSkill.code} · ${matchedSkill.name}`
-                                          : stepCode}
-                                  </Text>
-                                </View>
-                              ) : null}
-                            </View>
+                            )}
                             {step.instruction ? <Text style={styles.stepInstruction}>{step.instruction}</Text> : null}
                             {step.step_type === 'multiple_choice' && Array.isArray(step.options) && step.options.length > 0 && (
                               <View style={{ gap: 4, marginBottom: 8 }}>
@@ -914,14 +960,16 @@ export default function TeacherReviewQueue({
                               </View>
                             )}
                             <AnswerChip step={step} />
-                            {stepHints.length > 0 && (
-                              <View style={styles.hintsPreview}>
-                                <MaterialIcons name="lightbulb-outline" size={13} color={teacherColors.warning} />
-                                <Text style={styles.hintsPreviewText}>
-                                  {stepHints.length} pre-baked hint{stepHints.length === 1 ? '' : 's'}: {stepHints[0]}
-                                </Text>
+                            <View style={styles.hintsPreview}>
+                              <MaterialIcons name="lightbulb-outline" size={15} color={teacherColors.inkMuted} />
+                              <View style={{ flex: 1, gap: 6 }}>
+                                {stepHints.length ? stepHints.map((hint, hintIndex) => (
+                                  <Text key={hintIndex} style={styles.hintsPreviewText}>
+                                    <Text style={{ fontWeight: '700' }}>{stepHints.length > 1 ? `Hint ${hintIndex + 1}: ` : 'Hint: '}</Text>{hint}
+                                  </Text>
+                                )) : <Text style={styles.hintsPreviewText}>No hints added</Text>}
                               </View>
-                            )}
+                            </View>
                           </View>
                         </View>
                       );
@@ -929,31 +977,9 @@ export default function TeacherReviewQueue({
                   </View>
                 )}
               </View>
-            ))}
+            ); })}
 
-            {problems.length > 1 && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  setExpandedQuizIds((prev) => ({
-                    ...prev,
-                    [item.id]: !prev[item.id],
-                  }))
-                }
-                style={styles.expandProblemsBtn}
-              >
-                <Text style={styles.expandProblemsBtnText}>
-                  {isExpanded
-                    ? 'Collapse extra problems'
-                    : `Show all ${problems.length} problems & answer keys`}
-                </Text>
-                <MaterialIcons
-                  name={isExpanded ? 'expand-less' : 'expand-more'}
-                  size={18}
-                  color={teacherColors.primary}
-                />
-              </Pressable>
-            )}
+
           </View>
         ) : (
           <Text style={styles.noContent}>No content generated.</Text>
@@ -967,9 +993,9 @@ export default function TeacherReviewQueue({
         )}
         {(item.status === 'pending' || item.status === 'in_review') ? (
           <View style={styles.actions}>
-            <Pressable disabled={!!reviewingId} style={styles.copilotBtn} onPress={() => openQuizStudio(item)}>
+            <Pressable disabled={!!reviewingId} style={styles.copilotBtn} onPress={() => closeReviewThen(() => openQuizStudio(item))}>
               <MaterialIcons name="auto-awesome" size={15} color={teacherColors.aiViolet} />
-              <Text style={styles.copilotBtnText}>AI Co-Pilot & Edit</Text>
+              <Text style={styles.copilotBtnText}>Edit</Text>
             </Pressable>
             <View style={{ flex: 1 }} />
             <Pressable disabled={!!reviewingId} style={styles.rejectBtn} onPress={() => rejectLesson(item.id)}>
@@ -1001,13 +1027,15 @@ export default function TeacherReviewQueue({
               <Pressable
                 style={styles.approveBtn}
                 onPress={() =>
-                  router.push({
-                    pathname: item.template?.remediation ? remediationRoute : classRoute,
-                    params: {
-                      classId: item.template!.target_class!,
-                      initialTab: meta?.target_module_id ? 'curriculum' : 'quests',
-                    },
-                  } as any)
+                  closeReviewThen(() =>
+                    router.push({
+                      pathname: item.template?.remediation ? remediationRoute : classRoute,
+                      params: {
+                        classId: item.template!.target_class!,
+                        initialTab: meta?.target_module_id ? 'curriculum' : 'quests',
+                      },
+                    } as any),
+                  )
                 }
               >
                 <Text style={styles.approveBtnText}>
@@ -1109,7 +1137,7 @@ export default function TeacherReviewQueue({
 
         <View style={styles.actions}>
           {item.status !== 'published' && (
-            <Pressable style={styles.copilotBtn} onPress={() => openLessonStudio(item)}>
+            <Pressable style={styles.copilotBtn} onPress={() => closeReviewThen(() => openLessonStudio(item))}>
               <MaterialIcons name="auto-awesome" size={15} color={teacherColors.aiViolet} />
               <Text style={styles.copilotBtnText}>Review & AI Co-Pilot</Text>
             </Pressable>
@@ -1118,7 +1146,7 @@ export default function TeacherReviewQueue({
           {item.class_id && (
             <Pressable
               style={styles.openClassBtn}
-              onPress={() => router.push({ pathname: classRoute, params: { classId: item.class_id, initialTab: 'curriculum' } } as any)}
+              onPress={() => closeReviewThen(() => router.push({ pathname: classRoute, params: { classId: item.class_id, initialTab: 'curriculum' } } as any))}
             >
               <Text style={styles.openClassBtnText}>Open Class</Text>
             </Pressable>
@@ -1147,18 +1175,26 @@ export default function TeacherReviewQueue({
   }, [lessonItems, sortOrder]);
 
   const displayedCount = contentKind === 'quizzes' ? sortedQueue.length : sortedLessonItems.length;
+  const selectedQuiz = reviewSelection?.kind === 'quizzes' ? queue.find(item => item.id === reviewSelection.id) : undefined;
+  const selectedLesson = reviewSelection?.kind === 'lessons' ? lessonItems.find(item => item.id === reviewSelection.id) : undefined;
+  const reviewTitle = selectedQuiz?.template?.content_payload?.quest_name || selectedQuiz?.skill_name || selectedLesson?.title || 'Review';
+  const closeReview = () => { if (!reviewingId) setReviewSelection(null); };
+
+  const renderReviewRow = (id: string, title: string, subtitle: string, kind: 'quizzes' | 'lessons') => (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Review ${title}`} onPress={() => { setQuizProblemIndex(0); setReviewSelection({ kind, id }); }} style={({ pressed }) => [styles.reviewSummaryRow, pressed && { opacity: 0.7 }]}>
+      <View style={styles.reviewSummaryIcon}><MaterialIcons name={kind === 'quizzes' ? 'auto-awesome' : 'menu-book'} size={20} color={teacherColors.primary} /></View>
+      <View style={{ flex: 1 }}><Text numberOfLines={2} style={styles.reviewSummaryTitle}>{title}</Text><Text numberOfLines={1} style={styles.reviewSummarySubtitle}>{subtitle}</Text></View>
+      <MaterialIcons name="chevron-right" size={22} color={teacherColors.inkMuted} />
+    </Pressable>
+  );
   const quizHistory = editingItem?.template?.generation_metadata?.revision_history || [];
   const lessonHistory = activeLesson?.generation_metadata?.revision_history || [];
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View style={styles.topBar}>
-        <View style={styles.headerAiBadge}>
-          <MaterialIcons name="auto-awesome" size={20} color={teacherColors.aiViolet} />
-        </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerEyebrow}>SINAG AI CO-PILOT</Text>
-          <Text style={styles.headerTitle}>Review & Approval Studio</Text>
+          <Text style={styles.headerTitle}>Review</Text>
         </View>
         <Pressable
           onPress={() => { setLoading(true); void loadQueue(); }}
@@ -1266,7 +1302,15 @@ export default function TeacherReviewQueue({
         <FlatList
           data={sortedQueue}
           keyExtractor={(i) => i.id}
-          renderItem={renderQuizItem}
+          renderItem={({ item }) => {
+            const questionCount = extractProblems(item.template?.content_payload).length;
+            return renderReviewRow(
+              item.id,
+              item.template?.content_payload?.quest_name || item.skill_name || 'Quiz draft',
+              `Quiz · ${questionCount} ${questionCount === 1 ? 'question' : 'questions'}`,
+              'quizzes',
+            );
+          }}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -1282,7 +1326,7 @@ export default function TeacherReviewQueue({
         <FlatList
           data={sortedLessonItems}
           keyExtractor={(i) => i.id}
-          renderItem={renderModuleLessonItem}
+          renderItem={({ item }) => renderReviewRow(item.id, item.title || 'Lesson draft', item.class_name || item.module_title || 'Lesson', 'lessons')}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -1297,19 +1341,45 @@ export default function TeacherReviewQueue({
       )}
 
       {/* ===== QUIZ CO-PILOT & MULTI-PROBLEM EDIT MODAL ===== */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={!!(selectedQuiz || selectedLesson) && !editingItem && !activeLesson && !visualPreview}
+        onRequestClose={() => closeReviewThen()}
+        onDismiss={flushPendingReviewAction}
+      >
+        <View style={styles.reviewPopupBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close review" onPress={closeReview} />
+          <View accessibilityViewIsModal style={[styles.reviewPopup, { marginTop: reviewInsets.top + 16, paddingBottom: Math.max(reviewInsets.bottom, 12) }]}>
+            <View style={styles.reviewPopupHandle} />
+            <View style={styles.reviewPopupHeader}>
+              <Text numberOfLines={2} style={styles.reviewPopupTitle}>{reviewTitle}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close review" disabled={!!reviewingId} onPress={closeReview} style={styles.refreshBtn}><MaterialIcons name="close" size={22} color={teacherColors.primary} /></Pressable>
+            </View>
+            {errorText ? <Text accessibilityRole="alert" style={[styles.inlineErrorText, { paddingHorizontal: 16, paddingBottom: 8 }]}>{errorText}</Text> : null}
+            {selectedQuiz && (() => {
+              const count = extractProblems(selectedQuiz.template?.content_payload).length;
+              const current = Math.min(quizProblemIndex, Math.max(0, count - 1));
+              const move = (index: number) => { setQuizProblemIndex(index); reviewScrollRef.current?.scrollTo({ y: 0, animated: false }); };
+              return count > 0 ? <View style={styles.questionNavigation}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Previous question" disabled={current === 0} onPress={() => move(current - 1)} style={[styles.refreshBtn, current === 0 && { opacity: 0.35 }]}><MaterialIcons name="chevron-left" size={26} color={teacherColors.primary} /></Pressable>
+                <Text accessibilityLiveRegion="polite" style={styles.reviewSummaryTitle}>Question {current + 1} of {count}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Next question" disabled={current === count - 1} onPress={() => move(current + 1)} style={[styles.refreshBtn, current === count - 1 && { opacity: 0.35 }]}><MaterialIcons name="chevron-right" size={26} color={teacherColors.primary} /></Pressable>
+              </View> : null;
+            })()}
+            <ScrollView ref={reviewScrollRef} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+              {selectedQuiz ? renderQuizItem({ item: selectedQuiz }) : selectedLesson ? renderModuleLessonItem({ item: selectedLesson }) : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
       <ChoiceSheetHostModal animationType="slide" transparent visible={!!editingItem} onRequestClose={() => setEditingItem(null)}>
         <SheetBackdrop style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>AI Quiz Co-Pilot & Editor</Text>
-                <Text style={styles.sheetSubtitle}>
-                  Pending Teacher Approval
-                  {formatCreatedAt(editingItem?.created_at || editingItem?.template?.created_at)
-                    ? ` · Created ${formatCreatedAt(editingItem?.created_at || editingItem?.template?.created_at)}`
-                    : ''}
-                  {' · Students cannot see this draft until you approve.'}
-                </Text>
+                <Text style={styles.sheetTitle}>Edit quiz</Text>
+                <Text style={styles.sheetSubtitle}>Draft</Text>
               </View>
               <Pressable onPress={() => setEditingItem(null)} style={{ padding: 4 }}>
                 <MaterialIcons name="close" size={25} color="#66717F" />
@@ -1329,14 +1399,19 @@ export default function TeacherReviewQueue({
               </View>
             ) : null}
 
-            <ScrollView style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              {editingItem?.template?.generation_metadata?.tiered_pool&&<Text>Adaptive pool: edit the tier, family, micro-skill tags and visual answers below. To generate another AI revision, queue a new tiered pool in the class studio; fixed-quiz chat is disabled for this draft.</Text>}
+            {!!editState?.problems.length && <View style={styles.questionNavigation}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous question" disabled={editorQuestion <= 0} onPress={() => { setEditorQuestion(value => Math.max(0, value - 1)); editorScrollRef.current?.scrollTo({ y: 0, animated: false }); }} style={[styles.refreshBtn, editorQuestion <= 0 && { opacity: 0.35 }]}><MaterialIcons name="chevron-left" size={26} color={teacherColors.primary} /></Pressable>
+              <Text style={styles.reviewSummaryTitle}>Question {Math.min(editorQuestion + 1, editState.problems.length)} of {editState.problems.length}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next question" disabled={editorQuestion >= editState.problems.length - 1} onPress={() => { setEditorQuestion(value => value + 1); editorScrollRef.current?.scrollTo({ y: 0, animated: false }); }} style={[styles.refreshBtn, editorQuestion >= editState.problems.length - 1 && { opacity: 0.35 }]}><MaterialIcons name="chevron-right" size={26} color={teacherColors.primary} /></Pressable>
+            </View>}
+            <ScrollView ref={editorScrollRef} style={styles.formScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+
               {/* Conversational AI Co-Pilot Box */}
-              <View style={styles.copilotPanel}>
+              {!editingItem?.template?.generation_metadata?.tiered_pool && <View style={styles.copilotPanel}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <MaterialIcons name="auto-awesome" size={18} color="#5B21B6" />
-                    <Text style={styles.copilotPanelTitle}>Talk to SINAG AI to Adjust Quiz</Text>
+                    <Text style={styles.copilotPanelTitle}>Adjust with AI</Text>
                   </View>
                   {quizHistory.length > 0 && (
                     <Pressable disabled={refiningQuiz} onPress={handleUndoQuizRevision} style={styles.undoBtn}>
@@ -1386,7 +1461,7 @@ export default function TeacherReviewQueue({
                     style={[styles.textInput, { flex: 1, minHeight: 46, backgroundColor: '#FFF' }]}
                     value={quizPrompt}
                     onChangeText={setQuizPrompt}
-                    placeholder="Tell AI what to adjust (e.g. Make Problem 2 about jeepney fares)..."
+                    placeholder="Describe your changes..."
                     placeholderTextColor="#9AA4B2"
                     multiline
                   />
@@ -1398,11 +1473,11 @@ export default function TeacherReviewQueue({
                     {refiningQuiz ? <ActivityIndicator color="#FFF" size="small" /> : <MaterialIcons name="send" size={18} color="#FFF" />}
                   </Pressable>
                 </View>
-              </View>
+              </View>}
 
               {!!editingItem?.template?.content_payload?.concept_refresher && <View><Text style={styles.inputLabel}>CONCEPT REFRESHER (EDIT IN TARGETED PRACTICE)</Text><Text>{editingItem.template.content_payload.concept_refresher}</Text></View>}
               {/* Manual Fine-Tuning */}
-              <Text style={styles.inputLabel}>QUIZ TITLE</Text>
+              <Text style={styles.inputLabel}>Title</Text>
               <TextInput
                 style={styles.textInput}
                 value={editState?.quest_name || ''}
@@ -1411,7 +1486,8 @@ export default function TeacherReviewQueue({
                 placeholderTextColor="#9AA4B2"
               />
 
-              {editingItem?.template?.generation_metadata?.tiered_pool && (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAdvancedEditor }} onPress={() => setShowAdvancedEditor(value => !value)} style={styles.editorDisclosure}><Text style={styles.reviewSummaryTitle}>Advanced settings</Text><MaterialIcons name={showAdvancedEditor ? 'expand-less' : 'expand-more'} size={22} color={teacherColors.primary} /></Pressable>
+              {showAdvancedEditor && editingItem?.template?.generation_metadata?.tiered_pool && (
                 <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 12, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <Text style={{ fontSize: 13, fontWeight: '800', color: teacherColors.ink }}>
@@ -1444,7 +1520,7 @@ export default function TeacherReviewQueue({
                 </View>
               )}
 
-              {editState?.problems.map((prob, pIdx) => (
+              {editState?.problems.map((prob, pIdx) => pIdx === Math.min(editorQuestion, editState.problems.length - 1) ? (
                 <View key={pIdx} style={styles.problemEditorBox}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={styles.problemEditorHeading}>PROBLEM {pIdx + 1}</Text>
@@ -1466,7 +1542,7 @@ export default function TeacherReviewQueue({
                     placeholderTextColor="#9AA4B2"
                   />
 
-                  {editingItem?.template?.generation_metadata?.tiered_pool && (
+                  {showAdvancedEditor && editingItem?.template?.generation_metadata?.tiered_pool && (
                     <View style={{ gap: 8, padding: 10, backgroundColor: '#F8FAFC', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                         <Text style={{ fontSize: 12, fontWeight: '800', color: teacherColors.ink }}>
@@ -1558,7 +1634,7 @@ export default function TeacherReviewQueue({
                         ))}
                     </View>
                   )}
-                  {(prob.visual_widget_config||editingItem?.template?.generation_metadata?.tiered_pool)&&<View style={{gap:8}}><Text>Public visual configuration (JSON). Keep private answers in the step answer fields.</Text><TextInput accessibilityLabel="Visual widget configuration JSON" multiline value={prob.visual_config_json||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,visual_config_json:v}:p)}:prev)} style={styles.textInput}/><Pressable onPress={()=>{try{const config=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(config))throw Error('Invalid visual configuration');setVisualPreview({config,key:`edit:${editingItem?.id}:${pIdx}`});}catch{setQuizModalError('Fix the visual configuration JSON before previewing.');}}}><Text>Preview edited visual</Text></Pressable></View>}
+                  {showAdvancedEditor && (prob.visual_widget_config||editingItem?.template?.generation_metadata?.tiered_pool)&&<View style={{gap:8}}><Text>Public visual configuration (JSON). Keep private answers in the step answer fields.</Text><TextInput accessibilityLabel="Visual widget configuration JSON" multiline value={prob.visual_config_json||''} onChangeText={v=>setEditState(prev=>prev?{...prev,problems:prev.problems.map((p,i)=>i===pIdx?{...p,visual_config_json:v}:p)}:prev)} style={styles.textInput}/><Pressable onPress={()=>{try{const config=JSON.parse(prob.visual_config_json||'{}');if(!validWidget(config))throw Error('Invalid visual configuration');setVisualPreview({config,key:`edit:${editingItem?.id}:${pIdx}`});}catch{setQuizModalError('Fix the visual configuration JSON before previewing.');}}}><Text>Preview edited visual</Text></Pressable></View>}
                   {prob.steps.map((step, sIdx) => {
                     const activeMicroSkills = editingItem?.template?.generation_metadata?.micro_skills || [];
                     const codeTrimmed = (step.micro_skill_code || '').trim();
@@ -1583,7 +1659,7 @@ export default function TeacherReviewQueue({
                         )}
                       </View>
 
-                      {editingItem?.template?.generation_metadata?.tiered_pool && (
+                      {(showAdvancedEditor || isTagMissing || isTagInvalid) && editingItem?.template?.generation_metadata?.tiered_pool && (
                         <View
                           style={{
                             gap: 8,
@@ -1759,14 +1835,14 @@ export default function TeacherReviewQueue({
                       )}
 
                       {/* Pre-baked Student Hints */}
-                      <Text style={[styles.smallLabel, { marginTop: 10 }]}>Guiding Hint (optional, works offline)</Text>
+                      <Text style={[styles.smallLabel, { marginTop: 10 }]}>Hint</Text>
                       <TextInput
                         style={[styles.textInput, { backgroundColor: '#FFF', paddingVertical: 10 }]}
                         value={step.hints[0] || ''}
                         onChangeText={(t) =>
                           updateStepField(pIdx, sIdx, (prev) => ({ ...prev, hints: [t, prev.hints[1] || ''] }))
                         }
-                        placeholder="Non-spoiler hint for struggling students..."
+                        placeholder="Guide without giving the answer"
                         placeholderTextColor="#9AA4B2"
                       />
                     </View>
@@ -1778,7 +1854,7 @@ export default function TeacherReviewQueue({
                     <Text style={styles.secondaryAddText}>Add scaffolded step</Text>
                   </Pressable>
                 </View>
-              ))}
+              ) : null)}
 
               {!editingItem?.template?.remediation && (
                 <Pressable onPress={addProblem} style={[styles.secondaryAddBtn, { justifyContent: 'center', paddingVertical: 12, marginTop: 12 }]}>
@@ -2030,16 +2106,27 @@ export default function TeacherReviewQueue({
 }
 
 const styles = StyleSheet.create({
+  editorDisclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, marginVertical: 8, borderBottomWidth: 1, borderBottomColor: teacherColors.borderSubtle },
+  questionNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
+  reviewSummaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 76, backgroundColor: teacherColors.surface, borderWidth: 1, borderColor: teacherColors.border, borderRadius: 14, marginBottom: 10 },
+  reviewSummaryIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: teacherColors.primarySoft },
+  reviewSummaryTitle: { color: teacherColors.ink, fontSize: 15, fontWeight: '700' },
+  reviewSummarySubtitle: { color: teacherColors.inkMuted, fontSize: 12, marginTop: 4 },
+  reviewPopupBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(32,18,26,0.45)' },
+  reviewPopup: { maxHeight: '90%', backgroundColor: teacherColors.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  reviewPopupHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: teacherColors.border, alignSelf: 'center', marginTop: 10 },
+  reviewPopupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  reviewPopupTitle: { flex: 1, fontSize: 20, fontWeight: '800', color: teacherColors.ink },
   screen: { flex: 1, backgroundColor: teacherColors.canvas },
   topBar: {
-    minHeight: 64,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    backgroundColor: '#FFFDF8',
-    borderBottomWidth: 1,
+    backgroundColor: teacherColors.canvas,
+    borderBottomWidth: 0,
     borderBottomColor: teacherColors.border,
   },
   headerAiBadge: {
@@ -2063,7 +2150,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerEyebrow: { fontSize: 10, fontWeight: '800', color: teacherColors.aiViolet, letterSpacing: 0.9 },
-  headerTitle: { fontSize: 18, fontWeight: '900', color: teacherColors.ink },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: teacherColors.ink },
   inlineNoticeBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2093,15 +2180,15 @@ const styles = StyleSheet.create({
   },
   inlineErrorText: { flex: 1, color: teacherColors.danger, fontWeight: '700', fontSize: 12.5 },
   loader: { flex: 1 },
-  list: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 36 },
+  list: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 36 },
 
-  kindSwitcherWrap: { paddingHorizontal: 18, paddingTop: 12 },
+  kindSwitcherWrap: { paddingHorizontal: 14, paddingTop: 10 },
   kindSwitcherTrack: {
     flexDirection: 'row',
-    backgroundColor: teacherColors.surfaceSubtle,
-    borderRadius: 14,
-    padding: 4,
-    borderWidth: 1,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    padding: 0,
+    borderBottomWidth: 1,
     borderColor: teacherColors.border,
     gap: 4,
   },
@@ -2116,10 +2203,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   kindTabActive: {
-    backgroundColor: teacherColors.surface,
-    borderWidth: 1,
-    borderColor: teacherColors.borderSubtle,
-    ...teacherCardShadow,
+    borderBottomWidth: 2,
+    borderBottomColor: teacherColors.primary,
   },
   kindTabText: { color: teacherColors.inkMuted, fontSize: 12.5, fontWeight: '700' },
   kindTabTextActive: { color: teacherColors.primary, fontWeight: '800' },
@@ -2204,8 +2289,8 @@ const styles = StyleSheet.create({
   // Clean Studio Card
   card: {
     backgroundColor: teacherColors.surface,
-    borderRadius: 18,
-    marginBottom: 14,
+    borderRadius: 14,
+    marginBottom: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: teacherColors.border,
@@ -2227,8 +2312,8 @@ const styles = StyleSheet.create({
   tierHigh_text: { color: teacherColors.success },
   tierLow_text: { color: teacherColors.warning },
   tierRejected_text: { color: teacherColors.danger },
-  contentBox: { paddingHorizontal: 16, paddingBottom: 14 },
-  questName: { fontSize: 17, fontWeight: '800', color: teacherColors.ink, marginBottom: 4 },
+  contentBox: { paddingHorizontal: 14, paddingBottom: 12 },
+  questName: { fontSize: 16, fontWeight: '800', color: teacherColors.ink, marginBottom: 4 },
   dateStrip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2292,7 +2377,7 @@ const styles = StyleSheet.create({
   moduleLinkText: { color: teacherColors.primary, fontSize: 11.5, fontWeight: '800' },
   summaryBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: teacherColors.aiVioletSoft, borderRadius: 10, padding: 9, marginBottom: 10, borderWidth: 1, borderColor: teacherColors.aiVioletBorder },
   summaryBannerText: { flex: 1, color: teacherColors.aiViolet, fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  problemCard: { backgroundColor: teacherColors.surfaceWarm, borderRadius: 14, padding: 12, marginTop: 8, borderWidth: 1, borderColor: teacherColors.borderSubtle },
+  problemCard: { backgroundColor: teacherColors.surface, borderRadius: 0, paddingVertical: 12, marginTop: 8, borderTopWidth: 1, borderColor: teacherColors.borderSubtle },
   problemIndexLabel: { fontSize: 10.5, fontWeight: '800', color: teacherColors.primary, letterSpacing: 0.8, marginBottom: 6 },
   problemText: { fontSize: 14, color: teacherColors.ink, lineHeight: 21, marginBottom: 10, fontWeight: '600' },
   noContent: { padding: 16, color: teacherColors.inkSubtle, fontSize: 13 },
@@ -2342,7 +2427,7 @@ const styles = StyleSheet.create({
   stepBadge: { width: 24, height: 24, borderRadius: 12, backgroundColor: teacherColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   stepBadgeText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   stepTypeTag: { fontSize: 9.5, fontWeight: '800', color: teacherColors.inkSecondary, backgroundColor: teacherColors.surfaceSubtle, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, letterSpacing: 0.4 },
-  stepInstruction: { fontSize: 12.5, color: teacherColors.inkSecondary, marginBottom: 6, fontStyle: 'italic' },
+  stepInstruction: { fontSize: 14, lineHeight: 21, color: teacherColors.ink, marginBottom: 8 },
   mcOptionPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, backgroundColor: teacherColors.surfaceWarm, borderWidth: 1, borderColor: teacherColors.border },
   mcOptionPillCorrect: { backgroundColor: teacherColors.successSoft, borderColor: teacherColors.successBorder },
   mcOptionText: { fontSize: 13, color: teacherColors.ink },
@@ -2350,7 +2435,7 @@ const styles = StyleSheet.create({
   answerChip: { backgroundColor: teacherColors.primarySoft, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 6, borderWidth: 1, borderColor: teacherColors.primaryBorder, alignSelf: 'flex-start' },
   answerChipText: { fontSize: 13.5, fontWeight: '800', color: teacherColors.primary },
   hintsPreview: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
-  hintsPreviewText: { flex: 1, fontSize: 11.5, color: teacherColors.warning, fontStyle: 'italic' },
+  hintsPreviewText: { flex: 1, fontSize: 12.5, lineHeight: 19, color: teacherColors.inkSecondary },
 
   // Actions
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, gap: 8, flexWrap: 'wrap' },

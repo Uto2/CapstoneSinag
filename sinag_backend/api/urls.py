@@ -10,6 +10,7 @@ from .views_library import (
     StudentLibraryModuleDetailView,
     StudentLibraryPdfLinkView,
     StudentLibraryReadingProgressView,
+    StudentLibraryPollsView,
     StudentModuleLibraryView,
 )
 
@@ -34,6 +35,7 @@ from .struggle_views import StruggleEventsView, StruggleActionView
 
 urlpatterns = [
     path('library/modules/', StudentModuleLibraryView.as_view(), name='student-library-modules'),
+    path('library/polls/', StudentLibraryPollsView.as_view(), name='student-library-polls'),
     path('library/modules/<str:identifier>/', StudentLibraryModuleDetailView.as_view(), name='student-library-module-detail'),
     path('library/modules/<str:identifier>/pdf-link/', StudentLibraryPdfLinkView.as_view(), name='student-library-pdf-link'),
     path('library/modules/<str:identifier>/reading-progress/', StudentLibraryReadingProgressView.as_view(), name='student-library-reading-progress'),

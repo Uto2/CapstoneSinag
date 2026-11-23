@@ -1,6 +1,3 @@
-import Constants from 'expo-constants';
-import { coreOfflineReadiness } from '../lib/content/coreOffline';
-import { refreshCoreContent } from '../lib/content/coreStatus';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,8 +40,6 @@ export default function OfflineLearningScreen() {
   const [loading, setLoading] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState<string | null>(null);
   const [loadedOwner, setLoadedOwner] = useState('');
-  const [coreReady, setCoreReady] = useState<Awaited<ReturnType<typeof coreOfflineReadiness>>>([]);
-  const [checkingCore, setCheckingCore] = useState(false);
   const loadRevision = useRef(0);
 
   const load = useCallback(async () => {
@@ -94,33 +89,6 @@ export default function OfflineLearningScreen() {
       router.push({ pathname: '/quest/lesson', params: { itemId: row.lesson.id } } as any);
     } else {
       router.push({ pathname: '/quest/splash', params: row.context } as any);
-    }
-  };
-
-  const prepareCore = async () => {
-    const scope = sessionScope();
-    const revision = loadRevision.current;
-    const current = () =>
-      !!scope.owner && matchesSession(scope.owner, scope.epoch) && revision === loadRevision.current;
-
-    setCheckingCore(true);
-    setCoreReady([]);
-    try {
-      await refreshCoreContent(api);
-      const rows = await coreOfflineReadiness();
-      if (current()) {
-        setCoreReady(rows);
-        setLoadedOwner(scope.owner!);
-        if (!rows.length) {
-          setError(
-            'No unlocked bundled topics are available for this account. Reconnect to download active topics.',
-          );
-        }
-      }
-    } catch {
-      if (current()) setError('Could not verify bundled content. Reconnect and retry.');
-    } finally {
-      if (current()) setCheckingCore(false);
     }
   };
 
@@ -177,87 +145,6 @@ export default function OfflineLearningScreen() {
           style={{ marginTop: space.sm }}
         />
       </Card>
-
-      {/* Bundled Practice (Core Pool) */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Bundled Adaptive Practice</Text>
-          <View style={styles.corePoolBadge}>
-            <Text style={styles.corePoolBadgeText}>CORE POOL</Text>
-          </View>
-        </View>
-
-        <Card style={styles.coreCard}>
-          <Text style={styles.coreDesc}>
-            Verify bundled DepEd math topics to practice offline without using your 3 download slots.
-          </Text>
-
-          {Constants.executionEnvironment === 'storeClient' && (
-            <View style={styles.expoWarning}>
-              <Feather name="info" size={16} color={colors.warning} />
-              <Text style={styles.expoWarningText}>
-                Expo Go environment detected. Use the standalone SINAG APK for full offline operation.
-              </Text>
-            </View>
-          )}
-
-          <ChunkyButton
-            title={checkingCore ? 'Verifying files...' : 'Check Bundled Practice'}
-            variant="surface"
-            size="md"
-            icon="check-circle"
-            disabled={checkingCore}
-            loading={checkingCore}
-            onPress={prepareCore}
-            style={{ marginTop: space.xs }}
-          />
-
-          {loadedOwner === user?.user_id && coreReady.length > 0 && (
-            <View style={styles.coreList}>
-              {coreReady.map((row) => (
-                <View key={row.itemId} style={styles.coreItem}>
-                  <View style={styles.coreItemHeader}>
-                    <Text numberOfLines={1} style={styles.coreItemTitle}>
-                      {row.title}
-                    </Text>
-                    <View
-                      style={[
-                        styles.statusTag,
-                        row.ready ? styles.statusTagReady : styles.statusTagCheck,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusTagText,
-                          row.ready ? styles.statusTagTextReady : styles.statusTagTextCheck,
-                        ]}
-                      >
-                        {row.ready ? 'READY' : 'CHECK'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.coreItemMsg}>{row.message}</Text>
-                  {row.ready && (
-                    <ChunkyButton
-                      title="Open Practice"
-                      variant="primary"
-                      size="sm"
-                      icon="play"
-                      onPress={() =>
-                        router.push({
-                          pathname: '/quest/adaptive',
-                          params: { questId: row.questId, completionItemId: row.itemId },
-                        } as any)
-                      }
-                      style={{ marginTop: space.xs }}
-                    />
-                  )}
-                </View>
-              ))}
-            </View>
-          )}
-        </Card>
-      </View>
 
       {/* Downloads List Section */}
       <View style={styles.sectionWrap}>

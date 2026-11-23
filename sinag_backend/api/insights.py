@@ -6,10 +6,12 @@ from datetime import date, datetime, time, timedelta
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
+from sinag_core.curriculum_sequence import get_skill_curriculum_placement, skill_curriculum_sort_key
 from sinag_core.models import (QuestAttempt, Skill, UserMastery, QuestAssignment,
-    UserSession, LessonItemProgress, RemediationPlan)
+    UserSession, LessonItemProgress, RemediationPlan, StruggleEvent)
 from .reporting import observation_metrics, accuracy
 from .mastery import MASTERY_THRESHOLD
+from .topic_progression import ordered_topics
 
 DEFINITIONS = {
     'mastery': 'Current learner-wide BKT estimate; not an exam grade. Class evidence counts are separate.',
@@ -99,11 +101,35 @@ def class_insights(classroom, params):
     students = [e.student for e in classroom.enrollments.select_related('student')
         if not e.student.school_id or e.student.school_id == classroom.teacher.school_id]
     students.sort(key=lambda student: (student.last_name, student.username))
-    skills = list(Skill.objects.filter(grade_level=classroom.grade_level).order_by('term_number', 'name'))
+    skills = list(ordered_topics(classroom))
+    skill_ids = {skill.pk for skill in skills}
+    extra_skill_ids = (
+        set(UserMastery.objects.filter(user__in=students, skill__grade_level=classroom.grade_level).values_list('skill_id', flat=True))
+        | set(StruggleEvent.objects.filter(class_ref=classroom, student__in=students, skill__grade_level=classroom.grade_level).values_list('skill_id', flat=True))
+    )
+    missing_extra_ids = extra_skill_ids - skill_ids
+    if missing_extra_ids:
+        skills.extend(Skill.objects.filter(pk__in=missing_extra_ids))
+        skills.sort(key=skill_curriculum_sort_key)
+    skill_bow_map = {
+        skill.pk: get_skill_curriculum_placement(
+            skill.deped_code,
+            grade_level=skill.grade_level,
+            term_number=skill.term_number,
+            domain=skill.domain or '',
+        )
+        for skill in skills
+    }
     runs = list(confirmed_runs(QuestAttempt.objects.filter(class_ref=classroom, student__in=students)))
     run_map = {run.pk: run for run in runs}
     groups = run_metrics(runs, period)
     masteries = {(str(row.user_id), str(row.skill_id)): row for row in UserMastery.objects.filter(user__in=students, skill__in=skills)}
+    active_struggles = {}
+    for event in StruggleEvent.objects.filter(
+        class_ref=classroom, student__in=students, skill__in=skills,
+        status__in=['open', 'seen', 'drafting', 'in_review', 'released'],
+    ).order_by('created_at'):
+        active_struggles[(str(event.student_id), str(event.skill_id))] = event
     assignments = list(QuestAssignment.objects.filter(class_ref=classroom, is_active=True).select_related('quest__skill').prefetch_related('quest__problems__steps'))
     from .completion import quest_snapshot, content_version
     versions = {row.pk: content_version(quest_snapshot(row.quest)) for row in assignments}
@@ -125,14 +151,22 @@ def class_insights(classroom, params):
         skill_rows = []
         for skill in skills:
             sid = str(skill.pk); evidence = groups[(uid, sid)]; mastery = masteries.get((uid, sid))
+            struggle = active_struggles.get((uid, sid))
             probability = mastery.p_l if mastery else None
             independent = accuracy(evidence['independent'])
-            data = {'student_id': uid, 'skill_id': sid, 'skill_name': skill.name, 'p_l': probability,
+            bow = skill_bow_map[skill.pk]
+            data = {'student_id': uid, 'skill_id': sid, 'skill_name': skill.name,
+                'skill_display_name': bow['display_name'] or skill.name,
+                'term_number': skill.term_number, 'week_label': bow['week_label'],
+                'p_l': probability,
                 'is_mastered': bool(mastery and probability >= MASTERY_THRESHOLD),
                 'mastery_status': 'not_assessed' if mastery is None else 'mastered' if probability >= MASTERY_THRESHOLD else 'learning',
                 'observation_count': len(evidence['confirmed']), 'independent_count': independent['denominator'],
                 'first_accuracy': accuracy(evidence['first']), 'independent_accuracy': independent,
                 'last_observation_at': max((row.timestamp for row in evidence['confirmed']), default=None),
+                'needs_help': bool(struggle),
+                'struggle_trigger': struggle.trigger if struggle else None,
+                'struggle_status': struggle.status if struggle else None,
                 'difficulty': 'unknown' if not independent['denominator'] else 'review_suggested' if independent['correct'] < independent['denominator'] else 'no_error_observed'}
             skill_rows.append(data); heatmap.append(data)
         first = [row for skill in skills for row in groups[(uid, str(skill.pk))]['first']]
@@ -185,7 +219,19 @@ def class_insights(classroom, params):
             'at_risk_count': sum(row['engagement']['status'] == 'check_engagement' for row in result),
             'engagement_unknown_count': sum(row['engagement']['status'] == 'unknown' for row in result),
             'review_suggested_count': sum(row['difficulty'] == 'review_suggested' for row in result)},
-        'students': result, 'heatmap': heatmap, 'skills': [{'id': str(skill.pk), 'name': skill.name} for skill in skills]}
+        'students': result, 'heatmap': heatmap, 'skills': [
+            {
+                'id': str(skill.pk),
+                'name': skill.name,
+                'display_name': skill_bow_map[skill.pk]['display_name'] or skill.name,
+                'term_number': skill.term_number,
+                'deped_code': skill.deped_code or '',
+                'week_start': skill_bow_map[skill.pk]['week_start'],
+                'week_end': skill_bow_map[skill.pk]['week_end'],
+                'week_label': skill_bow_map[skill.pk]['week_label'],
+            }
+            for skill in skills
+        ]}
 
 
 def class_csv(data):

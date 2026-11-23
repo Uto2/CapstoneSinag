@@ -21,7 +21,8 @@ import AchievementBadge from '../../components/AchievementBadge';
 import AvatarWithBorder, { AvatarBorderPreview, frameKeys } from '../../components/AvatarWithBorder';
 import ProfileBannerImage, { bannerKeys, selectableBannerKeys } from '../../components/ProfileBannerImage';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../lib/api';
+import api, { readGet } from '../../lib/api';
+import { studentReads } from '../../lib/serverReads';
 
 type Profile = {
   username: string;
@@ -34,6 +35,7 @@ type Profile = {
 };
 type Inventory = { id: string; is_equipped: boolean; item: { asset_key: string; name: string } };
 type Badge = { id: string; achievement: { badge_name: string; description: string } };
+type BadgeDefinition = { id: string; badge_name: string; description: string };
 
 const inventoryRows = (data: Inventory[] | { results?: Inventory[] }) =>
   Array.isArray(data) ? data : data.results || [];
@@ -41,20 +43,33 @@ const inventoryRows = (data: Inventory[] | { results?: Inventory[] }) =>
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(
+    () => studentReads.peek<Profile>('/auth/profile/')?.data ?? null,
+  );
   const [focused, setFocused] = useState(false);
-  const [inventory, setInventory] = useState<Inventory[]>([]);
-  const [badges, setBadges] = useState<Badge[]>([]);
+  const [inventory, setInventory] = useState<Inventory[]>(() => {
+    const cached = studentReads.peek<Inventory[] | { results: Inventory[] }>('/inventory/')?.data;
+    return cached ? inventoryRows(cached) : [];
+  });
+  const [badges, setBadges] = useState<Badge[]>(() => {
+    const cached = studentReads.peek<Badge[] | { results: Badge[] }>('/my-achievements/')?.data;
+    return cached ? (Array.isArray(cached) ? cached : cached.results || []) : [];
+  });
+  const [badgeCatalog, setBadgeCatalog] = useState<BadgeDefinition[]>(() => {
+    const cached = studentReads.peek<BadgeDefinition[] | { results: BadgeDefinition[] }>('/achievements/')?.data;
+    return cached ? (Array.isArray(cached) ? cached : cached.results || []) : [];
+  });
   const [badgesError, setBadgesError] = useState(false);
   const [profileError, setProfileError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [editor, setEditor] = useState<'profile' | 'banner' | 'frame' | null>(null);
-  const [bio, setBio] = useState('');
+  const [bio, setBio] = useState(() => studentReads.peek<Profile>('/auth/profile/')?.data?.profile_bio || '');
   const [saving, setSaving] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [selectedBanner, setSelectedBanner] = useState('midnight');
   const profileRevision = useRef(0);
+  const manualRefresh = useRef(false);
 
   useEffect(() => {
     if (!focused || editor === null) return;
@@ -70,9 +85,28 @@ export default function ProfileScreen() {
       setFocused(true);
       let active = true;
       const revision = profileRevision.current;
-      setRefreshing(true);
-      const profileRequest = api
-        .get<Profile>('/auth/profile/')
+      const force = manualRefresh.current;
+      manualRefresh.current = false;
+
+      // Immediately hydrate from memory cache so badges, frames, and profile appear on frame 1.
+      const cachedProfile = studentReads.peek<Profile>('/auth/profile/');
+      if (cachedProfile && revision === profileRevision.current) {
+        setProfile(cachedProfile.data);
+        setBio(cachedProfile.data.profile_bio || '');
+      }
+      const cachedInv = studentReads.peek<Inventory[] | { results: Inventory[] }>('/inventory/');
+      if (cachedInv) setInventory(inventoryRows(cachedInv.data));
+      const cachedBadges = studentReads.peek<Badge[] | { results: Badge[] }>('/my-achievements/');
+      if (cachedBadges) {
+        setBadges(Array.isArray(cachedBadges.data) ? cachedBadges.data : cachedBadges.data.results || []);
+      }
+      const cachedCatalog = studentReads.peek<BadgeDefinition[] | { results: BadgeDefinition[] }>('/achievements/');
+      if (cachedCatalog) {
+        setBadgeCatalog(Array.isArray(cachedCatalog.data) ? cachedCatalog.data : cachedCatalog.data.results || []);
+      }
+
+      if (force) setRefreshing(true);
+      const profileRequest = readGet<Profile>('/auth/profile/', { force })
         .then(({ data }) => {
           if (active && revision === profileRevision.current) {
             setProfile(data);
@@ -81,16 +115,14 @@ export default function ProfileScreen() {
           }
         })
         .catch(() => {
-          if (active) setProfileError(true);
+          if (active && !cachedProfile) setProfileError(true);
         });
-      const inventoryRequest = api
-        .get<Inventory[] | { results: Inventory[] }>('/inventory/')
+      const inventoryRequest = readGet<Inventory[] | { results: Inventory[] }>('/inventory/', { force })
         .then(({ data }) => {
           if (active) setInventory(inventoryRows(data));
         })
         .catch(() => {});
-      const badgesRequest = api
-        .get<Badge[] | { results: Badge[] }>('/my-achievements/')
+      const badgesRequest = readGet<Badge[] | { results: Badge[] }>('/my-achievements/', { force })
         .then(({ data }) => {
           if (active) {
             setBadges(Array.isArray(data) ? data : data.results || []);
@@ -98,9 +130,14 @@ export default function ProfileScreen() {
           }
         })
         .catch(() => {
-          if (active) setBadgesError(true);
+          if (active && !cachedBadges) setBadgesError(true);
         });
-      Promise.allSettled([profileRequest, inventoryRequest, badgesRequest]).then(() => {
+      const catalogRequest = readGet<BadgeDefinition[] | { results: BadgeDefinition[] }>('/achievements/', { force })
+        .then(({ data }) => {
+          if (active) setBadgeCatalog(Array.isArray(data) ? data : data.results || []);
+        })
+        .catch(() => {});
+      Promise.allSettled([profileRequest, inventoryRequest, badgesRequest, catalogRequest]).then(() => {
         if (active) setRefreshing(false);
       });
       return () => {
@@ -108,7 +145,7 @@ export default function ProfileScreen() {
         setFocused(false);
         setEditor(null);
       };
-    }, [refreshKey]),
+    }, [refreshKey, user?.user_id]),
   );
 
   const saveProfile = async (changes: Partial<Profile>) => {
@@ -205,7 +242,10 @@ export default function ProfileScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => setRefreshKey((key) => key + 1)}
+              onRefresh={() => {
+                manualRefresh.current = true;
+                setRefreshKey((key) => key + 1);
+              }}
             />
           }
         >
@@ -319,7 +359,10 @@ export default function ProfileScreen() {
           {profileError && (
             <TouchableOpacity
               accessibilityRole="button"
-              onPress={() => setRefreshKey((key) => key + 1)}
+              onPress={() => {
+                manualRefresh.current = true;
+                setRefreshKey((key) => key + 1);
+              }}
             >
               <Empty
                 icon="cloud-off-outline"
@@ -365,14 +408,17 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.count}>
                 <Text style={styles.countNumber}>{badges.length}</Text>
-                <Text style={styles.countLabel}>EARNED</Text>
+                <Text style={styles.countLabel}>OF {badgeCatalog.length || 12}</Text>
               </View>
             </View>
             {badgesError ? (
               <TouchableOpacity
                 accessibilityRole="button"
                 disabled={refreshing}
-                onPress={() => setRefreshKey((key) => key + 1)}
+                onPress={() => {
+                  manualRefresh.current = true;
+                  setRefreshKey((key) => key + 1);
+                }}
               >
                 <Empty
                   icon="cloud-off-outline"
@@ -403,7 +449,7 @@ export default function ProfileScreen() {
                     <Text style={styles.badgeName} numberOfLines={2}>
                       {item.achievement.badge_name}
                     </Text>
-                    <Text style={styles.badgeHint}>Tap to view</Text>
+                    <Text style={styles.badgeHint}>Earned · Tap to view</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -882,6 +928,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF3D5',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   badgeName: {
     color: '#614252',

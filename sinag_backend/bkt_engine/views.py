@@ -89,7 +89,25 @@ class SubmitInteractionView(APIView):
         prior_interactions = list(Interaction.objects.filter(user=user, step=step).values('attempt_id', 'is_correct'))
         seen_step = bool(prior_interactions)
         exclusion = 'practice' if attempt.mode == 'practice' else 'hinted' if ever_hinted else 'previously_seen' if seen_step else ''
-        from api.assessment_policy import evidence_audit
+        from api.assessment_policy import evidence_audit, REVIEWED_POLICY
+        bkt_correct = is_correct
+        if not exclusion and attempt.evidence_policy_version != REVIEWED_POLICY:
+            problem_steps = [
+                row for row in (attempt.content_snapshot or [])
+                if str(row.get('problem_id')) == str(step.problem_id)
+            ]
+            if len(problem_steps) > 1:
+                final_step_id = str(max(problem_steps, key=lambda r: (r.get('step_order', 0), str(r['id'])))['id'])
+                if str(step.pk) != final_step_id:
+                    exclusion = 'scaffolded_step'
+                else:
+                    earlier_ids = [row['id'] for row in problem_steps if str(row['id']) != final_step_id]
+                    if Hint.objects.filter(student=user, step_id__in=earlier_ids).exists():
+                        exclusion = 'hinted'
+                    elif Interaction.objects.filter(
+                        user=user, attempt=attempt, step_id__in=earlier_ids, submission_index=1, is_correct=False
+                    ).exists():
+                        bkt_correct = False
         audit = evidence_audit(user, attempt, snapshot, classroom.teacher_id, exclusion)
         if audit['enforced']:
             exclusion = audit['candidate_exclusion']
@@ -141,8 +159,8 @@ class SubmitInteractionView(APIView):
                     'error': 'This assessment cannot update mastery safely. Ask your teacher to review it.'}, status=500)
             interaction.mastery_parameters.update(p_g=effective_p_g, baseline_p_g=mastery.p_g,
                 model_version=BKT_MODEL_VERSION)
-            mastery = process_student_interaction(mastery, is_correct, effective_p_g=effective_p_g)
-            mastery.consecutive_failures = mastery.consecutive_failures + 1 if not is_correct else 0
+            mastery = process_student_interaction(mastery, bkt_correct, effective_p_g=effective_p_g)
+            mastery.consecutive_failures = mastery.consecutive_failures + 1 if not bkt_correct else 0
             if mastery.consecutive_failures >= 3 or mastery.p_l < .40:
                 needs_remedial = True
                 mastery.consecutive_failures = 0

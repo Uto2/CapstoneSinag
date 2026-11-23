@@ -55,17 +55,6 @@ class SinagTokenObtainPairSerializer(TokenObtainPairSerializer):
                     student.login_streak = student.login_streak + 1 if student.last_login_date == today - timedelta(days=1) else 1
                     student.last_login_date = today
                     student.save(update_fields=['login_streak', 'last_login_date'])
-                    bonus = 0
-                    for badge_name, earned in [('First Steps', True), ('Streak Master', student.login_streak >= 3)]:
-                        if earned:
-                            badge = Achievement.objects.filter(badge_name=badge_name).first()
-                            if badge:
-                                _, created = UserAchievement.objects.get_or_create(user=student, achievement=badge)
-                                if created:
-                                    bonus += badge.xp_bonus
-                    if bonus:
-                        from .rewards import post_reward
-                        post_reward(student, f'login-badges:{today.isoformat()}', bonus, 'achievement')
                         
         data['access'] = str(self.get_access_token(self.user))
         data['refresh'] = create_device_session(self.user)
@@ -419,6 +408,7 @@ class QuestProgressSerializer(serializers.ModelSerializer):
 
 class QuestLineSerializer(serializers.ModelSerializer):
     problems = ProblemSerializer(many=True, read_only=True)
+    problem_count = serializers.SerializerMethodField()
     skill_name = serializers.CharField(source='skill.name', read_only=True)
     assigned_class_name = serializers.SerializerMethodField()
     assigned_class = serializers.SerializerMethodField()
@@ -482,10 +472,14 @@ class QuestLineSerializer(serializers.ModelSerializer):
         elif not user.is_superuser:
             progress = progress.filter(class_ref__teacher__school_id=user.school_id) if user.school_id else progress.none()
         return QuestProgressSerializer(progress, many=True).data
+
+    def get_problem_count(self, obj):
+        annotated = getattr(obj, 'problem_count', None)
+        return annotated if annotated is not None else obj.problems.count()
     
     class Meta:
         model = QuestLine
-        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problems', 'progress']
+        fields = ['id', 'name', 'delivery_mode', 'skill', 'skill_name', 'assigned_class', 'assigned_class_name', 'assignment_id', 'due_date', 'xp_multiplier', 'problem_count', 'problems', 'progress']
 
 
 class HomeworkSummarySerializer(QuestLineSerializer):

@@ -20,9 +20,19 @@ def source_context(user, attempt):
     if user.role == 'student':
         if attempt.student_id != user.pk:
             raise PermissionDenied('This assessment belongs to another student.')
+        # Students must still satisfy the current release and progression gates.
+        readable_attempt(attempt.student, attempt.quest, attempt.pk)
     elif user.role != 'teacher' or attempt.class_ref.teacher_id != user.pk:
         raise PermissionDenied('Only the student and their class teacher can access this plan.')
-    readable_attempt(attempt.student, attempt.quest, attempt.pk)
+    elif not Enrollment.objects.filter(
+        student=attempt.student,
+        enrolled_class=attempt.class_ref,
+        enrolled_at__lte=attempt.started_at,
+    ).exists():
+        raise PermissionDenied('The source assessment is not part of this class enrollment.')
+    # Teacher review concerns an already finalized historical assessment. Do not
+    # apply the student's current topic/term gate here; that gate still applies
+    # when the student tries to open the newly approved content.
     if (attempt.mode != 'assessment' and not attempt.adaptive_state) or attempt.state != 'finalized' or not attempt.completed_at:
         raise ValidationError('A finalized assessment is required for a remediation plan.')
     return attempt

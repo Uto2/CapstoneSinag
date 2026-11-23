@@ -77,7 +77,7 @@ class PhaseZeroBoundaryTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_next_island_locks_without_graying_its_internal_module_list(self):
+    def test_next_topic_requires_95_percent_even_after_all_activities_completed(self):
         next_skill = Skill.objects.create(name='Zeta geometry', grade_level=7, term_number=1)
         next_module = LessonModule.objects.create(
             class_ref=self.classroom, skill=next_skill, title='Next topic lesson', is_published=True,
@@ -88,16 +88,78 @@ class PhaseZeroBoundaryTests(APITestCase):
         next_island = next(row for row in curriculum['skills'] if row['id'] == str(next_skill.pk))
         next_lesson = next(row for row in curriculum['modules'] if row['id'] == str(next_module.pk))
         self.assertTrue(next_island['is_locked'])
-        self.assertEqual(next_island['lock_reason'], 'previous_topic_incomplete')
-        self.assertFalse(next_lesson['is_locked'])
+        self.assertEqual(next_island['lock_reason'], 'previous_topic_not_mastered')
+        self.assertIn('100% Mastery Progress', next_island['availability']['detail'])
+        self.assertNotIn('95%', next_island['availability']['detail'])
+        self.assertNotIn('95%', next_island['availability']['next_action'])
+        self.assertTrue(next_lesson['is_locked'])
 
         for item in self.module.items.exclude(type='poll'):
             LessonItemProgress.objects.get_or_create(student=self.student, item=item)
-        next_island = next(
-            row for row in self.client.get('/api/v1/classes/my-lesson-modules/').data['skills']
-            if row['id'] == str(next_skill.pk)
-        )
-        self.assertFalse(next_island['is_locked'])
+        quest = QuestLine.objects.create(skill=next_skill, name='Next quiz', assigned_class=self.classroom)
+        activity = LessonItem.objects.create(module=next_module, title='Next quiz', type='activity', status='published', quest=quest)
+        problem = Problem.objects.create(quest=quest, text='2+2')
+        ScaffoldedStep.objects.create(problem=problem, skill=next_skill, step_order=1, expected_regex='4')
+        for probability, locked in [(0.88, True), (0.9499, True), (0.95, False)]:
+            with self.subTest(probability=probability):
+                UserMastery.objects.update_or_create(user=self.student, skill=self.skill,
+                    defaults={'p_l': probability, 'is_mastered': probability >= .95})
+                curriculum = self.client.get('/api/v1/classes/my-lesson-modules/').data
+                island = next(row for row in curriculum['skills'] if row['id'] == str(next_skill.pk))
+                lesson = next(row for row in curriculum['modules'] if row['id'] == str(next_module.pk))
+                self.assertEqual(island['is_locked'], locked)
+                self.assertEqual(lesson['is_locked'], locked)
+                response = self.client.get(f'/api/v1/modules/{next_module.pk}/')
+                self.assertEqual(response.status_code, 403 if locked else 200)
+                response = self.client.post(f'/api/v1/quests/{quest.pk}/start/',
+                    {'completion_item_id': str(activity.pk)}, format='json')
+                self.assertEqual(response.status_code, 403 if locked else 200, response.data)
+                if locked:
+                    self.assertEqual(response.data['code'], 'previous_topic_not_mastered')
+
+    def test_next_term_requires_every_earlier_quiz_topic_mastered(self):
+        self.classroom.term2_locked = False
+        self.classroom.save(update_fields=['term2_locked'])
+        term2_skill = Skill.objects.create(name='Term 2 measurement', grade_level=7, term_number=2)
+        term2_module = LessonModule.objects.create(class_ref=self.classroom, skill=term2_skill,
+            title='Term 2 lesson', is_published=True)
+        term2_quest = QuestLine.objects.create(skill=term2_skill, name='Term 2 quiz', assigned_class=self.classroom)
+        term2_item = LessonItem.objects.create(module=term2_module, title='Term 2 quiz', type='activity',
+            status='published', quest=term2_quest)
+        problem = Problem.objects.create(quest=term2_quest, text='3+3')
+        ScaffoldedStep.objects.create(problem=problem, skill=term2_skill, step_order=1, expected_regex='6')
+
+        curriculum = self.client.get('/api/v1/classes/my-lesson-modules/').data
+        row = next(module for module in curriculum['modules'] if module['id'] == str(term2_module.pk))
+        self.assertTrue(row['is_locked'])
+        self.assertEqual(row['lock_reason'], 'previous_term_not_mastered')
+        self.assertTrue(next(term for term in curriculum['terms'] if term['term_number'] == 2)['is_locked'])
+        blocked = self.client.post(f'/api/v1/quests/{term2_quest.pk}/start/',
+            {'completion_item_id': str(term2_item.pk)}, format='json')
+        self.assertEqual(blocked.status_code, 403)
+        self.assertEqual(blocked.data['code'], 'previous_term_not_mastered')
+
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=.95)
+        curriculum = self.client.get('/api/v1/classes/my-lesson-modules/').data
+        row = next(module for module in curriculum['modules'] if module['id'] == str(term2_module.pk))
+        self.assertFalse(row['is_locked'])
+        self.assertFalse(next(term for term in curriculum['terms'] if term['term_number'] == 2)['is_locked'])
+
+    def test_resuming_fixed_quiz_returns_frozen_attempt_questions(self):
+        second_problem = Problem.objects.create(quest=self.quest, text='2+2')
+        ScaffoldedStep.objects.create(problem=second_problem, skill=self.skill, step_order=1,
+            expected_regex='4', expected_display='4')
+        url = f'/api/v1/quests/{self.quest.pk}/start/'
+        first = self.client.post(url, {'completion_item_id': str(self.activity.pk)}, format='json')
+        second = self.client.post(url, {'completion_item_id': str(self.activity.pk)}, format='json')
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data['attempt_id'], second.data['attempt_id'])
+        self.assertEqual(first.data['problems'], second.data['problems'])
+        self.assertEqual(len(first.data['problems']), 2)
+        for problem in first.data['problems']:
+            for step in problem['steps']:
+                self.assertNotIn('expected_regex', step)
+                self.assertNotIn('expected_display', step)
 
     def test_school_admin_cannot_write_curriculum(self):
         self.client.force_authenticate(self.admin)

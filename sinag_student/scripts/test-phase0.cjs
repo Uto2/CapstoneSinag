@@ -55,7 +55,8 @@ assert.deepEqual(availability.feedbackAction('assessment', false, 'SECRET ANSWER
   advance: true, message: 'Your response has been recorded. Review the answers after submitting the assessment.',
 });
 assert.equal(availability.feedbackAction('practice', false, '2').advance, false);
-assert.match(availability.feedbackAction('practice', false, '2').message, /expected answer is 2/);
+assert.doesNotMatch(availability.feedbackAction('practice', false, '2').message, /expected answer is 2/);
+assert.match(availability.feedbackAction('practice', false, '2').message, /ask for a hint/);
 assert.equal(availability.feedbackAction('assessment', true).advance, true);
 assert.equal(availability.availabilityMessage({ available: false, detail: 'Term locked.', next_action: 'Ask your teacher.' }), 'Term locked. Ask your teacher.');
 assert.equal(availability.apiErrorMessage({ response: { data: { detail: 'Not released.', next_action: 'Return tomorrow.' } } }, 'Fallback'), 'Not released. Return tomorrow.');

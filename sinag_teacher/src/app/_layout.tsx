@@ -1,11 +1,12 @@
 import { NoticeProvider } from '../../../sinag_shared/mobileUI';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import BrandSplash from '../../../sinag_shared/BrandSplash';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function RootNavigator() {
-  const { teacher, isLoading } = useAuth();
+  const { teacher, isLoading, isHydrating } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -22,15 +23,29 @@ function RootNavigator() {
   }, [isLoading, segments, teacher, router]);
 
   if (isLoading) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color="#0061A5" />
-      </View>
-    );
+    return <BrandSplash />;
   }
 
-  return <Stack key={teacher ? teacher.user_id : 'signed-out'} screenOptions={{ headerShown: false }} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack key={teacher ? teacher.user_id : 'signed-out'} screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="dashboard" options={{ animation: 'none' }} />
+        <Stack.Screen name="review-queue" options={{ animation: 'none' }} />
+        <Stack.Screen name="heatmap" options={{ animation: 'none' }} />
+        <Stack.Screen name="profile" options={{ animation: 'none' }} />
+      </Stack>
+      {isHydrating ? (
+        <View style={styles.splashOverlay}>
+          <BrandSplash />
+        </View>
+      ) : null}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  splashOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+});
 
 export default function RootLayout() {
   return (

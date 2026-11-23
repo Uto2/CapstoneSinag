@@ -25,7 +25,7 @@ class ProgressionPolicyTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['terms'], [
             {'term_number': 1, 'is_locked': True},
-            {'term_number': 2, 'is_locked': False},
+            {'term_number': 2, 'is_locked': True},
             {'term_number': 3, 'is_locked': True},
         ])
         row = next(m for m in response.data['modules'] if m['id'] == str(self.module.pk))

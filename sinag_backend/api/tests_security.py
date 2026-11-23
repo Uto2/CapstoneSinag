@@ -245,9 +245,17 @@ class ClassLeaderboardTests(APITestCase):
         other_class = Class.objects.create(
             teacher=teacher, name='Math 9', invite_code='RANK02', grade_level=9
         )
+        same_grade_class = Class.objects.create(
+            teacher=teacher, name='Math 8 B', invite_code='RANK03', grade_level=8
+        )
+        self.same_grade_student = SinagUser.objects.create_user(
+            username='same_grade_outsider', password='StrongStudent!123', role='student',
+            school=school, current_xp=700,
+        )
         Enrollment.objects.create(student=self.student, enrolled_class=self.classroom)
         Enrollment.objects.create(student=self.classmate, enrolled_class=self.classroom)
         Enrollment.objects.create(student=outsider, enrolled_class=other_class)
+        Enrollment.objects.create(student=self.same_grade_student, enrolled_class=same_grade_class)
         other_school = School.objects.create(name='Other School', school_code='OUT', region='VII')
         self.other_school_student = SinagUser.objects.create_user(
             username='other_school_student', password='StrongStudent!123', role='student',
@@ -266,16 +274,18 @@ class ClassLeaderboardTests(APITestCase):
         self.assertEqual([row['rank'] for row in response.data['rankings']], [1, 2])
         self.assertTrue(response.data['rankings'][1]['is_me'])
 
-    def test_school_scope_includes_only_students_from_the_same_school(self):
+    def test_school_scope_includes_only_students_from_the_same_school_and_grade(self):
         self.client.force_authenticate(self.student)
         response = self.client.get(reverse('class-leaderboard'), {'scope': 'school'})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['scope'], 'school')
         self.assertEqual(response.data['school_name'], 'Ranking School')
+        self.assertEqual(response.data['grade_level'], 8)
         self.assertEqual([row['username'] for row in response.data['rankings']], [
-            'global_outsider', 'real_classmate', 'rank_student'
+            'same_grade_outsider', 'real_classmate', 'rank_student'
         ])
+        self.assertNotIn('global_outsider', [row['username'] for row in response.data['rankings']])
         self.assertNotIn('other_school_student', [row['username'] for row in response.data['rankings']])
 
 

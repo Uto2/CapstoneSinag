@@ -7,7 +7,7 @@ import { useFocusEffect } from 'expo-router';
 import { TermRelease } from './TermStrip';
 import { topicTitle } from '../lib/topicTitle';
 import { masteryPresentation, MasteryStatus } from '../lib/masteryPresentation';
-import { TOPIC_ISLANDS } from '../lib/topicIslands';
+import { TOPIC_ISLANDS, prefetchIslandAssets } from '../lib/topicIslands';
 
 type Topic = {
   id: string; name: string; display_name?: string; term_number: number;
@@ -17,22 +17,24 @@ type Topic = {
   modules: { is_locked: boolean; is_complete: boolean; completed_items: number }[];
 };
 
-export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'CONTINUE' | 'PLAY' {
+export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'IMPROVE' | 'CONTINUE' | 'PLAY' {
   if (topic.is_locked || (topic.modules.length > 0 && topic.modules.every(m => m.is_locked))) return 'LOCKED';
-  if (topic.totalModules > 0 && topic.completedModules === topic.totalModules) return 'REPLAY';
+  if (topic.totalModules > 0 && topic.completedModules === topic.totalModules) {
+    return masteryPresentation(topic.mastery_p, topic.mastery_status).mastered ? 'REPLAY' : 'IMPROVE';
+  }
   if (topic.completedModules > 0 || topic.modules.some(m => m.completed_items > 0)) return 'CONTINUE';
   return 'PLAY';
 }
 
-export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onRefresh, refreshing, error }: {
+export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onLogout, error }: {
   topics: T[]; grade?: number; xp?: number; terms?: TermRelease[]; selectedTerm: number | null;
   onTerm: (term: number | null) => void; onDetails: (topic: T) => void; onPlay: (topic: T) => void;
-  onRefresh: () => void; refreshing: boolean; error: string;
+  onLogout: () => Promise<void> | void; error: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [motion, setMotion] = useState(true);
-  const [soundEffects, setSoundEffects] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const float = useRef(new Animated.Value(0)).current;
   const [focused, setFocused] = useState(true);
@@ -46,6 +48,8 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
     (viewportHeight || height * 0.6) - headingHeight - cardHeight - 4));
   const index = Math.max(0, topics.findIndex(t => t.id === selectedId));
   const topic = topics[index];
+  const topicAction = topic ? adventureAction(topic) : null;
+  const topicActionLabel = topicAction === 'IMPROVE' ? 'CONTINUE' : topicAction;
   const chapter = topics.filter(t => t.term_number === topic?.term_number);
   const chapterIndex = chapter.findIndex(t => t.id === topic?.id);
   const progressStart = Math.max(0, Math.min(chapterIndex - 2, chapter.length - 5));
@@ -58,6 +62,16 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 45) navigate(g.dx < 0 ? 1 : -1); },
   });
+
+  useEffect(() => {
+    if (!topics.length) return;
+    const nearby: number[] = [];
+    for (const offset of [0, 1, -1, 2]) {
+      const candidate = topics[index + offset];
+      if (candidate) nearby.push(candidate.islandIndex);
+    }
+    void prefetchIslandAssets(nearby);
+  }, [topics, index]);
 
   useEffect(() => {
     let mounted = true;
@@ -83,7 +97,7 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
       <Ellipse cx={360} cy={470} rx={60} ry={8} fill="#F4FFEF" opacity={0.3} />
     </Svg>
     <View style={s.topBar}>
-      <View style={s.brand}><MaterialIcons name="explore" size={20} color="#793750" /><Text style={s.brandText}>SINAG<Text style={s.grade}> / GRADE {grade ?? '—'}</Text></Text></View>
+      <View style={s.brand}><Image source={require('../../../sinag_shared/assets/sinag-symbol.png')} style={{ width: 64, height: 60 }} resizeMode="contain" accessibilityLabel="SINAG Learning" /><Text style={s.grade}>GRADE {grade ?? '—'}</Text></View>
       <View style={s.starWallet} accessibilityLabel={`${xp} experience points`}><MaterialIcons name="stars" size={20} color="#865022" /><Text style={s.walletText}>{xp.toLocaleString()} XP</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Adventure settings" onPress={() => setSettings(true)} style={s.settings}><MaterialIcons name="settings" size={23} color="#FFF4DB" /></Pressable>
     </View>
@@ -110,15 +124,15 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
           <Animated.View pointerEvents="none" style={[s.sparkle, { left: '17%', top: '15%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]}><MaterialIcons name="auto-awesome" size={25} color="#FFF3AC" /></Animated.View>
           <Animated.View pointerEvents="none" style={[s.sparkle, { right: '14%', bottom: '23%', opacity: float.interpolate({ inputRange: [0, 1], outputRange: [1, 0.4] }) }]}><MaterialIcons name="auto-awesome" size={18} color="#FFF9D7" /></Animated.View>
           <Animated.View style={[s.islandArt, { transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) }] }]}>
-            <Image source={TOPIC_ISLANDS[topic.islandIndex % TOPIC_ISLANDS.length]} resizeMode="contain" style={s.image} accessibilityLabel={`Island for ${topicTitle(topic.display_name || topic.name)}`} />
+            <Image source={TOPIC_ISLANDS[topic.islandIndex % TOPIC_ISLANDS.length]} resizeMode="contain" fadeDuration={0} style={s.image} accessibilityLabel={`Island for ${topicTitle(topic.display_name || topic.name)}`} />
           </Animated.View>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous island" disabled={index === 0} accessibilityState={{ disabled: index === 0 }} onPress={() => navigate(-1)} style={[s.arrow, { left: 0 }, index === 0 && s.disabled]}><MaterialIcons name="chevron-left" size={32} color="#FFF4DB" /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Next island" disabled={index === topics.length - 1} accessibilityState={{ disabled: index === topics.length - 1 }} onPress={() => navigate(1)} style={[s.arrow, { right: 0 }, index === topics.length - 1 && s.disabled]}><MaterialIcons name="chevron-right" size={32} color="#FFF4DB" /></Pressable>
         </View>
         <View onLayout={event => setCardHeight(event.nativeEvent.layout.height)} style={s.topicCard} accessibilityLiveRegion="polite">
-          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery`}>
-            <Text style={s.masteryValue}>{topic.mastery_p === null ? '--' : `${Math.round(topic.mastery_p * 100)}%`}</Text>
-            <Text style={s.masteryLabel}>mastery</Text>
+          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery progress`}>
+            <Text style={s.masteryValue}>{masteryPresentation(topic.mastery_p, topic.mastery_status).percent === null ? '--' : `${masteryPresentation(topic.mastery_p, topic.mastery_status).percent}%`}</Text>
+            <Text style={s.masteryLabel}>progress</Text>
           </View>
           <View style={s.cardHeading}>
             <Text numberOfLines={2} style={[s.topicTitle, s.cardTitle]}>{topicTitle(topic.display_name || topic.name)}</Text>
@@ -134,11 +148,11 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
       </> : <View style={s.empty}><MaterialIcons name="explore" size={64} color="#793750" /><Text style={s.topicTitle}>New adventures ahead</Text><Text style={s.chapterMeta}>No topics in this term yet. Choose another term in settings.</Text></View>}
     </ScrollView>
     <View style={s.footer}>
-      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${adventureAction(topic)}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || adventureAction(topic) === 'LOCKED' }} disabled={!topic || adventureAction(topic) === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || adventureAction(topic) === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
-        <LinearGradient colors={topic && adventureAction(topic) !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
+      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${topicActionLabel}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || topicAction === 'LOCKED' }} disabled={!topic || topicAction === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || topicAction === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
+        <LinearGradient colors={topic && topicAction !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
           <View style={s.buttonShine} />
-          <MaterialIcons name={!topic || adventureAction(topic) === 'LOCKED' ? 'lock' : adventureAction(topic) === 'REPLAY' ? 'replay' : 'play-arrow'} size={30} color="#713345" />
-          <Text style={s.playText}>{topic ? adventureAction(topic) : 'PLAY'}</Text>
+          <MaterialIcons name={!topic || topicAction === 'LOCKED' ? 'lock' : topicAction === 'REPLAY' ? 'replay' : 'play-arrow'} size={30} color="#713345" />
+          <Text style={s.playText}>{topicActionLabel ?? 'PLAY'}</Text>
         </LinearGradient>
       </Pressable>
     </View>
@@ -157,9 +171,24 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
             })}
           </View>
           <View style={s.settingRow}><Text style={s.settingText}>Island animations</Text><View style={s.switchSlot}><Switch accessibilityLabel="Island animations" value={motion && !reducedMotion} disabled={reducedMotion} onValueChange={setMotion} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
-          <View style={s.settingRow}><Text style={s.settingText}>Sound effects</Text><View style={s.switchSlot}><Switch accessibilityLabel="Sound effects" value={soundEffects} onValueChange={setSoundEffects} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
           {reducedMotion && <Text style={s.motionNote}>Reduced motion follows your device settings.</Text>}
-          <Pressable accessibilityRole="button" disabled={refreshing} onPress={onRefresh} style={s.refresh}><Text style={s.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh progress'}</Text></Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={loggingOut}
+            onPress={async () => {
+              if (loggingOut) return;
+              setLoggingOut(true);
+              setSettings(false);
+              try {
+                await onLogout();
+              } finally {
+                setLoggingOut(false);
+              }
+            }}
+            style={s.refresh}
+          >
+            <Text style={s.refreshText}>{loggingOut ? 'Logging out…' : 'Log out'}</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -170,7 +199,8 @@ const s = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   brand: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 6, alignItems: 'center' },
-  brandText: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 16 }, grade: { fontSize: 10, letterSpacing: 0.5 },
+  brandText: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 16 },
+  grade: { flexShrink: 1, color: '#66324D', fontWeight: '900', fontSize: 18, letterSpacing: 0.8 },
   starWallet: { flexDirection: 'row', gap: 4, alignItems: 'center', backgroundColor: '#FFF2CF', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 2, borderColor: '#EBC775' },
   walletText: { color: '#713345', fontWeight: '900', fontSize: 16 },
   settings: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#78466A', borderWidth: 2, borderColor: '#A67B9C', alignItems: 'center', justifyContent: 'center' },

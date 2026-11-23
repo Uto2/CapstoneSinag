@@ -31,6 +31,17 @@ const DEFAULT_TERMS = [
   { term_number: 3, label: 'Third Term', module_count: 0 },
 ];
 
+type LibraryHomework = {
+  id: string;
+  name: string;
+  skill_name: string;
+  assignment_id: string | null;
+  completion_item_id: string | null;
+  due_date: string | null;
+  availability?: { available: boolean; detail?: string | null };
+  progress: { status: 'pending' | 'overdue' | 'completed' }[];
+};
+
 function LibraryModuleCard({
   module,
   onOpen,
@@ -133,18 +144,28 @@ function LibraryModuleCard({
 
 export default function LibraryScreen() {
   const router = useRouter();
-  const { term } = useLocalSearchParams<{ term?: string }>();
+  const { term, tab } = useLocalSearchParams<{ term?: string; tab?: string }>();
 
   const [selectedTerm, setSelectedTerm] = useState<number>(() =>
     ['1', '2', '3'].includes(term ?? '') ? Number(term) : 1,
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [section, setSection] = useState<'materials' | 'homework'>(
+    () => tab === 'homework' ? 'homework' : 'materials',
+  );
+  const [homework, setHomework] = useState<LibraryHomework[]>(
+    () => studentReads.peek<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data?.modules ?? [],
+  );
 
   useEffect(() => {
     if (['1', '2', '3'].includes(term ?? '')) {
       setSelectedTerm(Number(term));
     }
   }, [term]);
+
+  useEffect(() => {
+    if (tab === 'homework') setSection('homework');
+  }, [tab]);
 
   const [library, setLibrary] = useState<StudentModuleLibraryResponse | null>(
     () => studentReads.peek<StudentModuleLibraryResponse>('/library/modules/')?.data ?? null,
@@ -168,6 +189,14 @@ export default function LibraryScreen() {
       if (current()) {
         setLibrary(data);
         setLoading(false);
+      }
+      try {
+        const homeworkResult = await readGet<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1', {
+          force: refresh,
+        });
+        if (current()) setHomework(homeworkResult.data?.modules ?? []);
+      } catch {
+        // Keep cached assignments visible when the network is temporarily unavailable.
       }
     } catch (e: any) {
       if (!current()) return;
@@ -323,6 +352,11 @@ export default function LibraryScreen() {
     });
   }, [library?.modules, selectedTerm, searchQuery]);
 
+  const visibleHomework = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return homework.filter((item) => !q || `${item.name} ${item.skill_name}`.toLowerCase().includes(q));
+  }, [homework, searchQuery]);
+
   const totalModules = library?.total_modules ?? 0;
   const readModules = library?.read_modules ?? 0;
   const activeTermObj = terms.find((t) => t.term_number === selectedTerm);
@@ -334,7 +368,7 @@ export default function LibraryScreen() {
       {/* Top Header */}
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>Module Library</Text>
+          <Text style={styles.headerTitle}>Library</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
             {library
               ? `Grade ${library.grade_level} · ${library.subject} · ${library.class_name}`
@@ -363,7 +397,7 @@ export default function LibraryScreen() {
             <Text style={styles.headerBtnText}>Math studio</Text>
           </TouchableOpacity>
 
-          {library ? (
+          {library && section === 'materials' ? (
             <View style={styles.readBadge}>
               <Text style={styles.readBadgeNum}>
                 {readModules}/{totalModules}
@@ -374,8 +408,32 @@ export default function LibraryScreen() {
         </View>
       </View>
 
+      <View style={styles.sectionTabs}>
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: section === 'materials' }}
+          onPress={() => setSection('materials')}
+          style={[styles.sectionTab, section === 'materials' && styles.sectionTabActive]}
+        >
+          <Feather name="book-open" size={15} color={section === 'materials' ? '#FFFFFF' : '#7A304A'} />
+          <Text style={[styles.sectionTabText, section === 'materials' && styles.sectionTabTextActive]}>Learning</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="tab"
+          accessibilityState={{ selected: section === 'homework' }}
+          onPress={() => setSection('homework')}
+          style={[styles.sectionTab, section === 'homework' && styles.sectionTabActive]}
+        >
+          <Feather name="clipboard" size={15} color={section === 'homework' ? '#FFFFFF' : '#7A304A'} />
+          <Text style={[styles.sectionTabText, section === 'homework' && styles.sectionTabTextActive]}>Assignments</Text>
+          {homework.length > 0 ? (
+            <View style={styles.sectionCount}><Text style={styles.sectionCountText}>{homework.length}</Text></View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+
       {/* First Term | Second Term | Third Term Tabs */}
-      <View style={styles.termTabsRow}>
+      {section === 'materials' ? <View style={styles.termTabsRow}>
         {terms.map((t) => {
           const active = selectedTerm === t.term_number;
           return (
@@ -393,12 +451,12 @@ export default function LibraryScreen() {
                 {t.label}
               </Text>
               <Text style={[styles.termTabCount, active && styles.termTabCountActive]}>
-                {t.module_count} {t.module_count === 1 ? 'lesson' : 'lessons'}
+                {`${t.module_count} ${t.module_count === 1 ? 'lesson' : 'lessons'}`}
               </Text>
             </TouchableOpacity>
           );
         })}
-      </View>
+      </View> : null}
 
       {loading ? (
         <View style={styles.center}>
@@ -432,7 +490,7 @@ export default function LibraryScreen() {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search lessons..."
+              placeholder={section === 'materials' ? 'Search lessons...' : 'Search assignments...'}
               placeholderTextColor="#9A8478"
               style={styles.searchInput}
             />
@@ -447,27 +505,61 @@ export default function LibraryScreen() {
             ) : null}
           </View>
 
-          {visibleModules.length === 0 ? (
+          {(section === 'materials' ? visibleModules.length : visibleHomework.length) === 0 ? (
             <View style={styles.emptyBox}>
-              <MaterialIcons name="menu-book" size={44} color="#E9BC58" />
+              <MaterialIcons name={section === 'materials' ? 'menu-book' : 'assignment'} size={44} color="#E9BC58" />
               <Text style={styles.emptyTitle}>
-                {searchQuery.trim() ? 'No matching lessons' : 'No inventory lessons in this term'}
+                {searchQuery.trim()
+                  ? `No matching ${section === 'materials' ? 'lessons' : 'assignments'}`
+                  : section === 'materials' ? 'No learning materials in this term' : 'No assignments yet'}
               </Text>
               <Text style={styles.emptySub}>
                 {searchQuery.trim()
                   ? 'Try a different keyword or clear your search.'
-                  : 'Switch to another term tab above to browse your grade’s learning materials.'}
+                  : section === 'materials'
+                    ? 'Switch to another term tab above to browse your grade’s learning materials.'
+                    : 'Your teacher’s assigned homework quests will appear here.'}
               </Text>
             </View>
           ) : (
             <View style={styles.cardsWrap}>
-              {visibleModules.map((mod) => (
+              {section === 'materials' ? visibleModules.map((mod) => (
                 <LibraryModuleCard
                   key={mod.package_id}
                   module={mod}
                   onOpen={() => void handleOpenModule(mod)}
                 />
-              ))}
+              )) : visibleHomework.map((item) => {
+                const completed = item.progress?.some((entry) => entry.status === 'completed');
+                const overdue = !completed && item.progress?.some((entry) => entry.status === 'overdue');
+                const available = item.availability?.available !== false;
+                return (
+                  <TouchableOpacity
+                    key={item.assignment_id || item.id}
+                    accessibilityRole="button"
+                    disabled={!available}
+                    onPress={() => router.push({
+                      pathname: '/quest/splash',
+                      params: {
+                        questId: item.id,
+                        assignmentId: item.assignment_id || undefined,
+                        completionItemId: item.completion_item_id || undefined,
+                      },
+                    } as any)}
+                    style={[styles.pollCard, completed && styles.pollCardAnswered, !available && styles.disabledCard]}
+                  >
+                    <View style={styles.pollIcon}><Feather name={completed ? 'check' : 'clipboard'} size={18} color="#7A304A" /></View>
+                    <View style={styles.pollCardCopy}>
+                      <Text style={styles.pollModule} numberOfLines={1}>{item.skill_name || 'Mathematics'}</Text>
+                      <Text style={styles.pollTitle} numberOfLines={2}>{item.name}</Text>
+                      <Text style={[styles.pollStatus, completed && styles.pollStatusAnswered]}>
+                        {completed ? 'Completed' : !available ? (item.availability?.detail || 'Not available yet') : overdue ? 'Overdue' : item.due_date ? `Due ${new Date(item.due_date).toLocaleDateString()}` : 'Ready to start'}
+                      </Text>
+                    </View>
+                    <Feather name="chevron-right" size={20} color="#7A304A" />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
         </ScrollView>
@@ -537,6 +629,22 @@ const styles = StyleSheet.create({
   },
   readBadgeNum: { fontSize: 14, fontWeight: '900', color: '#7A304A' },
   readBadgeLabel: { fontSize: 9, fontWeight: '800', color: '#7A304A' },
+
+  sectionTabs: {
+    flexDirection: 'row', gap: 8, marginHorizontal: 14, marginBottom: 8,
+  },
+  sectionTab: {
+    flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 7, borderRadius: 14, borderWidth: 1.5, borderColor: '#E9BC58', backgroundColor: '#FFFDF8',
+  },
+  sectionTabActive: { backgroundColor: '#7A304A', borderColor: '#7A304A' },
+  sectionTabText: { fontSize: 11.5, fontWeight: '900', color: '#7A304A' },
+  sectionTabTextActive: { color: '#FFFFFF' },
+  sectionCount: {
+    minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8E2E5',
+  },
+  sectionCountText: { fontSize: 10, fontWeight: '900', color: '#7A304A' },
 
   termTabsRow: {
     flexDirection: 'row',
@@ -622,6 +730,22 @@ const styles = StyleSheet.create({
   termSummaryMeta: { fontSize: 11.5, fontWeight: '700', color: '#8A675C' },
 
   cardsWrap: { gap: 12 },
+  pollCard: {
+    minHeight: 104, flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#FFFDF8', borderRadius: 18, borderWidth: 1.5,
+    borderColor: '#E9BC58', padding: 15,
+  },
+  pollCardAnswered: { borderColor: '#86EFAC', backgroundColor: '#F7FEF9' },
+  disabledCard: { opacity: 0.58 },
+  pollIcon: {
+    width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#F8E2E5',
+  },
+  pollCardCopy: { flex: 1, minWidth: 0, gap: 3 },
+  pollModule: { fontSize: 10.5, fontWeight: '800', color: '#8A675C', textTransform: 'uppercase' },
+  pollTitle: { fontSize: 15, lineHeight: 20, fontWeight: '900', color: '#3D2230' },
+  pollStatus: { fontSize: 11.5, fontWeight: '700', color: '#B45309' },
+  pollStatusAnswered: { color: '#15803D' },
   card: {
     backgroundColor: '#FFFDF8',
     borderRadius: 18,
@@ -779,4 +903,40 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '900', color: '#3D2230' },
   emptySub: { fontSize: 13, fontWeight: '600', color: '#785A46', textAlign: 'center' },
+  modalBackdrop: {
+    flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(43, 31, 36, 0.48)',
+  },
+  pollSheet: {
+    backgroundColor: '#FFFDF8', borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    paddingHorizontal: 20, paddingTop: 10, paddingBottom: 30, gap: 16,
+    borderWidth: 1.5, borderColor: '#E9BC58', maxHeight: '82%',
+  },
+  sheetHandle: { width: 52, height: 5, borderRadius: 3, backgroundColor: '#D8CCBC', alignSelf: 'center' },
+  pollSheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  pollSheetTitleWrap: { flex: 1, gap: 3 },
+  pollSheetEyebrow: { fontSize: 10.5, fontWeight: '900', letterSpacing: 1, color: '#8A675C' },
+  pollSheetTitle: { fontSize: 22, lineHeight: 27, fontWeight: '900', color: '#3D2230' },
+  closeButton: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE9CF' },
+  pollQuestion: { fontSize: 17, lineHeight: 24, fontWeight: '800', color: '#542E43' },
+  pollOptions: { gap: 9 },
+  pollOption: {
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 11,
+    paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14,
+    borderWidth: 1.5, borderColor: '#E5D8C8', backgroundColor: '#FFFFFF',
+  },
+  pollOptionSelected: { borderColor: '#7A304A', backgroundColor: '#FCEEF2' },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#B89C8D', alignItems: 'center', justifyContent: 'center' },
+  radioSelected: { borderColor: '#7A304A' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#7A304A' },
+  pollOptionText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#542E43' },
+  pollOptionTextSelected: { color: '#7A304A' },
+  pollModalError: { fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
+  submitPollButton: { minHeight: 52, borderRadius: 14, backgroundColor: '#7A304A', alignItems: 'center', justifyContent: 'center' },
+  submitPollButtonDisabled: { opacity: 0.45 },
+  submitPollText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  submittedNotice: {
+    minHeight: 52, borderRadius: 14, backgroundColor: '#DCFCE7', borderWidth: 1, borderColor: '#86EFAC',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+  },
+  submittedNoticeText: { fontSize: 13, fontWeight: '800', color: '#15803D' },
 });

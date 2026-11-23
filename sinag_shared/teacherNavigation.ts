@@ -1,11 +1,11 @@
 import type { Href } from 'expo-router';
 
 export type TeacherHost = 'combined' | 'standalone';
-export type TeacherTabKey = 'today' | 'classes' | 'review' | 'profile';
+export type TeacherTabKey = 'today' | 'classes' | 'review' | 'heatmap' | 'profile';
 
 const routes = {
-  combined: { dashboard: '/teacher/dashboard', review: '/teacher/review-queue', profile: '/teacher/profile' },
-  standalone: { dashboard: '/dashboard', review: '/review-queue', profile: '/profile' },
+  combined: { dashboard: '/teacher/dashboard', review: '/teacher/review-queue', heatmap: '/teacher/heatmap', profile: '/teacher/profile' },
+  standalone: { dashboard: '/dashboard', review: '/review-queue', heatmap: '/heatmap', profile: '/profile' },
 } as const;
 
 export function teacherTabRoute(host: TeacherHost, tab: TeacherTabKey) {

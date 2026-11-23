@@ -6,6 +6,8 @@ import { studentReads } from '../../lib/serverReads';
 
 export type { Classroom };
 
+const sinagEmblem = require('../../../assets/images/sinag-icon-emblem.png');
+
 export default function DashboardScreen() {
   const { teacher } = useAuth();
   return (
@@ -16,6 +18,7 @@ export default function DashboardScreen() {
       readsCache={studentReads}
       teacher={teacher}
       classRoutePrefix="/teacher/class"
+      brandLogoSource={sinagEmblem}
     />
   );
 }

@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 207, 130, 0.16)',
   },
   main: { width: '100%', maxWidth: 400, alignSelf: 'center', alignItems: 'center' },
-  logo: { width: 116, height: 100, marginBottom: 16 },
+  logo: { width: 136, height: 142, marginBottom: 12 },
   glassPanel: {
     width: '100%',
     padding: 24,

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ImageBackground, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ImageBackground, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -60,6 +60,7 @@ export default function ForgotPasswordScreen() {
   const disabled = busy || (step === 'email' ? !email.trim() : step === 'code' ? otp.length !== 6 : step === 'password' ? password.length < 8 || password !== confirmation : false);
   return <ImageBackground source={require('../../assets/images/sinag-splash-background.png')} style={{ flex: 1 }}><SafeAreaView style={styles.screen}>
     <KeyboardAvoidingView style={styles.layout} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <Image source={require('../../assets/images/sinag-logo.png')} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="SINAG Logo" />
       <View style={styles.card}>
         <View style={styles.icon}><MaterialIcons name={step === 'done' ? 'check' : step === 'password' ? 'lock-outline' : 'mail-outline'} size={24} color="#70253E" /></View>
         <Text style={styles.title}>{step === 'email' ? 'Forgot password?' : step === 'code' ? 'Check your email' : step === 'password' ? 'Create a new password' : 'Password updated'}</Text>
@@ -102,6 +103,7 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   layout: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 12 },
+  brandLogo: { width: 112, height: 118, alignSelf: 'center', marginBottom: 12 },
   card: { width: '100%', maxWidth: 350, alignSelf: 'center', backgroundColor: '#FFFAF1', borderRadius: 24, padding: 20, borderWidth: 1, borderColor: '#EED9AB' },
   icon: { alignSelf: 'center', width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFEAB0', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   title: { color: '#652139', fontSize: 23, fontWeight: '800', textAlign: 'center' },

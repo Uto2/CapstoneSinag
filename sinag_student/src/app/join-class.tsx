@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -67,6 +68,12 @@ export default function JoinClassScreen() {
             <View style={styles.sunGlowTop} />
             <View style={styles.sunGlowBottom} />
             <View style={styles.main}>
+              <Image
+                source={require('../../assets/images/sinag-logo.png')}
+                style={{ width: 124, height: 130, marginBottom: 10 }}
+                resizeMode="contain"
+                accessibilityLabel="SINAG Logo"
+              />
               <View style={styles.glassPanel}>
                 <View style={styles.badgeWrapper}>
                   <View style={styles.iconCircle}>

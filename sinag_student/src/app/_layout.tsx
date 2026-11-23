@@ -1,8 +1,9 @@
 import { NoticeProvider } from '../../../sinag_shared/mobileUI';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import '../global.css';
 import { AuthProvider, useAuth } from '../context/AuthContext';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AppSplash from '../components/AppSplash';
 import { AppState, StyleSheet, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -11,15 +12,23 @@ import api from '../lib/api';
 import { refreshCoreContent } from '../lib/content/coreStatus';
 import { createSyncScheduler } from '../lib/syncScheduler';
 
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const [splashTimeElapsed, setSplashTimeElapsed] = useState(false);
+  const [splashRemoved, setSplashRemoved] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSplashTimeElapsed(true), 1200);
+    void SplashScreen.hideAsync().catch(() => {});
+    const timer = setTimeout(() => setSplashTimeElapsed(true), 1750);
     return () => clearTimeout(timer);
+  }, []);
+
+  const handleSplashExitComplete = useCallback(() => {
+    setSplashRemoved(true);
   }, []);
 
   useEffect(() => {
@@ -77,29 +86,39 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments]);
 
-  // Protected screens must not send requests before stored authentication has
-  // restored its account scope. A visual overlay alone still mounts their effects.
-  if (isLoading) return <View style={{ flex: 1 }}><AppSplash /></View>;
+  const splashExiting = !isLoading && splashTimeElapsed;
 
+  // Protected screens must not send requests before stored authentication has
+  // restored its account scope. Keep AppSplash mounted continuously so its
+  // entrance animation never resets when auth finishes restoring.
   return (
-    <><Stack key={user ? `${user.user_id}:${user.role}:${user.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="sign-in" />
-      <Stack.Screen name="register" />
-      <Stack.Screen name="forgot-password" />
-      <Stack.Screen name="force-password-change" />
-      <Stack.Screen name="join-class" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="teacher/dashboard" />
-      <Stack.Screen name="teacher/profile" />
-      <Stack.Screen name="teacher/change-password" />
-      <Stack.Screen name="teacher/class/[classId]" />
-    </Stack>
-    {(isLoading || !splashTimeElapsed) && <View style={styles.splashOverlay}><AppSplash /></View>}</>
+    <View style={styles.root}>
+      {!isLoading && (
+        <Stack key={user ? `${user.user_id}:${user.role}:${user.school_code}` : 'signed-out'} screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="register" />
+          <Stack.Screen name="forgot-password" />
+          <Stack.Screen name="force-password-change" />
+          <Stack.Screen name="join-class" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="teacher/dashboard" />
+          <Stack.Screen name="teacher/profile" />
+          <Stack.Screen name="teacher/change-password" />
+          <Stack.Screen name="teacher/class/[classId]" />
+        </Stack>
+      )}
+      {!splashRemoved && (
+        <View style={styles.splashOverlay} pointerEvents={splashExiting ? 'none' : 'auto'}>
+          <AppSplash exiting={splashExiting} onExitComplete={handleSplashExitComplete} />
+        </View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   splashOverlay: { ...StyleSheet.absoluteFill, zIndex: 10 },
 });
 

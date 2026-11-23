@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Image,
+  type ImageSourcePropType,
   Modal,
   Platform,
   Pressable,
@@ -66,6 +68,7 @@ type Props = {
   };
   teacher: TeacherIdentity;
   classRoutePrefix: string;
+  brandLogoSource?: ImageSourcePropType;
 };
 
 export default function TeacherDashboardScreen({
@@ -75,6 +78,7 @@ export default function TeacherDashboardScreen({
   readsCache,
   teacher,
   classRoutePrefix,
+  brandLogoSource,
 }: Props) {
   const router = useRouter();
   const { tab } = useLocalSearchParams<{ tab?: string }>();
@@ -228,8 +232,17 @@ export default function TeacherDashboardScreen({
       {/* Clean Studio Top Bar */}
       <View style={styles.topBar}>
         <View style={styles.brandGroup}>
-          <View style={styles.brandEmblem}>
-            <MaterialIcons name="wb-sunny" size={19} color={teacherColors.gold} />
+          <View style={[styles.brandEmblem, brandLogoSource != null ? styles.brandEmblemLogo : null]}>
+            {brandLogoSource ? (
+              <Image
+                source={brandLogoSource}
+                style={styles.brandLogoImage}
+                resizeMode="contain"
+                accessibilityLabel="SINAG Logo"
+              />
+            ) : (
+              <MaterialIcons name="wb-sunny" size={19} color={teacherColors.gold} />
+            )}
           </View>
           <View>
             <View style={styles.brandTitleRow}>
@@ -885,6 +898,16 @@ const styles = StyleSheet.create({
     borderColor: teacherColors.goldBorder,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  brandEmblemLogo: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    overflow: 'hidden',
+  },
+  brandLogoImage: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
   },
   brandTitleRow: {
     flexDirection: 'row',

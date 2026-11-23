@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFD85A",
+        "backgroundColor": "#C66A25",
         "foregroundImage": "./assets/images/sinag-adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -28,7 +28,7 @@
         {
           "backgroundColor": "#FFD85A",
           "image": "./assets/images/sinag-splash-logo.png",
-          "imageWidth": 230
+          "imageWidth": 220
         }
       ],
       "expo-secure-store",

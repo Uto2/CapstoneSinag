@@ -1,10 +1,11 @@
-import { LightArt, learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
+import { learningStyles, AppAlert as Alert, MobileScreen as SafeAreaView } from '../../../sinag_shared/mobileUI';
 import { MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -62,7 +63,12 @@ export default function TeacherLoginScreen() {
         <ScrollView style={{ width: '100%', flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 20 }} keyboardShouldPersistTaps="handled"><View style={styles.content}>
           <View style={styles.brand}>
             <View style={styles.logo}>
-              <LightArt kind="teacher" size={100} />
+              <Image
+                source={require('../../assets/images/sinag-icon-emblem.png')}
+                style={{ width: 92, height: 92, borderRadius: 20 }}
+                resizeMode="contain"
+                accessibilityLabel="SINAG Logo"
+              />
             </View>
             <Text style={styles.brandName}>SINAG</Text>
             <Text style={styles.portal}>TEACHER PORTAL</Text>
@@ -136,7 +142,7 @@ const styles = learningStyles({
   yellowOrb: { backgroundColor: '#FFF0BE', bottom: -110, right: -100 },
   content: { width: '100%', maxWidth: 420, paddingHorizontal: 24 },
   brand: { alignItems: 'center', marginBottom: 24 },
-  logo: { width: 96, height: 96, borderRadius: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', elevation: 3, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 14 },
+  logo: { width: 96, height: 96, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', elevation: 4, shadowColor: '#874723', shadowOpacity: 0.18, shadowRadius: 14 },
   brandName: { color: '#874723', fontSize: 30, fontWeight: '800', letterSpacing: 4, marginTop: 12 },
   portal: { color: '#6B7787', fontSize: 11, fontWeight: '700', letterSpacing: 2, marginTop: 2 },
   card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 28, borderWidth: 1, borderColor: '#FFFFFF', padding: 24, elevation: 5, shadowColor: '#874723', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },

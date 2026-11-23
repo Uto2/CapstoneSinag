@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   sunGlowTop: { position: 'absolute', top: -130, left: -120, width: 330, height: 330, borderRadius: 165, backgroundColor: 'rgba(255, 255, 255, 0.28)' },
   sunGlowBottom: { position: 'absolute', bottom: -150, right: -110, width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(255, 207, 130, 0.16)' },
   main: { width: '100%', maxWidth: 350, alignSelf: 'center', alignItems: 'center' },
-  logo: { width: 112, height: 84, marginBottom: 12 },
+  logo: { width: 144, height: 152, marginBottom: 10 },
   glassPanel: { width: '100%', paddingHorizontal: 22, paddingVertical: 24, borderRadius: 24, backgroundColor: 'rgba(255, 250, 237, 0.96)', borderColor: 'rgba(255, 255, 255, 0.72)', borderWidth: 1, shadowColor: '#7A304A', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 4 },
   heading: { alignItems: 'center', marginBottom: 22 },
   title: { color: '#57142B', fontSize: 23, fontWeight: '800', marginBottom: 7 },

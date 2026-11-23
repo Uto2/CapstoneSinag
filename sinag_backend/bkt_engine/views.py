@@ -5,9 +5,13 @@ from django.shortcuts import get_object_or_404
 from django.db import transaction, IntegrityError
 from datetime import timedelta
 from api.grading import grade_answer, InvalidAnswerPattern
-from api.mastery import mastery_state, EVIDENCE_POLICY, BKT_MODEL_VERSION
-from sinag_core.models import ScaffoldedStep, Interaction, UserMastery, Skill, Class, QuestAttempt, Hint
-from .utils import process_student_interaction, effective_guess_probability, validate_bkt_parameters
+from api.mastery import mastery_state, is_homework_attempt, EVIDENCE_POLICY, BKT_MODEL_VERSION
+from sinag_core.models import (
+    ScaffoldedStep, Interaction, UserMastery, UserMicroSkillMastery, Skill, Class, QuestAttempt, Hint,
+)
+from .utils import (
+    process_student_interaction, update_bkt_probability, effective_guess_probability, validate_bkt_parameters,
+)
 from api.access import authorized_step, require_quest_access
 from api.completion import validate_attempt, finalize_attempt
 from api.events import submission_event, EventConflict
@@ -88,7 +92,13 @@ class SubmitInteractionView(APIView):
             return Response({'error': str(error)}, status=400)
         prior_interactions = list(Interaction.objects.filter(user=user, step=step).values('attempt_id', 'is_correct'))
         seen_step = bool(prior_interactions)
-        exclusion = 'practice' if attempt.mode == 'practice' else 'hinted' if ever_hinted else 'previously_seen' if seen_step else ''
+        exclusion = (
+            'practice' if attempt.mode == 'practice'
+            else 'homework' if is_homework_attempt(attempt)
+            else 'hinted' if ever_hinted
+            else 'previously_seen' if seen_step
+            else ''
+        )
         from api.assessment_policy import evidence_audit, REVIEWED_POLICY
         bkt_correct = is_correct
         if not exclusion and attempt.evidence_policy_version != REVIEWED_POLICY:
@@ -160,11 +170,37 @@ class SubmitInteractionView(APIView):
             interaction.mastery_parameters.update(p_g=effective_p_g, baseline_p_g=mastery.p_g,
                 model_version=BKT_MODEL_VERSION)
             mastery = process_student_interaction(mastery, bkt_correct, effective_p_g=effective_p_g)
-            mastery.consecutive_failures = mastery.consecutive_failures + 1 if not bkt_correct else 0
-            if mastery.consecutive_failures >= 3 or mastery.p_l < .40:
-                needs_remedial = True
-                mastery.consecutive_failures = 0
-            mastery.save(update_fields=['consecutive_failures'])
+            if step.micro_skill_id:
+                micro, _ = UserMicroSkillMastery.objects.get_or_create(
+                    user=user, micro_skill_id=step.micro_skill_id,
+                )
+                micro_before = micro.p_l
+                micro_after = update_bkt_probability(
+                    micro.p_l, mastery.p_t, mastery.p_s, effective_p_g, bkt_correct,
+                )
+                micro.p_l = micro_after
+                micro.observations = int(micro.observations or 0) + 1
+                micro.consecutive_errors = 0 if bkt_correct else int(micro.consecutive_errors or 0) + 1
+                micro.recent = (list(micro.recent or []) + [{
+                    'c': bool(bkt_correct),
+                    'tier': 'fixed',
+                    'hint': bool(used_hint),
+                    'scaffold': False,
+                    'at': occurred_at.isoformat(),
+                    'event': str(event_id),
+                    'first': attempt_step_submissions == 0,
+                    'attempt': str(attempt.pk),
+                    'eligible': True,
+                    'before': interaction.mastery_before,
+                    'after': mastery.p_l,
+                }])[-6:]
+                micro.save(update_fields=['p_l', 'observations', 'consecutive_errors', 'recent', 'updated_at'])
+                interaction.micro_skill_id = step.micro_skill_id
+                interaction.mastery_parameters.update(
+                    micro_skill_id=str(step.micro_skill_id),
+                    micro_before=micro_before,
+                    micro_after=micro_after,
+                )
 
         # 6. Gamification XP Engine
         xp_awarded = 0
@@ -179,25 +215,37 @@ class SubmitInteractionView(APIView):
 
         interaction.xp_awarded = xp_awarded
         interaction.mastery_after = mastery.p_l if mastery else None
-        interaction.save(update_fields=['xp_awarded', 'mastery_before', 'mastery_after', 'mastery_parameters', 'evidence_policy_version'])
+        interaction.save(update_fields=['xp_awarded', 'mastery_before', 'mastery_after', 'mastery_parameters', 'evidence_policy_version', 'micro_skill'])
 
-        # 7. Check if they just crossed the 95% threshold!
+        # 7. Check if they just crossed the mastery threshold!
         just_mastered = False
         if eligible and not was_mastered_before and mastery_state(mastery)['is_mastered']:
             just_mastered = True
 
         completion = finalize_attempt(user, attempt) if attempt else {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
+        if mastery is not None:
+            mastery.refresh_from_db()
+        else:
+            mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+        m_state = mastery_state(mastery)
+        needs_remedial = bool(completion.get('remediation_triggered', False))
         request.user.current_xp = user.current_xp
 
         result = {
             "message": "Interaction processed.",
             "is_correct": is_correct,
             "bkt_probability": round(mastery.p_l, 4) if mastery else None,
-            "is_mastered": mastery_state(mastery)['is_mastered'],
-            "mastery_status": mastery_state(mastery)['mastery_status'],
+            "is_mastered": m_state['is_mastered'],
+            "mastery_status": m_state['mastery_status'],
+            "mastery_band": m_state['mastery_band'],
+            "mastery_band_label": m_state['mastery_band_label'],
+            "remediation_focus": m_state['remediation_focus'],
+            "consecutive_failures": m_state['consecutive_failures'],
             "mastery_eligible": eligible, "evidence_exclusion_reason": exclusion,
             "just_mastered": just_mastered, # Tells frontend to show celebration!
             "needs_remedial": needs_remedial,
+            "assessment_score": completion.get('assessment_score'),
+            "remediation_plan_id": completion.get('remediation_plan_id'),
             "struggle_topic": struggle_topic,
             "xp_awarded": xp_awarded,
             "current_xp": request.user.current_xp,

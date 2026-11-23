@@ -73,6 +73,7 @@ type Homework = {
   name: string;
   skill_name: string;
   due_date: string | null;
+  assignment_id?: string | null;
   completion_item_id: string | null;
   progress: { status: 'pending' | 'overdue' | 'completed' }[];
 };
@@ -102,7 +103,9 @@ export default function HomeDashboardScreen() {
     return Array.isArray(cachedRem)
       ? cachedRem.filter(
           (p: RemediationPlan) =>
-            p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+            p.state !== 'awaiting_teacher' &&
+            p.state !== 'followup_complete' &&
+            Boolean(p.released_at || p.practice || p.followup),
         )
       : [];
   });
@@ -199,7 +202,9 @@ export default function HomeDashboardScreen() {
               if (isCurrent()) {
                 const released = (Array.isArray(res.data) ? res.data : []).filter(
                   (p: RemediationPlan) =>
-                    p.state !== 'awaiting_teacher' && Boolean(p.released_at || p.practice || p.followup),
+                    p.state !== 'awaiting_teacher' &&
+                    p.state !== 'followup_complete' &&
+                    Boolean(p.released_at || p.practice || p.followup),
                 );
                 setRemediations(released);
               }
@@ -242,7 +247,7 @@ export default function HomeDashboardScreen() {
 
   useReadRefresh(
     useCallback(() => {
-      void loadData(false);
+      void loadData(true, false);
     }, [loadData]),
   );
 
@@ -425,55 +430,77 @@ export default function HomeDashboardScreen() {
       {remediations.length > 0 && (() => {
         const activePlan: RemediationPlan = remediations[0];
         const useFollowup = activePlan.state === 'followup_ready' && canOpenAssignment(activePlan.followup);
-        const activeAssignment = useFollowup ? activePlan.followup : activePlan.practice;
+        const activeAssignment = useFollowup ? activePlan.followup : (activePlan.practice ?? activePlan.followup);
+        const purpose: 'practice' | 'followup' = useFollowup || !activePlan.practice ? 'followup' : 'practice';
+        const activeAttemptId = purpose === 'followup' ? activePlan.followup_attempt_id : activePlan.practice_attempt_id;
+        const activeAttemptState = purpose === 'followup' ? activePlan.followup_attempt_state : activePlan.practice_attempt_state;
+        const isResuming = Boolean(activeAttemptId && activeAttemptState && activeAttemptState !== 'finalized');
         const canLaunchDirectly = canOpenAssignment(activeAssignment);
+        const launchIntervention = () => {
+          if (canLaunchDirectly && activeAssignment) {
+            const targetRoute = remediationRoute(activePlan, purpose);
+            router.push({
+              pathname: targetRoute,
+              params: {
+                questId: activeAssignment.quest_id,
+                assignmentId: activeAssignment.id,
+                ...(targetRoute === '/quest/victory' && activeAttemptId ? { attemptId: activeAttemptId } : {}),
+              },
+            } as any);
+          } else {
+            router.push({ pathname: '/quest/topic', params: { skillId: activePlan.skill_id } } as any);
+          }
+        };
 
         return (
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeading}>Teacher Intervention</Text>
               <TouchableOpacity
-                onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'remedial' } } as any)}
+                onPress={() => router.push({ pathname: '/quest/topic', params: { skillId: activePlan.skill_id } } as any)}
               >
-                <Text style={styles.seeAllLink}>View in Library ({remediations.length})</Text>
+                <Text style={styles.seeAllLink}>Open Topic</Text>
               </TouchableOpacity>
             </View>
             <Card variant="elevated" style={[styles.heroCard, { borderColor: '#C084FC', backgroundColor: '#FAF5FF' }]}>
-              <View style={styles.heroCardHeader}>
-                <View style={[styles.heroModuleBadge, { backgroundColor: '#F3E8FF' }]}>
-                  <MaterialIcons name="auto-awesome" size={24} color="#7E22CE" />
+              <TouchableOpacity activeOpacity={0.85} onPress={launchIntervention}>
+                <View style={styles.heroCardHeader}>
+                  <View style={[styles.heroModuleBadge, { backgroundColor: '#F3E8FF' }]}>
+                    <MaterialIcons name="auto-awesome" size={24} color="#7E22CE" />
+                  </View>
+                  <View style={styles.heroModuleTextBox}>
+                    <Text numberOfLines={1} style={[styles.heroEyebrow, { color: '#7E22CE' }]}>
+                      {!activePlan.practice
+                        ? 'TEACHER-APPROVED CHECK READY'
+                        : useFollowup
+                          ? 'STEP 2 · FOLLOW-UP CHECK READY'
+                          : 'STEP 1 · REMEDIAL PRACTICE READY'}
+                    </Text>
+                    <Text numberOfLines={2} style={styles.heroModuleTitle}>
+                      {activeAssignment?.name || activePlan.skill_name}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.heroModuleTextBox}>
-                  <Text numberOfLines={1} style={[styles.heroEyebrow, { color: '#7E22CE' }]}>
-                    {useFollowup ? 'STEP 2 · FOLLOW-UP CHECK READY' : 'STEP 1 · REMEDIAL PRACTICE READY'}
-                  </Text>
-                  <Text numberOfLines={2} style={styles.heroModuleTitle}>
-                    {activeAssignment?.name || activePlan.skill_name}
-                  </Text>
-                </View>
-              </View>
-              <Text style={{ fontSize: 13, color: '#6B21A8', marginTop: 4, lineHeight: 18 }}>
-                {activePlan.explanation || `Topic: ${activePlan.skill_name}. Complete your guided practice to unlock the mastery check.`}
-              </Text>
+                <Text style={{ fontSize: 13, color: '#6B21A8', marginTop: 4, lineHeight: 18 }}>
+                  {activePlan.explanation ||
+                    (canLaunchDirectly
+                      ? `Topic: ${activePlan.skill_name}. Tap below to ${isResuming ? 'continue' : 'start'} your teacher-approved activity.`
+                      : activeAssignment?.detail || `Topic: ${activePlan.skill_name}. Open the topic to continue.`)}
+                </Text>
+              </TouchableOpacity>
               <ChunkyButton
-                title={useFollowup ? 'Start Follow-up Check' : 'Start Remedial Practice'}
+                title={
+                  canLaunchDirectly
+                    ? purpose === 'followup'
+                      ? (isResuming ? 'Resume Follow-up Check' : 'Start Follow-up Check')
+                      : (isResuming ? 'Resume Remedial Practice' : 'Start Remedial Practice')
+                    : 'Open Topic'
+                }
                 variant="primary"
                 size="md"
                 icon="arrow-right"
                 iconPosition="right"
-                onPress={() => {
-                  if (canLaunchDirectly && activeAssignment) {
-                    router.push({
-                      pathname: remediationRoute(activePlan, useFollowup ? 'followup' : 'practice'),
-                      params: {
-                        questId: activeAssignment.quest_id,
-                        assignmentId: activeAssignment.id,
-                      },
-                    } as any);
-                  } else {
-                    router.push({ pathname: '/(tabs)/library', params: { tab: 'remedial' } } as any);
-                  }
-                }}
+                onPress={launchIntervention}
                 style={{ marginTop: space.sm, backgroundColor: '#7E22CE', borderColor: '#6B21A8' }}
               />
             </Card>
@@ -596,17 +623,14 @@ export default function HomeDashboardScreen() {
                   <TouchableOpacity
                     accessibilityRole="button"
                     onPress={() => {
-                      if (hw.completion_item_id) {
-                        router.push({
-                          pathname: '/quest/adaptive',
-                          params: { questId: hw.id, homeworkId: hw.id },
-                        } as any);
-                      } else {
-                        router.push({
-                          pathname: '/curriculum/module/[moduleId]',
-                          params: { moduleId: hw.id },
-                        } as any);
-                      }
+                      router.push({
+                        pathname: '/quest/splash',
+                        params: {
+                          questId: hw.id,
+                          ...(hw.assignment_id ? { assignmentId: hw.assignment_id } : {}),
+                          ...(hw.completion_item_id ? { completionItemId: hw.completion_item_id } : {}),
+                        },
+                      } as any);
                     }}
                     style={styles.todoActionBtn}
                   >

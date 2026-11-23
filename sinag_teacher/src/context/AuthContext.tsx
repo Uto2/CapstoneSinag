@@ -6,10 +6,28 @@ import { setTeacherReadOwner } from '../lib/serverReads';
 
 function prefetchTeacherAccount(decoded: Teacher): Promise<void> {
   if (decoded.role !== 'teacher' || decoded.is_first_login) return Promise.resolve();
-  return Promise.allSettled([
-    readGet('/classes/').catch(() => null),
-    readGet('/teacher/review-queue/summary/').catch(() => null),
-  ]).then(() => undefined);
+  const classesTask = readGet<any>('/classes/', { staleTime: 60000 })
+    .then((res) => {
+      const list = res?.data?.results ?? res?.data;
+      if (Array.isArray(list) && list.length > 0 && list[0]?.id) {
+        void readGet(`/classes/${list[0].id}/analytics/`, {
+          params: { view: 'heatmap' },
+          staleTime: 45000,
+        }).catch(() => null);
+      }
+      return res;
+    })
+    .catch(() => null);
+  const summaryTask = readGet('/teacher/review-queue/summary/', {
+    params: { counts_only: 1 },
+    staleTime: 30000,
+  }).catch(() => null);
+  return Promise.allSettled([classesTask, summaryTask]).then(() => {
+    void readGet('/teacher/review-queue/', { params: { status: 'pending' }, staleTime: 30000 }).catch(() => null);
+    void readGet('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' }, staleTime: 30000 }).catch(() => null);
+    void readGet('/struggle-events/', { staleTime: 45000 }).catch(() => null);
+    void readGet('/auth/profile/', { staleTime: 60000 }).catch(() => null);
+  });
 }
 
 export type Teacher = {

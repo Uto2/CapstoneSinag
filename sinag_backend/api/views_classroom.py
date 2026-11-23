@@ -61,9 +61,66 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     permission_classes = [IsTeacherForClassMutation]
 
     def destroy(self, request, *args, **kwargs):
+        from django.db import router
         from django.db.models.deletion import ProtectedError
+        from sinag_core.models import Hint, Interaction, ScaffoldedStep, released_problem_ids
+        from .core_releases import lock_quests
+
+        instance = self.get_object()
+        starter_quest_ids = [
+            item.quest_id
+            for item in LessonItem.objects.filter(
+                module__class_ref=instance,
+                quest__isnull=False,
+                quest__assigned_class=instance,
+                quest__is_shared=False,
+                quest__content_origin='teacher',
+            ).only('quest_id', 'generation_metadata')
+            if isinstance(item.generation_metadata, dict)
+            and item.generation_metadata.get('starter_package_id')
+        ]
         try:
-            return super().destroy(request, *args, **kwargs)
+            with transaction.atomic():
+                self.perform_destroy(instance)
+                if starter_quest_ids:
+                    deletable_ids = list(
+                        QuestLine.objects.filter(
+                            pk__in=starter_quest_ids,
+                            is_shared=False,
+                            content_origin='teacher',
+                            assigned_class__isnull=True,
+                            lesson_items__isnull=True,
+                            assignments__isnull=True,
+                            attempts__isnull=True,
+                        ).values_list('pk', flat=True)
+                    )
+                    if deletable_ids:
+                        lock_quests(deletable_ids)
+                        released_ids = released_problem_ids()
+                        blocked_quest_ids = set(
+                            Interaction.objects.filter(
+                                step__problem__quest_id__in=deletable_ids
+                            ).values_list('step__problem__quest_id', flat=True)
+                        )
+                        if released_ids:
+                            blocked_quest_ids.update(
+                                Problem.objects.filter(
+                                    quest_id__in=deletable_ids,
+                                    pk__in=released_ids,
+                                ).values_list('quest_id', flat=True)
+                            )
+                        safe_quest_ids = [qid for qid in deletable_ids if qid not in blocked_quest_ids]
+                        if safe_quest_ids:
+                            problem_ids = list(
+                                Problem.objects.filter(quest_id__in=safe_quest_ids).values_list('pk', flat=True)
+                            )
+                            if problem_ids:
+                                db = router.db_for_write(Problem)
+                                Hint.objects.filter(step__problem_id__in=problem_ids).delete()
+                                ScaffoldedStep.objects.filter(problem_id__in=problem_ids)._raw_delete(using=db)
+                                Problem.objects.filter(pk__in=problem_ids)._raw_delete(using=db)
+                            QuestLine.objects.filter(pk__in=safe_quest_ids).delete()
+                return Response(status=status.HTTP_204_NO_CONTENT)
         except ProtectedError:
             return Response({'error': 'Classes with recorded quest runs cannot be deleted.'}, status=409)
 
@@ -161,7 +218,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='eligible-students')
     def eligible_students(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        enrolled_ids = classroom.enrollments.values_list('student_id', flat=True)
+        enrolled_ids = Enrollment.objects.values_list('student_id', flat=True)
         students = SinagUser.objects.filter(role='student', is_active=True).exclude(id__in=enrolled_ids)
         students = students.filter(school_id=request.user.school_id)
         return Response(RosterStudentSerializer(students.select_related('school'), many=True).data)
@@ -173,11 +230,13 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         student_ids = request.data.get('student_ids', [])
         if not isinstance(student_ids, list) or not student_ids:
             return Response({'error': 'student_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
-        students = SinagUser.objects.filter(id__in=student_ids, role='student', is_active=True)
-        students = students.filter(school_id=request.user.school_id)
+        students = SinagUser.objects.select_for_update().filter(id__in=student_ids, role='student', is_active=True).order_by('pk')
+        students = list(students.filter(school_id=request.user.school_id))
         found_ids = {str(student.id) for student in students}
         if any(str(student_id) not in found_ids for student_id in student_ids):
             return Response({'error': 'One or more students are invalid or belong to another school.'}, status=status.HTTP_400_BAD_REQUEST)
+        if Enrollment.objects.filter(student__in=students).exclude(enrolled_class=classroom).exists():
+            return Response({'error': 'A selected student is already enrolled in another class. Remove them from their current class before enrolling them here.'}, status=400)
         created_count = 0
         for student in students:
             _, created = Enrollment.objects.get_or_create(enrolled_class=classroom, student=student)
@@ -400,9 +459,13 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get'])
     def analytics(self, request, pk=None):
-        from .insights import class_insights, class_csv
-        data = class_insights(self._teacher_class(request, pk), request.query_params)
-        return class_csv(data) if request.query_params.get('export') == 'csv' else Response(data)
+        from .insights import class_insights, class_heatmap, class_csv
+        classroom = self._teacher_class(request, pk)
+        if request.query_params.get('export') == 'csv':
+            return class_csv(class_insights(classroom, request.query_params))
+        if request.query_params.get('view') == 'heatmap':
+            return Response(class_heatmap(classroom, request.query_params))
+        return Response(class_insights(classroom, request.query_params))
 
     @action(detail=True, methods=['post'], url_path='assign-quest')
     @transaction.atomic
@@ -464,6 +527,7 @@ class JoinClassView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    @transaction.atomic
     def post(self, request):
         if request.user.role != 'student':
             return Response({"error": "Only students can join classes."}, status=status.HTTP_403_FORBIDDEN)
@@ -472,12 +536,16 @@ class JoinClassView(APIView):
         if not code:
             return Response({"error": "invite_code is required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        student = SinagUser.objects.select_for_update().get(pk=request.user.pk)
         target_class = get_object_or_404(Class, invite_code=code.upper().strip())
         if request.user.school_id and request.user.school_id != target_class.teacher.school_id:
             raise PermissionDenied('This invite belongs to another school.')
 
         if Enrollment.objects.filter(student=request.user, enrolled_class=target_class).exists():
             return Response({"error": "You are already enrolled in this class."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if Enrollment.objects.filter(student=student).exists():
+            return Response({'error': 'You are already enrolled in another class. Ask your teacher to remove you from your current class before joining another.'}, status=400)
 
         Enrollment.objects.create(student=request.user, enrolled_class=target_class)
         if request.user.school_id is None and target_class.teacher.school_id is not None:
@@ -605,7 +673,7 @@ class MyClassModulesView(APIView):
         )
         modules = (
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
-            .filter(Q(assignments__target_student__isnull=True) | Q(assignments__target_student=request.user),
+            .filter(assignments__target_student__isnull=True,
                     assignments__class_ref=classroom, assignments__is_active=True)
             .select_related('skill', 'assigned_class')
             .annotate(problem_count=Count('problems', distinct=True))
@@ -618,8 +686,9 @@ class MyClassModulesView(APIView):
         statuses = {}
         for quest in modules:
             try:
-                assignment = quest.assignments.filter(class_ref=classroom, is_active=True).filter(
-                    Q(target_student=request.user) | Q(target_student__isnull=True)).order_by('target_student_id').first()
+                assignment = quest.assignments.filter(
+                    class_ref=classroom, is_active=True, target_student__isnull=True
+                ).first()
                 require_quest_access(request.user, quest, assignment_id=assignment.pk, context=availability_context)
                 contexts[quest.pk] = None
                 for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published').select_related('module__class_ref__teacher', 'module__skill', 'module__prerequisite'):
@@ -638,7 +707,11 @@ class MyClassModulesView(APIView):
                     statuses[quest.pk] = {'available': False, **error.detail}
         from .serializers import HomeworkSummarySerializer
         serializer_type = HomeworkSummarySerializer if summary_only else QuestLineSerializer
-        serialized = serializer_type(accessible, many=True, context={'request': request, 'classroom': classroom}).data
+        serialized = serializer_type(
+            accessible,
+            many=True,
+            context={'request': request, 'classroom': classroom, 'class_wide_only': True},
+        ).data
         for quest, payload in zip(accessible, serialized):
             payload['completion_item_id'] = contexts[quest.pk]
             payload['availability'] = statuses[quest.pk]

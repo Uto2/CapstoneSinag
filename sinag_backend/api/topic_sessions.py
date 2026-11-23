@@ -56,9 +56,12 @@ def candidate(user, classroom, skill):
     # Resume unfinished evidence before allocating more questions.
     finalized_quests = QuestAttempt.objects.filter(student=user, class_ref=classroom,
         quest__skill=skill, completed_at__isnull=False).values_list('quest_id', flat=True)
+    from .mastery import is_homework_attempt
     for attempt in QuestAttempt.objects.filter(student=user, class_ref=classroom, quest__skill=skill,
             state='in_progress', completed_at__isnull=True).exclude(quest_id__in=finalized_quests).select_related(
-                'quest').order_by('started_at'):
+                'quest', 'assignment').order_by('started_at'):
+        if is_homework_attempt(attempt):
+            continue
         try:
             require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
             return destination(attempt)
@@ -74,7 +77,7 @@ def candidate(user, classroom, skill):
     seen = set(QuestAttempt.objects.filter(student=user, quest__skill=skill).values_list('quest_id', flat=True))
     exposed = exposed_question_keys(user, skill)
     for assignment in QuestAssignment.objects.filter(class_ref=classroom, is_active=True,
-            quest__skill=skill).filter(Q(target_student=user) | Q(target_student__isnull=True)).exclude(
+            quest__skill=skill, target_student=user).exclude(
                 quest_id__in=seen).select_related('quest').order_by('-assigned_at'):
         item = assignment.quest.lesson_items.filter(module__class_ref=classroom, status='published').first()
         try:

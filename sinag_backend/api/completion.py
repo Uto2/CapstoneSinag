@@ -43,6 +43,71 @@ def quest_snapshot(quest):
     return rows
 
 
+def bulk_quest_snapshots(quests):
+    """Batched equivalent of quest_snapshot() across many quests (2-3 SQL queries total)."""
+    from sinag_core.models import Problem
+
+    unique = {}
+    for quest in quests:
+        if quest is not None and quest.pk not in unique:
+            unique[quest.pk] = quest
+    if not unique:
+        return {}
+    quest_ids = list(unique.keys())
+    raw_rows = list(ScaffoldedStep.objects.filter(problem__quest_id__in=quest_ids).order_by('pk').values(
+        'id', 'problem_id', 'problem__quest_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
+        'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex',
+        'expected_display', 'xp_reward', 'assessment_metadata', 'answer_spec', 'problem__visual_widget_config',
+    ))
+    adaptive_ids = [qid for qid, q in unique.items() if q.delivery_mode == 'adaptive']
+    adaptive_extra = {}
+    if adaptive_ids:
+        adaptive_extra = {
+            str(r['id']): r
+            for r in ScaffoldedStep.objects.filter(problem__quest_id__in=adaptive_ids).values(
+                'id', 'presentation', 'micro_skill_id', 'micro_skill__is_active',
+                'micro_skill__skill_id', 'problem__difficulty_tier', 'problem__family_id',
+            )
+        }
+    problem_orders = {qid: {} for qid in quest_ids}
+    for qid, pid in Problem.objects.filter(quest_id__in=quest_ids).values_list('quest_id', 'pk'):
+        order_map = problem_orders[qid]
+        order_map[pid] = len(order_map)
+
+    grouped = {qid: [] for qid in quest_ids}
+    for row in raw_rows:
+        qid = row.pop('problem__quest_id')
+        if unique[qid].delivery_mode == 'adaptive':
+            r = adaptive_extra[str(row['id'])]
+            row.update(
+                presentation=r['presentation'],
+                micro_skill_id=str(r['micro_skill_id']) if r['micro_skill_id'] else None,
+                micro_active=r['micro_skill__is_active'],
+                micro_parent_id=str(r['micro_skill__skill_id']),
+                difficulty_tier=r['problem__difficulty_tier'],
+                family_id=r['problem__family_id'],
+            )
+        config = row.pop('problem__visual_widget_config')
+        if row['step_type'] == 'widget' and not config:
+            raise ValidationError('Widget steps require a validated visual configuration.')
+        if config:
+            from .widget_schema import validate_widget, validate_answer_spec
+            row['widget_config'] = validate_widget(config)
+            if row['step_type'] == 'widget':
+                validate_answer_spec(row['answer_spec'], config)
+        if not row['answer_spec']:
+            row.pop('answer_spec')
+        if not row['assessment_metadata']:
+            row.pop('assessment_metadata')
+        grouped[qid].append(row)
+
+    for qid, rows in grouped.items():
+        p_order = problem_orders[qid]
+        for index, row in enumerate(sorted(rows, key=lambda r: (p_order[r['problem_id']], r['step_order'], str(r['id'])))):
+            row['review_order'] = index
+    return grouped
+
+
 def content_version(snapshot):
     # Presentation metadata must not invalidate pre-existing unfinished runs.
     content = [{key: value for key, value in row.items() if key != 'review_order'} for row in snapshot]
@@ -164,13 +229,8 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
     if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).filter(Q(target_student=user) | Q(target_student__isnull=True)).count() > 1:
         raise ValidationError('Select the class assignment to start this quest.')
     # A quest shared between activities must have an explicit item context.
-    if quest.lesson_items.exists() and not item_id:
+    if not item_id and quest.lesson_items.exists():
         raise ValidationError('Select the activity to start this quest.')
-    steps = quest_steps(quest)
-    if ScaffoldedStep.objects.filter(problem__quest=quest).exclude(skill_id=quest.skill_id).exists():
-        raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
-    if not steps or quest.problems.filter(steps__isnull=True).exists():
-        raise ValidationError('This quest has incomplete assessment content.')
     with transaction.atomic():
         Class.objects.select_for_update().get(pk=classroom.pk)
         SinagUser.objects.select_for_update().get(pk=user.pk)
@@ -178,8 +238,9 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         current_class = require_quest_access(user, quest, item_id, assignment_id)
         if current_class.pk != classroom.pk:
             raise PermissionDenied('The assignment changed. Reload your class library.')
-        steps = quest_steps(quest)
-        if ScaffoldedStep.objects.filter(problem__quest=quest).exclude(skill_id=quest.skill_id).exists():
+        snapshot = quest_snapshot(quest)
+        steps = sorted(str(row['id']) for row in snapshot)
+        if any(row['skill_id'] != quest.skill_id for row in snapshot):
             raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
         if not steps or quest.problems.filter(steps__isnull=True).exists():
             raise ValidationError('This quest has incomplete assessment content.')
@@ -193,10 +254,9 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
             recorded = getattr(plan, f'{purpose}_attempt')
             if recorded and recorded.completed_at:
                 return readable_attempt(user, quest, recorded.pk)
-            if purpose == 'followup':
+            if purpose == 'followup' and not recorded:
                 for problem in quest.problems.all():
                     validate_followup_payload(plan, {'problem_text': problem.text}, purpose)
-        snapshot = quest_snapshot(quest)
         version = content_version(snapshot)
         attempt = QuestAttempt.objects.filter(
             student=user, quest=quest, class_ref=classroom, item_id=item_id,
@@ -208,15 +268,17 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         if attempt and attempt.content_version and attempt.content_version != version:
             raise ValidationError('The activity content changed during this run.')
         if not attempt:
-            from .mastery_followup import pending_activity
-            pending = pending_activity(user, classroom, quest.skill)
-            pending_mismatch = pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None))
-            if pending_mismatch and (pending.get('support_kind') == 'remedial' or not topic_entry):
-                raise PermissionDenied({'code': 'pending_remediation',
-                    'detail': ('A remedial lesson is required. Awaiting teacher approval.'
-                        if pending.get('route') == '/quest/remedial-sandbox'
-                        else 'Complete your remedial lesson before continuing this quiz.'),
-                    'pending_activity': pending})
+            is_standalone_hw = bool(not item_id and assignment and assignment.target_student_id is None)
+            if not is_standalone_hw:
+                from .mastery_followup import pending_activity
+                pending = pending_activity(user, classroom, quest.skill)
+                pending_mismatch = pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None))
+                if pending_mismatch and (pending.get('support_kind') == 'remedial' or not topic_entry):
+                    raise PermissionDenied({'code': 'pending_remediation',
+                        'detail': ('A remedial lesson is required. Awaiting teacher approval.'
+                            if pending.get('route') == '/quest/remedial-sandbox'
+                            else 'Complete your remedial lesson before continuing this quiz.'),
+                        'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
@@ -356,6 +418,8 @@ def finalize_attempt(user, attempt):
     attempt.completed_at = timezone.now()
     attempt.state = 'finalized'
     attempt.save(update_fields=['completed_at', 'state'])
+    from .mastery import evaluate_assessment_remediation
+    remediation_eval = evaluate_assessment_remediation(user, attempt)
     enqueue_followup(attempt)
     if attempt.class_ref.struggle_alerts_enabled and attempt.adaptive_state.get('struggle_event_ids'):
         from .ai_jobs import enqueue_events
@@ -371,4 +435,10 @@ def finalize_attempt(user, attempt):
         result, _ = complete_item_locked(user, attempt.item, attempt=attempt)
     from .achievements import evaluate_badges
     evaluate_badges(user, attempt=attempt)
-    return {**result, 'quest_complete': True, 'attempt_id': str(attempt.pk), 'mastery_followup': followup_status(attempt)}
+    return {
+        **result,
+        **remediation_eval,
+        'quest_complete': True,
+        'attempt_id': str(attempt.pk),
+        'mastery_followup': followup_status(attempt),
+    }

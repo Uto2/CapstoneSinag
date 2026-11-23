@@ -247,3 +247,72 @@ class StruggleQueryBudgetTests(APITestCase):
         self.assertEqual(response.status_code,200,response.data)
         extra=[q for q in queries if 'struggleevent' in q['sql'].lower() or 'aidraftjob' in q['sql'].lower()]
         self.assertLessEqual(len(extra),2);self.assertTrue(StruggleEvent.objects.exists())
+
+
+class HeatmapAndQuizStartPerformanceTests(APITestCase):
+    setUp = tests_phase0.PhaseZeroBoundaryTests.setUp
+
+    def test_teacher_heatmap_and_analytics_queries_stay_bounded_as_assignments_grow(self):
+        from sinag_core.models import QuestLine, Problem, ScaffoldedStep, SinagUser, Enrollment
+
+        for i in range(4):
+            learner = SinagUser.objects.create_user(username=f'hm-student-{i}', role='student', school=self.school)
+            Enrollment.objects.create(student=learner, enrolled_class=self.classroom)
+            UserMastery.objects.create(user=learner, skill=self.skill, p_l=0.45 + i * 0.1)
+
+        for idx in range(15):
+            q = QuestLine.objects.create(skill=self.skill, name=f'Extra Quiz {idx}', created_by=self.teacher)
+            p = Problem.objects.create(quest=q, text=f'{idx + 10} + 1 = ?')
+            ScaffoldedStep.objects.create(problem=p, skill=self.skill, step_order=1, expected_regex=str(idx + 11))
+            QuestAssignment.objects.create(quest=q, class_ref=self.classroom, is_active=True)
+
+        self.client.force_authenticate(self.teacher)
+        with CaptureQueriesContext(connection) as hm_queries:
+            hm_res = self.client.get(f'/api/v1/classes/{self.classroom.pk}/analytics/', {'view': 'heatmap'})
+        self.assertEqual(hm_res.status_code, 200, hm_res.data)
+        self.assertLessEqual(len(hm_queries), 12, f'heatmap queries={len(hm_queries)}')
+        self.assertNotIn('skill_insights', str(hm_res.data['students'][0]))
+
+        with CaptureQueriesContext(connection) as full_queries:
+            full_res = self.client.get(f'/api/v1/classes/{self.classroom.pk}/analytics/')
+        self.assertEqual(full_res.status_code, 200, full_res.data)
+        self.assertLessEqual(len(full_queries), 24, f'full analytics queries={len(full_queries)}')
+
+        # Exact parity between lightweight heatmap cells and full analytics heatmap cells.
+        hm_map = {(c['student_id'], c['skill_id']): c for c in hm_res.data['heatmap']}
+        full_map = {(c['student_id'], c['skill_id']): c for c in full_res.data['heatmap']}
+        self.assertEqual(set(hm_map.keys()), set(full_map.keys()))
+        for key, cell in hm_map.items():
+            for field in ('p_l', 'is_mastered', 'mastery_status', 'independent_count', 'needs_help', 'difficulty'):
+                self.assertEqual(cell[field], full_map[key][field])
+
+    def test_quest_attempts_history_stays_bounded_with_many_runs(self):
+        from sinag_core.models import QuestAttempt
+
+        for _ in range(10):
+            QuestAttempt.objects.create(
+                student=self.student,
+                quest=self.quest,
+                class_ref=self.classroom,
+                item=self.activity,
+                step_ids=[str(self.step.pk)],
+                state='finalized',
+                completed_at=timezone.now(),
+            )
+        with CaptureQueriesContext(connection) as queries:
+            res = self.client.get(
+                f'/api/v1/quests/{self.quest.pk}/attempts/',
+                {'completion_item_id': str(self.activity.pk)},
+            )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(len(res.data['attempts']), 10)
+        self.assertLessEqual(len(queries), 20, f'attempts queries={len(queries)}')
+
+    def test_review_queue_summary_counts_only_skips_lesson_serialization(self):
+        self.client.force_authenticate(self.teacher)
+        with CaptureQueriesContext(connection) as queries:
+            res = self.client.get('/api/v1/teacher/review-queue/summary/', {'counts_only': '1'})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(set(res.data.keys()), {'pending_quizzes', 'pending_lessons', 'total_pending'})
+        self.assertLessEqual(len(queries), 4, f'counts_only summary queries={len(queries)}')
+

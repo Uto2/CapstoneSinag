@@ -42,12 +42,179 @@ type LibraryHomework = {
   progress: { status: 'pending' | 'overdue' | 'completed' }[];
 };
 
+type ClassLessonItem = {
+  id: string;
+  title: string;
+  type: string;
+  order: number;
+  quest_id?: string | null;
+  is_completed?: boolean;
+  is_locked?: boolean;
+};
+
+type ClassLessonModule = {
+  id: string;
+  title: string;
+  skill_id?: string;
+  skill_name: string;
+  term_number?: number;
+  order: number;
+  is_locked: boolean;
+  lock_reason?: string | null;
+  availability?: { available: boolean; detail?: string | null; next_action?: string | null };
+  items?: ClassLessonItem[];
+  locked_items?: ClassLessonItem[];
+};
+
+type ClassSkillMeta = {
+  id: string;
+  name: string;
+  display_name?: string;
+  deped_code?: string;
+  term_number?: number;
+};
+
+type ModuleLessonRowEntry = {
+  item: ClassLessonItem;
+  moduleId: string;
+  moduleTitle: string;
+  skillName: string;
+  termNumber: number;
+  locked: boolean;
+  lockDetail: string;
+};
+
+type CustomFolderCardData = {
+  module: ClassLessonModule;
+  lessons: ModuleLessonRowEntry[];
+};
+
+function normTopicKey(value?: string | null): string {
+  return (value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function isStarterGuideNote(item: ClassLessonItem): boolean {
+  return item.type === 'note' && /^(DepEd )?Lesson Guide:/i.test((item.title || '').trim());
+}
+
+function extractModuleLessons(mod: ClassLessonModule, excludeStarterGuide: boolean): ModuleLessonRowEntry[] {
+  const rawItems = mod.is_locked ? (mod.locked_items ?? mod.items ?? []) : (mod.items ?? []);
+  const lockDetail =
+    mod.availability?.detail ||
+    'Master the previous topic on your Skill Tree to unlock this lesson.';
+  return rawItems
+    .filter(
+      (item) =>
+        item.type === 'ai_lesson' ||
+        (item.type === 'note' && (!excludeStarterGuide || !isStarterGuideNote(item))),
+    )
+    .sort((a, b) => a.order - b.order)
+    .map((item) => ({
+      item,
+      moduleId: mod.id,
+      moduleTitle: mod.title,
+      skillName: mod.skill_name || 'Mathematics',
+      termNumber: Number(mod.term_number || 1),
+      locked: typeof item.is_locked === 'boolean' ? item.is_locked : Boolean(mod.is_locked),
+      lockDetail,
+    }));
+}
+
+function ModuleLessonRows({
+  lessons,
+  onOpenLesson,
+}: {
+  lessons: ModuleLessonRowEntry[];
+  onOpenLesson: (itemId: string) => void;
+}) {
+  if (lessons.length === 0) return null;
+  return (
+    <View style={styles.folderLessonsList}>
+      {lessons.map((entry) => (
+        <TouchableOpacity
+          key={entry.item.id}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: entry.locked }}
+          disabled={entry.locked}
+          activeOpacity={0.85}
+          onPress={() => {
+            if (!entry.locked) onOpenLesson(entry.item.id);
+          }}
+          style={[
+            styles.folderLessonRow,
+            entry.item.is_completed && !entry.locked && styles.folderLessonRowDone,
+            entry.locked && styles.folderLessonRowLocked,
+          ]}
+        >
+          <View
+            style={[
+              styles.folderLessonIcon,
+              entry.locked
+                ? { backgroundColor: '#EDE9E2' }
+                : entry.item.is_completed
+                  ? { backgroundColor: '#DCFCE7' }
+                  : { backgroundColor: '#F3E8FF' },
+            ]}
+          >
+            <MaterialIcons
+              name={
+                entry.locked
+                  ? 'lock'
+                  : entry.item.is_completed
+                    ? 'check-circle'
+                    : entry.item.type === 'ai_lesson'
+                      ? 'auto-awesome'
+                      : 'description'
+              }
+              size={18}
+              color={entry.locked ? '#78716C' : entry.item.is_completed ? '#15803D' : '#6D28D9'}
+            />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              style={[styles.folderLessonTitle, entry.locked && { color: '#625B55' }]}
+              numberOfLines={2}
+            >
+              {entry.item.title}
+            </Text>
+            <Text
+              style={[
+                styles.folderLessonMeta,
+                entry.item.is_completed && !entry.locked && { color: '#15803D' },
+                entry.locked && { color: '#9A3412' },
+              ]}
+              numberOfLines={2}
+            >
+              {entry.locked
+                ? entry.lockDetail
+                : entry.item.is_completed
+                  ? 'Completed · Tap to review'
+                  : entry.item.type === 'ai_lesson'
+                    ? 'AI Lesson · Tap to read'
+                    : 'Lesson Note · Tap to read'}
+            </Text>
+          </View>
+          <Feather
+            name={entry.locked ? 'lock' : 'chevron-right'}
+            size={16}
+            color={entry.locked ? '#8A817A' : '#6D28D9'}
+          />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 function LibraryModuleCard({
   module,
+  folderLessons = [],
   onOpen,
+  onOpenLesson,
 }: {
   module: LibraryModule;
+  folderLessons?: ModuleLessonRowEntry[];
   onOpen: () => void;
+  onOpenLesson: (itemId: string) => void;
 }) {
   const isPdfReady = Boolean(module.pdf?.available);
   const isReview = module.placement_status === 'needs_review';
@@ -116,6 +283,9 @@ function LibraryModuleCard({
         </View>
       ) : null}
 
+      {/* Teacher-published AI lessons & notes inside this exact module folder */}
+      <ModuleLessonRows lessons={folderLessons} onOpenLesson={onOpenLesson} />
+
       {/* Primary Open Module action */}
       <TouchableOpacity
         accessibilityRole="button"
@@ -142,6 +312,29 @@ function LibraryModuleCard({
   );
 }
 
+function CustomModuleFolderCard({
+  folder,
+  onOpenLesson,
+}: {
+  folder: CustomFolderCardData;
+  onOpenLesson: (itemId: string) => void;
+}) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardTopRow}>
+        <View style={styles.weekPill}>
+          <MaterialIcons name="folder" size={13} color="#7A304A" />
+          <Text style={styles.weekPillText} numberOfLines={1}>
+            {folder.module.skill_name || 'Class Module'}
+          </Text>
+        </View>
+      </View>
+      <Text style={styles.cardTitle}>{folder.module.title}</Text>
+      <ModuleLessonRows lessons={folder.lessons} onOpenLesson={onOpenLesson} />
+    </View>
+  );
+}
+
 export default function LibraryScreen() {
   const router = useRouter();
   const { term, tab } = useLocalSearchParams<{ term?: string; tab?: string }>();
@@ -155,6 +348,12 @@ export default function LibraryScreen() {
   );
   const [homework, setHomework] = useState<LibraryHomework[]>(
     () => studentReads.peek<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data?.modules ?? [],
+  );
+  const [classModules, setClassModules] = useState<ClassLessonModule[]>(
+    () => studentReads.peek<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/')?.data?.modules ?? [],
+  );
+  const [classSkills, setClassSkills] = useState<ClassSkillMeta[]>(
+    () => studentReads.peek<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/')?.data?.skills ?? [],
   );
 
   useEffect(() => {
@@ -180,31 +379,36 @@ export default function LibraryScreen() {
     const current = () => sequence === requestSequence.current;
     const cached = studentReads.peek<StudentModuleLibraryResponse>('/library/modules/');
     if (cached) setLibrary(cached.data);
+    const cachedClassData = studentReads.peek<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/')?.data;
+    if (cachedClassData?.modules) setClassModules(cachedClassData.modules);
+    if (cachedClassData?.skills) setClassSkills(cachedClassData.skills);
     refresh ? setRefreshing(true) : setLoading(!cached);
     setError('');
     try {
-      const { data } = await readGet<StudentModuleLibraryResponse>('/library/modules/', {
-        force: refresh,
-      });
-      if (current()) {
-        setLibrary(data);
+      const [libraryResult, classModsResult, homeworkResult] = await Promise.allSettled([
+        readGet<StudentModuleLibraryResponse>('/library/modules/', { force: true }),
+        readGet<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/', { force: true }),
+        readGet<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1', { force: true }),
+      ]);
+      if (!current()) return;
+      if (libraryResult.status === 'fulfilled') {
+        setLibrary(libraryResult.value.data);
+        setLoading(false);
+      } else {
+        const e: any = libraryResult.reason;
+        setError(e?.response?.data?.error || 'Unable to load your Module Library.');
+        if (!cached || [401, 403, 404].includes(e?.response?.status)) {
+          setLibrary(null);
+        }
         setLoading(false);
       }
-      try {
-        const homeworkResult = await readGet<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1', {
-          force: refresh,
-        });
-        if (current()) setHomework(homeworkResult.data?.modules ?? []);
-      } catch {
-        // Keep cached assignments visible when the network is temporarily unavailable.
+      if (classModsResult.status === 'fulfilled') {
+        setClassModules(classModsResult.value.data?.modules ?? []);
+        setClassSkills(classModsResult.value.data?.skills ?? []);
       }
-    } catch (e: any) {
-      if (!current()) return;
-      setError(e?.response?.data?.error || 'Unable to load your Module Library.');
-      if (!cached || [401, 403, 404].includes(e?.response?.status)) {
-        setLibrary(null);
+      if (homeworkResult.status === 'fulfilled') {
+        setHomework(homeworkResult.value.data?.modules ?? []);
       }
-      setLoading(false);
     } finally {
       if (current()) {
         setLoading(false);
@@ -336,21 +540,133 @@ export default function LibraryScreen() {
 
   const terms = library?.terms?.length ? library.terms : DEFAULT_TERMS;
 
-  // Preserve the exact backend curriculum sequence while filtering by selected term & search
-  const visibleModules = useMemo(() => {
-    const all = library?.modules ?? [];
+  // Attach each teacher-published AI lesson / note directly inside the exact module card
+  // where it was created (matching by module UUID, DepEd code, or topic name — never a separate list).
+  const learningFeed = useMemo(() => {
+    const termInventory = (library?.modules ?? []).filter((m) => m.sinag_term === selectedTerm);
+    const allClassModById = new Map(classModules.map((m) => [m.id, m]));
+    const skillById = new Map(classSkills.map((s) => [s.id, s]));
+    const matchedClassModIds = new Set<string>();
+
+    const lessonsByPkg = new Map<string, ModuleLessonRowEntry[]>();
+    const appendLessons = (pkgId: string, rows: ModuleLessonRowEntry[]) => {
+      if (rows.length === 0) return;
+      const existing = lessonsByPkg.get(pkgId) ?? [];
+      const seenIds = new Set(existing.map((r) => r.item.id));
+      for (const row of rows) {
+        if (!seenIds.has(row.item.id)) {
+          existing.push(row);
+          seenIds.add(row.item.id);
+        }
+      }
+      lessonsByPkg.set(pkgId, existing);
+    };
+
+    // 1. Exact module UUID match across all class modules (handles exact folder regardless of term mismatch)
+    for (const inv of termInventory) {
+      if (inv.module_id && allClassModById.has(inv.module_id)) {
+        const cm = allClassModById.get(inv.module_id)!;
+        matchedClassModIds.add(cm.id);
+        appendLessons(inv.package_id, extractModuleLessons(cm, true));
+      }
+    }
+
+    // Build lookup indexes of inventory cards by DepEd code and normalized topic/title
+    const invByDepedCode = new Map<string, LibraryModule[]>();
+    const invByTopicKey = new Map<string, LibraryModule[]>();
+    for (const inv of termInventory) {
+      const code = (inv.deped_code || '').trim().toUpperCase();
+      if (code) {
+        const list = invByDepedCode.get(code) ?? [];
+        list.push(inv);
+        invByDepedCode.set(code, list);
+      }
+      for (const rawKey of [inv.topic, inv.title]) {
+        const key = normTopicKey(rawKey);
+        if (!key) continue;
+        const list = invByTopicKey.get(key) ?? [];
+        if (!list.includes(inv)) list.push(inv);
+        invByTopicKey.set(key, list);
+      }
+    }
+
+    // 2. Attach any additional/unlinked class modules belonging to an existing curriculum topic
+    // directly into that topic's module card (e.g. Polynomial Operations Weeks 2-5).
+    const standaloneCustomFolders: CustomFolderCardData[] = [];
+    for (const cm of classModules) {
+      if (matchedClassModIds.has(cm.id)) continue;
+      const skill = cm.skill_id ? skillById.get(cm.skill_id) : undefined;
+      const depedCode = (skill?.deped_code || '').trim().toUpperCase();
+      const candidateKeys = [
+        normTopicKey(cm.skill_name),
+        normTopicKey(skill?.display_name),
+        normTopicKey(skill?.name),
+        normTopicKey(cm.title),
+      ].filter(Boolean);
+
+      let targetInv: LibraryModule | undefined;
+      if (depedCode && invByDepedCode.has(depedCode)) {
+        const candidates = invByDepedCode.get(depedCode)!;
+        targetInv =
+          candidates.find((inv) => normTopicKey(inv.title) === normTopicKey(cm.title)) ??
+          candidates[0];
+      }
+      if (!targetInv) {
+        for (const key of candidateKeys) {
+          const candidates = invByTopicKey.get(key);
+          if (candidates && candidates.length > 0) {
+            targetInv = candidates[0];
+            break;
+          }
+        }
+      }
+
+      if (targetInv) {
+        matchedClassModIds.add(cm.id);
+        appendLessons(targetInv.package_id, extractModuleLessons(cm, true));
+      } else if (Number(cm.term_number || skill?.term_number || 1) === selectedTerm) {
+        // Brand-new custom topic not present in the DepEd inventory for this term
+        const lessons = extractModuleLessons(cm, false);
+        if (lessons.length > 0) {
+          standaloneCustomFolders.push({ module: cm, lessons });
+        }
+      }
+    }
+
+    type FeedEntry =
+      | { kind: 'inventory'; module: LibraryModule; lessons: ModuleLessonRowEntry[] }
+      | { kind: 'custom_folder'; folder: CustomFolderCardData };
+
+    const combined: FeedEntry[] = termInventory.map((inv) => ({
+      kind: 'inventory',
+      module: inv,
+      lessons: lessonsByPkg.get(inv.package_id) ?? [],
+    }));
+    for (const folder of standaloneCustomFolders) {
+      combined.push({ kind: 'custom_folder', folder });
+    }
+
     const q = searchQuery.trim().toLowerCase();
-    return all.filter((mod) => {
-      if (mod.sinag_term !== selectedTerm) return false;
-      if (!q) return true;
+    if (!q) return combined;
+    return combined.filter((entry) => {
+      if (entry.kind === 'inventory') {
+        const mod = entry.module;
+        return (
+          mod.title.toLowerCase().includes(q) ||
+          mod.topic.toLowerCase().includes(q) ||
+          mod.week_label.toLowerCase().includes(q) ||
+          (mod.attribution?.original_title || '').toLowerCase().includes(q) ||
+          entry.lessons.some((l) => l.item.title.toLowerCase().includes(q))
+        );
+      }
+      const { module: cm, lessons } = entry.folder;
       return (
-        mod.title.toLowerCase().includes(q) ||
-        mod.topic.toLowerCase().includes(q) ||
-        mod.week_label.toLowerCase().includes(q) ||
-        (mod.attribution?.original_title || '').toLowerCase().includes(q)
+        cm.title.toLowerCase().includes(q) ||
+        (cm.skill_name || '').toLowerCase().includes(q) ||
+        lessons.some((l) => l.item.title.toLowerCase().includes(q))
       );
     });
-  }, [library?.modules, selectedTerm, searchQuery]);
+  }, [library?.modules, classModules, classSkills, selectedTerm, searchQuery]);
 
   const visibleHomework = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -505,7 +821,7 @@ export default function LibraryScreen() {
             ) : null}
           </View>
 
-          {(section === 'materials' ? visibleModules.length : visibleHomework.length) === 0 ? (
+          {(section === 'materials' ? learningFeed.length : visibleHomework.length) === 0 ? (
             <View style={styles.emptyBox}>
               <MaterialIcons name={section === 'materials' ? 'menu-book' : 'assignment'} size={44} color="#E9BC58" />
               <Text style={styles.emptyTitle}>
@@ -523,13 +839,27 @@ export default function LibraryScreen() {
             </View>
           ) : (
             <View style={styles.cardsWrap}>
-              {section === 'materials' ? visibleModules.map((mod) => (
-                <LibraryModuleCard
-                  key={mod.package_id}
-                  module={mod}
-                  onOpen={() => void handleOpenModule(mod)}
-                />
-              )) : visibleHomework.map((item) => {
+              {section === 'materials' ? learningFeed.map((entry) =>
+                entry.kind === 'inventory' ? (
+                  <LibraryModuleCard
+                    key={entry.module.package_id}
+                    module={entry.module}
+                    folderLessons={entry.lessons}
+                    onOpen={() => void handleOpenModule(entry.module)}
+                    onOpenLesson={(itemId) =>
+                      router.push({ pathname: '/quest/lesson', params: { itemId } } as any)
+                    }
+                  />
+                ) : (
+                  <CustomModuleFolderCard
+                    key={entry.folder.module.id}
+                    folder={entry.folder}
+                    onOpenLesson={(itemId) =>
+                      router.push({ pathname: '/quest/lesson', params: { itemId } } as any)
+                    }
+                  />
+                ),
+              ) : visibleHomework.map((item) => {
                 const completed = item.progress?.some((entry) => entry.status === 'completed');
                 const overdue = !completed && item.progress?.some((entry) => entry.status === 'overdue');
                 const available = item.availability?.available !== false;
@@ -939,4 +1269,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   submittedNoticeText: { fontSize: 13, fontWeight: '800', color: '#15803D' },
+  folderLessonsList: {
+    gap: 8,
+    paddingTop: 2,
+  },
+  folderLessonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FAF5FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D8B4FE',
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+  },
+  folderLessonRowDone: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
+  },
+  folderLessonRowLocked: {
+    backgroundColor: '#F6F3EE',
+    borderColor: '#E2DAD0',
+    opacity: 0.78,
+  },
+  folderLessonIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  folderLessonTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#3D2230',
+    lineHeight: 18,
+  },
+  folderLessonMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6B21A8',
+    lineHeight: 15,
+  },
 });

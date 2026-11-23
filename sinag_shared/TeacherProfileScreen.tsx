@@ -33,6 +33,8 @@ type Props = {
     get: <T = any>(url: string, config?: any) => Promise<{ data: T }>;
     patch: <T = any>(url: string, data?: any, config?: any) => Promise<{ data: T }>;
   };
+  readGet?: <T = any>(url: string, options?: any) => Promise<{ data: T }>;
+  readsCache?: { peek: <T = any>(url: string, options?: any) => { data: T } | undefined };
   teacher: {
     username?: string;
     first_name?: string;
@@ -53,6 +55,8 @@ type Props = {
 export default function TeacherProfileScreen({
   host,
   api,
+  readGet,
+  readsCache,
   teacher,
   logout,
   updateTeacher,
@@ -61,12 +65,16 @@ export default function TeacherProfileScreen({
 }: Props) {
   const router = useRouter();
   const [editingAccount, setEditingAccount] = useState(false);
-  const [username, setUsername] = useState(teacher?.username ?? '');
-  const [firstName, setFirstName] = useState(teacher?.first_name ?? '');
-  const [lastName, setLastName] = useState(teacher?.last_name ?? '');
-  const [schoolCode, setSchoolCode] = useState(teacher?.school_code ?? '');
-  const [pendingReviews, setPendingReviews] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const cachedProfile = readsCache?.peek<Profile>('/auth/profile/')?.data;
+  const [username, setUsername] = useState(teacher?.username ?? cachedProfile?.username ?? '');
+  const [firstName, setFirstName] = useState(teacher?.first_name ?? cachedProfile?.first_name ?? '');
+  const [lastName, setLastName] = useState(teacher?.last_name ?? cachedProfile?.last_name ?? '');
+  const [schoolCode, setSchoolCode] = useState(teacher?.school_code ?? cachedProfile?.school_code ?? '');
+  const [pendingReviews, setPendingReviews] = useState(() => {
+    const cachedSummary = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
+    return Number(cachedSummary?.total_pending ?? 0);
+  });
+  const [loading, setLoading] = useState(() => !(teacher?.username || cachedProfile?.username));
   const [saving, setSaving] = useState(false);
   const isLoggingOut = useRef(false);
 
@@ -74,16 +82,20 @@ export default function TeacherProfileScreen({
     useCallback(() => {
       let active = true;
       if (isLoggingOut.current) return;
-      api
-        .get('/teacher/review-queue/summary/')
+      const summaryReq = readGet
+        ? readGet<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 }, staleTime: 30000 })
+        : api.get('/teacher/review-queue/summary/', { params: { counts_only: 1 } });
+      summaryReq
         .then((res) => {
           if (active && !isLoggingOut.current) {
             setPendingReviews(Number(res.data?.total_pending ?? 0));
           }
         })
         .catch(() => {});
-      api
-        .get<Profile>('/auth/profile/')
+      const profileReq = readGet
+        ? readGet<Profile>('/auth/profile/', { staleTime: 60000 })
+        : api.get<Profile>('/auth/profile/');
+      profileReq
         .then(({ data }) => {
           if (!active || isLoggingOut.current) return;
           setUsername(data.username);

@@ -14,6 +14,7 @@ import { apiErrorMessage } from '../../lib/availability';
 import { useAuth } from '../../context/AuthContext';
 import { matchesSession, sessionScope } from '../../lib/sessionScope';
 import { loadQuestDetail, savedQuest } from '../../lib/offlineLearning';
+import { cachedCoreGrant } from '../../lib/content/coreOffline';
 import OfflineDownloadButton from '../../components/OfflineDownloadButton';
 import {
   AppHeader,
@@ -123,7 +124,6 @@ export default function QuizSplashScreen() {
     } catch (e: any) {
       if (!matchesSession(scope.owner, scope.epoch)) return;
       try {
-        const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
         if (await cachedCoreGrant({ questId, assignmentId, completionItemId })) {
           if (matchesSession(scope.owner, scope.epoch)) {
             router.replace({

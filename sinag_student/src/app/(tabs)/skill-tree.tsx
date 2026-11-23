@@ -16,7 +16,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import StudentScreen from '../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAuth } from '../../context/AuthContext';
 import { readGet } from '../../lib/api';
 import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
@@ -24,6 +23,7 @@ import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
 import IslandAdventure, { adventureAction } from '../../components/IslandAdventure';
 import { masteryPresentation, MasteryStatus } from '../../lib/masteryPresentation';
+import { canOpenAssignment, RemediationPlan, remediationRoute } from '../../lib/remediation';
 
 type LessonModule = {
   id: string;
@@ -116,6 +116,7 @@ type EnrichedSkillNode = SkillNodeData & {
   stars: 0 | 1 | 2 | 3;
   prereqNames: string[];
   parentGroupName: string | null;
+  remediations: RemediationPlan[];
 };
 
 const MASTERY_GOAL = 0.95;
@@ -132,11 +133,16 @@ function getDomainIcon(domain: string, name: string): keyof typeof MaterialIcons
 
 export default function SkillTreeScreen() {
   const router = useRouter();
-  const { logout } = useAuth();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
-  const [activeSkill, setActiveSkill] = useState<EnrichedSkillNode | null>(null);
+  const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
   const [library, setLibrary] = useState<ModuleLibrary | null>(
     () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
+  );
+  const [remediations, setRemediations] = useState<RemediationPlan[]>(
+    () => {
+      const cached = studentReads.peek<RemediationPlan[]>('/remediations/')?.data;
+      return Array.isArray(cached) ? cached : [];
+    },
   );
   const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
   const [error, setError] = useState('');
@@ -148,11 +154,18 @@ export default function SkillTreeScreen() {
     const request = ++sequence.current;
     const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
     if (cached) setLibrary(cached.data);
+    const cachedRems = studentReads.peek<RemediationPlan[]>('/remediations/')?.data;
+    if (Array.isArray(cachedRems)) setRemediations(cachedRems);
     setLoading(!cached);
     setError('');
     void readGet<PlayerProfile>('/auth/profile/', { force })
       .then(({ data }) => {
         if (request === sequence.current) setPlayerXp(data.current_xp ?? 0);
+      })
+      .catch(() => undefined);
+    void readGet<RemediationPlan[]>('/remediations/', { force })
+      .then(({ data }) => {
+        if (request === sequence.current && Array.isArray(data)) setRemediations(data);
       })
       .catch(() => undefined);
     try {
@@ -169,19 +182,34 @@ export default function SkillTreeScreen() {
     }
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    await logout();
-    router.replace('/sign-in');
-  }, [logout, router]);
-
   useReadRefresh(
     useCallback(() => {
-      void load();
+      void load(true);
       return () => {
         sequence.current += 1;
       };
     }, [load]),
   );
+
+  const remediationsBySkill = useMemo(() => {
+    const rank = (state: string) =>
+      state === 'practice_ready' || state === 'followup_ready'
+        ? 0
+        : state === 'awaiting_teacher'
+          ? 1
+          : 2;
+    const map = new Map<string, RemediationPlan[]>();
+    for (const plan of remediations) {
+      if (!plan?.skill_id) continue;
+      const list = map.get(plan.skill_id) ?? [];
+      list.push(plan);
+      map.set(plan.skill_id, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => rank(a.state) - rank(b.state));
+    }
+    return map;
+  }, [remediations]);
 
   // Build enriched skill tree nodes (supporting both `library.skills` and module-derived fallback)
   const enrichedSkills = useMemo<EnrichedSkillNode[]>(() => {
@@ -271,9 +299,15 @@ export default function SkillTreeScreen() {
         stars,
         prereqNames,
         parentGroupName,
+        remediations: remediationsBySkill.get(sk.id) ?? [],
       };
     });
-  }, [library]);
+  }, [library, remediationsBySkill]);
+
+  const activeSkill = useMemo(
+    () => (activeSkillId ? enrichedSkills.find((s) => s.id === activeSkillId) ?? null : null),
+    [enrichedSkills, activeSkillId],
+  );
 
   const filteredSkills = useMemo(
     () => enrichedSkills.filter(s => selectedTerm === null || s.term_number === selectedTerm),
@@ -312,9 +346,39 @@ export default function SkillTreeScreen() {
     router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: module.id } } as any);
   };
 
+  const openRemediationStep = (plan: RemediationPlan, purpose: 'practice' | 'followup') => {
+    const activeAssignment = purpose === 'followup' ? plan.followup : plan.practice;
+    const activeAttemptId = purpose === 'followup' ? plan.followup_attempt_id : plan.practice_attempt_id;
+    const activeAttemptState = purpose === 'followup' ? plan.followup_attempt_state : plan.practice_attempt_state;
+    if (activeAttemptId && activeAttemptState === 'finalized' && activeAssignment) {
+      router.push({
+        pathname: '/quest/victory',
+        params: {
+          questId: activeAssignment.quest_id,
+          assignmentId: activeAssignment.id,
+          attemptId: activeAttemptId,
+        },
+      } as any);
+      return;
+    }
+    if (canOpenAssignment(activeAssignment) && activeAssignment) {
+      const targetRoute = remediationRoute(plan, purpose);
+      router.push({
+        pathname: targetRoute,
+        params: {
+          questId: activeAssignment.quest_id,
+          assignmentId: activeAssignment.id,
+          ...(targetRoute === '/quest/victory' && activeAttemptId ? { attemptId: activeAttemptId } : {}),
+        },
+      } as any);
+    } else {
+      router.push({ pathname: '/quest/topic', params: { skillId: plan.skill_id } } as any);
+    }
+  };
+
   const playTopic = (topic: EnrichedSkillNode) => {
     const action = adventureAction(topic);
-    if (action === 'LOCKED') { setActiveSkill(topic); return; }
+    if (action === 'LOCKED') { setActiveSkillId(topic.id); return; }
     if (action === 'IMPROVE') {
       router.push({ pathname: '/quest/topic', params: { skillId: topic.id } } as any);
       return;
@@ -323,7 +387,7 @@ export default function SkillTreeScreen() {
     const current = action === 'REPLAY'
       ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
       : lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
-    if (!current) { setActiveSkill(topic); return; }
+    if (!current) { setActiveSkillId(topic.id); return; }
     openModuleContent(current, action === 'REPLAY', topic.id);
   };
 
@@ -352,9 +416,8 @@ export default function SkillTreeScreen() {
           terms={library?.terms}
           selectedTerm={selectedTerm}
           onTerm={setSelectedTerm}
-          onDetails={setActiveSkill}
+          onDetails={(topic) => setActiveSkillId(topic.id)}
           onPlay={playTopic}
-          onLogout={handleLogout}
           error={error}
         />
       )}
@@ -364,10 +427,10 @@ export default function SkillTreeScreen() {
         visible={activeSkill !== null}
         transparent
         animationType="slide"
-        onRequestClose={() => setActiveSkill(null)}
+        onRequestClose={() => setActiveSkillId(null)}
       >
         <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSkill(null)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSkillId(null)} />
           {activeSkill && (
             <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.sheetSafe}>
               <View style={styles.sheetCard}>
@@ -409,7 +472,7 @@ export default function SkillTreeScreen() {
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel="Close topic details"
-                    onPress={() => setActiveSkill(null)}
+                    onPress={() => setActiveSkillId(null)}
                     style={styles.closeBtn}
                   >
                     <MaterialIcons name="close" size={22} color="#542E43" />
@@ -510,79 +573,337 @@ export default function SkillTreeScreen() {
                     </View>
                   )}
 
-                  {(() => {
-                    const orderedModules = [...activeSkill.modules].sort((a, b) => a.order - b.order);
-                    const allEntries = orderedModules.flatMap(module => {
-                      const rawItems = module.is_locked
-                        ? (module.locked_items ?? module.items ?? [])
-                        : (module.items ?? []);
-                      return [...rawItems]
-                        .sort((a, b) => a.order - b.order)
-                        .map(item => ({
-                          item,
-                          module,
-                          locked: Boolean(activeSkill.is_locked || module.is_locked || item.is_locked),
-                        }));
-                    });
-                    const materials = allEntries.filter(
-                      ({ item }) => item.type === 'ai_lesson' || item.type === 'note',
+                  {!activeSkill.is_locked && activeSkill.remediations.length > 0 && (() => {
+                    type RemedialRow = {
+                      key: string;
+                      plan: RemediationPlan;
+                      purpose: 'practice' | 'followup' | 'pending';
+                      title: string;
+                      badgeLabel: string;
+                      statusLabel: string;
+                      completed: boolean;
+                      pending: boolean;
+                      locked: boolean;
+                      priority: number;
+                    };
+                    const rows: RemedialRow[] = [];
+                    for (const plan of activeSkill.remediations) {
+                      if (plan.state === 'awaiting_teacher') {
+                        rows.push({
+                          key: `${plan.id}:pending`,
+                          plan,
+                          purpose: 'pending',
+                          title: `Remedial Check: ${topicTitle(activeSkill.display_name || activeSkill.name)}`,
+                          badgeLabel: 'REMEDIAL',
+                          statusLabel: 'Awaiting teacher approval',
+                          completed: false,
+                          pending: true,
+                          locked: false,
+                          priority: 1,
+                        });
+                        continue;
+                      }
+                      if (plan.practice) {
+                        const completed = plan.practice_attempt_state === 'finalized';
+                        const inProgress = Boolean(plan.practice_attempt_id && !completed);
+                        const locked = !completed && !canOpenAssignment(plan.practice);
+                        rows.push({
+                          key: `${plan.id}:practice`,
+                          plan,
+                          purpose: 'practice',
+                          title: plan.practice.name || 'Remedial Practice',
+                          badgeLabel: 'REMEDIAL PRACTICE',
+                          statusLabel: completed ? 'Completed' : inProgress ? 'In progress' : locked ? 'Locked' : 'Ready',
+                          completed,
+                          pending: false,
+                          locked,
+                          priority: completed ? 2 : 0,
+                        });
+                      }
+                      if (plan.followup) {
+                        const completed = plan.followup_attempt_state === 'finalized' || plan.state === 'followup_complete';
+                        const inProgress = Boolean(plan.followup_attempt_id && !completed);
+                        const locked = !completed && !canOpenAssignment(plan.followup);
+                        rows.push({
+                          key: `${plan.id}:followup`,
+                          plan,
+                          purpose: 'followup',
+                          title: plan.followup.name || 'Remedial Quiz',
+                          badgeLabel: plan.practice ? 'REMEDIAL FOLLOW-UP' : 'REMEDIAL',
+                          statusLabel: completed
+                            ? 'Completed'
+                            : inProgress
+                              ? 'In progress'
+                              : locked
+                                ? (plan.practice ? 'Finish practice first' : 'Locked')
+                                : 'Ready',
+                          completed,
+                          pending: false,
+                          locked,
+                          priority: completed ? 2 : locked ? 1 : 0,
+                        });
+                      }
+                    }
+                    rows.sort((a, b) => a.priority - b.priority);
+                    if (rows.length === 0) return null;
+                    return (
+                      <View style={styles.moduleFolderGroup}>
+                        <Text style={styles.sectionHeader}>REMEDIAL ({rows.length})</Text>
+                        {rows.map((row) => (
+                          <TouchableOpacity
+                            key={row.key}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: row.locked }}
+                            disabled={row.locked}
+                            activeOpacity={0.85}
+                            onPress={() => {
+                              if (row.locked) return;
+                              setActiveSkillId(null);
+                              if (row.purpose === 'pending') {
+                                router.push({ pathname: '/quest/topic', params: { skillId: activeSkill.id } } as any);
+                              } else {
+                                openRemediationStep(row.plan, row.purpose);
+                              }
+                            }}
+                            style={[
+                              styles.sheetModuleCard,
+                              row.pending
+                                ? styles.remedialSheetCardPending
+                                : row.completed
+                                  ? styles.sheetModuleComplete
+                                  : row.locked
+                                    ? styles.sheetModuleLocked
+                                    : styles.remedialSheetCard,
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.sheetModuleIcon,
+                                row.locked
+                                  ? { backgroundColor: '#E7E2DA' }
+                                  : row.completed
+                                    ? { backgroundColor: '#DCFCE7' }
+                                    : row.pending
+                                      ? { backgroundColor: '#FEF3C7' }
+                                      : { backgroundColor: '#F3E8FF' },
+                              ]}
+                            >
+                              <MaterialIcons
+                                name={
+                                  row.locked
+                                    ? 'lock'
+                                    : row.completed
+                                      ? 'check-circle'
+                                      : row.pending
+                                        ? 'hourglass-top'
+                                        : 'auto-awesome'
+                                }
+                                size={22}
+                                color={
+                                  row.locked
+                                    ? '#78716C'
+                                    : row.completed
+                                      ? '#15803D'
+                                      : row.pending
+                                        ? '#B45309'
+                                        : '#7E22CE'
+                                }
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[styles.sheetModuleTitle, row.locked && styles.sheetModuleTitleLocked]}
+                                numberOfLines={2}
+                              >
+                                {row.title}
+                              </Text>
+                              <View style={styles.itemMetaRow}>
+                                <View
+                                  style={[
+                                    styles.itemTypePill,
+                                    row.pending
+                                      ? styles.itemTypePillPending
+                                      : styles.itemTypePillRemedial,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.itemTypePillText,
+                                      row.pending
+                                        ? { color: '#92400E' }
+                                        : { color: '#6B21A8' },
+                                    ]}
+                                  >
+                                    {row.badgeLabel}
+                                  </Text>
+                                </View>
+                                <Text
+                                  style={[styles.sheetModuleMeta, row.locked && styles.sheetModuleMetaLocked]}
+                                  numberOfLines={1}
+                                >
+                                  · {row.statusLabel}
+                                </Text>
+                              </View>
+                            </View>
+                            <MaterialIcons
+                              name={row.locked ? 'lock-outline' : 'chevron-right'}
+                              size={row.locked ? 20 : 22}
+                              color={row.locked ? '#8A817A' : row.pending ? '#B45309' : '#7E22CE'}
+                            />
+                          </TouchableOpacity>
+                        ))}
+                      </View>
                     );
+                  })()}
+
+                  {(() => {
+                    const itemTypeOrder = (type: string) =>
+                      type === 'ai_lesson' ? 0 : type === 'note' ? 1 : 2;
+                    const orderedModules = [...activeSkill.modules].sort((a, b) => a.order - b.order);
+                    const moduleGroups = orderedModules
+                      .map((module) => {
+                        const rawItems = module.is_locked
+                          ? (module.locked_items ?? module.items ?? [])
+                          : (module.items ?? []);
+                        const entries = [...rawItems]
+                          .filter(
+                            (item) =>
+                              item.type === 'ai_lesson' ||
+                              item.type === 'note' ||
+                              (item.type === 'activity' && (Boolean(item.quest_id) || Boolean(item.is_locked))),
+                          )
+                          .sort((a, b) => itemTypeOrder(a.type) - itemTypeOrder(b.type) || a.order - b.order)
+                          .map((item) => ({
+                            item,
+                            locked:
+                              typeof item.is_locked === 'boolean'
+                                ? item.is_locked
+                                : Boolean(activeSkill.is_locked || module.is_locked),
+                          }));
+                        return { module, entries };
+                      })
+                      .filter((g) => g.entries.length > 0);
+
+                    const totalItems = moduleGroups.reduce((sum, g) => sum + g.entries.length, 0);
                     return <>
-                      <Text style={styles.sectionHeader}>LESSONS AND NOTES ({materials.length})</Text>
-                      {materials.length === 0 ? (
+                      <Text style={styles.sectionHeader}>MODULES & LESSONS ({totalItems})</Text>
+                      {moduleGroups.length === 0 ? (
                         <View style={styles.noModulesBox}>
                           <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />
                           <Text style={styles.noModulesTitle}>No lesson published yet</Text>
-                          <Text style={styles.noModulesSub}>Your teacher has not published a lesson or lesson note for this topic.</Text>
+                          <Text style={styles.noModulesSub}>Your teacher has not published a lesson or quiz for this topic yet.</Text>
                         </View>
-                      ) : materials.map(({ item, locked }) => (
-                        <TouchableOpacity
-                          key={item.id}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: locked }}
-                          accessibilityLabel={`${item.type === 'ai_lesson' ? 'Lesson' : 'Lesson note'}: ${item.title}${locked ? ', locked' : ''}`}
-                          disabled={locked}
-                          activeOpacity={0.85}
-                          style={[
-                            styles.sheetModuleCard,
-                            !locked && item.is_completed && styles.sheetModuleComplete,
-                            locked && styles.sheetModuleLocked,
-                          ]}
-                          onPress={() => {
-                            if (locked) return;
-                            setActiveSkill(null);
-                            router.push({ pathname: '/quest/lesson', params: { itemId: item.id } } as any);
-                          }}
-                        >
-                          <View
-                            style={[
-                              styles.sheetModuleIcon,
-                              locked
-                                ? { backgroundColor: '#E7E2DA' }
-                                : item.is_completed
-                                  ? { backgroundColor: '#DCFCE7' }
-                                  : { backgroundColor: '#F4E8FF' },
-                            ]}
-                          >
-                            <MaterialIcons
-                              name={locked ? 'lock' : item.is_completed ? 'check-circle' : item.type === 'ai_lesson' ? 'auto-awesome' : 'description'}
-                              size={22}
-                              color={locked ? '#78716C' : item.is_completed ? '#15803D' : '#7A304A'}
-                            />
+                      ) : moduleGroups.map(({ module, entries }) => (
+                        <View key={module.id} style={styles.moduleFolderGroup}>
+                          <View style={styles.moduleFolderHeader}>
+                            <MaterialIcons name="folder-open" size={16} color="#7A304A" />
+                            <Text style={styles.moduleFolderTitle} numberOfLines={2}>{module.title}</Text>
                           </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.sheetModuleTitle, locked && styles.sheetModuleTitleLocked]}>{item.title}</Text>
-                            <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
-                              {item.type === 'ai_lesson' ? 'Lesson' : 'Lesson note'}
-                              {locked ? ' · Locked' : item.is_completed ? ' · Completed' : ''}
-                            </Text>
-                          </View>
-                          <MaterialIcons
-                            name={locked ? 'lock-outline' : 'chevron-right'}
-                            size={locked ? 20 : 22}
-                            color={locked ? '#8A817A' : '#7A304A'}
-                          />
-                        </TouchableOpacity>
+                          {entries.map(({ item, locked }) => {
+                            const isQuiz = item.type === 'activity';
+                            const isAiLesson = item.type === 'ai_lesson';
+                            const disabled = locked || (isQuiz && !item.quest_id);
+                            const typeLabel = isQuiz ? 'QUIZ' : isAiLesson ? 'AI LESSON' : 'LESSON NOTE';
+                            const statusLabel = locked ? 'Locked' : item.is_completed ? 'Completed' : 'Ready';
+                            return (
+                              <TouchableOpacity
+                                key={item.id}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled }}
+                                accessibilityLabel={`${typeLabel}: ${item.title}, ${statusLabel}`}
+                                disabled={disabled}
+                                activeOpacity={0.85}
+                                style={[
+                                  styles.sheetModuleCard,
+                                  !locked && item.is_completed && styles.sheetModuleComplete,
+                                  locked && styles.sheetModuleLocked,
+                                ]}
+                                onPress={() => {
+                                  if (disabled) return;
+                                  setActiveSkillId(null);
+                                  if (isQuiz && item.quest_id) {
+                                    router.push({
+                                      pathname: '/quest/quiz',
+                                      params: {
+                                        questId: item.quest_id,
+                                        completionItemId: item.id,
+                                      },
+                                    } as any);
+                                  } else {
+                                    router.push({ pathname: '/quest/lesson', params: { itemId: item.id } } as any);
+                                  }
+                                }}
+                              >
+                                <View
+                                  style={[
+                                    styles.sheetModuleIcon,
+                                    locked
+                                      ? { backgroundColor: '#E7E2DA' }
+                                      : item.is_completed
+                                        ? { backgroundColor: '#DCFCE7' }
+                                        : isQuiz
+                                          ? { backgroundColor: '#FFE9CF' }
+                                          : isAiLesson
+                                            ? { backgroundColor: '#F4E8FF' }
+                                            : { backgroundColor: '#F8E2E5' },
+                                  ]}
+                                >
+                                  <MaterialIcons
+                                    name={
+                                      locked
+                                        ? 'lock'
+                                        : item.is_completed
+                                          ? 'check-circle'
+                                          : isQuiz
+                                            ? 'quiz'
+                                            : isAiLesson
+                                              ? 'auto-awesome'
+                                              : 'description'
+                                    }
+                                    size={22}
+                                    color={locked ? '#78716C' : item.is_completed ? '#15803D' : '#7A304A'}
+                                  />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                  <Text style={[styles.sheetModuleTitle, locked && styles.sheetModuleTitleLocked]}>{item.title}</Text>
+                                  <View style={styles.itemMetaRow}>
+                                    <View
+                                      style={[
+                                        styles.itemTypePill,
+                                        isQuiz
+                                          ? styles.itemTypePillQuiz
+                                          : isAiLesson
+                                            ? styles.itemTypePillAiLesson
+                                            : styles.itemTypePillNote,
+                                      ]}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.itemTypePillText,
+                                          isQuiz
+                                            ? { color: '#9A3412' }
+                                            : isAiLesson
+                                              ? { color: '#6B21A8' }
+                                              : { color: '#7A304A' },
+                                        ]}
+                                      >
+                                        {typeLabel}
+                                      </Text>
+                                    </View>
+                                    <Text style={[styles.sheetModuleMeta, locked && styles.sheetModuleMetaLocked]}>
+                                      · {statusLabel}
+                                    </Text>
+                                  </View>
+                                </View>
+                                <MaterialIcons
+                                  name={locked ? 'lock-outline' : 'chevron-right'}
+                                  size={locked ? 20 : 22}
+                                  color={locked ? '#8A817A' : '#7A304A'}
+                                />
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
                       ))}
                     </>;
                   })()}
@@ -717,6 +1038,37 @@ const styles = StyleSheet.create({
   lockAlertTitle: { color: '#7C2D12', fontSize: 14, fontWeight: '900', marginTop: 2 },
   lockAlertBody: { color: '#9A3412', fontSize: 12, marginTop: 4, lineHeight: 17 },
 
+  remedialSheetCard: {
+    backgroundColor: '#FAF5FF',
+    borderColor: '#C084FC',
+  },
+  remedialSheetCardPending: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#F59E0B',
+  },
+  itemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 4,
+  },
+  itemTypePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  itemTypePillRemedial: { backgroundColor: '#F3E8FF' },
+  itemTypePillPending: { backgroundColor: '#FEF3C7' },
+  itemTypePillAiLesson: { backgroundColor: '#F3E8FF' },
+  itemTypePillNote: { backgroundColor: '#F8E2E5' },
+  itemTypePillQuiz: { backgroundColor: '#FFEDD5' },
+  itemTypePillText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+
   prereqBox: { marginBottom: 12 },
   sectionHeader: {
     color: '#785A46',
@@ -773,4 +1125,18 @@ const styles = StyleSheet.create({
   sheetModuleTitleLocked: { color: '#625B55' },
   sheetModuleMeta: { color: '#6E5A4F', fontSize: 11.5, marginTop: 2 },
   sheetModuleMetaLocked: { color: '#8A817A' },
+  moduleFolderGroup: { marginBottom: 10 },
+  moduleFolderHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+    paddingHorizontal: 2,
+  },
+  moduleFolderTitle: {
+    flex: 1,
+    color: '#542E43',
+    fontSize: 13,
+    fontWeight: '800',
+  },
 });

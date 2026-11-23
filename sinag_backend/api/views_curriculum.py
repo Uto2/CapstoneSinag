@@ -75,21 +75,42 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['get'], url_path='attempts')
     def attempts(self, request, pk=None):
         from sinag_core.models import QuestAttempt
-        from .completion import readable_attempt
         from rest_framework import serializers as drf_serializers
         if request.user.role != 'student':
             raise PermissionDenied('Student attempt history is available only to its owner.')
         quest = self.get_object()
-        require_quest_access(request.user, quest, request.query_params.get('completion_item_id'), request.query_params.get('assignment_id'))
+        item_param = request.query_params.get('completion_item_id')
+        assign_param = request.query_params.get('assignment_id')
+        primary_class = require_quest_access(request.user, quest, item_param, assign_param)
+        item_uuid = drf_serializers.UUIDField().run_validation(item_param) if item_param else None
+        assign_uuid = drf_serializers.UUIDField().run_validation(assign_param) if assign_param else None
         runs = QuestAttempt.objects.filter(student=request.user, quest=quest).order_by('-started_at', '-pk')
-        for param, field in [('completion_item_id', 'item_id'), ('assignment_id', 'assignment_id')]:
-            if request.query_params.get(param):
-                runs = runs.filter(**{field: drf_serializers.UUIDField().run_validation(request.query_params[param])})
+        if item_uuid:
+            runs = runs.filter(item_id=item_uuid)
+        if assign_uuid:
+            runs = runs.filter(assignment_id=assign_uuid)
+        run_list = list(runs.select_related('core_pool_release__reviewed_by')[:20])
+        enrollments_by_class = {
+            e.enrolled_class_id: e.enrolled_at
+            for e in Enrollment.objects.filter(student=request.user)
+        }
+        access_cache = {(item_uuid, assign_uuid): primary_class}
+        from .core_releases import system_verified
         history = []
-        for run in runs[:20]:
-            try:
-                readable_attempt(request.user, quest, run.pk)
-            except PermissionDenied:
+        for run in run_list:
+            key = (run.item_id, run.assignment_id)
+            if key not in access_cache:
+                try:
+                    access_cache[key] = require_quest_access(request.user, quest, run.item_id, run.assignment_id)
+                except PermissionDenied:
+                    access_cache[key] = None
+            classroom = access_cache[key]
+            if classroom is None or classroom.pk != run.class_ref_id:
+                continue
+            if quest.content_origin == 'core_pool' and not system_verified(run.core_pool_release):
+                continue
+            enrolled_at = enrollments_by_class.get(classroom.pk)
+            if enrolled_at is None or enrolled_at > run.started_at:
                 continue
             history.append({'attempt_id': str(run.pk), 'state': run.state, 'mode': run.mode,
                 'started_at': run.started_at.isoformat(), 'completed_at': run.completed_at.isoformat() if run.completed_at else None})
@@ -178,17 +199,19 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        action = getattr(self, 'action', 'list')
+        needs_problems = action in ('list', 'retrieve')
         if user.role == 'student':
-            enrollments = Enrollment.objects.filter(student=user).select_related('enrolled_class')
-            enrolled_classes = [item.enrolled_class_id for item in enrollments]
-            grade_levels = [item.enrolled_class.grade_level for item in enrollments]
+            enrolled_classes = list(Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True))
             candidates = QuestLine.objects.filter(
                 Q(assignments__class_ref__in=enrolled_classes, assignments__is_active=True)
                 | Q(lesson_items__module__class_ref__in=enrolled_classes)
-            ).distinct().prefetch_related('problems__steps__hints')
+            ).select_related('skill').distinct()
+            if needs_problems:
+                candidates = candidates.prefetch_related('problems__steps__hints')
             if user.school_id:
                 candidates = candidates.filter(Q(assignments__class_ref__teacher__school_id=user.school_id) | Q(lesson_items__module__class_ref__teacher__school_id=user.school_id)).distinct()
-            if getattr(self, 'action', 'list') != 'list':
+            if action != 'list':
                 return candidates
             allowed = []
             for quest in candidates:
@@ -199,13 +222,16 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
                     pass
             return candidates.filter(pk__in=allowed)
         elif user.role == 'teacher':
-            return QuestLine.objects.filter(
+            qs = QuestLine.objects.filter(
                 Q(assignments__class_ref__teacher=user, assignments__is_active=True) | Q(lesson_items__module__class_ref__teacher=user) | Q(created_by=user)
-            ).distinct().prefetch_related('problems__steps__hints')
+            ).select_related('skill').distinct()
+            return qs.prefetch_related('problems__steps__hints') if needs_problems else qs
         elif user.is_superuser:
-            return QuestLine.objects.all().prefetch_related('problems__steps__hints')
+            qs = QuestLine.objects.select_related('skill')
+            return qs.prefetch_related('problems__steps__hints') if needs_problems else qs
         elif user.role == 'admin' and user.school_id:
-            return QuestLine.objects.filter(assignments__class_ref__teacher__school_id=user.school_id, assignments__is_active=True).distinct().prefetch_related('problems__steps__hints')
+            qs = QuestLine.objects.filter(assignments__class_ref__teacher__school_id=user.school_id, assignments__is_active=True).select_related('skill').distinct()
+            return qs.prefetch_related('problems__steps__hints') if needs_problems else qs
         return QuestLine.objects.none()
 
     @action(detail=True, methods=['get'])
@@ -277,7 +303,7 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         if user.role != 'teacher':
             return LessonReviewQueue.objects.none()
         # Legacy drafts without an established owner remain inaccessible.
-        queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related('template', 'skill').order_by('-created_at')
+        queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related('template', 'template__skill', 'skill').order_by('-created_at')
         if self.action == 'list':
             review_status = self.request.query_params.get('status', 'pending')
             if review_status not in ['pending', 'in_review', 'approved', 'rejected', 'all']:
@@ -328,6 +354,12 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
             .order_by('-created_at')
         )
         pending_lessons = lesson_base.filter(status='pending_review').count()
+        if str(request.query_params.get('counts_only', '')).lower() in ('1', 'true', 'yes'):
+            return Response({
+                'pending_quizzes': pending_quizzes,
+                'pending_lessons': pending_lessons,
+                'total_pending': pending_quizzes + pending_lessons,
+            })
         lesson_filter = request.query_params.get('lesson_status', 'pending_review')
         if lesson_filter not in ('pending_review', 'published', 'rejected', 'all'):
             raise APIValidationError('Select a valid lesson_status filter.')
@@ -691,7 +723,7 @@ class LessonItemViewSet(viewsets.ModelViewSet):
         from verification_engine.publication import review_module_item
         item = review_module_item(request.user, item.pk, 'approved',
             {key: request.data[key] for key in ['title', 'content'] if key in request.data})
-        return Response({'status': 'success', 'item_status': item.status})
+        return Response({'status': 'success', 'item_status': item.status, 'module_published': item.module.is_published})
 
     @action(detail=True, methods=['delete'])
     def reject(self, request, pk=None):

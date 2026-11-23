@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from sinag_core.models import RewardLedger, UserAchievement, Skill, QuestAssignment, ModuleCompletion
 from .access import require_quest_access
-from .mastery import MASTERY_THRESHOLD
+from .mastery import MASTERY_THRESHOLD, is_homework_attempt
 
 
 def confirmed_observation(row, attempt):
@@ -187,7 +187,7 @@ def attempt_report(attempt):
     if attempt.adaptive_state:
         from bkt_engine.runtime import public_state
         adaptive_report = {'adaptive': {**public_state(attempt), 'pool_steps':len(attempt.step_ids), 'eligible_observations':attempt.adaptive_state['eligible_observations'], 'hard_independent_correct':attempt.adaptive_state['hard_independent_correct']}}
-    return {**adaptive_report, 'next_activity': next_learning_activity(attempt), 'mastery_followup': followup_status(attempt), 'report_version': 'attempt-report-v1', 'origin': attempt.origin, 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
+    return {**adaptive_report, 'is_homework': is_homework_attempt(attempt), 'next_activity': next_learning_activity(attempt), 'mastery_followup': followup_status(attempt), 'report_version': 'attempt-report-v1', 'origin': attempt.origin, 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
         'quest_name': attempt.quest.name, 'class_id': str(attempt.class_ref_id), 'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
         'completion_item_id': str(attempt.item_id) if attempt.item_id else None,
         'module_id': str(attempt.item.module_id) if attempt.item_id else None,

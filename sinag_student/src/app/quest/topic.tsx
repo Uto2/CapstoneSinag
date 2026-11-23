@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../lib/api';
 import { apiErrorMessage } from '../../lib/availability';
 import { learningDownloads, LearningDownload, recoverableConnectionError } from '../../lib/offlineLearning';
@@ -28,14 +28,18 @@ export default function TopicEntry() {
       } } as any);
     }
   }, [router]);
-  const load = useCallback(async () => {
-    setBusy(true); setError(''); setOfflineError(false); setOfflineMatch(null);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) { setBusy(true); setError(''); setOfflineError(false); setOfflineMatch(null); }
     try {
       if (sessionId && completed) setEntry({ status: 'completed' });
       else if (sessionId) await next(sessionId);
-      else if (skillId) setEntry((await api.get(`/topics/${skillId}/entry/`)).data);
+      else if (skillId) {
+        setEntry((await api.get(`/topics/${skillId}/entry/`)).data);
+        setError('');
+      }
       else throw new Error('Select a topic to begin.');
     } catch (e: any) {
+      if (silent) return;
       const isOffline = recoverableConnectionError(e);
       setOfflineError(isOffline);
       if (isOffline && skillId) {
@@ -55,9 +59,14 @@ export default function TopicEntry() {
       }
       setError(isOffline ? 'You appear to be offline.' : apiErrorMessage(e, 'Could not open this topic. Try again.'));
     }
-    finally { setBusy(false); }
+    finally { if (!silent) setBusy(false); }
   }, [skillId, sessionId, completed, next]);
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    if (entry?.status !== 'awaiting_teacher' || !skillId || sessionId) return;
+    const timer = setInterval(() => { void load(true); }, 5000);
+    return () => clearInterval(timer);
+  }, [entry?.status, skillId, sessionId, load]);
   const start = async () => {
     setBusy(true); setError('');
     try { const { data } = await api.post(`/topics/${skillId}/entry/`); await next(data.session_id); }
@@ -85,7 +94,7 @@ export default function TopicEntry() {
           />
         </View>
       )}
-      <ChunkyButton title="Retry" variant={offlineError ? 'ghost' : 'primary'} onPress={load} />
+      <ChunkyButton title="Retry" variant={offlineError ? 'ghost' : 'primary'} onPress={() => void load()} />
     </Card> : entry && <Card>
       <Text style={{ fontSize: 20, fontWeight: '700', marginBottom: 12 }}>
         {entry.status === 'completed' ? 'Questions complete' : entry.status === 'awaiting_teacher' ? 'Awaiting teacher approval.' : entry.status === 'mastered' ? 'Topic mastered' : 'About this topic'}
@@ -114,7 +123,7 @@ export default function TopicEntry() {
         <Text style={{ fontSize: 14, lineHeight: 20, color: '#6E554B', marginBottom: 16 }}>
           Offline download becomes available once your teacher approves a quiz for this topic.
         </Text>
-        <ChunkyButton title="Refresh" onPress={load} />
+        <ChunkyButton title="Refresh" onPress={() => void load()} />
       </>}
       {entry.status === 'completed' && <>
         <ChunkyButton title="Finish and review" onPress={() => router.replace({ pathname: '/quest/topic-summary', params: { sessionId, finish: '1' } } as any)} />

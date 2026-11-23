@@ -56,7 +56,7 @@ export function formatRelativeAge(iso?: string | null, nowMs = Date.now()): Rela
 }
 
 export type TeacherApi = {
-  readGet?: (url: string, options?: { force?: boolean; staleTime?: number }) => Promise<{ data: any }>;
+  readGet?: (url: string, options?: { force?: boolean; staleTime?: number; params?: Record<string, unknown> }) => Promise<{ data: any }>;
   get: (url: string, config?: any) => Promise<{ data: any }>;
   post: (url: string, data?: any, config?: any) => Promise<{ data: any }>;
   patch: (url: string, data?: any, config?: any) => Promise<{ data: any }>;

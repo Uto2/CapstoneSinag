@@ -119,6 +119,8 @@ export default function VictoryScreen() {
               ? loading
                 ? 'Checking Results...'
                 : 'Syncing Submission'
+              : report?.is_homework
+              ? 'Homework Submitted'
               : report?.mode === 'practice'
               ? 'Practice Complete'
               : scorePct === 100
@@ -235,49 +237,71 @@ export default function VictoryScreen() {
         </Card>
       </View>
 
-      {/* Skill Strength Card with 4-Pip Meter */}
-      <Card variant="elevated" style={styles.strengthCard}>
-        <View style={styles.strengthHeaderRow}>
-          <View style={styles.strengthCopy}>
-            <Text style={styles.strengthEyebrow}>SKILL STRENGTH</Text>
-            <Text style={styles.strengthSkillTitle}>
-              {skill?.skill_name ?? 'Topic Mastery'}
+      {/* Skill Strength Card (or Homework Summary when disconnected from BKT mastery) */}
+      {report?.is_homework ? (
+        <Card variant="elevated" style={styles.strengthCard}>
+          <View style={styles.strengthHeaderRow}>
+            <View style={styles.strengthCopy}>
+              <Text style={styles.strengthEyebrow}>HOMEWORK RECORDED</Text>
+              <Text style={styles.strengthSkillTitle}>
+                {skill?.skill_name ?? 'Class Assignment'}
+              </Text>
+            </View>
+            <MaterialIcons name="assignment-turned-in" size={28} color={colors.success} />
+          </View>
+          <View style={styles.explanationBox}>
+            <Text style={styles.explanationTitle}>
+              Your score and XP have been saved for your teacher.
+            </Text>
+            <Text style={styles.explanationSub}>
+              Homework assignments do not change your Skill Tree mastery progress.
             </Text>
           </View>
-          <SkillStrengthBadge
-            strength={pres.strength}
-            showLabel
-            showPips
-            size="md"
-          />
-        </View>
+        </Card>
+      ) : (
+        <Card variant="elevated" style={styles.strengthCard}>
+          <View style={styles.strengthHeaderRow}>
+            <View style={styles.strengthCopy}>
+              <Text style={styles.strengthEyebrow}>SKILL STRENGTH</Text>
+              <Text style={styles.strengthSkillTitle}>
+                {skill?.skill_name ?? 'Topic Mastery'}
+              </Text>
+            </View>
+            <SkillStrengthBadge
+              strength={pres.strength}
+              showLabel
+              showPips
+              size="md"
+            />
+          </View>
 
-        {/* Plain-Language Explanation */}
-        <View style={styles.explanationBox}>
-          <Text style={styles.explanationTitle}>
-            {pres.strength === 'mastered'
-              ? 'Topic mastered'
-              : pres.strength === 'strong'
-              ? 'Keep practicing to reach mastery.'
-              : pres.strength === 'learning'
-              ? 'Review, then try another question.'
-              : 'Practice to build your skills.'}
-          </Text>
-          {deltaPct !== null && deltaPct > 0 && (
-            <Text style={styles.explanationSub}>
-              +{deltaPct} mastery points
+          {/* Plain-Language Explanation */}
+          <View style={styles.explanationBox}>
+            <Text style={styles.explanationTitle}>
+              {pres.strength === 'mastered'
+                ? 'Topic mastered'
+                : pres.strength === 'strong'
+                ? 'Keep practicing to reach mastery.'
+                : pres.strength === 'learning'
+                ? 'Review, then try another question.'
+                : 'Practice to build your skills.'}
             </Text>
-          )}
-          <Text style={styles.explanationSub}>
-            {pres.percent !== null ? `Mastery Progress: ${pres.percent}% · ` : ''}Score and mastery are measured separately.
-          </Text>
-          {report?.adaptive && !pres.mastered && (
+            {deltaPct !== null && deltaPct > 0 && (
+              <Text style={styles.explanationSub}>
+                +{deltaPct} mastery points
+              </Text>
+            )}
             <Text style={styles.explanationSub}>
-              Answer independently at each difficulty to reach mastery.
+              {pres.percent !== null ? `Mastery Progress: ${pres.percent}% · ` : ''}Score and mastery are measured separately.
             </Text>
-          )}
-        </View>
-      </Card>
+            {report?.adaptive && !pres.mastered && (
+              <Text style={styles.explanationSub}>
+                Answer independently at each difficulty to reach mastery.
+              </Text>
+            )}
+          </View>
+        </Card>
+      )}
 
       {/* Step Review Section */}
       {reviewSteps.length > 0 && (

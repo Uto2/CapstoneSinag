@@ -12,7 +12,7 @@ from sinag_core.models import (
     AIDraftJob, Class, LessonReviewQueue, LessonTemplate, QuestAssignment,
     QuestAttempt, QuestProgress, UserMastery,
 )
-from .mastery import mastery_state
+from .mastery import mastery_state, is_homework_attempt
 
 KIND = 'mastery_followup'
 
@@ -31,7 +31,7 @@ def retry_rejected(template):
 
 
 def needs_followup(attempt):
-    if attempt.mode != 'assessment' or attempt.state != 'finalized' or not attempt.completed_at:
+    if attempt.mode != 'assessment' or attempt.state != 'finalized' or not attempt.completed_at or is_homework_attempt(attempt):
         return False
     mastery = UserMastery.objects.filter(user_id=attempt.student_id, skill_id=attempt.quest.skill_id).first()
     return (not mastery_state(mastery)['is_mastered'] and attempt.interactions.filter(
@@ -135,20 +135,28 @@ def reuse_approved(job, token):
 def pending_activity(user, classroom, skill):
     """Return the oldest unfinished support activity for this student's skill."""
     from sinag_core.models import RemediationPlan
+    unreleased_remedial = None
     for plan in RemediationPlan.objects.filter(source_attempt__student=user,
             source_attempt__class_ref=classroom, skill=skill).select_related(
                 'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt').order_by('created_at'):
         if plan.followup_attempt_id and plan.followup_attempt.completed_at:
             continue
-        purpose = 'followup' if plan.practice_attempt_id and plan.practice_attempt.completed_at else 'practice'
+        purpose = (
+            'followup'
+            if (not plan.practice_assignment_id or (plan.practice_attempt_id and plan.practice_attempt.completed_at))
+            else 'practice'
+        )
         assignment = getattr(plan, f'{purpose}_assignment')
         if plan.released_at and assignment and assignment.is_active:
             return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
                 'route': '/quest/quiz', 'support_kind': 'remedial'}
-        # Unreleased drafts are visible in the student's targeted review.
-        if not plan.released_at:
-            return {'quest_id': str(plan.source_attempt.quest_id), 'attempt_id': str(plan.source_attempt_id),
+        # Keep the oldest unreleased draft as fallback, but do not block an
+        # already-approved, ready follow-up assignment below.
+        if not plan.released_at and unreleased_remedial is None:
+            unreleased_remedial = {'quest_id': str(plan.source_attempt.quest_id),
+                'attempt_id': str(plan.source_attempt_id),
                 'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox', 'support_kind': 'remedial'}
+    pending_followup = None
     for job in AIDraftJob.objects.filter(kind=KIND, source_attempt__student=user,
             source_attempt__class_ref=classroom, source_attempt__quest__skill=skill).exclude(
                 status='cancelled').select_related('source_attempt').order_by('source_attempt__started_at'):
@@ -157,9 +165,11 @@ def pending_activity(user, classroom, skill):
             continue
         if followup['status'] == 'ready':
             return {**followup, 'route': '/quest/quiz', 'support_kind': 'followup'}
-        return {'quest_id': str(job.source_attempt.quest_id), 'attempt_id': str(job.source_attempt_id),
-            'route': '/quest/victory', 'support_kind': 'followup'}
-    return None
+        if pending_followup is None:
+            pending_followup = {'quest_id': str(job.source_attempt.quest_id),
+                'attempt_id': str(job.source_attempt_id),
+                'route': '/quest/victory', 'support_kind': 'followup'}
+    return unreleased_remedial or pending_followup
 
 
 def next_learning_activity(attempt):
@@ -317,6 +327,36 @@ def release(template, attempt, user):
         class_ref=attempt.class_ref, target_student=attempt.student, mode='assessment', time_limit_seconds=900)
     QuestProgress.objects.get_or_create(student=attempt.student, quest=template.published_quest,
                                        class_ref=attempt.class_ref)
+    released_version = content_version(quest_snapshot(template.published_quest))
     template.generation_metadata = {**template.generation_metadata, 'followup_assignment_id': str(assignment.pk),
-        'released_content_version': content_version(quest_snapshot(template.published_quest))}
+        'released_content_version': released_version}
     template.save(update_fields=['generation_metadata'])
+    # If an auto-triggered assessment_review RemediationPlan without its own drafts
+    # is awaiting teacher approval for this student+skill, release it directly with
+    # this teacher-approved follow-up assignment so the student is unblocked immediately.
+    from sinag_core.models import RemediationPlan
+    pending_plan = (
+        RemediationPlan.objects.filter(
+            source_attempt__student=attempt.student,
+            source_attempt__class_ref=attempt.class_ref,
+            skill=template.skill,
+            origin='assessment_review',
+            released_at__isnull=True,
+            practice_assignment__isnull=True,
+            followup_assignment__isnull=True,
+        )
+        .order_by('-created_at')
+        .first()
+    )
+    if pending_plan and not pending_plan.templates.exists():
+        pending_plan.followup_assignment = assignment
+        pending_plan.released_by = user
+        pending_plan.released_at = timezone.now()
+        pending_plan.generation_metadata = {
+            **(pending_plan.generation_metadata or {}),
+            'released_via': 'mastery_followup_approval',
+            'released_content_versions': {'followup': released_version},
+        }
+        pending_plan.save(update_fields=[
+            'followup_assignment', 'released_by', 'released_at', 'generation_metadata',
+        ])

@@ -52,7 +52,7 @@ class MasteryFollowupTests(APITestCase):
             attempt, response, event = self.finish()
         self.assertTrue(response.data['is_correct'])
         self.assertFalse(response.data['is_mastered'])
-        self.assertAlmostEqual(response.data['bkt_probability'], .6927, places=4)
+        self.assertAlmostEqual(response.data['bkt_probability'], .6684, places=4)
         self.assertEqual(response.data['completion']['mastery_followup']['status'], 'queued')
         replay = self.client.post('/api/v1/bkt/interaction/', event, format='json')
         self.assertEqual(replay.data, response.data)
@@ -300,7 +300,7 @@ class MasteryFollowupTests(APITestCase):
         }, format='json')
         self.assertEqual(r2.status_code, 200, r2.data)
         self.assertTrue(r2.data['mastery_eligible'])
-        self.assertAlmostEqual(r2.data['bkt_probability'], .6927, places=4)
+        self.assertAlmostEqual(r2.data['bkt_probability'], .6684, places=4)
         self.assertFalse(r2.data['is_mastered'])
 
 

@@ -1,19 +1,30 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {View,Text,Pressable,Modal,StyleSheet} from 'react-native';
-import Calculator from './Calculator';
+import Calculator,{getSavedCalculatorState,hydrateCalculatorState,subscribeCalculatorState} from './Calculator';
 export default function AssessmentCalculator({questId,attemptId,policy}:{questId:string;attemptId:string;policy?:any}){
+ const scopeId=attemptId?`quiz:${questId}:${attemptId}`:'';
  const [open,setOpen]=useState(false);
+ const [saved,setSaved]=useState(()=>getSavedCalculatorState(scopeId));
+ useEffect(()=>{
+  let active=true;
+  if(!scopeId){setSaved({expression:'',result:'0'});return;}
+  void hydrateCalculatorState(scopeId).then(state=>{if(active)setSaved(state);});
+  return subscribeCalculatorState(()=>{if(active)setSaved(getSavedCalculatorState(scopeId));});
+ },[scopeId]);
+ const preview=saved.result&&saved.result!=='0'&&saved.result.length<=18?`= ${saved.result}`:saved.expression?saved.expression.slice(-18):'';
  return <>
   <View style={styles.barWrap}>
    <Pressable accessibilityRole="button" onPress={()=>setOpen(true)} style={styles.triggerBtn}>
     <Text style={styles.triggerIcon}>🧮</Text>
-    <Text style={styles.triggerText}>Calculator</Text>
+    <Text style={styles.triggerText} numberOfLines={1}>
+     {preview?`Calculator  ·  ${preview}`:'Calculator'}
+    </Text>
    </Pressable>
   </View>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={styles.backdrop}>
     <View style={styles.sheet}>
-     <Calculator/>
+     <Calculator scopeId={scopeId||undefined}/>
      <Pressable accessibilityRole="button" onPress={()=>setOpen(false)} style={styles.closeBtn}>
       <Text style={styles.closeBtnText}>Close Calculator</Text>
      </Pressable>

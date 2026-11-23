@@ -53,8 +53,13 @@ export function useAttemptReport(questId?: string, attemptId?: string) {
     const interval = setInterval(() => {
       const current = latest.current;
       const local = pendingReportEvents(current?.events ?? [], current?.report?.confirmed_event_ids);
-      if (!current?.report || current.report.state !== 'finalized' || current.error || current.queueError || local.pending.length > 0 || local.needsAttention.length > 0) void reload();
-    }, 8000);
+      const followupStatus = current?.report?.mastery_followup?.status;
+      const waitingApproval = Boolean(
+        (followupStatus && ['queued', 'running', 'awaiting_teacher', 'rejected'].includes(followupStatus))
+        || current?.report?.next_activity?.route === '/quest/remedial-sandbox'
+      );
+      if (!current?.report || current.report.state !== 'finalized' || current.error || current.queueError || local.pending.length > 0 || local.needsAttention.length > 0 || waitingApproval) void reload();
+    }, 6000);
     return () => { active.current = false; revision.current++; inFlight.current = null; clearInterval(interval); unsubscribe(); };
   }, [reload]));
   const current = snapshot && snapshot.owner === user?.user_id && matchesSession(snapshot.owner, snapshot.epoch) &&

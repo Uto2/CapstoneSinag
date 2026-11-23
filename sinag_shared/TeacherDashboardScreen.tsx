@@ -5,6 +5,8 @@ import {
   FlatList,
   Image,
   type ImageSourcePropType,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -53,10 +55,11 @@ type Props = {
     get: (url: string, config?: any) => Promise<{ data: any }>;
     patch: (url: string, data?: any) => Promise<{ data: any }>;
     post: (url: string, data?: any, config?: any) => Promise<{ data: any }>;
+    delete: (url: string, config?: any) => Promise<{ data?: any }>;
   };
   readGet: (url: string, options?: any) => Promise<{ data: any }>;
   readsCache: {
-    peek: <T = any>(url: string) => { data: T } | undefined;
+    peek: <T = any>(url: string, options?: any) => { data: T } | undefined;
   };
   teacher: TeacherIdentity;
   classRoutePrefix: string;
@@ -77,10 +80,16 @@ export default function TeacherDashboardScreen({
   const [dashboardTab, setDashboardTab] = useState<'today' | 'classes'>(
     tab === 'classes' ? 'classes' : 'today',
   );
-  const [classes, setClasses] = useState<Classroom[]>([]);
-  const [pendingReviews, setPendingReviews] = useState(0);
+  const [classes, setClasses] = useState<Classroom[]>(() => {
+    const cached = readsCache.peek<Classroom[] | { results: Classroom[] }>('/classes/')?.data;
+    return cached ? (Array.isArray(cached) ? cached : cached.results ?? []) : [];
+  });
+  const [pendingReviews, setPendingReviews] = useState<number>(() => {
+    const cachedSummary = readsCache.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
+    return Number(cachedSummary?.total_pending ?? 0);
+  });
   const [, setReviewCounts] = useState({ quizzes: 0, lessons: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readsCache.peek('/classes/'));
   const [refreshing, setRefreshing] = useState(false);
   const [gradeFilter, setGradeFilter] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -115,7 +124,31 @@ export default function TeacherDashboardScreen({
   const [name, setName] = useState('');
   const [grade, setGrade] = useState('');
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Classroom | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const sequence = useRef(0);
+
+  const openCreateModal = () => {
+    setCreateError('');
+    setShowCreate(true);
+  };
+
+  const openDeleteModal = (item: Classroom) => {
+    setDeleteTarget(item);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
+
+  const closeDeleteModal = () => {
+    if (deleting) return;
+    Keyboard.dismiss();
+    setDeleteTarget(null);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
 
   const loadClasses = useCallback(
     async (quiet = false) => {
@@ -125,8 +158,7 @@ export default function TeacherDashboardScreen({
         setClasses(Array.isArray(cached.data) ? cached.data : cached.data.results);
       }
       if (!quiet) setLoading(!cached);
-      api
-        .get('/teacher/review-queue/summary/')
+      readGet('/teacher/review-queue/summary/', { params: { counts_only: 1 }, force: quiet, staleTime: 30000 })
         .then((res) => {
           if (request === sequence.current) {
             setPendingReviews(Number(res.data?.total_pending ?? 0));
@@ -137,7 +169,15 @@ export default function TeacherDashboardScreen({
       try {
         const response = await readGet('/classes/', { force: quiet, staleTime: 60000 });
         if (request === sequence.current) {
-          setClasses(response.data.results ?? response.data);
+          const list: Classroom[] = response.data.results ?? response.data;
+          setClasses(list);
+          // Silently warm the first class heatmap so tapping Heatmap is instant.
+          if (list.length > 0 && list[0]?.id) {
+            void readGet(`/classes/${list[0].id}/analytics/`, {
+              params: { view: 'heatmap' },
+              staleTime: 45000,
+            }).catch(() => null);
+          }
         }
       } catch (error: any) {
         if (request !== sequence.current) return;
@@ -168,25 +208,69 @@ export default function TeacherDashboardScreen({
   );
 
   const createClass = async () => {
+    if (saving) return;
     const gradeNumber = Number(grade);
     if (!name.trim() || ![7, 8, 9, 10].includes(gradeNumber)) {
-      Alert.alert('Invalid class', 'Enter a class name and choose a grade level from 7 to 10.');
+      setCreateError('Enter a class name and choose a grade level from 7 to 10.');
       return;
     }
+    setCreateError('');
     setSaving(true);
     try {
-      await api.post('/classes/', { name: name.trim(), grade_level: gradeNumber });
+      await api.post(
+        '/classes/',
+        { name: name.trim(), grade_level: gradeNumber },
+        { timeout: 45000 },
+      );
       setName('');
       setGrade('');
+      setCreateError('');
       setShowCreate(false);
       await loadClasses(true);
     } catch (error: any) {
-      Alert.alert(
-        'Could not create class',
-        error.response?.data?.detail ?? 'Please check the class details.',
-      );
+      const data = error?.response?.data;
+      const msg =
+        error?.code === 'ECONNABORTED'
+          ? 'Creating the class timed out. Pull down to refresh in case it finished, or try again.'
+          : data?.detail ||
+            data?.error ||
+            (Array.isArray(data?.name) ? data.name[0] : null) ||
+            (Array.isArray(data?.grade_level) ? data.grade_level[0] : null) ||
+            'Could not create class. Please check the class details and try again.';
+      setCreateError(String(msg));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const isDeleteConfirmed =
+    !!deleteTarget &&
+    deleteConfirmText.trim().toLowerCase() === deleteTarget.name.trim().toLowerCase();
+
+  const confirmDeleteClass = async () => {
+    if (!deleteTarget || deleting || !isDeleteConfirmed) return;
+    Keyboard.dismiss();
+    setDeleteError('');
+    setDeleting(true);
+    const targetId = deleteTarget.id;
+    try {
+      await api.delete(`/classes/${targetId}/`, { timeout: 30000 });
+      setClasses((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+      setDeleteConfirmText('');
+      setDeleteError('');
+      await loadClasses(true);
+    } catch (error: any) {
+      const data = error?.response?.data;
+      const msg =
+        data?.error ||
+        data?.detail ||
+        (error?.code === 'ECONNABORTED'
+          ? 'Deleting the class timed out. Pull down to refresh and check your classes list.'
+          : 'Could not delete class. Please try again.');
+      setDeleteError(String(msg));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -274,7 +358,7 @@ export default function TeacherDashboardScreen({
       </> : null}
       <View style={styles.section}>
         <Text style={dashboardTab === 'classes' ? styles.title : styles.sectionLabel}>{dashboardTab === 'classes' ? 'Classes' : 'Your classes'}{dashboardTab === 'classes' ? `  ${classes.length}` : ''}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={dashboardTab === 'classes' ? 'Create class' : 'See all classes'} onPress={() => dashboardTab === 'classes' ? setShowCreate(true) : setDashboardTab('classes')} style={dashboardTab === 'classes' ? styles.newButton : undefined}>
+        <Pressable accessibilityRole="button" accessibilityLabel={dashboardTab === 'classes' ? 'Create class' : 'See all classes'} onPress={() => dashboardTab === 'classes' ? openCreateModal() : setDashboardTab('classes')} style={dashboardTab === 'classes' ? styles.newButton : undefined}>
           {dashboardTab === 'today' ? <Text style={styles.seeAll}>See all ›</Text> : <MaterialIcons name="add" size={18} color="#FFFFFF" />}
           {dashboardTab === 'classes' && <Text style={styles.primaryText}>New</Text>}
         </Pressable>
@@ -301,8 +385,14 @@ export default function TeacherDashboardScreen({
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={teacherColors.primary} onRefresh={() => { setRefreshing(true); void loadClasses(true); }} />}
         ListEmptyComponent={loading ? <ActivityIndicator style={{ padding: 32 }} color={teacherColors.primary} /> : <Text style={styles.emptyReview}>{classes.length ? 'No matching classes' : 'Create your first class to get started.'}</Text>}
         ListFooterComponent={dashboardTab === 'today' ? <>
-          <Pressable onPress={() => setShowCreate(true)} style={styles.createOutline}><Text style={styles.buttonText}>+ Create class</Text></Pressable>
-          <TeacherStruggleAlerts api={api} viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''} onReview={openReview} />
+          <Pressable onPress={openCreateModal} style={styles.createOutline}><Text style={styles.buttonText}>+ Create class</Text></Pressable>
+          <TeacherStruggleAlerts
+            api={api}
+            readGet={readGet}
+            readsCache={readsCache}
+            viewerId={teacher?.username ? `${teacher?.school_code || ''}:${teacher.username}` : ''}
+            onReview={openReview}
+          />
         </> : undefined}
         renderItem={({ item, index }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`} onPress={() => router.push(`${classRoutePrefix}/${item.id}` as any)}
@@ -314,10 +404,46 @@ export default function TeacherDashboardScreen({
                 const openTerm = [3, 2, 1].find(term => !(item as any)[`term${term}_locked`]);
                 return <View style={styles.termStatus}><View style={[styles.termDot, !openTerm && { backgroundColor: teacherColors.inkMuted }]} /><Text style={[styles.termStatusText, !openTerm && { color: teacherColors.inkMuted }]}>{openTerm ? `Term ${openTerm} open` : 'Terms locked'}</Text></View>;
               })()}
+              {dashboardTab === 'today' && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete class ${item.name}`}
+                  hitSlop={6}
+                  onPress={event => { event.stopPropagation(); openDeleteModal(item); }}
+                  style={styles.todayDeleteBtn}
+                >
+                  <MaterialIcons name="delete-outline" size={18} color="#B91C1C" />
+                </Pressable>
+              )}
               <MaterialIcons name="chevron-right" size={20} color={teacherColors.inkMuted} />
             </View>
             {dashboardTab === 'classes' && <>
-              <View style={styles.joinPanel}><View><Text style={styles.joinLabel}>JOIN CODE</Text><Text style={styles.code}>{item.invite_code}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`Share invite code for ${item.name}`} onPress={event => { event.stopPropagation(); void shareInviteCode(item); }} style={styles.sharePill}><MaterialIcons name="ios-share" size={16} color={teacherColors.primary} /><Text style={styles.shareLabel}>{copiedCode === item.invite_code ? 'Copied' : 'Share'}</Text></Pressable></View>
+              <View style={styles.joinPanel}>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.joinLabel}>JOIN CODE</Text>
+                  <Text style={styles.code}>{item.invite_code}</Text>
+                </View>
+                <View style={styles.cardActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share invite code for ${item.name}`}
+                    onPress={event => { event.stopPropagation(); void shareInviteCode(item); }}
+                    style={styles.sharePill}
+                  >
+                    <MaterialIcons name="ios-share" size={16} color={teacherColors.primary} />
+                    <Text style={styles.shareLabel}>{copiedCode === item.invite_code ? 'Copied' : 'Share'}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete class ${item.name}`}
+                    onPress={event => { event.stopPropagation(); openDeleteModal(item); }}
+                    style={styles.deletePill}
+                  >
+                    <MaterialIcons name="delete-outline" size={16} color="#B91C1C" />
+                    <Text style={styles.deletePillLabel}>Delete</Text>
+                  </Pressable>
+                </View>
+              </View>
             </>}
           </Pressable>
         )}
@@ -337,17 +463,216 @@ export default function TeacherDashboardScreen({
         </View></View>
       </Modal>}
       <TeacherBottomNav activeTab={dashboardTab} host={host} pendingReviewCount={pendingReviews} />
-      <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close create class" onPress={() => !saving && setShowCreate(false)} />
-          <View style={styles.sheet}>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}><Text style={styles.title}>Create class</Text><Pressable accessibilityLabel="Close" disabled={saving} onPress={() => setShowCreate(false)} style={styles.shareButton}><MaterialIcons name="close" size={22} color={teacherColors.primary} /></Pressable></View>
-            <Text style={styles.fieldLabel}>Class name</Text><TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Rizal" editable={!saving} />
-            <Text style={styles.fieldLabel}>Grade level</Text><View style={styles.row}>{[7, 8, 9, 10].map(level => <Pressable key={level} accessibilityRole="button" accessibilityState={{ selected: grade === String(level) }} onPress={() => setGrade(String(level))} style={[styles.filter, { flex: 1 }, grade === String(level) && styles.filterActive]}><Text style={[styles.filterText, grade === String(level) && { color: '#FFFFFF' }]}>G{level}</Text></Pressable>)}</View>
-            <Pressable accessibilityRole="button" disabled={saving} onPress={createClass} style={[styles.primaryButton, { marginTop: 24 }]}>{saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Create class</Text>}</Pressable>
+      {showCreate && (
+        <Modal
+          visible
+          transparent
+          statusBarTranslucent
+          animationType="none"
+          onRequestClose={() => { if (!saving) setShowCreate(false); }}
+        >
+          <View style={styles.modalBackdrop}>
+            <KeyboardAvoidingView
+              behavior="padding"
+              style={styles.modalKeyboardAvoid}
+            >
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                accessibilityLabel="Close create class"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  if (!saving) setShowCreate(false);
+                }}
+              />
+              <ScrollView
+                style={styles.createSheetScroll}
+                contentContainerStyle={styles.createSheetContent}
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                  <Text style={styles.title}>Create class</Text>
+                  <Pressable
+                    accessibilityLabel="Close"
+                    disabled={saving}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setShowCreate(false);
+                    }}
+                    style={styles.shareButton}
+                  >
+                    <MaterialIcons name="close" size={22} color={teacherColors.primary} />
+                  </Pressable>
+                </View>
+                <Text style={styles.fieldLabel}>Class name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={(value) => { setName(value); if (createError) setCreateError(''); }}
+                  placeholder="e.g. Rizal"
+                  placeholderTextColor={teacherColors.inkMuted}
+                  returnKeyType="done"
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                  editable={!saving}
+                />
+                <Text style={styles.fieldLabel}>Grade level</Text>
+                <View style={styles.row}>
+                  {[7, 8, 9, 10].map(level => (
+                    <Pressable
+                      key={level}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: grade === String(level) }}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setGrade(String(level));
+                        if (createError) setCreateError('');
+                      }}
+                      style={[styles.filter, { flex: 1 }, grade === String(level) && styles.filterActive]}
+                    >
+                      <Text style={[styles.filterText, grade === String(level) && { color: '#FFFFFF' }]}>G{level}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {!!createError && (
+                  <Text accessibilityRole="alert" style={styles.createError}>{createError}</Text>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    void createClass();
+                  }}
+                  style={[styles.primaryButton, { marginTop: 20, opacity: saving ? 0.75 : 1 }]}
+                >
+                  {saving ? (
+                    <>
+                      <ActivityIndicator color="#FFFFFF" />
+                      <Text style={styles.primaryText}>Setting up DepEd modules...</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.primaryText}>Create class</Text>
+                  )}
+                </Pressable>
+              </ScrollView>
+            </KeyboardAvoidingView>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      )}
+      {deleteTarget && (
+        <Modal
+          visible
+          transparent
+          statusBarTranslucent
+          animationType="none"
+          onRequestClose={closeDeleteModal}
+        >
+          <View style={styles.modalBackdrop}>
+            <KeyboardAvoidingView
+              behavior="padding"
+              style={styles.modalKeyboardAvoid}
+            >
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                accessibilityLabel="Cancel delete class"
+                onPress={closeDeleteModal}
+              />
+              <ScrollView
+                style={styles.createSheetScroll}
+                contentContainerStyle={styles.createSheetContent}
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                  <View style={styles.row}>
+                    <View style={styles.dangerIconBadge}>
+                      <MaterialIcons name="warning-amber" size={20} color="#B91C1C" />
+                    </View>
+                    <Text style={styles.title}>Delete class?</Text>
+                  </View>
+                  <Pressable
+                    accessibilityLabel="Close"
+                    disabled={deleting}
+                    onPress={closeDeleteModal}
+                    style={styles.shareButton}
+                  >
+                    <MaterialIcons name="close" size={22} color={teacherColors.primary} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.dangerSummaryBox}>
+                  <Text style={styles.dangerSummaryTitle}>
+                    {deleteTarget.name} · Grade {deleteTarget.grade_level}
+                  </Text>
+                  <Text style={styles.dangerSummaryCopy}>
+                    This permanently removes this class, its modules, and {deleteTarget.student_count ?? 0}{' '}
+                    {deleteTarget.student_count === 1 ? 'learner enrollment' : 'learner enrollments'}. Classes with recorded student quiz runs are protected and cannot be deleted.
+                  </Text>
+                </View>
+
+                <Text style={styles.fieldLabel}>
+                  Type <Text style={styles.confirmToken}>"{deleteTarget.name}"</Text> to confirm deletion
+                </Text>
+                <TextInput
+                  style={styles.input}
+                  value={deleteConfirmText}
+                  onChangeText={(value) => {
+                    setDeleteConfirmText(value);
+                    if (deleteError) setDeleteError('');
+                  }}
+                  placeholder={deleteTarget.name}
+                  placeholderTextColor={teacherColors.inkMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                  editable={!deleting}
+                />
+
+                {!!deleteError && (
+                  <Text accessibilityRole="alert" style={styles.createError}>{deleteError}</Text>
+                )}
+
+                <View style={styles.deleteActionRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={deleting}
+                    onPress={closeDeleteModal}
+                    style={[styles.cancelSheetButton, deleting && { opacity: 0.6 }]}
+                  >
+                    <Text style={styles.cancelSheetText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !isDeleteConfirmed || deleting }}
+                    disabled={!isDeleteConfirmed || deleting}
+                    onPress={() => void confirmDeleteClass()}
+                    style={[
+                      styles.dangerConfirmButton,
+                      (!isDeleteConfirmed || deleting) && { opacity: 0.4 },
+                    ]}
+                  >
+                    {deleting ? (
+                      <>
+                        <ActivityIndicator color="#FFFFFF" />
+                        <Text style={styles.primaryText}>Deleting...</Text>
+                      </>
+                    ) : (
+                      <>
+                        <MaterialIcons name="delete-forever" size={18} color="#FFFFFF" />
+                        <Text style={styles.primaryText}>Delete class</Text>
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
@@ -409,14 +734,31 @@ const styles = StyleSheet.create({
   terms: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: teacherColors.borderSubtle, paddingVertical: 8, marginVertical: 10 },
   term: { flex: 1, paddingHorizontal: 8, gap: 4 },
   termTitle: { color: teacherColors.ink, fontSize: 12, fontWeight: '700' },
-  joinPanel: { marginTop: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: '#FBF5EF', borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  joinPanel: { marginTop: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: '#FBF5EF', borderRadius: 13, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   joinLabel: { fontSize: 9, letterSpacing: 1.4, color: teacherColors.inkMuted, marginBottom: 3 },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  todayDeleteBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FFF5F5', borderWidth: 1, borderColor: '#F5C2C7', alignItems: 'center', justifyContent: 'center' },
   sharePill: { minHeight: 42, paddingHorizontal: 13, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E9CDD6', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   shareLabel: { color: teacherColors.primary, fontSize: 12, fontWeight: '700' },
+  deletePill: { minHeight: 42, paddingHorizontal: 12, borderRadius: 11, backgroundColor: '#FFF5F5', borderWidth: 1, borderColor: '#F5C2C7', flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
+  deletePillLabel: { color: '#B91C1C', fontSize: 12, fontWeight: '700' },
   code: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: teacherColors.ink },
   shareButton: { width: 42, height: 42, borderWidth: 1, borderColor: teacherColors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(32,18,26,0.4)' },
+  modalKeyboardAvoid: { flex: 1, justifyContent: 'flex-end' },
   sheet: { padding: 24, paddingBottom: 36, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FCF6ED' },
+  createSheetScroll: { flexGrow: 0, maxHeight: '88%', borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: '#FCF6ED' },
+  createSheetContent: { padding: 24, paddingBottom: 36 },
   fieldLabel: { fontSize: 13, color: teacherColors.inkSecondary, fontWeight: '600', marginTop: 20, marginBottom: 8 },
   input: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: teacherColors.border, borderRadius: 10, padding: 12, fontSize: 16, color: teacherColors.ink },
+  createError: { color: '#B91C1C', fontSize: 13, fontWeight: '600', marginTop: 14, lineHeight: 18 },
+  dangerIconBadge: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center' },
+  dangerSummaryBox: { marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: '#FFF5F5', borderWidth: 1, borderColor: '#FECACA', gap: 4 },
+  dangerSummaryTitle: { fontSize: 14, fontWeight: '800', color: '#991B1B' },
+  dangerSummaryCopy: { fontSize: 12.5, lineHeight: 18, color: '#7F1D1D' },
+  confirmToken: { fontWeight: '800', color: teacherColors.ink },
+  deleteActionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20 },
+  cancelSheetButton: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: teacherColors.border, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  cancelSheetText: { color: teacherColors.ink, fontSize: 14, fontWeight: '700' },
+  dangerConfirmButton: { flex: 1.4, minHeight: 46, borderRadius: 12, backgroundColor: '#B91C1C', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14 },
 });

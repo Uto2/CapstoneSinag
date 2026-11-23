@@ -29,8 +29,8 @@ def require_module_access(user, module):
     require_status(module_status(user, module))
 
 
-def require_item_access(user, item, context=None):
-    require_status(item_status(user, item, context))
+def require_item_access(user, item, context=None, *, review_checked=False):
+    require_status(item_status(user, item, context, review_checked=review_checked))
 
 
 def require_teacher_quest_access(user, quest):
@@ -55,7 +55,7 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None, context=
         except (ValueError, TypeError, AttributeError):
             raise PermissionDenied('Invalid activity context.')
         linked = linked.filter(pk=item_id, type='activity')
-    if quest.lesson_items.exists() or item_id:
+    if item_id or quest.lesson_items.exists():
         if not item_id:
             linked = linked.filter(module__class_ref__enrollments__student=user)
             if user.school_id:
@@ -77,7 +77,7 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None, context=
         ):
             try:
                 item_ctx = context if context and context.owner == (user.pk, user.role, user.school_id, item.module.class_ref_id) else None
-                require_item_access(user, item, context=item_ctx)
+                require_item_access(user, item, context=item_ctx, review_checked=True)
                 return item.module.class_ref
             except PermissionDenied as error:
                 denied.append(error)

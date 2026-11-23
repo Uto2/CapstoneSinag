@@ -17,6 +17,7 @@ import { submissionResult } from '../../lib/submissionResult';
 import { apiErrorMessage, feedbackAction } from '../../lib/availability';
 import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer, syncQueue } from '../../lib/offlineSync';
 import { loadQuestRun, reserveQuestEvent } from '../../lib/offlineLearning';
+import { cachedCoreGrant } from '../../lib/content/coreOffline';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
 
 export default function QuizScreen() {
@@ -95,26 +96,27 @@ export default function QuizScreen() {
     setLoadError('');
     setIsLoading(true);
     try {
-      const { cachedCoreGrant } = await import('../../lib/content/coreOffline');
       if (!practiceReplay && await cachedCoreGrant({questId,assignmentId,completionItemId})) {
         if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId,topicSessionId}} as any);
         return;
       }
-      try {
-        const historyRes = await api.get(`/quests/${questId}/attempts/`, {
-          params: { assignment_id: assignmentId, completion_item_id: completionItemId },
-        });
-        const existingCompleted = (historyRes.data?.attempts || []).find(
-          (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
-        );
-        if (!practiceReplay && !topicSessionId && existingCompleted && matchesSession(scope.owner, scope.epoch)) {
-          router.replace({
-            pathname: '/quest/analytics',
-            params: { questId, attemptId: existingCompleted.attempt_id },
-          } as any);
-          return;
-        }
-      } catch {}
+      if (!practiceReplay && !topicSessionId) {
+        try {
+          const historyRes = await api.get(`/quests/${questId}/attempts/`, {
+            params: { assignment_id: assignmentId, completion_item_id: completionItemId },
+          });
+          const existingCompleted = (historyRes.data?.attempts || []).find(
+            (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
+          );
+          if (existingCompleted && matchesSession(scope.owner, scope.epoch)) {
+            router.replace({
+              pathname: '/quest/analytics',
+              params: { questId, attemptId: existingCompleted.attempt_id },
+            } as any);
+            return;
+          }
+        } catch {}
+      }
       const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId, practice: practiceReplay });
       if (!matchesSession(scope.owner, scope.epoch)) return;
       if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId, topicSessionId, ...(practiceReplay ? { practice: '1' } : {}) } } as any); return; }

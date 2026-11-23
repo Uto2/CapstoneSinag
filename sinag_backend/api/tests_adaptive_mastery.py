@@ -44,7 +44,7 @@ class AdaptiveMasteryTests(APITestCase):
         event, response = self.submit()
         self.assertEqual(response.status_code, 200, response.data)
         record = UserMastery.objects.get(user=self.student, skill=self.skill)
-        self.assertAlmostEqual(record.p_l, update_bkt_probability(.3, .1, .1, .5, True))
+        self.assertAlmostEqual(record.p_l, update_bkt_probability(.3, .1, .2, .5, True))
         self.assertEqual(record.p_g, .2)
         params = Interaction.objects.get().mastery_parameters
         self.assertEqual(params['p_g'], .5)

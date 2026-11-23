@@ -3,6 +3,13 @@ import { matchesSession, sessionScope } from './sessionScope';
 import { newSubmissionEvent } from './submissionEvent';
 import { localQuestDeadline } from './questTiming';
 import { offlineChanged } from './offlineSignals';
+import {
+  cachedCoreGrant,
+  loadCoreRun,
+  reserveCoreEvent,
+  saveCoreCheckpoint,
+} from './content/coreOffline';
+import { resolveSource } from './content/sourceResolver';
 
 export type QuestContext = { questId: string; completionItemId?: string; assignmentId?: string; practice?: boolean };
 export type LearningDownload = {
@@ -184,8 +191,14 @@ export async function loadQuestRun(api: any, context: QuestContext) {
   const scope = requireOwner();
   let data: any, response: any;
   try {
-    data = (await api.get(`/quests/${context.questId}/`, { params: { assignment_id: context.assignmentId, completion_item_id: context.completionItemId }, timeout: 12000 })).data;
-    response = await api.post(`/quests/${context.questId}/start/`, { completion_item_id: context.completionItemId, assignment_id: context.assignmentId, practice: Boolean(context.practice) }, { timeout: 12000 });
+    const [detailOutcome, startOutcome] = await Promise.allSettled([
+      Promise.resolve().then(() => api.get(`/quests/${context.questId}/`, { params: { assignment_id: context.assignmentId, completion_item_id: context.completionItemId }, timeout: 12000 })),
+      Promise.resolve().then(() => api.post(`/quests/${context.questId}/start/`, { completion_item_id: context.completionItemId, assignment_id: context.assignmentId, practice: Boolean(context.practice) }, { timeout: 12000 })),
+    ]);
+    if (detailOutcome.status === 'rejected') throw detailOutcome.reason;
+    if (startOutcome.status === 'rejected') throw startOutcome.reason;
+    data = detailOutcome.value.data;
+    response = startOutcome.value;
   } catch (error) {
     check(scope);
     if (context.practice || !recoverableConnectionError(error)) { await invalidateContext(context); throw error; }
@@ -225,7 +238,6 @@ export async function loadLesson(api: any, itemId: string) {
 // Persist ID consumption before use; a restarted client cannot reuse an ID for
 // a different answer. Losing an unused ID is safe, duplicating one is not.
 export async function reserveQuestEvent(context: QuestContext, fallbackIds: string[], contentVersion: string) {
-  const { reserveCoreEvent } = await import('./content/coreOffline');
   const coreEvent = context.practice ? null : await reserveCoreEvent(context); if (coreEvent) return coreEvent;
   const scope = requireOwner(); let result: any;
   await update(scope.owner, rows => {
@@ -255,18 +267,16 @@ export async function invalidateOfflineRun(owner: string, attemptId: string, rea
 
 // Adaptive packs share the existing per-owner quota, lease and serialized writes.
 export async function loadAdaptiveRun(api: any, context: QuestContext) {
-  const core = await import('./content/coreOffline');
   const scopeForSource = requireOwner();
-  const grant = context.practice ? null : await core.cachedCoreGrant(context);
+  const grant = context.practice ? null : await cachedCoreGrant(context);
   const saved = (await learningDownloads()).find(row => sameContext(row,context) && !row.invalidReason && row.validUntil>Date.now() && row.quest?.adaptive_pack);
   const origin = saved?.quest?.adaptive_pack?.content_origin;
-  const { resolveSource } = await import('./content/sourceResolver');
   // Compare only sources for this already-selected authorized activity context.
   const source = resolveSource({owner:scopeForSource.owner,currentOwner:sessionScope().owner||'',released:!!(grant||saved),available:!!(grant||saved),
     remediation:saved&&origin==='remediation'?{kind:'remediation',questId:context.questId}:undefined,
     teacher:saved&&origin!=='core_pool'&&origin!=='remediation'?{kind:'teacher',questId:context.questId}:undefined,
     core:grant?{kind:'core_pool',questId:context.questId}:undefined});
-  if (source?.kind==='core_pool') return core.loadCoreRun(api, context);
+  if (source?.kind==='core_pool') return loadCoreRun(api, context);
   const scope = requireOwner();
   let response:any, pack:any;
   try {
@@ -290,7 +300,6 @@ export async function loadAdaptiveRun(api: any, context: QuestContext) {
   await put(row,scope);return {pack,run,offline:false};
 }
 export async function saveAdaptiveCheckpoint(context:QuestContext,pack:any) {
-  const { saveCoreCheckpoint } = await import('./content/coreOffline');
   if (!context.practice && await saveCoreCheckpoint(context,pack)) return;
   const scope=requireOwner();
   await update(scope.owner,rows=>{check(scope);const row=rows.find(r=>sameContext(r,context));

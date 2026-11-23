@@ -2736,20 +2736,28 @@ def ensure_grade7_measurement_pilot_skill(*, apply=True):
     if fixture_path.exists():
         rows = json.loads(fixture_path.read_text(encoding="utf-8")).get("micro_skills", [])
         unit_rows = [r for r in rows if r.get("topic_key") == "g7_t2_unit_conversions"]
+        unit_codes = [r["code"] for r in unit_rows]
+        existing_codes = set(
+            MicroSkill.objects.filter(code__in=unit_codes).values_list("code", flat=True)
+        )
+        new_micros = []
         for row in unit_rows:
-            existing_ms = MicroSkill.objects.filter(code=row["code"]).first()
-            if existing_ms is None:
+            if row["code"] not in existing_codes:
                 microskills_seeded.append(row["code"])
                 if apply and skill is not None:
-                    MicroSkill.objects.create(
-                        skill=skill,
-                        code=row["code"],
-                        name=row["name"],
-                        description=row.get("description", ""),
-                        deped_code=row.get("deped_code"),
-                        sort_order=row.get("sort_order", 0),
-                        is_active=row.get("is_active", True),
+                    new_micros.append(
+                        MicroSkill(
+                            skill=skill,
+                            code=row["code"],
+                            name=row["name"],
+                            description=row.get("description", ""),
+                            deped_code=row.get("deped_code"),
+                            sort_order=row.get("sort_order", 0),
+                            is_active=row.get("is_active", True),
+                        )
                     )
+        if new_micros:
+            MicroSkill.objects.bulk_create(new_micros, batch_size=100)
 
     return {
         "skill_id": str(skill.id) if skill is not None else None,
@@ -3437,13 +3445,134 @@ def provision_starter_modules_for_class(
     if not specs:
         return summary
 
+    grade_skills = list(Skill.objects.filter(grade_level=classroom.grade_level))
+    skills_by_code_db = {s.deped_code: s for s in grade_skills if s.deped_code}
+    skills_by_term_name = {(s.term_number, s.name): s for s in grade_skills}
     skills_by_code = {}
     for spec in specs:
-        resolved = _resolve_skill_for_spec(spec, apply=apply)
+        code = spec["deped_code"]
+        if code in skills_by_code:
+            continue
+        resolved = skills_by_code_db.get(code)
+        if resolved is None:
+            for cand_name in spec.get("match_skill_names") or []:
+                resolved = skills_by_term_name.get((spec["term_number"], cand_name))
+                if resolved is not None:
+                    changed = []
+                    if not resolved.deped_code:
+                        resolved.deped_code = code
+                        changed.append("deped_code")
+                    if not (resolved.domain or "").strip():
+                        resolved.domain = "Measurement and Geometry"
+                        changed.append("domain")
+                    if changed and apply:
+                        resolved.save(update_fields=changed)
+                    if apply and spec.get("package_id") == "deped-g7-t2-measurement-units":
+                        ensure_grade7_measurement_pilot_skill(apply=True)
+                    skills_by_code_db[code] = resolved
+                    break
         if resolved is not None:
-            skills_by_code[spec["deped_code"]] = resolved
+            skills_by_code[code] = resolved
 
     if not skills_by_code and not (include_measurement_pilot and classroom.grade_level == 7):
+        return summary
+
+    # Fast bulk path for newly created (empty) classes: reduces ~900 sequential SQL
+    # round-trips on cloud Postgres down to ~10 batched queries (<0.5s).
+    if apply and not classroom.modules.exists():
+        micro_by_code = {
+            ms.code: ms
+            for ms in MicroSkill.objects.filter(skill__in=skills_by_code.values())
+        }
+        new_modules = []
+        new_quests = []
+        new_items = []
+        new_problems = []
+        new_steps = []
+        new_hints = []
+
+        for spec in specs:
+            pkg_id = spec["package_id"]
+            skill = skills_by_code.get(spec["deped_code"])
+            if skill is None:
+                continue
+
+            mod = LessonModule(
+                class_ref=classroom,
+                skill=skill,
+                title=spec["module_title"],
+                description=spec["module_description"],
+                order=spec["module_order"],
+                is_published=True,
+            )
+            new_modules.append(mod)
+            summary["modules_created"].append(spec["module_title"])
+            summary["packages_created"].append(pkg_id)
+
+            note_payload = _build_note_payload(spec)
+            note_spec_hash = _starter_item_hash("note", spec["note_title"], note_payload)
+            note_gen_meta = _build_generation_metadata(spec, "note", note_spec_hash)
+            new_items.append(
+                LessonItem(
+                    module=mod,
+                    type="note",
+                    status="published",
+                    title=spec["note_title"],
+                    content=note_payload,
+                    generation_metadata=note_gen_meta,
+                    ai_generated=False,
+                    order=1,
+                )
+            )
+
+            quest = QuestLine(
+                skill=skill,
+                name=spec["quest_name"],
+                is_shared=False,
+                created_by=classroom.teacher,
+                assigned_class=classroom,
+            )
+            new_quests.append(quest)
+
+            activity_spec_hash = _starter_item_hash("activity", spec["activity_title"], spec["problems"])
+            activity_gen_meta = _build_generation_metadata(spec, "activity", activity_spec_hash)
+            new_items.append(
+                LessonItem(
+                    module=mod,
+                    type="activity",
+                    status="published",
+                    title=spec["activity_title"],
+                    content={},
+                    generation_metadata=activity_gen_meta,
+                    ai_generated=False,
+                    quest=quest,
+                    order=3,
+                )
+            )
+
+            p_list, s_list, h_list = _build_bulk_problem_objects(
+                quest, skill, spec["problems"], micro_by_code
+            )
+            new_problems.extend(p_list)
+            new_steps.extend(s_list)
+            new_hints.extend(h_list)
+            summary["items_created"] += 2
+            summary["quests_populated"] += 1
+
+        with transaction.atomic():
+            if new_modules:
+                LessonModule.objects.bulk_create(new_modules, batch_size=200)
+            if new_quests:
+                QuestLine.objects.bulk_create(new_quests, batch_size=200)
+            if new_items:
+                LessonItem.objects.bulk_create(new_items, batch_size=200)
+            if new_problems:
+                Problem.objects.all()._guarded_bulk_create(new_problems, batch_size=200)
+            if new_steps:
+                ScaffoldedStep.objects.all()._guarded_bulk_create(new_steps, batch_size=200)
+            if new_hints:
+                Hint.objects.bulk_create(new_hints, batch_size=200)
+
         return summary
 
     def _run():

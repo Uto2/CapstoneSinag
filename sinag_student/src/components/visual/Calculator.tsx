@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { calculate } from '../../lib/visual/calculator';
+import { sessionScope } from '../../lib/sessionScope';
 
 const scientific = [
   [{ label: 'sin', token: 'sin(' }, { label: 'cos', token: 'cos(' }, { label: 'tan', token: 'tan(' }, { label: '√', token: 'sqrt(' }],
@@ -14,18 +16,132 @@ const keypad = [
   [{ label: '1', token: '1' }, { label: '2', token: '2' }, { label: '3', token: '3' }, { label: '+', token: '+' }],
 ];
 
-export default function Calculator() {
-  const [expression, setExpression] = useState('');
-  const [result, setResult] = useState('0');
-  const append = (token: string) => { setExpression(value => (value + token).slice(0, 128)); setResult('0'); };
+type CalcSnapshot = { expression: string; result: string; scopeId?: string };
+const EMPTY_CALC: CalcSnapshot = { expression: '', result: '0' };
+const memoryCache = new Map<string, CalcSnapshot>();
+const listeners = new Set<() => void>();
+
+function calcOwnerKey(): string {
+  return sessionScope().owner || 'guest';
+}
+
+function storageKey(owner: string): string {
+  return `@sinag:${owner}:calculator_state:v2`;
+}
+
+function matchesScope(saved: CalcSnapshot | undefined, scopeId?: string): boolean {
+  if (!saved) return false;
+  if (!scopeId) return true;
+  return saved.scopeId === scopeId;
+}
+
+export function getSavedCalculatorState(scopeId?: string): CalcSnapshot {
+  const saved = memoryCache.get(calcOwnerKey());
+  return matchesScope(saved, scopeId) ? saved! : EMPTY_CALC;
+}
+
+export function subscribeCalculatorState(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function saveCalculatorState(owner: string, next: CalcSnapshot) {
+  memoryCache.set(owner, next);
+  listeners.forEach((fn) => fn());
+  void AsyncStorage.setItem(storageKey(owner), JSON.stringify(next)).catch(() => {});
+}
+
+export function syncCalculatorScope(scopeId: string): CalcSnapshot {
+  if (!scopeId) return EMPTY_CALC;
+  const owner = calcOwnerKey();
+  const saved = memoryCache.get(owner);
+  if (saved && saved.scopeId === scopeId) return saved;
+  const reset: CalcSnapshot = { expression: '', result: '0', scopeId };
+  saveCalculatorState(owner, reset);
+  return reset;
+}
+
+export async function hydrateCalculatorState(scopeId?: string): Promise<CalcSnapshot> {
+  const owner = calcOwnerKey();
+  const existing = memoryCache.get(owner);
+  if (existing) {
+    if (scopeId && existing.scopeId && existing.scopeId !== scopeId) {
+      return syncCalculatorScope(scopeId);
+    }
+    return matchesScope(existing, scopeId) ? existing : EMPTY_CALC;
+  }
+  try {
+    const raw = await AsyncStorage.getItem(storageKey(owner));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.expression === 'string' && typeof parsed.result === 'string') {
+        const savedScope = typeof parsed.scopeId === 'string' ? parsed.scopeId : undefined;
+        if (scopeId && savedScope !== scopeId) {
+          return syncCalculatorScope(scopeId);
+        }
+        const clean: CalcSnapshot = {
+          expression: parsed.expression.slice(0, 128),
+          result: parsed.result.slice(0, 128),
+          scopeId: savedScope ?? scopeId,
+        };
+        memoryCache.set(owner, clean);
+        listeners.forEach((fn) => fn());
+        return clean;
+      }
+    }
+  } catch {}
+  return scopeId ? syncCalculatorScope(scopeId) : EMPTY_CALC;
+}
+
+export default function Calculator({ scopeId = 'math-tools' }: { scopeId?: string } = {}) {
+  const owner = calcOwnerKey();
+  const initial = getSavedCalculatorState(scopeId);
+  const [expression, setExpression] = useState(initial.expression);
+  const [result, setResult] = useState(initial.result);
+
+  useEffect(() => {
+    let active = true;
+    const cached = memoryCache.get(owner);
+    if (cached && cached.scopeId === scopeId) {
+      setExpression(cached.expression);
+      setResult(cached.result);
+    } else if (cached && scopeId && cached.scopeId && cached.scopeId !== scopeId) {
+      const reset = syncCalculatorScope(scopeId);
+      setExpression(reset.expression);
+      setResult(reset.result);
+    } else {
+      setExpression('');
+      setResult('0');
+      void hydrateCalculatorState(scopeId).then((loaded) => {
+        if (!active || calcOwnerKey() !== owner) return;
+        setExpression(loaded.expression);
+        setResult(loaded.result);
+      });
+    }
+    return () => { active = false; };
+  }, [owner, scopeId]);
+
+  const update = (nextExpr: string, nextResult: string) => {
+    const bounded = nextExpr.slice(0, 128);
+    setExpression(bounded);
+    setResult(nextResult);
+    saveCalculatorState(owner, { expression: bounded, result: nextResult, scopeId });
+  };
+
+  const append = (token: string) => {
+    update((expression + token).slice(0, 128), '0');
+  };
   const act = (key: { token?: string; action?: string }) => {
-    if (key.action === 'clear') { setExpression(''); setResult('0'); return; }
-    if (key.action === 'back') { setExpression(value => value.slice(0, -1)); setResult('0'); return; }
+    if (key.action === 'clear') { update('', '0'); return; }
+    if (key.action === 'back') { update(expression.slice(0, -1), '0'); return; }
     if (key.token) append(key.token);
   };
   const run = () => {
-    try { setResult(String(calculate(expression))); }
-    catch (error: any) { setResult(error.message); }
+    try {
+      update(expression, String(calculate(expression)));
+    } catch (error: any) {
+      update(expression, error.message);
+    }
   };
   return <View style={styles.card}>
     <View style={styles.header}>
@@ -35,7 +151,7 @@ export default function Calculator() {
     <View style={styles.display}>
       <Text style={styles.mode}>DEG</Text>
       <TextInput accessibilityLabel="Calculator expression" value={expression} maxLength={128}
-        onChangeText={value => { setExpression(value); setResult('0'); }} autoCapitalize="none" autoCorrect={false} style={styles.expression} />
+        onChangeText={value => update(value, '0')} autoCapitalize="none" autoCorrect={false} style={styles.expression} />
       <Text accessibilityLiveRegion="polite" numberOfLines={2} adjustsFontSizeToFit style={styles.result}>{result}</Text>
     </View>
     <View style={styles.rows}>

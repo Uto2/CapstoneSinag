@@ -35,7 +35,7 @@ export function ownedPlan(plan: RemediationPlan, userId: string, attemptId: stri
 export function remediationRoute(plan: RemediationPlan, purpose: 'practice' | 'followup') {
   const run = purpose === 'practice' ? plan.practice_attempt_id : plan.followup_attempt_id;
   const state = purpose === 'practice' ? plan.practice_attempt_state : plan.followup_attempt_state;
-  if (!run) return '/quest/splash';
-  if (plan.origin === 'struggle_event' && state && state !== 'finalized') return '/quest/adaptive';
-  return '/quest/victory';
+  if (run && state === 'finalized') return '/quest/victory';
+  if (plan.origin === 'struggle_event') return '/quest/adaptive';
+  return '/quest/quiz';
 }

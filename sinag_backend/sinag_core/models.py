@@ -158,6 +158,7 @@ class Enrollment(models.Model):
     class Meta:
         db_table = 'ENROLLMENTS'
         unique_together = ('enrolled_class', 'student')
+        constraints = [models.UniqueConstraint(fields=['student'], name='one_class_per_student')]
 
     def __str__(self):
         return f"{self.student.username} in {self.enrolled_class.name}"
@@ -618,7 +619,7 @@ class UserMastery(models.Model):
     
     p_l = models.FloatField(default=0.3, db_column='Mastery_PL')  # Prior Knowledge P(L0)
     p_t = models.FloatField(default=0.1, db_column='Mastery_PT')  # Learn Rate P(T)
-    p_s = models.FloatField(default=0.1, db_column='Mastery_PS')  # Slip Rate P(S)
+    p_s = models.FloatField(default=0.2, db_column='Mastery_PS')  # Slip Rate P(S)
     p_g = models.FloatField(default=0.2, db_column='Mastery_PG')  # Guess Rate P(G)
     
     consecutive_failures = models.IntegerField(default=0, db_column='Mastery_ConsecutiveFailures')

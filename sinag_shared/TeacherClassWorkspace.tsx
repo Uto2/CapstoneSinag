@@ -319,7 +319,10 @@ export default function TeacherClassWorkspace({
   }, [availableQuests]);
 
   const refreshReviewSummary = useCallback(() => {
-    api.get('/teacher/review-queue/summary/')
+    const req = api.readGet
+      ? api.readGet('/teacher/review-queue/summary/', { params: { counts_only: 1 }, staleTime: 30000 })
+      : api.get('/teacher/review-queue/summary/', { params: { counts_only: 1 } });
+    req
       .then((res) => setPendingReviewCount(Number(res.data?.total_pending ?? 0)))
       .catch(() => {});
   }, [api]);
@@ -1610,6 +1613,29 @@ export default function TeacherClassWorkspace({
 
                       {/* Module Items — Shown only when this module is expanded */}
                       {modExpanded && <>
+                      {!mod.is_published && visibleItems.some((item: any) => item.status === 'published') && (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => toggleModulePublish(mod.id)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            backgroundColor: '#FFFBEB',
+                            borderWidth: 1,
+                            borderColor: '#F59E0B',
+                            borderRadius: 10,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            marginBottom: 8,
+                          }}
+                        >
+                          <MaterialIcons name="visibility-off" size={16} color="#B45309" />
+                          <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: '#92400E', lineHeight: 16 }}>
+                            This module is DRAFT — students cannot see its LIVE items yet. Tap here or tap DRAFT above to publish this module.
+                          </Text>
+                        </Pressable>
+                      )}
                       {visibleItems.map((item: any) => {
                         const canOpen =
                           item.type === 'note' ||

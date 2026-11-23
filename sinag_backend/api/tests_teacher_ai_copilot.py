@@ -580,3 +580,169 @@ class TeacherAICoPilotTests(APITestCase):
                 domain=self.skill.domain or '',
                 single_problem_only=True,
             )
+
+    @patch('rag_engine.utils.generate_module_lesson_draft')
+    @patch('rag_engine.views.generate_quiz_item')
+    def test_approving_ai_lesson_or_quiz_in_draft_module_auto_publishes_parent_module(
+        self, mock_gen_quiz, mock_gen_lesson
+    ):
+        draft_module = LessonModule.objects.create(
+            class_ref=self.classroom,
+            skill=self.skill,
+            title='Custom Teacher Module',
+            order=5,
+            is_published=False,
+        )
+        mock_gen_lesson.return_value = GeneratedText(
+            '## Polynomial Operations\nStep-by-step worked lesson.',
+            {'chunk_ids': ['c1'], 'generation_model': 'gemini-2.5-flash'},
+        )
+        self.client.force_authenticate(self.teacher)
+        gen_res = self.client.post(
+            '/api/v1/rag/generate-module-lesson/',
+            {'module_id': str(draft_module.pk), 'focus_context': 'Polynomial operations'},
+            format='json',
+        )
+        self.assertEqual(gen_res.status_code, 201)
+        item_id = gen_res.data['id']
+
+        approve_res = self.client.patch(f'/api/v1/items/{item_id}/approve/', {}, format='json')
+        self.assertEqual(approve_res.status_code, 200, approve_res.data)
+        self.assertTrue(approve_res.data['module_published'])
+        draft_module.refresh_from_db()
+        self.assertTrue(draft_module.is_published)
+
+        # Student immediately sees the module and approved AI lesson in my-lesson-modules, student-summary, and /items/<id>/.
+        self.client.force_authenticate(self.student)
+        live_items = self.student_module_items(draft_module)
+        self.assertEqual([row['id'] for row in live_items], [item_id])
+        summary_res = self.client.get(f'/api/v1/modules/{draft_module.pk}/student-summary/')
+        self.assertEqual(summary_res.status_code, 200, summary_res.data)
+        self.assertEqual([row['id'] for row in summary_res.data['items']], [item_id])
+        item_res = self.client.get(f'/api/v1/items/{item_id}/')
+        self.assertEqual(item_res.status_code, 200, item_res.data)
+
+        # Same guarantee for an AI Quiz draft targeted at a second draft module.
+        draft_quiz_module = LessonModule.objects.create(
+            class_ref=self.classroom,
+            skill=self.skill,
+            title='Custom Quiz Module',
+            order=6,
+            is_published=False,
+        )
+        mock_gen_quiz.return_value = GeneratedQuiz({
+            'quest_name': 'Polynomial Check',
+            'problems': [{
+                'problem_text': 'Simplify 2x + 3x.',
+                'steps': [{
+                    'instruction': 'Combine like terms.',
+                    'step_type': 'multiple_choice',
+                    'options': ['5x', '6x', '5x^2', 'x'],
+                    'answer_plain': '5x',
+                }],
+            }],
+        }, {'chunk_ids': ['c1']})
+        self.client.force_authenticate(self.teacher)
+        q_gen = self.client.post(
+            '/api/v1/rag/generate-quiz/',
+            {'module_id': str(draft_quiz_module.pk), 'question_count': 1},
+            format='json',
+        )
+        self.assertEqual(q_gen.status_code, 201, q_gen.data)
+        q_approve = self.client.post(f"/api/v1/teacher/review-queue/{q_gen.data['queue_id']}/approve/")
+        self.assertEqual(q_approve.status_code, 200, q_approve.data)
+        draft_quiz_module.refresh_from_db()
+        self.assertTrue(draft_quiz_module.is_published)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(len(self.student_module_items(draft_quiz_module)), 1)
+
+    @patch('rag_engine.utils.generate_module_lesson_draft')
+    def test_reading_ai_lesson_is_accessible_before_previous_topic_mastered_while_quiz_stays_locked(
+        self, mock_gen_lesson
+    ):
+        from sinag_core.models import Skill
+
+        next_skill = Skill.objects.create(
+            name='Polynomial Operations',
+            grade_level=self.classroom.grade_level,
+            term_number=1,
+        )
+        next_module = LessonModule.objects.create(
+            class_ref=self.classroom,
+            skill=next_skill,
+            title='Polynomial Operations',
+            order=2,
+            is_published=True,
+        )
+        next_quest = QuestLine.objects.create(
+            skill=next_skill,
+            name='Polynomial Operations Quiz',
+            assigned_class=self.classroom,
+        )
+        next_problem = Problem.objects.create(quest=next_quest, text='Simplify 2x + 3x.')
+        ScaffoldedStep.objects.create(
+            problem=next_problem,
+            skill=next_skill,
+            step_order=1,
+            expected_regex='5x',
+        )
+        quiz_item = LessonItem.objects.create(
+            module=next_module,
+            type='activity',
+            status='published',
+            title='Polynomial Operations Quiz',
+            quest=next_quest,
+            order=2,
+        )
+
+        mock_gen_lesson.return_value = GeneratedText(
+            '## Polynomial Operations\nCombine like terms cleanly.',
+            {'chunk_ids': ['c1'], 'generation_model': 'gemini-2.5-flash'},
+        )
+        self.client.force_authenticate(self.teacher)
+        gen = self.client.post(
+            '/api/v1/rag/generate-module-lesson/',
+            {'module_id': str(next_module.pk)},
+            format='json',
+        )
+        self.assertEqual(gen.status_code, 201, gen.data)
+        ai_item_id = gen.data['id']
+        self.assertEqual(
+            self.client.patch(f'/api/v1/items/{ai_item_id}/approve/', {}, format='json').status_code,
+            200,
+        )
+
+        # Student has NOT mastered topic 1 yet:
+        # - Next module & quiz stay progression-locked
+        # - Published AI reading lesson is readable & completable immediately
+        self.client.force_authenticate(self.student)
+        curriculum = self.client.get('/api/v1/classes/my-lesson-modules/').data
+        mod_row = next(m for m in curriculum['modules'] if m['id'] == str(next_module.pk))
+        self.assertTrue(mod_row['is_locked'])
+        self.assertEqual(mod_row['lock_reason'], 'previous_topic_not_mastered')
+        ai_preview = next(i for i in mod_row['locked_items'] if i['id'] == ai_item_id)
+        quiz_preview = next(i for i in mod_row['locked_items'] if i['id'] == str(quiz_item.pk))
+        self.assertFalse(ai_preview['is_locked'])
+        self.assertTrue(ai_preview.get('readable_while_locked'))
+        self.assertTrue(quiz_preview['is_locked'])
+
+        # Reading lesson endpoint & completion succeed; quiz remains 403 locked
+        read_res = self.client.get(f'/api/v1/items/{ai_item_id}/')
+        self.assertEqual(read_res.status_code, 200, read_res.data)
+        self.assertIn('Combine like terms cleanly.', read_res.data['content']['text'])
+        complete_res = self.client.post(f'/api/v1/items/{ai_item_id}/complete/')
+        self.assertEqual(complete_res.status_code, 201, complete_res.data)
+        quiz_start = self.client.post(
+            f'/api/v1/quests/{next_quest.pk}/start/',
+            {'completion_item_id': str(quiz_item.pk)},
+            format='json',
+        )
+        self.assertEqual(quiz_start.status_code, 403)
+        self.assertEqual(quiz_start.data['code'], 'previous_topic_not_mastered')
+
+        # Explicitly locking the term still locks the AI reading lesson too
+        self.classroom.term1_locked = True
+        self.classroom.save(update_fields=['term1_locked'])
+        locked_read = self.client.get(f'/api/v1/items/{ai_item_id}/')
+        self.assertEqual(locked_read.status_code, 403)
+        self.assertEqual(locked_read.data['code'], 'term_locked')

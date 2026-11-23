@@ -27,7 +27,35 @@ function prefetchCoreUiArt(): Promise<void> {
   return Promise.allSettled(tasks).then(() => undefined);
 }
 
+function prefetchTeacherAccount(decoded: UserData): Promise<void> {
+  if (decoded.role !== 'teacher' || decoded.is_first_login) return Promise.resolve();
+  const classesTask = readGet<any>('/classes/', { staleTime: 60000 })
+    .then((res) => {
+      const list = res?.data?.results ?? res?.data;
+      if (Array.isArray(list) && list.length > 0 && list[0]?.id) {
+        // Warm the default class heatmap immediately in the background so switching to Heatmap is instant.
+        void readGet(`/classes/${list[0].id}/analytics/`, {
+          params: { view: 'heatmap' },
+          staleTime: 45000,
+        }).catch(() => null);
+      }
+      return res;
+    })
+    .catch(() => null);
+  const summaryTask = readGet('/teacher/review-queue/summary/', {
+    params: { counts_only: 1 },
+    staleTime: 30000,
+  }).catch(() => null);
+  return Promise.allSettled([classesTask, summaryTask]).then(() => {
+    void readGet('/teacher/review-queue/', { params: { status: 'pending' }, staleTime: 30000 }).catch(() => null);
+    void readGet('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' }, staleTime: 30000 }).catch(() => null);
+    void readGet('/struggle-events/', { staleTime: 45000 }).catch(() => null);
+    void readGet('/auth/profile/', { staleTime: 60000 }).catch(() => null);
+  });
+}
+
 function prefetchStudentAccount(decoded: UserData): Promise<void> {
+  if (decoded.role === 'teacher') return prefetchTeacherAccount(decoded);
   if (decoded.role !== 'student' || decoded.is_first_login) return Promise.resolve();
   const splashReads: Promise<unknown>[] = [
     prefetchCoreUiArt(),
@@ -122,7 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const decoded = jwtDecode<UserData>(activeToken);
         if (decoded.role === 'student' || decoded.role === 'teacher') {
           setSessionOwner(decoded.user_id);
-          setIsHydrating(!offlineStartup && decoded.role === 'student' && !decoded.is_first_login);
+          setIsHydrating(!offlineStartup && (decoded.role === 'student' || decoded.role === 'teacher') && !decoded.is_first_login);
           setUser(decoded);
           if (offlineStartup) {
             await prefetchCoreUiArt();
@@ -144,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (token: string, refreshToken: string) => {
     const decoded = jwtDecode<UserData>(token);
     if (decoded.role !== 'student' && decoded.role !== 'teacher') throw new Error('A Student or Teacher account is required.');
-    const shouldHydrate = decoded.role === 'student' && !decoded.is_first_login;
+    const shouldHydrate = !decoded.is_first_login && (decoded.role === 'student' || decoded.role === 'teacher');
     setSessionOwner(null);
     if (shouldHydrate) setIsHydrating(true);
     try {

@@ -180,7 +180,7 @@ def apply_override(user, statuses, *, module=None, assignment=None, context=None
     return blocked[0]
 
 
-def learning_status(user, classroom, skill, *, module=None, assignment=None, context=None):
+def learning_status(user, classroom, skill, *, module=None, assignment=None, context=None, reading_only=False):
     if context:
         context.check_scope(user, classroom)
     scope = context.scope if context else class_status(user, classroom)
@@ -204,7 +204,7 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
             expected = plan.generation_metadata.get('released_content_versions', {}).get(purpose)
             if plan.released_by_id != classroom.teacher_id or not expected or content_version(quest_snapshot(assignment.quest)) != expected:
                 return result('remediation_changed', 'This reviewed assignment changed after release.', 'Ask your teacher for a newly reviewed assignment.')
-        if plan and purpose == 'followup' and (not plan.practice_attempt_id or not plan.practice_attempt.completed_at):
+        if plan and purpose == 'followup' and plan.practice_assignment_id and (not plan.practice_attempt_id or not plan.practice_attempt.completed_at):
             return result('practice_incomplete', 'Complete the approved practice before starting the follow-up.', 'Open the practice in your targeted review.')
     if module and not (context.prerequisite_valid(module) if context else module_prerequisite_valid(module)):
         return result('invalid_prerequisite', 'The module prerequisite is invalid.', 'Ask your teacher to repair the learning path.')
@@ -222,8 +222,9 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
             complete = prior.is_published and items.exists() and not items.exclude(pk__in=LessonItemProgress.objects.filter(student=user).values('item_id')).exists()
         if not complete:
             states.append(result('prerequisite_incomplete', 'Complete the prerequisite module first.', 'Complete every published item in the prerequisite module or ask your teacher for access.'))
-    states.append(prerequisite_status(user, classroom, skill, context))
-    states.append(topic_sequence_status(user, classroom, skill, context))
+    if not reading_only:
+        states.append(prerequisite_status(user, classroom, skill, context))
+        states.append(topic_sequence_status(user, classroom, skill, context))
     return apply_override(user, states, module=module, assignment=assignment, context=context)
 
 
@@ -231,8 +232,18 @@ def module_status(user, module, context=None):
     return learning_status(user, module.class_ref, module.skill, module=module, context=context)
 
 
-def item_status(user, item, context=None):
-    status = module_status(user, item.module, context)
+def item_status(user, item, context=None, *, review_checked=False):
+    if item.type in ('ai_lesson', 'note'):
+        status = learning_status(
+            user,
+            item.module.class_ref,
+            item.module.skill,
+            module=item.module,
+            context=context,
+            reading_only=True,
+        )
+    else:
+        status = module_status(user, item.module, context)
     if not status['available']:
         return status
     if item.type == 'poll':
@@ -241,7 +252,7 @@ def item_status(user, item, context=None):
         return result('unpublished', 'This item is not published.', 'Wait for your teacher to publish it.')
     if (item.ai_generated or item.type == 'ai_lesson') and (not item.reviewed_at or item.reviewed_by_id != item.module.class_ref.teacher_id):
         return result('unreviewed', 'This generated lesson has not been reviewed by your class teacher.', 'Wait for teacher review.')
-    if item.type == 'activity' and item.quest_id:
+    if item.type == 'activity' and item.quest_id and not review_checked:
         if context:
             if item.quest_id not in context.quest_reviews:
                 context.quest_reviews[item.quest_id] = quest_review_status(item.quest)

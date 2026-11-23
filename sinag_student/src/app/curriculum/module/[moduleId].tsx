@@ -31,6 +31,42 @@ import {
   typography,
 } from '../../../../../sinag_shared/ui';
 
+type ClassModuleItem = {
+  id: string;
+  title: string;
+  type: string;
+  order: number;
+  quest_id: string | null;
+  is_completed: boolean;
+  is_locked?: boolean;
+};
+
+type ClassModuleSummary = {
+  id: string;
+  title: string;
+  description?: string;
+  skill_id?: string;
+  skill_name: string;
+  term_number?: number;
+  is_locked: boolean;
+  lock_reason?: string | null;
+  availability?: { available: boolean; detail?: string | null };
+  total_items: number;
+  completed_items: number;
+  is_complete: boolean;
+  items?: ClassModuleItem[];
+  locked_items?: ClassModuleItem[];
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function cachedClassModule(identifier: string): ClassModuleSummary | null {
+  const direct = studentReads.peek<ClassModuleSummary>(`/modules/${encodeURIComponent(identifier)}/student-summary/`)?.data;
+  if (direct) return direct;
+  const list = studentReads.peek<{ modules?: ClassModuleSummary[] }>('/classes/my-lesson-modules/')?.data?.modules;
+  return list?.find((m) => m.id === identifier) ?? null;
+}
+
 function cachedOverview(identifier: string): LibraryModule | null {
   const direct = studentReads.peek<LibraryModule>(`/library/modules/${encodeURIComponent(identifier)}/`)?.data;
   if (direct) return direct;
@@ -50,6 +86,9 @@ export default function ModuleDetailScreen() {
   const [moduleData, setModuleData] = useState<LibraryModule | null>(() =>
     identifier ? cachedOverview(identifier) : null,
   );
+  const [classModule, setClassModule] = useState<ClassModuleSummary | null>(() =>
+    identifier ? cachedClassModule(identifier) : null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingRead, setSavingRead] = useState(false);
@@ -68,38 +107,72 @@ export default function ModuleDetailScreen() {
     }
     const request = ++sequence.current;
     const cached = cachedOverview(identifier);
+    const cachedClass = cachedClassModule(identifier);
     if (cached) {
       setModuleData(cached);
       setReadingProgress(cached.reading_progress);
     }
-    setLoading(!cached);
+    if (cachedClass) {
+      setClassModule(cachedClass);
+    }
+    setLoading(!cached && !cachedClass);
     setError('');
 
     try {
-      const { data } = await readGet<LibraryModule>(
-        `/library/modules/${encodeURIComponent(identifier)}/`,
-        { force: true },
-      );
+      const isUuid = UUID_RE.test(identifier);
+      const [libOutcome, summaryOutcome] = await Promise.allSettled([
+        readGet<LibraryModule>(`/library/modules/${encodeURIComponent(identifier)}/`, { force: true }),
+        isUuid
+          ? readGet<ClassModuleSummary>(`/modules/${encodeURIComponent(identifier)}/student-summary/`, { force: true })
+          : Promise.resolve(null),
+      ]);
       if (request !== sequence.current) return;
 
-      // Merge local saved page if newer/higher when offline changes occurred
-      const local = await getLocalReadingProgress(data.package_id);
-      if (request !== sequence.current) return;
+      let resolvedLib: LibraryModule | null = null;
+      let resolvedClass: ClassModuleSummary | null = null;
 
-      const mergedProgress: ModuleReadingProgress = {
-        ...data.reading_progress,
-        last_page:
-          local?.last_page && !data.reading_progress.has_started
-            ? local.last_page
-            : data.reading_progress.last_page,
-        is_read: data.reading_progress.is_read || Boolean(local?.is_read),
-      };
+      if (libOutcome.status === 'fulfilled' && libOutcome.value?.data) {
+        resolvedLib = libOutcome.value.data;
+        const local = await getLocalReadingProgress(resolvedLib.package_id);
+        if (request !== sequence.current) return;
+        const mergedProgress: ModuleReadingProgress = {
+          ...resolvedLib.reading_progress,
+          last_page:
+            local?.last_page && !resolvedLib.reading_progress.has_started
+              ? local.last_page
+              : resolvedLib.reading_progress.last_page,
+          is_read: resolvedLib.reading_progress.is_read || Boolean(local?.is_read),
+        };
+        setModuleData(resolvedLib);
+        setReadingProgress(mergedProgress);
+      }
 
-      setModuleData(data);
-      setReadingProgress(mergedProgress);
-    } catch (e: any) {
-      if (request === sequence.current) {
-        setError(apiErrorMessage(e, 'Could not load this lesson overview.'));
+      if (summaryOutcome.status === 'fulfilled' && summaryOutcome.value?.data) {
+        resolvedClass = summaryOutcome.value.data;
+        setClassModule(resolvedClass);
+      } else if (!isUuid && resolvedLib?.module_id) {
+        try {
+          const { data } = await readGet<ClassModuleSummary>(
+            `/modules/${encodeURIComponent(resolvedLib.module_id)}/student-summary/`,
+            { force: true },
+          );
+          if (request === sequence.current) {
+            resolvedClass = data;
+            setClassModule(data);
+          }
+        } catch {
+          // DepEd PDF still renders even if the linked module is locked or unavailable
+        }
+      }
+
+      if (!resolvedLib && !resolvedClass) {
+        const firstErr =
+          summaryOutcome.status === 'rejected'
+            ? summaryOutcome.reason
+            : libOutcome.status === 'rejected'
+              ? libOutcome.reason
+              : null;
+        setError(apiErrorMessage(firstErr, 'Could not load this lesson overview.'));
       }
     } finally {
       if (request === sequence.current) {
@@ -185,7 +258,7 @@ export default function ModuleDetailScreen() {
     }
   };
 
-  if (loading && !moduleData) {
+  if (loading && !moduleData && !classModule) {
     return (
       <Screen>
         <AppHeader title="Lesson Overview" onBack={() => router.back()} />
@@ -197,7 +270,7 @@ export default function ModuleDetailScreen() {
     );
   }
 
-  if (error && !moduleData) {
+  if (error && !moduleData && !classModule) {
     return (
       <Screen>
         <AppHeader title="Lesson Overview" onBack={() => router.back()} />
@@ -212,6 +285,129 @@ export default function ModuleDetailScreen() {
             style={{ marginTop: space.md }}
           />
         </View>
+      </Screen>
+    );
+  }
+
+  if (!moduleData && !classModule) return null;
+
+  const classItems = [...(classModule?.items ?? [])]
+    .filter((item) => item.type === 'ai_lesson' || item.type === 'note' || (item.type === 'activity' && item.quest_id))
+    .sort((a, b) => a.order - b.order);
+
+  const renderClassItemsSection = () => {
+    if (!classModule || classItems.length === 0) return null;
+    return (
+      <Card variant="elevated" style={styles.classItemsCard}>
+        <View style={styles.classItemsHeader}>
+          <MaterialIcons name="auto-awesome" size={18} color="#6D28D9" />
+          <Text style={styles.classItemsHeading}>Module Lessons & Quizzes ({classItems.length})</Text>
+        </View>
+        {classItems.map((item) => {
+          const isQuiz = item.type === 'activity';
+          return (
+            <TouchableOpacity
+              key={item.id}
+              accessibilityRole="button"
+              activeOpacity={0.85}
+              onPress={() => {
+                if (isQuiz && item.quest_id) {
+                  router.push({
+                    pathname: '/quest/quiz',
+                    params: { questId: item.quest_id, completionItemId: item.id },
+                  } as any);
+                } else {
+                  router.push({ pathname: '/quest/lesson', params: { itemId: item.id } } as any);
+                }
+              }}
+              style={[styles.classItemRow, item.is_completed && styles.classItemRowDone]}
+            >
+              <View
+                style={[
+                  styles.classItemIcon,
+                  item.is_completed
+                    ? { backgroundColor: '#DCFCE7' }
+                    : isQuiz
+                      ? { backgroundColor: '#FFE9CF' }
+                      : { backgroundColor: '#F3E8FF' },
+                ]}
+              >
+                <MaterialIcons
+                  name={
+                    item.is_completed
+                      ? 'check-circle'
+                      : isQuiz
+                        ? 'quiz'
+                        : item.type === 'ai_lesson'
+                          ? 'auto-awesome'
+                          : 'description'
+                  }
+                  size={20}
+                  color={item.is_completed ? '#15803D' : isQuiz ? '#7A304A' : '#6D28D9'}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.classItemTitle} numberOfLines={2}>{item.title}</Text>
+                <Text style={[styles.classItemMeta, item.is_completed && { color: '#15803D' }]}>
+                  {isQuiz ? 'Quiz' : item.type === 'ai_lesson' ? 'AI Lesson' : 'Lesson Note'}
+                  {item.is_completed ? ' · Completed' : ' · Tap to open'}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color="#7A304A" />
+            </TouchableOpacity>
+          );
+        })}
+      </Card>
+    );
+  };
+
+  // Custom teacher module without a static DepEd PDF inventory match
+  if (!moduleData && classModule) {
+    const pct = classModule.total_items > 0
+      ? Math.round((classModule.completed_items / classModule.total_items) * 100)
+      : 0;
+    return (
+      <Screen refreshing={loading} onRefresh={load}>
+        <AppHeader
+          title="Module Overview"
+          subtitle={classModule.term_number ? `Term ${classModule.term_number} · ${classModule.skill_name}` : classModule.skill_name}
+          onBack={() => router.back()}
+        />
+        <Card variant="elevated" style={styles.heroCard}>
+          <View style={styles.badgesRow}>
+            <View style={styles.gradeTermBadge}>
+              <Text style={styles.gradeTermText}>{classModule.skill_name}</Text>
+            </View>
+          </View>
+          <Text style={styles.heroTitle}>{classModule.title}</Text>
+          {Boolean(classModule.description) && (
+            <Text style={styles.attributionMeta}>{classModule.description}</Text>
+          )}
+          <View style={styles.readingBarBox}>
+            <View style={styles.readingBarHeader}>
+              <Text style={styles.readingBarLabel}>
+                {classModule.completed_items} of {classModule.total_items} items completed
+              </Text>
+              <Text style={styles.readingBarPct}>{pct}%</Text>
+            </View>
+            <View style={styles.pbTrack}>
+              <View
+                style={[
+                  styles.pbFill,
+                  { width: `${pct}%`, backgroundColor: pct >= 100 ? '#16A34A' : '#7A304A' },
+                ]}
+              />
+            </View>
+          </View>
+        </Card>
+        {renderClassItemsSection() || (
+          <Card style={styles.missingPdfCard}>
+            <Text style={styles.missingPdfTitle}>No published items yet</Text>
+            <Text style={styles.missingPdfBody}>
+              Your teacher has not published lessons or quizzes inside this module yet.
+            </Text>
+          </Card>
+        )}
       </Screen>
     );
   }
@@ -249,6 +445,8 @@ export default function ModuleDetailScreen() {
           <Text style={styles.inlineWarningText}>{error}</Text>
         </View>
       ) : null}
+
+      {renderClassItemsSection()}
 
       {/* Lesson Identity & Curriculum Placement Card */}
       <Card variant="elevated" style={styles.heroCard}>
@@ -606,5 +804,56 @@ const styles = StyleSheet.create({
     color: '#6E5A4F',
     textAlign: 'center',
     lineHeight: 19,
+  },
+  classItemsCard: {
+    backgroundColor: '#FAF5FF',
+    borderWidth: 1.5,
+    borderColor: '#D8B4FE',
+    padding: space.md,
+    marginTop: space.xs,
+    marginBottom: space.xs,
+    gap: 10,
+  },
+  classItemsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  classItemsHeading: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#5B21B6',
+  },
+  classItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+    borderRadius: 14,
+    padding: 12,
+  },
+  classItemRowDone: {
+    backgroundColor: '#F7FEF9',
+    borderColor: '#86EFAC',
+  },
+  classItemIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  classItemTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#3D2230',
+  },
+  classItemMeta: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#6B21A8',
+    marginTop: 2,
   },
 });

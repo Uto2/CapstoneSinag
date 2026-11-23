@@ -65,12 +65,16 @@ function classifyEvent(event: any, studentAlertCount: number): {
 
 export default function TeacherStruggleAlerts({
   api,
+  readGet,
+  readsCache,
   viewerId,
   classId,
   reteachOnly = false,
   onReview,
 }: {
   api: Api;
+  readGet?: (url: string, options?: any) => Promise<{ data: any }>;
+  readsCache?: { peek: <T = any>(url: string, options?: any) => { data: T } | undefined };
   viewerId: string;
   classId?: string;
   reteachOnly?: boolean;
@@ -99,14 +103,21 @@ export default function TeacherStruggleAlerts({
     setOpen(false);
   }, [viewerId, classId]);
 
+  const queryParams = classId ? { class_id: classId } : undefined;
+  const cachedInitial = readsCache?.peek<any>('/struggle-events/', queryParams ? { params: queryParams } : undefined)?.data;
+
   const query = useQuery(
     {
       queryKey: ['struggle-alerts', viewerId, classId],
       enabled: !!viewerId,
+      initialData: cachedInitial && Array.isArray(cachedInitial.events) && Array.isArray(cachedInitial.reteach) ? cachedInitial : undefined,
+      staleTime: 45000,
       refetchInterval: 60000,
       retry: false,
       queryFn: async () => {
-        const { data } = await api.get('/struggle-events/', { params: { class_id: classId } });
+        const { data } = readGet
+          ? await readGet('/struggle-events/', { ...(queryParams ? { params: queryParams } : {}), staleTime: 45000 })
+          : await api.get('/struggle-events/', { params: { class_id: classId } });
         if (!Array.isArray(data.events) || !Array.isArray(data.reteach)) {
           throw new Error('Invalid alert response');
         }

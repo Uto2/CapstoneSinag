@@ -109,7 +109,7 @@ class AssessmentFoundationTests(APITestCase):
         row = Interaction.objects.get(event_id=event['event_id'])
         self.assertEqual(row.mastery_before, .3)
         self.assertEqual(row.mastery_after, UserMastery.objects.get(user=self.student).p_l)
-        self.assertEqual(row.mastery_parameters, {'p_t': .1, 'p_s': .1, 'p_g': .2,
+        self.assertEqual(row.mastery_parameters, {'p_t': .1, 'p_s': .2, 'p_g': .2,
             'baseline_p_g': .2, 'model_version': 'format-aware-guess-v1'})
         self.assertEqual(row.evidence_policy_version, 'independent-first-v2')
         self.assertGreaterEqual(row.timestamp, row.occurred_at)

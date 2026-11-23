@@ -1150,15 +1150,20 @@ class EnrollStudentView(APIView):
     """
     permission_classes = [IsAdmin]
     
+    @transaction.atomic
     def post(self, request):
         class_id = request.data.get('class_id')
         student_ids = request.data.get('student_ids', [])
         
-        if not class_id or not student_ids:
+        if not class_id or not isinstance(student_ids, list) or not student_ids:
             return Response({"error": "class_id and student_ids are required"}, status=status.HTTP_400_BAD_REQUEST)
             
         target_class = get_object_or_404(scoped_classes(request.user), id=class_id)
-        students = scoped_people(request.user).filter(id__in=student_ids, role='student')
+        students = list(scoped_people(request.user).select_for_update().filter(id__in=student_ids, role='student').order_by('pk'))
+        if {str(student.pk) for student in students} != {str(pk) for pk in student_ids}:
+            return Response({'error': 'One or more students are invalid or belong to another school.'}, status=400)
+        if Enrollment.objects.filter(student__in=students).exclude(enrolled_class=target_class).exists():
+            return Response({'error': 'A selected student is already enrolled in another class. Remove them from their current class before enrolling them here.'}, status=400)
         
         enrolled_count = 0
         for student in students:

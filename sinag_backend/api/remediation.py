@@ -80,8 +80,12 @@ def question_key(text):
 
 def exposed_questions(plan):
     # Snapshots, rather than mutable problem text, describe what this student saw.
-    return {row.get('problem__text', '') for snapshot in QuestAttempt.objects.filter(
-        student_id=plan.source_attempt.student_id).values_list('content_snapshot', flat=True) for row in snapshot if row.get('problem__text')}
+    # Exclude this plan's own already-bound follow-up attempt so resuming it never
+    # flags its own questions as previously exposed.
+    qs = QuestAttempt.objects.filter(student_id=plan.source_attempt.student_id)
+    if plan.followup_attempt_id:
+        qs = qs.exclude(pk=plan.followup_attempt_id)
+    return {row.get('problem__text', '') for snapshot in qs.values_list('content_snapshot', flat=True) for row in snapshot if row.get('problem__text')}
 
 
 def current_templates(plan):
@@ -102,6 +106,8 @@ def validate_followup_payload(plan, payload, purpose):
 
 def plan_data(plan, user):
     from .availability import learning_status
+    from .mastery import mastery_state, weak_knowledge_components
+    from sinag_core.models import UserMastery
     source = skill_evidence(plan.source_attempt, plan.skill_id, plan.micro_skill_id)
     practice, followup = plan.practice_attempt, plan.followup_attempt
     after = skill_evidence(followup, plan.skill_id, plan.micro_skill_id)['independent'] if followup else accuracy([])
@@ -115,13 +121,30 @@ def plan_data(plan, user):
         return {'id': str(assignment.pk), 'quest_id': str(assignment.quest_id), 'name': assignment.quest.name,
             'available': status['available'], 'detail': status['detail'], 'mode': assignment.mode}
     templates = current_templates(plan)
+    student_mastery = UserMastery.objects.filter(user=plan.source_attempt.student, skill=plan.skill).first()
+    m_state = mastery_state(student_mastery)
+    meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
+    weak_kcs = weak_knowledge_components(plan.source_attempt.student, plan.skill)
     data = {'origin':plan.origin,'micro_skill_name':plan.micro_skill.name if plan.micro_skill_id else None,'micro_skill_id':str(plan.micro_skill_id) if plan.micro_skill_id else None, 'id': str(plan.pk), 'source_attempt_id': str(plan.source_attempt_id),
         'class_id': str(plan.source_attempt.class_ref_id), 'student_id': str(plan.source_attempt.student_id),
         'student_name': plan.source_attempt.student.get_full_name() or plan.source_attempt.student.username,
         'skill_id': str(plan.skill_id), 'skill_name': plan.skill.name, 'explanation': plan.explanation if user.role == 'teacher' or plan.released_at or plan.origin != 'struggle_event' else '',
         'generation_metadata': plan.generation_metadata, 'released_at': plan.released_at,
-        'state': 'followup_complete' if followup and followup.completed_at else 'followup_ready' if practice and practice.completed_at else
-            'practice_ready' if plan.released_at else 'awaiting_teacher',
+        'current_mastery_p_l': round(float(student_mastery.p_l), 4) if student_mastery else None,
+        'mastery_band': m_state['mastery_band'],
+        'mastery_band_label': m_state['mastery_band_label'],
+        'remediation_focus': m_state['remediation_focus'],
+        'consecutive_failures': m_state['consecutive_failures'],
+        'mastery_before_p_l': meta.get('mastery_before_p_l'),
+        'mastery_after_p_l': meta.get('mastery_after_p_l'),
+        'assessment_score': meta.get('assessment_score'),
+        'weak_kcs': weak_kcs,
+        'state': (
+            'followup_complete' if followup and followup.completed_at else
+            'followup_ready' if (practice and practice.completed_at) or (plan.released_at and not plan.practice_assignment_id and plan.followup_assignment_id) else
+            'practice_ready' if plan.released_at else
+            'awaiting_teacher'
+        ),
         'practice': assignment_data(plan.practice_assignment), 'followup': assignment_data(plan.followup_assignment),
         'practice_attempt_state':practice.state if practice else None,'followup_attempt_state':followup.state if followup else None,
         'practice_attempt_id': str(practice.pk) if practice else None, 'followup_attempt_id': str(followup.pk) if followup else None,

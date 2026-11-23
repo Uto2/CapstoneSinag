@@ -342,3 +342,104 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         )
         self.assertEqual(after_step_ids, original_step_ids)
         self.assertEqual(Interaction.objects.filter(attempt=attempt).count(), 1)
+
+    def test_create_class_api_bulk_provisions_all_grades_in_minimal_queries(self):
+        """Creating a class via POST /api/v1/classes/ must bulk-insert starter modules
+        in ~15 queries (not ~900 sequential round-trips) and remain idempotent."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from sinag_core.deped_starter_modules import ensure_trimester_bow_skills
+        from sinag_core.models import Hint, Problem
+
+        ensure_trimester_bow_skills(apply=True)
+        teacher_client = APIClient()
+        teacher_client.force_authenticate(user=self.teacher)
+
+        expected_counts = {7: 37, 8: 26, 9: 25, 10: 27}
+        for grade, expected_mods in expected_counts.items():
+            with CaptureQueriesContext(connection) as ctx:
+                res = teacher_client.post(
+                    "/api/v1/classes/",
+                    {"name": f"Rizal G{grade}", "grade_level": grade},
+                    format="json",
+                )
+            self.assertEqual(res.status_code, 201, res.content)
+            self.assertLessEqual(
+                len(ctx),
+                30,
+                f"Grade {grade} class creation executed {len(ctx)} SQL queries (expected <= 30).",
+            )
+            classroom = Class.objects.get(pk=res.data["id"])
+            self.assertEqual(classroom.modules.count(), expected_mods)
+            self.assertEqual(
+                LessonItem.objects.filter(module__class_ref=classroom).count(),
+                expected_mods * 2,
+            )
+            self.assertEqual(
+                QuestLine.objects.filter(assigned_class=classroom, is_shared=False).count(),
+                expected_mods,
+            )
+            self.assertGreater(
+                Problem.objects.filter(quest__assigned_class=classroom).count(),
+                expected_mods * 4,
+            )
+            self.assertGreater(
+                Hint.objects.filter(step__problem__quest__assigned_class=classroom).count(),
+                expected_mods * 4,
+            )
+
+            # Re-running provision_starter_modules_for_class must be idempotent
+            second_run = provision_starter_modules_for_class(
+                classroom,
+                include_measurement_pilot=True,
+                include_five_module_expansion=True,
+            )
+            self.assertEqual(second_run["modules_created"], [])
+            self.assertEqual(second_run["items_created"], 0)
+            self.assertEqual(classroom.modules.count(), expected_mods)
+
+    def test_delete_class_api_cleans_up_starter_quests_and_enforces_owner(self):
+        """Deleting an unattempted class removes its modules and starter quests in bulk."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from sinag_core.deped_starter_modules import ensure_trimester_bow_skills
+        from sinag_core.models import Hint, Problem
+
+        ensure_trimester_bow_skills(apply=True)
+        teacher_client = APIClient()
+        teacher_client.force_authenticate(user=self.teacher)
+        create_res = teacher_client.post(
+            "/api/v1/classes/",
+            {"name": "Bonifacio G7", "grade_level": 7},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.content)
+        class_id = create_res.data["id"]
+        starter_quest_ids = list(
+            QuestLine.objects.filter(assigned_class_id=class_id, is_shared=False).values_list("id", flat=True)
+        )
+        self.assertEqual(len(starter_quest_ids), 37)
+
+        other_teacher = SinagUser.objects.create_user(
+            username="other-teacher-delete-check",
+            password="Password123!",
+            role=SinagUser.ROLE_TEACHER,
+            school=self.school,
+        )
+        other_client = APIClient()
+        other_client.force_authenticate(user=other_teacher)
+        self.assertEqual(other_client.delete(f"/api/v1/classes/{class_id}/").status_code, 404)
+
+        with CaptureQueriesContext(connection) as ctx:
+            del_res = teacher_client.delete(f"/api/v1/classes/{class_id}/")
+        self.assertEqual(del_res.status_code, 204, del_res.content)
+        self.assertLessEqual(
+            len(ctx),
+            45,
+            f"Deleting a Grade 7 class executed {len(ctx)} SQL queries (expected <= 45).",
+        )
+        self.assertFalse(Class.objects.filter(pk=class_id).exists())
+        self.assertFalse(LessonModule.objects.filter(class_ref_id=class_id).exists())
+        self.assertFalse(QuestLine.objects.filter(pk__in=starter_quest_ids).exists())
+        self.assertFalse(Problem.objects.filter(quest_id__in=starter_quest_ids).exists())
+        self.assertFalse(Hint.objects.filter(step__problem__quest_id__in=starter_quest_ids).exists())

@@ -376,6 +376,9 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         from api.mastery_followup import release
         release(template, followup_attempt, user)
     if target_module:
+        if not target_module.is_published:
+            target_module.is_published = True
+            target_module.save(update_fields=['is_published'])
         from django.db.models import Max
         max_order = LessonItem.objects.filter(module=target_module).aggregate(Max('order'))['order__max']
         item_title = payload['quest_name'] if payload['quest_name'].lower().startswith(('quiz:', 'activity:')) else f"Quiz: {payload['quest_name']}"
@@ -426,13 +429,20 @@ def review_module_item(user, item_id, decision, changes=None):
     from sinag_core.models import LessonItem
     if user.role != 'teacher':
         raise PermissionDenied('Only the class teacher can review this lesson.')
-    item = get_object_or_404(LessonItem.objects.select_for_update(), pk=item_id, module__class_ref__teacher=user)
+    item = get_object_or_404(
+        LessonItem.objects.select_for_update().select_related('module'),
+        pk=item_id,
+        module__class_ref__teacher=user,
+    )
     if decision not in ['approved', 'rejected']:
         raise ValidationError('Invalid review decision.')
     if item.status == 'published':
         if decision == 'approved':
             title, content = validated_lesson((changes or {}).get('title', item.title), (changes or {}).get('content', item.content))
             if title == item.title and content == item.content:
+                if not item.module.is_published:
+                    item.module.is_published = True
+                    item.module.save(update_fields=['is_published'])
                 return item
         raise ValidationError('Unpublish this lesson before changing its reviewed content.')
     if item.status == 'rejected' and decision != 'rejected':
@@ -440,6 +450,9 @@ def review_module_item(user, item_id, decision, changes=None):
     changes = changes or {}
     if decision == 'approved':
         item.title, item.content = validated_lesson(changes.get('title', item.title), changes.get('content', item.content))
+        if not item.module.is_published:
+            item.module.is_published = True
+            item.module.save(update_fields=['is_published'])
     item.status = 'published' if decision == 'approved' else 'rejected'
     item.reviewed_by = user
     item.reviewed_at = timezone.now()

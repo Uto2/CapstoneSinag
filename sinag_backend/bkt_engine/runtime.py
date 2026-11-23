@@ -79,7 +79,7 @@ def public_state(attempt):
 
 def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_hash):
     from api.completion import finalize_attempt
-    from api.mastery import mastery_state
+    from api.mastery import mastery_state, is_homework_attempt
     if not classroom.adaptive_engine_enabled or not attempt.adaptive_state:
         raise PermissionDenied('Adaptive learning is disabled or this run is not initialized.')
     if attempt.quest.content_origin == 'core_pool':
@@ -112,7 +112,14 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
     previous = list(Interaction.objects.filter(user=user, step=step).values('attempt_id','is_correct'))
     ever_seen = bool(previous)
     assisted = problem['id'] in s['assisted_problems'] or not direct
-    exclusion = 'practice' if attempt.mode == 'practice' else 'scaffolded_assessment' if assisted else 'previously_seen' if ever_seen else ''
+    homework_run = is_homework_attempt(attempt)
+    exclusion = (
+        'practice' if attempt.mode == 'practice'
+        else 'homework' if homework_run
+        else 'scaffolded_assessment' if assisted
+        else 'previously_seen' if ever_seen
+        else ''
+    )
     if not exclusion and hints and (attempt.evidence_policy_version != WEIGHTED_POLICY or not hint_count): exclusion='hinted'
     if not exclusion:
         if attempt.quest.content_origin == 'core_pool':
@@ -140,19 +147,23 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         if mastery is None: mastery = UserMastery.objects.create(user=user, skill_id=row['skill_id'])
         t,sl,g,params = resolve_parameters(mastery, problem['tier'], row['step_type'], row['options'], attempt.evidence_policy_version, hints=hint_count, correct=correct)
         topic_p = update_bkt_probability(mastery.p_l,t,sl,g,correct)
-    micro, _ = UserMicroSkillMastery.objects.get_or_create(user=user, micro_skill_id=row['micro_skill_id'])
-    micro_before = micro.p_l
-    t,sl,g,micro_params = resolve_parameters(micro, problem['tier'], row['step_type'], row['options'], attempt.evidence_policy_version, hints=hint_count, correct=correct, diagnostic=True)
-    micro.p_l=update_bkt_probability(micro.p_l,t,sl,g,correct); micro.observations+=1
-    micro.consecutive_errors = 0 if correct else micro.consecutive_errors+1
-    eligible_window=(micro.recent[-1].get('eligible_window',[]) if micro.recent else [])
-    if eligible: eligible_window=(eligible_window+[{'before':before if before is not None else .3,'after':topic_p,'event':str(event_id)}])[-4:]
-    first_response=direct and not any(x['attempt_id']==attempt.pk for x in previous)
-    error_counts=s.setdefault('struggle_errors',{})
-    attempt_errors=error_counts.get(str(micro.micro_skill_id),0)+int(first_response and not correct)
-    error_counts[str(micro.micro_skill_id)]=attempt_errors
-    micro.recent=(micro.recent+[{'c':correct,'tier':problem['tier'],'hint':bool(hint_count),'scaffold':not direct,'at':occurred_at.isoformat(),'event':str(event_id),'first':first_response,'attempt':str(attempt.pk),'eligible':eligible,'before':before,'after':topic_p,'eligible_window':eligible_window,'attempt_errors':attempt_errors}])[-6:]; micro.save()
-    s['micro_scores'][str(row['micro_skill_id'])]=micro.p_l
+    micro = None
+    micro_before = None
+    micro_params = {}
+    if not homework_run:
+        micro, _ = UserMicroSkillMastery.objects.get_or_create(user=user, micro_skill_id=row['micro_skill_id'])
+        micro_before = micro.p_l
+        t,sl,g,micro_params = resolve_parameters(micro, problem['tier'], row['step_type'], row['options'], attempt.evidence_policy_version, hints=hint_count, correct=correct, diagnostic=True)
+        micro.p_l=update_bkt_probability(micro.p_l,t,sl,g,correct); micro.observations+=1
+        micro.consecutive_errors = 0 if correct else micro.consecutive_errors+1
+        eligible_window=(micro.recent[-1].get('eligible_window',[]) if micro.recent else [])
+        if eligible: eligible_window=(eligible_window+[{'before':before if before is not None else .3,'after':topic_p,'event':str(event_id)}])[-4:]
+        first_response=direct and not any(x['attempt_id']==attempt.pk for x in previous)
+        error_counts=s.setdefault('struggle_errors',{})
+        attempt_errors=error_counts.get(str(micro.micro_skill_id),0)+int(first_response and not correct)
+        error_counts[str(micro.micro_skill_id)]=attempt_errors
+        micro.recent=(micro.recent+[{'c':correct,'tier':problem['tier'],'hint':bool(hint_count),'scaffold':not direct,'at':occurred_at.isoformat(),'event':str(event_id),'first':first_response,'attempt':str(attempt.pk),'eligible':eligible,'before':before,'after':topic_p,'eligible_window':eligible_window,'attempt_errors':attempt_errors}])[-6:]; micro.save()
+        s['micro_scores'][str(row['micro_skill_id'])]=micro.p_l
     if s['pending'] and s['pending'][0]==sid: s['pending'].pop(0)
     exhausted=False
     if not direct:
@@ -185,7 +196,7 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         if mastery.is_mastered and not mastery.mastered_at: mastery.mastered_at=timezone.now()
         if reason=='fast_track': mastery.fast_tracked_at=timezone.now()
         mastery.save()
-    params.update(topic_mastered=mastery_state(mastery)['is_mastered'], micro_before=micro_before,micro_after=micro.p_l,micro_parameters=micro_params)
+    params.update(topic_mastered=mastery_state(mastery)['is_mastered'], micro_before=micro_before, micro_after=micro.p_l if micro else None, micro_parameters=micro_params)
     xp=0
     if correct and not any(x['is_correct'] for x in previous):
         xp=max(1,row['xp_reward']//2) if hint_count else row['xp_reward']
@@ -200,17 +211,26 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         difficulty_tier=problem['tier'],micro_skill_id=row['micro_skill_id'],scaffold_depth=0 if direct else problem['scaffolds'].index(sid)+1,
         client_provisional=data.get('client_provisional') if isinstance(data.get('client_provisional'),dict) else {},
         event_id=event_id,occurred_at=occurred_at,payload_hash=payload_hash,submission_index=1+sum(x['attempt_id']==attempt.pk for x in previous))
-    from api.struggle import detect
-    detect(user,attempt,micro,topic_p,scaffold_exhausted=exhausted)
+    if not homework_run:
+        from api.struggle import detect
+        detect(user,attempt,micro,topic_p,scaffold_exhausted=exhausted)
     attempt.save(update_fields=['adaptive_state','served_step_ids','terminal_reason'])
     completion=finalize_attempt(user,attempt)
-    if attempt.quest.content_origin=='remediation' and attempt.mode=='assessment' and attempt.completed_at:
+    if not homework_run and attempt.quest.content_origin=='remediation' and attempt.mode=='assessment' and attempt.completed_at:
         from api.remediation import resolve_struggle_followup
         resolve_struggle_followup(user,attempt,micro,eligible and correct and not hints)
+    if mastery is not None:
+        mastery.refresh_from_db()
+    else:
+        mastery = UserMastery.objects.filter(user=user, skill_id=row['skill_id']).first()
+    m_state = mastery_state(mastery)
     result={'message':'Interaction processed.','is_correct':correct,'bkt_probability':round(mastery.p_l,4) if mastery else None,
-        **{k:v for k,v in mastery_state(mastery).items() if k in ('is_mastered','mastery_status')},
+        **{k:v for k,v in m_state.items() if k in ('is_mastered','mastery_status','mastery_band','mastery_band_label','remediation_focus','consecutive_failures')},
         'mastery_eligible':eligible,'evidence_exclusion_reason':exclusion,'just_mastered':not was_mastered and reason=='fast_track',
-        'needs_remedial':reason=='struggle_handoff','struggle_topic':step.skill.name,'xp_awarded':xp,'bonus_xp':bonus,
+        'needs_remedial':reason=='struggle_handoff' or bool(completion.get('remediation_triggered', False)),
+        'assessment_score':completion.get('assessment_score'),
+        'remediation_plan_id':completion.get('remediation_plan_id'),
+        'struggle_topic':step.skill.name,'xp_awarded':xp,'bonus_xp':bonus,
         'current_xp':user.current_xp,'lifetime_xp':user.lifetime_xp,'event_id':str(event_id),'completion':completion,
         'adaptive':public_state(attempt),'unlocked_skill_ids':unlocked,
         'feedback':{'expected_answer':row.get('expected_display') if attempt.mode=='practice' or attempt.completed_at else None,'review_available':bool(attempt.completed_at)}}

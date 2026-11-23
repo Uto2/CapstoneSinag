@@ -203,11 +203,15 @@ function AnswerChip({ step }: { step: Step }) {
 export default function TeacherReviewQueue({
   host,
   api,
+  readGet,
+  readsCache,
   classRoute,
   remediationRoute,
 }: {
   host: TeacherHost;
   api: TeacherApi;
+  readGet?: <T = any>(url: string, options?: any) => Promise<{ data: T }>;
+  readsCache?: { peek: <T = any>(url: string, options?: any) => { data: T } | undefined };
   classRoute: string;
   remediationRoute: string;
 }) {
@@ -219,12 +223,30 @@ export default function TeacherReviewQueue({
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
-  const [queue, setQueue] = useState<LessonReview[]>([]);
+  const [queue, setQueue] = useState<LessonReview[]>(() => {
+    const cached = readsCache?.peek<any>('/teacher/review-queue/', { params: { status: 'pending' } })?.data;
+    return cached ? (cached.results ?? cached ?? []) : [];
+  });
   const reviewInsets = useSafeAreaInsets();
   const [reviewSelection, setReviewSelection] = useState<{ kind: 'quizzes' | 'lessons'; id: string } | null>(null);
-  const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>([]);
-  const [pendingCounts, setPendingCounts] = useState({ quizzes: 0, lessons: 0 });
-  const [loading, setLoading] = useState(true);
+  const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>(() => {
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } })?.data;
+    return cached?.lesson_items ?? [];
+  });
+  const [pendingCounts, setPendingCounts] = useState(() => {
+    const cached =
+      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } })?.data ??
+      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
+    return {
+      quizzes: Number(cached?.pending_quizzes ?? 0),
+      lessons: Number(cached?.pending_lessons ?? 0),
+    };
+  });
+  const [loading, setLoading] = useState(() => {
+    const hasQuizzes = Boolean(readsCache?.peek('/teacher/review-queue/', { params: { status: 'pending' } }));
+    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } }));
+    return !(hasQuizzes && hasSummary);
+  });
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const queueLoad = useRef(0);
   const [notice, setNotice] = useState('');
@@ -316,15 +338,32 @@ export default function TeacherReviewQueue({
     return { quest_name: cp?.quest_name || '', problems: mapped };
   };
 
-  const loadQueue = useCallback(async () => {
+  const loadQueue = useCallback(async (force = true) => {
     const loadId = ++queueLoad.current;
     setErrorText('');
     const lessonStatusParam =
       statusFilter === 'pending' ? 'pending_review' : statusFilter === 'approved' ? 'published' : 'rejected';
+    const cachedQ = !force ? readsCache?.peek<any>('/teacher/review-queue/', { params: { status: statusFilter } })?.data : null;
+    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } })?.data : null;
+    if (cachedQ && cachedS) {
+      setQueue(cachedQ.results ?? cachedQ ?? []);
+      setLessonItems(cachedS.lesson_items ?? []);
+      setPendingCounts({
+        quizzes: Number(cachedS.pending_quizzes ?? 0),
+        lessons: Number(cachedS.pending_lessons ?? 0),
+      });
+      setLoading(false);
+    } else if (!force) {
+      setLoading(true);
+    }
     try {
       const [quizRes, summaryRes] = await Promise.all([
-        api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
-        api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } }),
+        readGet
+          ? readGet<any>('/teacher/review-queue/', { params: { status: statusFilter }, staleTime: 25000, force })
+          : api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
+        readGet
+          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam }, staleTime: 25000, force })
+          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } }),
       ]);
       if (loadId !== queueLoad.current) return;
       setQueue(quizRes.data.results ?? quizRes.data ?? []);
@@ -334,17 +373,16 @@ export default function TeacherReviewQueue({
         lessons: Number(summaryRes.data?.pending_lessons ?? 0),
       });
     } catch {
-      if (loadId === queueLoad.current) {
+      if (loadId === queueLoad.current && !(cachedQ && cachedS)) {
         setErrorText('Could not load the review queue. Connect and refresh.');
       }
     } finally {
       if (loadId === queueLoad.current) setLoading(false);
     }
-  }, [api, statusFilter]);
+  }, [api, readGet, readsCache, statusFilter]);
 
   useEffect(() => {
-    setLoading(true);
-    void loadQueue();
+    void loadQueue(false);
   }, [loadQueue]);
 
   const [editorQuestion, setEditorQuestion] = useState(0);

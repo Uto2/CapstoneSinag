@@ -430,7 +430,10 @@ class QuestLineSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if request and request.user.role == 'student':
             from django.db.models import Q
-            assignments = assignments.filter(Q(target_student__isnull=True) | Q(target_student=request.user))
+            if self.context.get('class_wide_only'):
+                assignments = assignments.filter(target_student__isnull=True)
+            else:
+                assignments = assignments.filter(Q(target_student__isnull=True) | Q(target_student=request.user))
         if classroom:
             return assignments.filter(class_ref=classroom).first()
         if request and request.user.role == 'student':

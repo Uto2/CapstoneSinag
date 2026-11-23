@@ -568,11 +568,17 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                                   disabled={busy}
                                   onPress={() =>
                                     void perform(
-                                      () =>
-                                        api.post(
+                                      async () => {
+                                        await api.post(
                                           `/teacher/review-queue/${draft.queue_id}/approve/`
-                                        ),
-                                      'Approved content saved to the private library. Release the plan when both drafts are approved.'
+                                        );
+                                        // Automatically release once both drafts are approved so the
+                                        // student doesn't stay stuck on "Awaiting teacher approval".
+                                        await api
+                                          .post(`/remediations/${plan.id}/release/`)
+                                          .catch(() => null);
+                                      },
+                                      'Draft approved. If both practice and follow-up are approved, the plan is automatically released to the student.'
                                     )
                                   }
                                   style={[styles.approveBtn, busy && { opacity: 0.5 }]}

@@ -26,15 +26,14 @@ export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'IMPROVE' |
   return 'PLAY';
 }
 
-export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, onLogout, error }: {
+export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0, terms, selectedTerm, onTerm, onDetails, onPlay, error }: {
   topics: T[]; grade?: number; xp?: number; terms?: TermRelease[]; selectedTerm: number | null;
   onTerm: (term: number | null) => void; onDetails: (topic: T) => void; onPlay: (topic: T) => void;
-  onLogout: () => Promise<void> | void; error: string;
+  error: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [motion, setMotion] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const float = useRef(new Animated.Value(0)).current;
   const [focused, setFocused] = useState(true);
@@ -172,23 +171,6 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
           </View>
           <View style={s.settingRow}><Text style={s.settingText}>Island animations</Text><View style={s.switchSlot}><Switch accessibilityLabel="Island animations" value={motion && !reducedMotion} disabled={reducedMotion} onValueChange={setMotion} trackColor={{ false: '#D8C8C2', true: '#963757' }} thumbColor="#FFF" /></View></View>
           {reducedMotion && <Text style={s.motionNote}>Reduced motion follows your device settings.</Text>}
-          <Pressable
-            accessibilityRole="button"
-            disabled={loggingOut}
-            onPress={async () => {
-              if (loggingOut) return;
-              setLoggingOut(true);
-              setSettings(false);
-              try {
-                await onLogout();
-              } finally {
-                setLoggingOut(false);
-              }
-            }}
-            style={s.refresh}
-          >
-            <Text style={s.refreshText}>{loggingOut ? 'Logging out…' : 'Log out'}</Text>
-          </Pressable>
         </View>
       </View>
     </Modal>
@@ -261,6 +243,4 @@ const s = StyleSheet.create({
   settingText: { flex: 1, color: '#3D2230', fontSize: 16, lineHeight: 22, fontWeight: '800' },
   switchSlot: { width: 56, height: 44, alignItems: 'center', justifyContent: 'center' },
   motionNote: { color: '#806C62', fontSize: 10, marginBottom: 8 },
-  refresh: { minHeight: 54, alignItems: 'center', justifyContent: 'center', backgroundColor: '#9C3459', borderRadius: 16, marginTop: 16 },
-  refreshText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
 });

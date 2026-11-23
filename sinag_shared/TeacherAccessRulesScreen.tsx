@@ -510,7 +510,7 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
                         active && styles.segmentChipTextActive,
                       ]}
                     >
-                      {type === 'module' ? 'Module' : 'Homework'}
+                      {type === 'module' ? 'Module' : 'Quiz assignment'}
                     </Text>
                   </Pressable>
                 );
@@ -530,7 +530,7 @@ export default function TeacherAccessRulesScreen({ api }: Props) {
                 }
               }}
               placeholder={
-                targetType === 'module' ? 'Select curriculum module…' : 'Select homework quest…'
+                targetType === 'module' ? 'Select curriculum module…' : 'Select assigned quiz…'
               }
             />
 

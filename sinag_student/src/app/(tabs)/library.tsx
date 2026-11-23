@@ -12,6 +12,7 @@ import {
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import StudentScreen from '../../components/StudentScreen';
+import StudentHomework from '../../components/StudentHomework';
 import { ModulePdfPopupModal } from '../../components/PdfMaterialReader';
 import api, { readGet } from '../../lib/api';
 import { studentReads } from '../../lib/serverReads';
@@ -150,8 +151,8 @@ export default function LibraryScreen() {
     ['1', '2', '3'].includes(term ?? '') ? Number(term) : 1,
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [section, setSection] = useState<'materials' | 'homework'>(
-    () => tab === 'homework' ? 'homework' : 'materials',
+  const [section, setSection] = useState<'materials' | 'quizzes' | 'homework'>(
+    () => tab === 'homework' ? 'homework' : tab === 'quizzes' ? 'quizzes' : 'materials',
   );
   const [homework, setHomework] = useState<LibraryHomework[]>(
     () => studentReads.peek<{ modules: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data?.modules ?? [],
@@ -164,7 +165,7 @@ export default function LibraryScreen() {
   }, [term]);
 
   useEffect(() => {
-    if (tab === 'homework') setSection('homework');
+    if (tab === 'homework' || tab === 'quizzes') setSection(tab);
   }, [tab]);
 
   const [library, setLibrary] = useState<StudentModuleLibraryResponse | null>(
@@ -420,15 +421,20 @@ export default function LibraryScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="tab"
-          accessibilityState={{ selected: section === 'homework' }}
-          onPress={() => setSection('homework')}
-          style={[styles.sectionTab, section === 'homework' && styles.sectionTabActive]}
+          accessibilityState={{ selected: section === 'quizzes' }}
+          onPress={() => setSection('quizzes')}
+          style={[styles.sectionTab, section === 'quizzes' && styles.sectionTabActive]}
         >
-          <Feather name="clipboard" size={15} color={section === 'homework' ? '#FFFFFF' : '#7A304A'} />
-          <Text style={[styles.sectionTabText, section === 'homework' && styles.sectionTabTextActive]}>Assignments</Text>
+          <Feather name="clipboard" size={15} color={section === 'quizzes' ? '#FFFFFF' : '#7A304A'} />
+          <Text style={[styles.sectionTabText, section === 'quizzes' && styles.sectionTabTextActive]}>Quizzes</Text>
           {homework.length > 0 ? (
             <View style={styles.sectionCount}><Text style={styles.sectionCountText}>{homework.length}</Text></View>
           ) : null}
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: section === 'homework' }}
+          onPress={() => setSection('homework')} style={[styles.sectionTab, section === 'homework' && styles.sectionTabActive]}>
+          <Feather name="edit-3" size={15} color={section === 'homework' ? '#FFFFFF' : '#7A304A'} />
+          <Text style={[styles.sectionTabText, section === 'homework' && styles.sectionTabTextActive]}>Homework</Text>
         </TouchableOpacity>
       </View>
 
@@ -458,7 +464,7 @@ export default function LibraryScreen() {
         })}
       </View> : null}
 
-      {loading ? (
+      {section === 'homework' ? <StudentHomework /> : loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#7A304A" />
           <Text style={styles.loadingText}>Loading your Module Library…</Text>
@@ -518,7 +524,7 @@ export default function LibraryScreen() {
                   ? 'Try a different keyword or clear your search.'
                   : section === 'materials'
                     ? 'Switch to another term tab above to browse your grade’s learning materials.'
-                    : 'Your teacher’s assigned homework quests will appear here.'}
+                    : 'Your teacher’s assigned quizzes will appear here.'}
               </Text>
             </View>
           ) : (

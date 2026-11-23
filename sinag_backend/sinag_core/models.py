@@ -1,5 +1,6 @@
 import re
 import uuid
+from .homework_models import Homework, HomeworkAssignment, HomeworkResult
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator, MaxValueValidator
 from django.db import models

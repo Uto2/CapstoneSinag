@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { AI_REQUEST_TIMEOUT_MS, formatCreatedAt, formatRelativeAge, type TeacherClassroom as Classroom, type TeacherApi } from './teacherApi';
 import TeacherTieredPool from './TeacherTieredPool';
+import TeacherHomeworkManager from './TeacherHomeworkManager';
 import { ChoiceSheetHostModal, CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
 import TeacherInsights from './TeacherInsights';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
@@ -374,7 +375,7 @@ export default function TeacherClassWorkspace({
       setAvailableQuests(response.data.available ?? []);
     } catch (error: any) {
       Alert.alert(
-        'Could not load homework',
+        'Could not load quizzes',
         formatTeacherError(error, 'Check your connection and try again.'),
         [
           { text: 'Cancel', style: 'cancel' },
@@ -1119,7 +1120,7 @@ export default function TeacherClassWorkspace({
     }
   };
 
-  const unassignQuest = (quest: EducationalQuest) => Alert.alert('Remove homework?', `${quest.name} will return to the available quest library.`, [
+  const unassignQuest = (quest: EducationalQuest) => Alert.alert('Remove quiz assignment?', `${quest.name} will return to the available quest library.`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: async () => {
       try { await api.post(`/classes/${classId}/unassign-quest/${quest.id}/`); await loadQuests(); }
@@ -1211,8 +1212,8 @@ export default function TeacherClassWorkspace({
         )}
       </View>
 
-      {/* 4-Tab Segmented Workspace Navigation */}
-      <View style={styles.tabs}>
+      {/* Class workspace navigation */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabs}>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'roster' }} onPress={() => selectTab('roster')} style={[styles.tab, activeTab === 'roster' && styles.activeTab]}>
           <MaterialIcons name="groups" size={15} color={activeTab === 'roster' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'roster' ? styles.activeTabText : styles.tabText}>Students</Text>
@@ -1223,13 +1224,17 @@ export default function TeacherClassWorkspace({
         </Pressable>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'quests' }} onPress={() => selectTab('quests')} style={[styles.tab, activeTab === 'quests' && styles.activeTab]}>
           <MaterialIcons name="assignment" size={15} color={activeTab === 'quests' ? teacherColors.primary : teacherColors.inkMuted} />
-          <Text numberOfLines={1} style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Homework</Text>
+          <Text numberOfLines={1} style={activeTab === 'quests' ? styles.activeTabText : styles.tabText}>Quizzes</Text>
+        </Pressable>
+        <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'homework' }} onPress={() => selectTab('homework')} style={[styles.tab, activeTab === 'homework' && styles.activeTab]}>
+          <MaterialIcons name="edit-note" size={15} color={activeTab === 'homework' ? teacherColors.primary : teacherColors.inkMuted} />
+          <Text numberOfLines={1} style={activeTab === 'homework' ? styles.activeTabText : styles.tabText}>Homework</Text>
         </Pressable>
         <Pressable accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'analytics' }} onPress={() => selectTab('analytics')} style={[styles.tab, activeTab === 'analytics' && styles.activeTab]}>
           <MaterialIcons name="insights" size={15} color={activeTab === 'analytics' ? teacherColors.primary : teacherColors.inkMuted} />
           <Text numberOfLines={1} style={activeTab === 'analytics' ? styles.activeTabText : styles.tabText}>Insights</Text>
         </Pressable>
-      </View>
+      </ScrollView>
 
       {!!sectionError && (
         <Pressable accessibilityRole="button" onPress={() => loadWorkspace(true)} style={styles.errorBanner}>
@@ -1758,19 +1763,23 @@ export default function TeacherClassWorkspace({
         />
       )}
 
-      {/* ================= TAB 3: HOMEWORK (QUESTS) ================= */}
+      {activeTab === 'homework' && classroom && (
+        <TeacherHomeworkManager key={classId} api={api} classId={classId} gradeLevel={classroom.grade_level} />
+      )}
+
+      {/* ================= QUIZ ASSIGNMENTS ================= */}
       {activeTab === 'quests' && (
         <ScrollView
           contentContainerStyle={styles.workspaceContent}
           refreshControl={<RefreshControl refreshing={questsLoading} onRefresh={loadQuests} />}
         >
-          <Text style={styles.workspaceTitle}>Homework</Text>
+          <Text style={styles.workspaceTitle}>Quizzes</Text>
 
-          <Text style={styles.questSectionTitle}>ASSIGNED HOMEWORK</Text>
+          <Text style={styles.questSectionTitle}>ASSIGNED QUIZZES</Text>
           {!assignedQuests.length && !questsLoading && (
             <View style={styles.smallEmpty}>
               <MaterialIcons name="assignment" size={28} color={teacherColors.inkSubtle} />
-              <Text style={styles.smallEmptyTitle}>No homework assigned</Text>
+              <Text style={styles.smallEmptyTitle}>No quizzes assigned</Text>
               <Text style={styles.smallEmptyText}>Choose a quest from the library below.</Text>
             </View>
           )}
@@ -2975,7 +2984,7 @@ export default function TeacherClassWorkspace({
                   <View style={[styles.statBox, { minWidth: '45%' }]}>
                     <MaterialIcons name="fact-check" size={20} color={teacherColors.aiViolet} />
                     <Text style={styles.statVal}>{viewingStudent.homework_completed ?? 0}/{viewingStudent.homework_assigned ?? 0}</Text>
-                    <Text style={styles.statLabel}>Homework</Text>
+                    <Text style={styles.statLabel}>Quizzes</Text>
                   </View>
                   <View style={[styles.statBox, { minWidth: '45%' }]}>
                     <MaterialIcons name="event" size={20} color={teacherColors.success} />
@@ -3159,7 +3168,7 @@ export default function TeacherClassWorkspace({
           <FormSheet style={[styles.sheet, { height: 'auto', paddingBottom: 40 }]}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>Assign Homework</Text>
+                <Text style={styles.sheetTitle}>Assign Quiz</Text>
                 <Text style={styles.sheetSubtitle}>{questToAssign?.name}</Text>
               </View>
               <Pressable
@@ -3205,7 +3214,7 @@ export default function TeacherClassWorkspace({
               <MaterialIcons name="event" size={22} color={teacherColors.primary} />
               <View style={styles.studentCopy}>
                 <Text style={styles.studentName}>In 1 week (Recommended)</Text>
-                <Text style={styles.studentMeta}>Standard weekly homework</Text>
+                <Text style={styles.studentMeta}>Standard weekly quiz</Text>
               </View>
             </Pressable>
             <Pressable style={[styles.pickRow, { borderBottomWidth: 0 }]} onPress={() => confirmAssign(14)}>
@@ -3468,7 +3477,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
 
-  // Clean 4-Tab Segmented Bar
+  // Horizontally scrollable class navigation
   tabs: {
     flexDirection: 'row',
     marginHorizontal: 18,
@@ -3481,6 +3490,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minWidth: 90,
     minHeight: 38,
     borderRadius: 10,
     alignItems: 'center',

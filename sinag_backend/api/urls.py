@@ -5,6 +5,7 @@ from .remediation_views import RemediationViewSet
 from .recommendations import MyRecommendationsView
 from .topic_sessions import TopicEntryView, TopicSessionView
 from .documents import DocumentView, OpenDocumentView
+from .homework_management import HomeworkViewSet, HomeworkAssignmentViewSet
 from .views_library import (
     OpenLibraryPdfView,
     StudentLibraryModuleDetailView,
@@ -16,6 +17,8 @@ from .views_library import (
 
 # Router for ViewSets
 router = DefaultRouter()
+router.register(r'homework', HomeworkViewSet, basename='homework')
+router.register(r'homework-assignments', HomeworkAssignmentViewSet, basename='homework-assignments')
 router.register(r'remediations', RemediationViewSet, basename='remediations')
 router.register(r'classes', views.ClassroomViewSet, basename='classes')
 router.register(r'shop', views.ShopViewSet, basename='shop')

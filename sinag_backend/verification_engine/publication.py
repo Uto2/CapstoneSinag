@@ -232,7 +232,7 @@ def publication_result(template):
     elif activity_item_id:
         message = 'Approved quiz has been published directly into the selected curriculum module.'
     else:
-        message = 'Approved quiz is in your homework library. Assign it to a class to release it to students.'
+        message = 'Approved quiz is in your quiz library. Assign it to a class to release it to students.'
     result = {
         'status': 'approved',
         'quest_id': str(template.published_quest_id),

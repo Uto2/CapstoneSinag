@@ -548,13 +548,22 @@ export default function HomeDashboardScreen() {
         )}
       </View>
 
+      <View style={styles.sectionWrap}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'homework' } } as any)}>
+          <Card style={styles.todoCard}>
+            <Text style={styles.sectionHeading}>Homework</Text>
+            <Text style={styles.seeAllLink}>Answer homework quizzes and view your automatic scores</Text>
+          </Card>
+        </TouchableOpacity>
+      </View>
+
       {/* 4. Pending Homework / To-Do Card */}
       {pendingHomework.length > 0 && (
         <View style={styles.sectionWrap}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeading}>Assignments</Text>
+            <Text style={styles.sectionHeading}>Assigned quizzes</Text>
             <TouchableOpacity
-              onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'homework' } } as any)}
+              onPress={() => router.push({ pathname: '/(tabs)/library', params: { tab: 'quizzes' } } as any)}
             >
               <Text style={styles.seeAllLink}>View all ({homework.length})</Text>
             </TouchableOpacity>

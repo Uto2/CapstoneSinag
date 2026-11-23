@@ -358,7 +358,7 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
           {/* 3 Visual KPI Summary Cards */}
           <View style={styles.kpiGrid}>
             <StudioKpiCard
-              label="Homework Done"
+              label="Quizzes Done"
               value={
                 data.class_stats.homework_completion === null
                   ? '—'

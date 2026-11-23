@@ -1015,7 +1015,7 @@ export default function TeacherReviewQueue({
                     ? 'Approved and assigned to the source student'
                     : meta?.target_module_title
                     ? `Approved · published in ${meta.target_module_title}`
-                    : 'Approved · available in your homework library'
+                    : 'Approved · available in your quiz library'
                   : 'Approved earlier · publication needs repair'}
             </Text>
             {item.status === 'approved' && !item.template?.published_quest && (
@@ -1039,7 +1039,7 @@ export default function TeacherReviewQueue({
                 }
               >
                 <Text style={styles.approveBtnText}>
-                  {item.template.remediation ? 'Open plan' : meta?.target_module_id ? 'Open module' : 'Open homework'}
+                  {item.template.remediation ? 'Open plan' : meta?.target_module_id ? 'Open module' : 'Open quiz assignments'}
                 </Text>
               </Pressable>
             )}

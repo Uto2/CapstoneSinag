@@ -299,6 +299,28 @@ body {
   justify-content: center;
 }
 
+.hero-apk-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.hero-apk-link:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
 /* Interactive BKT Simulator Card */
 .simulator-card {
   position: relative;

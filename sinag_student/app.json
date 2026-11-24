@@ -43,6 +43,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3c2bc8f6-ee18-4525-ba48-f2b9d8c7d0c7"
+      }
+    },
+    "owner": "uto2"
   }
 }

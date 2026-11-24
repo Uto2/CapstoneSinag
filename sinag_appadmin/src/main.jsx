@@ -36,6 +36,7 @@ import {
   Hash,
   RefreshCw,
   Menu,
+  Download,
 } from 'lucide-react';
 import sinagLogo from './assets/logo-symbol.svg';
 import mathRobotHero from './assets/math-robot-hero-flipped.png';
@@ -44,6 +45,7 @@ import './style.css';
 const tokenKey = 'sinag_appadmin_token';
 const themeKey = 'sinag_appadmin_theme';
 const base = (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const ANDROID_APK_URL = 'https://github.com/Uto2/CapstoneSinag/releases/download/v1.0.0/SINAG-Mobile-v1.0.0.apk';
 
 // ============================================================================
 // RICH SHOWCASE DATA (PILLARS, MATATAG GRADES 7-10, ONBOARDING STEPS)
@@ -1097,6 +1099,13 @@ function App() {
                   setDemoChoice(null);
                   setDemoModalOpen(true);
                 }}>Try demo</button>
+                <a
+                  href={ANDROID_APK_URL}
+                  download="SINAG-Mobile-v1.0.0.apk"
+                  className="hero-apk-link"
+                >
+                  <Download size={16} /> Download Android App (.apk)
+                </a>
               </div>
 
             </motion.div>

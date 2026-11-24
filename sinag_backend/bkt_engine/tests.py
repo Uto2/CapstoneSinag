@@ -125,13 +125,55 @@ class OptionAOneTakeRemediationTests(APITestCase):
             payload['completion_item_id'] = str(completion_item_id)
         return self.client.post('/api/v1/bkt/interaction/', payload, format='json'), payload
 
-    def test_one_take_fail_below_70_triggers_remediation_only_on_finalization_and_tracks_kcs(self):
+    def _create_extra_topic_quiz(self, name, offset):
+        from sinag_core.models import LessonItem, QuestLine
+
+        quest = QuestLine.objects.create(
+            skill=self.skill,
+            name=name,
+            created_by=self.teacher,
+            assigned_class=self.classroom,
+            delivery_mode='fixed',
+        )
+        steps = []
+        for idx in range(1, 6):
+            val = offset + idx
+            prob = Problem.objects.create(quest=quest, text=f'{val} + 1')
+            step = ScaffoldedStep.objects.create(
+                problem=prob,
+                skill=self.skill,
+                micro_skill=self.kc_weak if idx <= 2 else self.kc_strong,
+                step_order=1,
+                instruction='Add the numbers.',
+                expected_regex=f'^{val + 1}$',
+                expected_display=str(val + 1),
+            )
+            steps.append(step)
+        item = LessonItem.objects.create(
+            module=self.module,
+            title=name,
+            type='activity',
+            quest=quest,
+            status='published',
+            order=10 + offset,
+        )
+        return quest, item, steps
+
+    def _start_item_quiz(self, quest, item, *, practice=False):
+        self.client.force_authenticate(self.student)
+        body = {'completion_item_id': str(item.pk)}
+        if practice:
+            body['practice'] = True
+        response = self.client.post(f'/api/v1/quests/{quest.pk}/start/', body, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data['attempt_id']
+
+    def test_three_consecutive_fails_trigger_remediation_only_on_third_finalization_and_tracks_kcs(self):
         self.assertEqual(ASSESSMENT_PASS_SCORE, 0.70)
-        self.assertEqual(REMEDIATION_FAILURE_THRESHOLD, 1)
+        self.assertEqual(REMEDIATION_FAILURE_THRESHOLD, 3)
 
+        # Fail #1: 3/5 = 60% < 70% -> consecutive_failures becomes 1, NO RemediationPlan yet.
         attempt_id = self._start_quiz()
-
-        # Answer 3 kc_strong questions right, then 1st kc_weak question wrong -> mid-quiz must NOT trigger yet.
         for idx, step in enumerate(self.steps[2:], start=3):
             res, _ = self._submit_step(attempt_id, step, str(idx + 1), completion_item_id=self.activity.pk)
             self.assertEqual(res.status_code, 200, res.data)
@@ -147,33 +189,23 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(wrong1.data['consecutive_failures'], 0)
         self.assertEqual(RemediationPlan.objects.count(), 0)
 
-        # Final question (2nd kc_weak) wrong -> finalized at 3/5 = 60% < 70% and not mastered.
         last_res, last_event = self._submit_step(attempt_id, self.steps[1], '999', completion_item_id=self.activity.pk)
         self.assertEqual(last_res.status_code, 200, last_res.data)
-
         self.assertTrue(last_res.data['completion']['quest_complete'])
         self.assertFalse(last_res.data['is_mastered'])
-        self.assertTrue(last_res.data['needs_remedial'])
-        self.assertTrue(last_res.data['completion']['remediation_triggered'])
+        self.assertFalse(last_res.data['needs_remedial'])
+        self.assertFalse(last_res.data['completion']['remediation_triggered'])
         self.assertFalse(last_res.data['completion']['assessment_passed'])
         self.assertAlmostEqual(last_res.data['assessment_score'], 0.6, places=4)
         self.assertEqual(last_res.data['consecutive_failures'], 1)
-        self.assertIsNotNone(last_res.data['remediation_plan_id'])
-        self.assertIn(last_res.data['mastery_band'], ('beginner', 'developing', 'approaching_mastery', 'near_mastery'))
+        self.assertIsNone(last_res.data['remediation_plan_id'])
+        self.assertEqual(RemediationPlan.objects.count(), 0)
 
-        # Replay of final event is strictly idempotent (does not increment failures or duplicate plan).
+        # Replay of final event is strictly idempotent (does not increment failures).
         replay = self.client.post('/api/v1/bkt/interaction/', last_event, format='json')
         self.assertEqual(replay.status_code, 200)
         self.assertEqual(replay.data, last_res.data)
         self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 1)
-        self.assertEqual(RemediationPlan.objects.count(), 1)
-
-        # Auto-created plan stays unreleased (awaiting teacher) and captures KC diagnostics.
-        plan = RemediationPlan.objects.get()
-        self.assertEqual(plan.origin, 'assessment_review')
-        self.assertIsNone(plan.released_at)
-        self.assertAlmostEqual(plan.generation_metadata['assessment_score'], 0.6, places=4)
-        self.assertEqual(plan.generation_metadata['consecutive_failures'], 1)
 
         # KC-level BKT updated both micro-skills and ranks kc_weak weakest-first.
         kcs = weak_knowledge_components(self.student, self.skill)
@@ -187,13 +219,54 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(kcs[1]['consecutive_errors'], 0)
         self.assertLess(kcs[0]['p_l'], kcs[1]['p_l'])
 
-        # Teacher remediation API surfaces BKT diagnostics and weak KCs.
+        # Fail #2 (fresh quiz via topic session): consecutive_failures becomes 2, still NO RemediationPlan.
+        q2, item2, steps2 = self._create_extra_topic_quiz('Quiz 2', 20)
+        session = self.client.post(f'/api/v1/topics/{self.skill.pk}/entry/').data['session_id']
+        run2 = self.client.post(f'/api/v1/topic-sessions/{session}/', {'action': 'next'}, format='json').data
+        self.assertEqual(run2['quest_id'], str(q2.pk))
+        for step in steps2:
+            res2, _ = self._submit_step(run2['attempt_id'], step, '999', completion_item_id=item2.pk)
+            self.assertEqual(res2.status_code, 200, res2.data)
+        self.assertEqual(res2.data['consecutive_failures'], 2)
+        self.assertFalse(res2.data['needs_remedial'])
+        self.assertEqual(RemediationPlan.objects.count(), 0)
+
+        # Fail #3 (fresh quiz via topic session): consecutive_failures reaches 3 -> RemediationPlan auto-created.
+        q3, item3, steps3 = self._create_extra_topic_quiz('Quiz 3', 40)
+        run3 = self.client.post(f'/api/v1/topic-sessions/{session}/', {'action': 'next'}, format='json').data
+        self.assertEqual(run3['quest_id'], str(q3.pk))
+        for step in steps3:
+            res3, last_event3 = self._submit_step(run3['attempt_id'], step, '999', completion_item_id=item3.pk)
+            self.assertEqual(res3.status_code, 200, res3.data)
+        self.assertTrue(res3.data['completion']['quest_complete'])
+        self.assertTrue(res3.data['needs_remedial'])
+        self.assertTrue(res3.data['completion']['remediation_triggered'])
+        self.assertEqual(res3.data['consecutive_failures'], 3)
+        self.assertIsNotNone(res3.data['remediation_plan_id'])
+        self.assertEqual(RemediationPlan.objects.count(), 1)
+
+        # Replay on 3rd fail does not duplicate plan or bump counter past 3.
+        replay3 = self.client.post('/api/v1/bkt/interaction/', last_event3, format='json')
+        self.assertEqual(replay3.status_code, 200)
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 3)
+        self.assertEqual(RemediationPlan.objects.count(), 1)
+
+        # Auto-created plan stays unreleased (awaiting teacher) and carries the clear 3-failure label.
+        plan = RemediationPlan.objects.get()
+        self.assertEqual(plan.origin, 'assessment_review')
+        self.assertIsNone(plan.released_at)
+        self.assertEqual(plan.generation_metadata['consecutive_failures'], 3)
+        self.assertEqual(plan.generation_metadata['remedial_reason_label'], 'Remedial required — 3 consecutive failures')
+        self.assertFalse(plan.generation_metadata['requested_by_student'])
+
+        # Teacher remediation API surfaces BKT diagnostics, weak KCs, and clear 3-failure label.
         self.client.force_authenticate(self.teacher)
         plan_res = self.client.get(f'/api/v1/remediations/{plan.pk}/')
         self.assertEqual(plan_res.status_code, 200, plan_res.data)
         self.assertEqual(plan_res.data['state'], 'awaiting_teacher')
-        self.assertEqual(plan_res.data['consecutive_failures'], 1)
-        self.assertAlmostEqual(plan_res.data['assessment_score'], 0.6, places=4)
+        self.assertEqual(plan_res.data['consecutive_failures'], 3)
+        self.assertEqual(plan_res.data['remedial_reason_label'], 'Remedial required — 3 consecutive failures')
+        self.assertFalse(plan_res.data['requested_by_student'])
         self.assertIsNotNone(plan_res.data['mastery_before_p_l'])
         self.assertEqual(plan_res.data['weak_kcs'][0]['code'], 'g7_t1_add_weak')
 
@@ -251,13 +324,35 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(RemediationPlan.objects.count(), 0)
 
     def test_remediation_practice_ignored_and_followup_pass_snapshots_mastery_after(self):
-        # 1. Student fails 1-take quiz (0/5) -> plan auto-created.
+        from sinag_core.models import LessonItem
+
+        # 1. Student fails 3rd consecutive quiz (0/5) -> plan auto-created.
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.30, consecutive_failures=2)
         attempt_id = self._start_quiz()
         for step in self.steps:
             res, _ = self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
             self.assertEqual(res.status_code, 200, res.data)
         plan = RemediationPlan.objects.get()
-        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 1)
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 3)
+
+        # While waiting for teacher approval, reading lessons remain accessible while other new quizzes stay blocked.
+        note_item = LessonItem.objects.create(
+            module=self.module, title='Addition Notes', type='note', content={'body': 'Review carry over.'}, status='published', order=99
+        )
+        extra_quest, extra_item, _ = self._create_extra_topic_quiz('Blocked Quiz While Pending', 80)
+        self.client.force_authenticate(self.student)
+        mod_res = self.client.get(f'/api/v1/modules/{self.module.pk}/')
+        self.assertEqual(mod_res.status_code, 200, mod_res.data)
+        self.assertIn(str(note_item.pk), [row['id'] for row in mod_res.data['items']])
+        note_complete = self.client.post(f'/api/v1/items/{note_item.pk}/complete/', {}, format='json')
+        self.assertIn(note_complete.status_code, (200, 201), note_complete.data)
+        blocked_res = self.client.post(
+            f'/api/v1/quests/{extra_quest.pk}/start/',
+            {'completion_item_id': str(extra_item.pk)},
+            format='json',
+        )
+        self.assertEqual(blocked_res.status_code, 403, blocked_res.data)
+        self.assertEqual(blocked_res.data['code'], 'pending_remediation')
 
         # 2. Teacher submits, approves, and releases practice + follow-up drafts.
         self.client.force_authenticate(self.teacher)
@@ -289,10 +384,10 @@ class OptionAOneTakeRemediationTests(APITestCase):
         p_res, _ = self._submit_step(p_start.data['attempt_id'], p_step, '0')
         self.assertEqual(p_res.status_code, 200, p_res.data)
         self.assertFalse(p_res.data['needs_remedial'])
-        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 1)
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 3)
         self.assertEqual(RemediationPlan.objects.count(), 1)
 
-        # 4. Student passes follow-up -> mastery_after_p_l snapshotted and consecutive_failures reset to 0.
+        # 4. Student passes follow-up -> mastery_after_p_l snapshotted, consecutive_failures reset to 0, other quizzes unlock.
         f_info = released.data['followup']
         f_start = self.client.post(f"/api/v1/quests/{f_info['quest_id']}/start/", {'assignment_id': f_info['id']}, format='json')
         self.assertEqual(f_start.status_code, 200, f_start.data)
@@ -308,13 +403,21 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertTrue(plan.generation_metadata.get('followup_passed'))
         self.assertAlmostEqual(plan.generation_metadata['followup_assessment_score'], 1.0, places=4)
 
+        # Completing remediation unlocks the next fresh topic quiz via topic session.
+        session = self.client.post(f'/api/v1/topics/{self.skill.pk}/entry/').data['session_id']
+        unblocked = self.client.post(f'/api/v1/topic-sessions/{session}/', {'action': 'next'}, format='json')
+        self.assertEqual(unblocked.status_code, 200, unblocked.data)
+        self.assertEqual(unblocked.data['status'], 'ready')
+        self.assertEqual(unblocked.data['quest_id'], str(extra_quest.pk))
+
     def test_teacher_approving_ai_followup_quiz_immediately_unblocks_student_after_fail(self):
         from unittest.mock import patch
         from api.ai_jobs import process_one
         from api.mastery_followup import KIND
         from sinag_core.models import AIDraftJob, LessonReviewQueue
 
-        # 1. Student fails 1-take quiz (0/5) -> both unreleased RemediationPlan and mastery_followup job exist.
+        # 1. Student fails 3rd consecutive quiz (0/5) -> both unreleased RemediationPlan and mastery_followup job exist.
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.30, consecutive_failures=2)
         attempt_id = self._start_quiz()
         for step in self.steps:
             res, _ = self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
@@ -324,10 +427,11 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertIsNone(plan.released_at)
         self.assertEqual(AIDraftJob.objects.filter(source_attempt_id=attempt_id, kind=KIND).count(), 1)
 
-        # Before teacher approval, student sees awaiting_teacher on topic entry.
+        # Before teacher approval, student sees awaiting_teacher (remedial_required) on topic entry.
         before_entry = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
         self.assertEqual(before_entry.status_code, 200, before_entry.data)
         self.assertEqual(before_entry.data['status'], 'awaiting_teacher')
+        self.assertEqual(before_entry.data['awaiting_kind'], 'remedial_required')
 
         # 2. AI worker generates follow-up quiz draft for teacher review.
         generated_quiz = {
@@ -402,6 +506,287 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 0)
         plan.refresh_from_db()
         self.assertIsNotNone(plan.generation_metadata.get('mastery_after_p_l'))
+
+    def test_common_baseline_fixed_quiz_served_before_adaptive_pool(self):
+        from sinag_core.models import LessonItem, QuestLine
+
+        # Create an adaptive pool ordered EARLIER than the fixed common baseline quiz.
+        adaptive_quest = QuestLine.objects.create(
+            skill=self.skill,
+            name='Adaptive Pool',
+            created_by=self.teacher,
+            assigned_class=self.classroom,
+            delivery_mode='adaptive',
+        )
+        p = Problem.objects.create(quest=adaptive_quest, text='50 + 50')
+        ScaffoldedStep.objects.create(
+            problem=p, skill=self.skill, step_order=1, instruction='Add.', expected_regex='^100$', expected_display='100',
+        )
+        LessonItem.objects.create(
+            module=self.module, title='Adaptive Pool', type='activity', quest=adaptive_quest, status='published', order=0,
+        )
+        self.activity.order = 5
+        self.activity.save(update_fields=['order'])
+
+        self.client.force_authenticate(self.student)
+        # Step 1: Common baseline fixed quiz is ALWAYS served first.
+        entry1 = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
+        self.assertEqual(entry1.status_code, 200, entry1.data)
+        self.assertEqual(entry1.data['quest_id'], str(self.quest.pk))
+        self.assertEqual(entry1.data['delivery_mode'], 'fixed')
+
+        # Complete baseline (not yet mastered, 1st fail < 3) -> Step 2: Adaptive pool served next.
+        attempt_id = self._start_quiz()
+        for step in self.steps:
+            self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
+        entry2 = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
+        self.assertEqual(entry2.status_code, 200, entry2.data)
+        self.assertEqual(entry2.data['status'], 'start')
+        self.assertEqual(entry2.data['quest_id'], str(adaptive_quest.pk))
+        self.assertEqual(entry2.data['delivery_mode'], 'adaptive')
+
+    def test_exhausted_question_bank_without_three_failures_requests_additional_mastery_questions_not_remediation(self):
+        from api.mastery_followup import KIND
+        from sinag_core.models import AIDraftJob
+
+        # Student fails only once (1 < 3) and there are no other unseen quizzes in the bank.
+        attempt_id = self._start_quiz()
+        for step in self.steps:
+            res, _ = self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
+            self.assertEqual(res.status_code, 200, res.data)
+
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 1)
+        self.assertEqual(RemediationPlan.objects.count(), 0)
+        self.assertEqual(AIDraftJob.objects.filter(source_attempt_id=attempt_id, kind=KIND).count(), 1)
+
+        entry = self.client.get(f'/api/v1/topics/{self.skill.pk}/entry/')
+        self.assertEqual(entry.status_code, 200, entry.data)
+        self.assertEqual(entry.data['status'], 'awaiting_teacher')
+        self.assertEqual(entry.data['awaiting_kind'], 'additional_mastery_questions')
+
+    def test_remediation_followup_completion_unlocks_other_quizzes_even_if_followup_scored_below_70(self):
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.30, consecutive_failures=2)
+        attempt_id = self._start_quiz()
+        for step in self.steps:
+            self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
+        plan = RemediationPlan.objects.get()
+
+        self.client.force_authenticate(self.teacher)
+        drafts = self.client.post(f'/api/v1/remediations/{plan.pk}/submit-drafts/', {
+            'practice': {'quest_name': 'Practice', 'problem_text': '10 + 11', 'steps': [{'instruction': 'Add.', 'answer_plain': '21'}]},
+            'followup': {'quest_name': 'Follow-up', 'problem_text': '12 + 13', 'steps': [{'instruction': 'Add.', 'answer_plain': '25'}]},
+        }, format='json')
+        for row in drafts.data['drafts'].values():
+            self.client.post(f"/api/v1/teacher/review-queue/{row['queue_id']}/approve/", {}, format='json')
+        released = self.client.post(f'/api/v1/remediations/{plan.pk}/release/', {}, format='json').data
+
+        # Finish practice + fail follow-up (<70%).
+        self.client.force_authenticate(self.student)
+        p_start = self.client.post(f"/api/v1/quests/{released['practice']['quest_id']}/start/", {'assignment_id': released['practice']['id']}, format='json')
+        p_step = ScaffoldedStep.objects.filter(problem__quest_id=released['practice']['quest_id']).first()
+        self._submit_step(p_start.data['attempt_id'], p_step, '21')
+
+        f_start = self.client.post(f"/api/v1/quests/{released['followup']['quest_id']}/start/", {'assignment_id': released['followup']['id']}, format='json')
+        f_step = ScaffoldedStep.objects.filter(problem__quest_id=released['followup']['quest_id']).first()
+        f_res, _ = self._submit_step(f_start.data['attempt_id'], f_step, '999')
+        self.assertEqual(f_res.status_code, 200, f_res.data)
+        self.assertFalse(f_res.data['completion']['assessment_passed'])
+        self.assertFalse(f_res.data['needs_remedial'])
+        # Streak resets to 1 (fresh streak) instead of immediately re-triggering remediation.
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 1)
+        self.assertEqual(RemediationPlan.objects.count(), 1)
+
+        # Another fresh quiz is now unlocked!
+        extra_quest, _, _ = self._create_extra_topic_quiz('Unlocked Next Quiz', 120)
+        session = self.client.post(f'/api/v1/topics/{self.skill.pk}/entry/').data['session_id']
+        next_run = self.client.post(f'/api/v1/topic-sessions/{session}/', {'action': 'next'}, format='json')
+        self.assertEqual(next_run.status_code, 200, next_run.data)
+        self.assertEqual(next_run.data['status'], 'ready')
+        self.assertEqual(next_run.data['quest_id'], str(extra_quest.pk))
+
+    def test_three_part_remedial_package_generation_approval_and_completion(self):
+        from unittest.mock import patch
+
+        # 1. Student fails 3rd consecutive quiz -> automatic RemediationPlan created (no manual request needed).
+        self.student.student_id_number = '000000000000'
+        self.student.save(update_fields=['student_id_number'])
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.25, consecutive_failures=2)
+        attempt_id = self._start_quiz()
+        for step in self.steps:
+            self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
+        plan = RemediationPlan.objects.get()
+        self.assertEqual(plan.generation_metadata['remedial_reason_label'], 'Remedial required — 3 consecutive failures')
+
+        # Teacher Review Queue summary immediately highlights the student's LRN awaiting remedial approval.
+        self.client.force_authenticate(self.teacher)
+        summary = self.client.get('/api/v1/teacher/review-queue/summary/', {'remedial_status': 'pending'})
+        self.assertEqual(summary.status_code, 200, summary.data)
+        self.assertEqual(summary.data['pending_remedials'], 1)
+        self.assertEqual(summary.data['total_pending'], 1)
+        self.assertEqual(len(summary.data['remedial_plans']), 1)
+        self.assertEqual(summary.data['remedial_plans'][0]['student_lrn'], '000000000000')
+        self.assertEqual(
+            summary.data['remedial_plans'][0]['remedial_reason_label'],
+            'Remedial required — 3 consecutive failures',
+        )
+
+        # 2. Teacher clicks Generate 3-part remedial -> AI drafts:
+        #    (1) Targeted mini-lesson explanation
+        #    (2) 2 scaffolded guided practice problems
+        #    (3) 4 fresh unseen multiple-choice follow-up quiz questions
+        practice_payload = {
+            'quest_name': 'Guided Carry-Over Practice',
+            'problems': [
+                {
+                    'problem_text': 'Add 18 + 7 step by step.',
+                    'steps': [
+                        {'instruction': 'Add the ones: 8 + 7.', 'step_type': 'text_input', 'answer_plain': '15'},
+                        {'instruction': 'Add the tens and ones: 10 + 15.', 'step_type': 'text_input', 'answer_plain': '25'},
+                    ],
+                },
+                {
+                    'problem_text': 'Add 26 + 9 step by step.',
+                    'steps': [
+                        {'instruction': 'Add the ones: 6 + 9.', 'step_type': 'text_input', 'answer_plain': '15'},
+                        {'instruction': 'Combine 20 + 15.', 'step_type': 'text_input', 'answer_plain': '35'},
+                    ],
+                },
+            ],
+        }
+        followup_payload = {
+            'quest_name': 'Fresh Remedial Check',
+            'problems': [
+                {
+                    'problem_text': f'Compute {10 + i * 5} + {7 + i}.',
+                    'steps': [{
+                        'instruction': 'Select the sum.',
+                        'step_type': 'multiple_choice',
+                        'options': [str(17 + i * 6), str(16 + i * 6), str(18 + i * 6), str(19 + i * 6)],
+                        'answer_plain': str(17 + i * 6),
+                    }],
+                }
+                for i in range(4)
+            ],
+        }
+
+        self.client.force_authenticate(self.teacher)
+        with (
+            patch('rag_engine.utils.generate_quiz_item', side_effect=[practice_payload, followup_payload]) as mock_quiz,
+            patch('rag_engine.utils.generate_remedial_lesson', return_value='**Quick Recap:** Always carry 1 ten when the ones sum to 10 or more.') as mock_lesson,
+        ):
+            gen_res = self.client.post(f'/api/v1/remediations/{plan.pk}/generate-drafts/', {}, format='json')
+        self.assertEqual(gen_res.status_code, 200, gen_res.data)
+        self.assertEqual(mock_quiz.call_count, 2)
+        self.assertEqual(mock_lesson.call_count, 1)
+
+        # Verify targeted arguments (2 scaffolded practice + 4 fresh MC follow-up + weak micro-skill focus).
+        prac_kwargs = mock_quiz.call_args_list[0].kwargs
+        foll_kwargs = mock_quiz.call_args_list[1].kwargs
+        self.assertEqual(prac_kwargs['purpose'], 'practice')
+        self.assertEqual(prac_kwargs['question_count'], 2)
+        self.assertEqual(prac_kwargs['question_format'], 'scaffolded')
+        self.assertIn('Carry over addition', prac_kwargs['focus_context'])
+        self.assertEqual(foll_kwargs['purpose'], 'followup')
+        self.assertEqual(foll_kwargs['question_count'], 4)
+        self.assertEqual(foll_kwargs['question_format'], 'multiple_choice')
+        self.assertIn('Add 18 + 7 step by step.', foll_kwargs['avoid_problems'])
+
+        # Explanation + both multi-problem drafts are present on the plan.
+        self.assertIn('Quick Recap', gen_res.data['explanation'])
+        self.assertEqual(len(gen_res.data['drafts']['practice']['payload']['problems']), 2)
+        self.assertEqual(len(gen_res.data['drafts']['followup']['payload']['problems']), 4)
+
+        # 3. Teacher approves both multi-problem drafts and releases the plan cleanly.
+        for row in gen_res.data['drafts'].values():
+            approve = self.client.post(f"/api/v1/teacher/review-queue/{row['queue_id']}/approve/", {}, format='json')
+            self.assertEqual(approve.status_code, 200, approve.data)
+        released = self.client.post(f'/api/v1/remediations/{plan.pk}/release/', {}, format='json')
+        self.assertEqual(released.status_code, 200, released.data)
+
+        # 4. Student sees explanation + finishes 2-problem guided practice + 4-question fresh remedial quiz.
+        self.client.force_authenticate(self.student)
+        student_plan = self.client.get(f'/api/v1/remediations/{plan.pk}/').data
+        self.assertIn('Quick Recap', student_plan['explanation'])
+
+        p_start = self.client.post(
+            f"/api/v1/quests/{released.data['practice']['quest_id']}/start/",
+            {'assignment_id': released.data['practice']['id']},
+            format='json',
+        )
+        self.assertEqual(p_start.status_code, 200, p_start.data)
+        p_steps = list(ScaffoldedStep.objects.filter(problem__quest_id=released.data['practice']['quest_id']).order_by('problem__pk', 'step_order'))
+        self.assertEqual(len(p_steps), 4)
+        for st in p_steps:
+            res, _ = self._submit_step(p_start.data['attempt_id'], st, st.expected_display)
+            self.assertEqual(res.status_code, 200, res.data)
+
+        f_start = self.client.post(
+            f"/api/v1/quests/{released.data['followup']['quest_id']}/start/",
+            {'assignment_id': released.data['followup']['id']},
+            format='json',
+        )
+        self.assertEqual(f_start.status_code, 200, f_start.data)
+        f_steps = list(ScaffoldedStep.objects.filter(problem__quest_id=released.data['followup']['quest_id']).order_by('problem__pk', 'step_order'))
+        self.assertEqual(len(f_steps), 4)
+        for st in f_steps:
+            res, _ = self._submit_step(f_start.data['attempt_id'], st, st.expected_display)
+            self.assertEqual(res.status_code, 200, res.data)
+        self.assertTrue(res.data['completion']['assessment_passed'])
+        self.assertEqual(UserMastery.objects.get(user=self.student, skill=self.skill).consecutive_failures, 0)
+
+    def test_reject_and_regenerate_remedial_replaces_only_rejected_part_with_fresh_questions(self):
+        from unittest.mock import patch
+
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.25, consecutive_failures=2)
+        attempt_id = self._start_quiz()
+        for step in self.steps:
+            self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)
+        plan = RemediationPlan.objects.get()
+
+        initial_practice = {
+            'quest_name': 'Practice v1',
+            'problems': [{
+                'problem_text': 'Add 14 + 8 step by step.',
+                'steps': [{'instruction': 'Compute.', 'step_type': 'text_input', 'answer_plain': '22'}],
+            }],
+        }
+        rejected_followup = {
+            'quest_name': 'Bad Followup v1',
+            'problems': [{
+                'problem_text': 'Compute 30 + 17.',
+                'steps': [{'instruction': 'Pick.', 'step_type': 'multiple_choice', 'options': ['47', '46', '48', '45'], 'answer_plain': '47'}],
+            }],
+        }
+        replacement_followup = {
+            'quest_name': 'Fresh Followup v2',
+            'problems': [{
+                'problem_text': 'Compute 42 + 19.',
+                'steps': [{'instruction': 'Pick.', 'step_type': 'multiple_choice', 'options': ['61', '60', '62', '59'], 'answer_plain': '61'}],
+            }],
+        }
+
+        self.client.force_authenticate(self.teacher)
+        with (
+            patch('rag_engine.utils.generate_quiz_item', side_effect=[initial_practice, rejected_followup]),
+            patch('rag_engine.utils.generate_remedial_lesson', return_value='Short recap.'),
+        ):
+            first = self.client.post(f'/api/v1/remediations/{plan.pk}/generate-drafts/', {}, format='json')
+        self.assertEqual(first.status_code, 200, first.data)
+        practice_qid = first.data['drafts']['practice']['queue_id']
+        old_followup_qid = first.data['drafts']['followup']['queue_id']
+
+        # Reject ONLY the follow-up draft, then regenerate -> practice stays untouched, follow-up gets a fresh replacement avoiding the rejected question.
+        rej = self.client.post(f'/api/v1/teacher/review-queue/{old_followup_qid}/reject/', {}, format='json')
+        self.assertEqual(rej.status_code, 200, rej.data)
+        with patch('rag_engine.utils.generate_quiz_item', return_value=replacement_followup) as mock_regen:
+            second = self.client.post(f'/api/v1/remediations/{plan.pk}/generate-drafts/', {}, format='json')
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertEqual(mock_regen.call_count, 1)
+        self.assertEqual(mock_regen.call_args.kwargs['purpose'], 'followup')
+        self.assertIn('Compute 30 + 17.', mock_regen.call_args.kwargs['avoid_problems'])
+        self.assertEqual(second.data['drafts']['practice']['queue_id'], practice_qid)
+        self.assertNotEqual(second.data['drafts']['followup']['queue_id'], old_followup_qid)
+        self.assertEqual(second.data['drafts']['followup']['payload']['quest_name'], 'Fresh Followup v2')
 
     def test_standalone_homework_does_not_update_bkt_or_trigger_remediation(self):
         from sinag_core.models import AIDraftJob, QuestAssignment, QuestLine, QuestProgress
@@ -518,6 +903,8 @@ class OptionAOneTakeRemediationTests(APITestCase):
         from api.mastery_followup import KIND
         from sinag_core.models import AIDraftJob, LessonReviewQueue
 
+        # 3rd consecutive fail triggers RemediationPlan alongside mastery_followup.
+        UserMastery.objects.create(user=self.student, skill=self.skill, p_l=0.30, consecutive_failures=2)
         attempt_id = self._start_quiz()
         for step in self.steps:
             res, _ = self._submit_step(attempt_id, step, '999', completion_item_id=self.activity.pk)

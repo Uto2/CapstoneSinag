@@ -578,7 +578,7 @@ export default function QuizScreen() {
 
                 <TouchableOpacity disabled={offlineLoaded} style={{ minHeight: 44 }} accessibilityRole="button" className="flex-row items-center mt-3 ml-1" onPress={handleGenerateHint}>
                   <MaterialIcons name="lightbulb-outline" size={18} color="#d97706" />
-                  <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint? (-2 XP)'}</Text>
+                  <Text className="text-amber-600 font-bold ml-1 text-sm">{offlineLoaded ? 'Connect for a new hint' : 'Need a hint?'}</Text>
                 </TouchableOpacity>
 
                 {isHintLoading && (

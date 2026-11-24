@@ -6,6 +6,9 @@ export type RemediationPlan = {
   practice_attempt_state?: string | null;
   followup_attempt_state?: string | null;
   micro_skill_name?: string | null;
+  requested_by_student?: boolean;
+  remedial_reason_label?: string;
+  remedial_trigger?: string;
   id: string; source_attempt_id: string; student_id: string; student_name: string; class_id: string;
   skill_id: string; skill_name: string; explanation: string; state: string; released_at: string | null;
   generation_metadata: Record<string, any>; practice: RemediationAssignment | null; followup: RemediationAssignment | null;

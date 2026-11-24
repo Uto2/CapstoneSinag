@@ -67,10 +67,25 @@ type GenerationMeta = {
   cloned_from_title?: string;
 };
 
+type StudentReviewInfo = {
+  student_id?: string;
+  student_name?: string;
+  student_lrn?: string;
+  student_username?: string;
+  class_id?: string | null;
+  class_name?: string;
+  grade_level?: number | null;
+  remediation_id?: string | null;
+  purpose?: string | null;
+  is_remedial?: boolean;
+  reason_label?: string;
+};
+
 type LessonReview = {
   id: string;
   skill: string;
   skill_name?: string;
+  student_info?: StudentReviewInfo | null;
   tier: string;
   created_at: string;
   status: 'pending' | 'in_review' | 'approved' | 'rejected';
@@ -86,6 +101,44 @@ type LessonReview = {
     generation_metadata?: GenerationMeta;
   };
 };
+
+type RemedialDraftEntry = {
+  queue_id: string;
+  payload: ContentPayload;
+  generation_metadata?: GenerationMeta;
+  published_quest_id: string | null;
+};
+
+type RemedialPlanReview = {
+  id: string;
+  origin?: string;
+  class_id: string;
+  class_name?: string;
+  grade_level?: number;
+  student_id: string;
+  student_lrn?: string;
+  student_username?: string;
+  student_name: string;
+  skill_id: string;
+  skill_name: string;
+  micro_skill_name?: string | null;
+  explanation?: string;
+  state: string;
+  released_at: string | null;
+  created_at?: string | null;
+  remedial_reason_label?: string;
+  consecutive_failures?: number;
+  mastery_band_label?: string;
+  weak_kcs?: { code: string; name: string; p_l: number; needs_support?: boolean }[];
+  draft_status: Record<'practice' | 'followup', string | null>;
+  drafts?: Record<'practice' | 'followup', RemedialDraftEntry | null>;
+};
+
+function formatStudentLrn(lrn?: string, name?: string, username?: string): string {
+  const cleanLrn = (lrn || '').trim();
+  const cleanName = (name || username || 'Student').trim();
+  return cleanLrn ? `LRN ${cleanLrn} · ${cleanName}` : cleanName;
+}
 
 type ModuleLessonItem = {
   id: string;
@@ -217,9 +270,10 @@ export default function TeacherReviewQueue({
 }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [contentKind, setContentKind] = useState<'quizzes' | 'lessons'>(
-    params.tab === 'lessons' ? 'lessons' : 'quizzes',
+  const [contentKind, setContentKind] = useState<'remedials' | 'quizzes' | 'lessons'>(
+    params.tab === 'remedials' ? 'remedials' : params.tab === 'lessons' ? 'lessons' : 'remedials',
   );
+  const userPickedTabRef = useRef(Boolean(params.tab));
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
@@ -228,23 +282,29 @@ export default function TeacherReviewQueue({
     return cached ? (cached.results ?? cached ?? []) : [];
   });
   const reviewInsets = useSafeAreaInsets();
-  const [reviewSelection, setReviewSelection] = useState<{ kind: 'quizzes' | 'lessons'; id: string } | null>(null);
+  const [reviewSelection, setReviewSelection] = useState<{ kind: 'remedials' | 'quizzes' | 'lessons'; id: string } | null>(null);
+  const [remedialPlans, setRemedialPlans] = useState<RemedialPlanReview[]>(() => {
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
+    return cached?.remedial_plans ?? [];
+  });
+  const [remedialBusy, setRemedialBusy] = useState(false);
   const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } })?.data;
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
     return cached?.lesson_items ?? [];
   });
   const [pendingCounts, setPendingCounts] = useState(() => {
     const cached =
-      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } })?.data ??
+      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data ??
       readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
     return {
+      remedials: Number(cached?.pending_remedials ?? 0),
       quizzes: Number(cached?.pending_quizzes ?? 0),
       lessons: Number(cached?.pending_lessons ?? 0),
     };
   });
   const [loading, setLoading] = useState(() => {
     const hasQuizzes = Boolean(readsCache?.peek('/teacher/review-queue/', { params: { status: 'pending' } }));
-    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' } }));
+    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } }));
     return !(hasQuizzes && hasSummary);
   });
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -344,11 +404,13 @@ export default function TeacherReviewQueue({
     const lessonStatusParam =
       statusFilter === 'pending' ? 'pending_review' : statusFilter === 'approved' ? 'published' : 'rejected';
     const cachedQ = !force ? readsCache?.peek<any>('/teacher/review-queue/', { params: { status: statusFilter } })?.data : null;
-    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } })?.data : null;
+    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } })?.data : null;
     if (cachedQ && cachedS) {
       setQueue(cachedQ.results ?? cachedQ ?? []);
       setLessonItems(cachedS.lesson_items ?? []);
+      setRemedialPlans(cachedS.remedial_plans ?? []);
       setPendingCounts({
+        remedials: Number(cachedS.pending_remedials ?? 0),
         quizzes: Number(cachedS.pending_quizzes ?? 0),
         lessons: Number(cachedS.pending_lessons ?? 0),
       });
@@ -362,16 +424,27 @@ export default function TeacherReviewQueue({
           ? readGet<any>('/teacher/review-queue/', { params: { status: statusFilter }, staleTime: 25000, force })
           : api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
         readGet
-          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam }, staleTime: 25000, force })
-          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam } }),
+          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter }, staleTime: 25000, force })
+          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } }),
       ]);
       if (loadId !== queueLoad.current) return;
+      const nextRemedials = Number(summaryRes.data?.pending_remedials ?? 0);
+      const nextQuizzes = Number(summaryRes.data?.pending_quizzes ?? 0);
+      const nextLessons = Number(summaryRes.data?.pending_lessons ?? 0);
       setQueue(quizRes.data.results ?? quizRes.data ?? []);
       setLessonItems(summaryRes.data?.lesson_items ?? []);
+      setRemedialPlans(summaryRes.data?.remedial_plans ?? []);
       setPendingCounts({
-        quizzes: Number(summaryRes.data?.pending_quizzes ?? 0),
-        lessons: Number(summaryRes.data?.pending_lessons ?? 0),
+        remedials: nextRemedials,
+        quizzes: nextQuizzes,
+        lessons: nextLessons,
       });
+      if (!userPickedTabRef.current) {
+        userPickedTabRef.current = true;
+        if (nextRemedials > 0) setContentKind('remedials');
+        else if (nextQuizzes > 0) setContentKind('quizzes');
+        else if (nextLessons > 0) setContentKind('lessons');
+      }
     } catch {
       if (loadId === queueLoad.current && !(cachedQ && cachedS)) {
         setErrorText('Could not load the review queue. Connect and refresh.');
@@ -904,9 +977,12 @@ export default function TeacherReviewQueue({
           <View style={styles.contentBox}>
             {cp.quest_name ? <Text style={styles.questName}>{cp.quest_name}</Text> : null}
             {meta?.mastery_followup ? (
-              <Text style={styles.metaLine}>
-                BKT follow-up for {meta.student_name || 'the source student'}. Approval releases this quiz only to that student; their mastery probability carries forward.
-              </Text>
+              <View style={styles.studentAlertBannerInfo}>
+                <MaterialIcons name="person" size={16} color={teacherColors.primary} />
+                <Text style={styles.studentAlertBannerInfoText}>
+                  {formatStudentLrn(item.student_info?.student_lrn, item.student_info?.student_name || meta.student_name, item.student_info?.student_username)} — Additional mastery questions (fresh questions, not a remedial). Approval assigns only to this student.
+                </Text>
+              </View>
             ) : null}
             {meta?.target_module_title ? (
               <View style={styles.moduleLinkBadge}>
@@ -1194,13 +1270,298 @@ export default function TeacherReviewQueue({
     );
   };
 
-  const sortedQueue = useMemo(() => {
+  const handleGenerateRemedialPackage = async (plan: RemedialPlanReview) => {
+    if (remedialBusy) return;
+    setRemedialBusy(true);
+    setErrorText('');
+    setNotice('Generating 3-part remedial package (mini-lesson + guided practice + fresh quiz)…');
+    try {
+      await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
+      setNotice('3-part remedial package drafted. Review the recap, guided practice, and fresh quiz below, then approve & release.');
+      await loadQueue(true);
+    } catch (error: any) {
+      setNotice('');
+      setErrorText(formatTeacherError(error, 'Could not generate remedial drafts.'));
+    } finally {
+      setRemedialBusy(false);
+    }
+  };
+
+  const handleRejectAndRegenerateRemedial = async (
+    plan: RemedialPlanReview,
+    targetPurpose?: 'practice' | 'followup',
+  ) => {
+    if (remedialBusy) return;
+    const purposes: ('practice' | 'followup')[] = targetPurpose ? [targetPurpose] : ['practice', 'followup'];
+    const queueIdsToReject = purposes
+      .map((p) => ({ purpose: p, draft: plan.drafts?.[p], status: plan.draft_status?.[p] }))
+      .filter((row) => row.draft?.queue_id && (row.status === 'pending' || row.status === 'in_review'))
+      .map((row) => row.draft!.queue_id);
+    if (!queueIdsToReject.length) return;
+    setRemedialBusy(true);
+    setErrorText('');
+    const label = targetPurpose === 'practice' ? 'guided practice' : targetPurpose === 'followup' ? 'remedial quiz' : 'remedial drafts';
+    setNotice(`Discarding ${label} and generating a fresh replacement…`);
+    try {
+      for (const qid of queueIdsToReject) {
+        await api.post(`/teacher/review-queue/${qid}/reject/`);
+      }
+      await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
+      setNotice(`Rejected old ${label} and generated a fresh replacement for your review.`);
+      await loadQueue(true);
+    } catch (error: any) {
+      setNotice('');
+      setErrorText(formatTeacherError(error, `Could not reject and regenerate ${label}.`));
+      await loadQueue(true);
+    } finally {
+      setRemedialBusy(false);
+    }
+  };
+
+  const handleApproveAndReleaseRemedial = async (plan: RemedialPlanReview) => {
+    if (remedialBusy) return;
+    setRemedialBusy(true);
+    setErrorText('');
+    setNotice('Approving & releasing remedial to student…');
+    try {
+      for (const purpose of ['practice', 'followup'] as const) {
+        const draft = plan.drafts?.[purpose];
+        const st = plan.draft_status?.[purpose];
+        if (draft?.queue_id && (st === 'pending' || st === 'in_review')) {
+          await api.post(`/teacher/review-queue/${draft.queue_id}/approve/`, undefined, { timeout: 60000 });
+        }
+      }
+      await api.post(`/remediations/${plan.id}/release/`);
+      setReviewSelection(null);
+      setNotice(`Remedial approved and released to ${formatStudentLrn(plan.student_lrn, plan.student_name, plan.student_username)}.`);
+      await loadQueue(true);
+    } catch (error: any) {
+      setNotice('');
+      setErrorText(formatTeacherError(error, 'Could not approve and release remedial.'));
+      await loadQueue(true);
+    } finally {
+      setRemedialBusy(false);
+    }
+  };
+
+  const renderRemedialDetail = (plan: RemedialPlanReview) => {
+    const studentTag = formatStudentLrn(plan.student_lrn, plan.student_name, plan.student_username);
+    const isReleased = Boolean(plan.released_at);
+    const pracDraft = plan.drafts?.practice;
+    const follDraft = plan.drafts?.followup;
+    const pracStatus = plan.draft_status?.practice;
+    const follStatus = plan.draft_status?.followup;
+    const needsDrafts = !pracDraft || pracStatus === 'rejected' || !follDraft || follStatus === 'rejected';
+    const canApproveAndRelease =
+      !isReleased &&
+      Boolean(pracDraft) &&
+      Boolean(follDraft) &&
+      pracStatus !== 'rejected' &&
+      follStatus !== 'rejected';
+    const weakKcs = (plan.weak_kcs || []).filter((kc) => kc.needs_support).slice(0, 3);
+
+    return (
+      <View style={styles.card}>
+        <View style={[styles.cardAccentBar, { backgroundColor: isReleased ? teacherColors.success : teacherColors.danger }]} />
+
+        {/* Explicit Student LRN + Remedial Required Alert Banner */}
+        <View style={isReleased ? styles.remedialApprovedBanner : styles.remedialRequiredBanner}>
+          <MaterialIcons
+            name={isReleased ? 'check-circle' : 'warning-amber'}
+            size={20}
+            color={isReleased ? teacherColors.success : '#B91C1C'}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.remedialBannerEyebrow, { color: isReleased ? teacherColors.success : '#991B1B' }]}>
+              {isReleased ? 'REMEDIAL RELEASED TO STUDENT' : 'REMEDIAL REQUIRED · AWAITING TEACHER APPROVAL'}
+            </Text>
+            <Text style={[styles.remedialBannerMain, { color: isReleased ? '#14532D' : '#7F1D1D' }]}>
+              {studentTag} {isReleased ? 'has been assigned this remedial.' : 'is awaiting teacher approval.'}
+            </Text>
+            <Text style={[styles.remedialBannerSub, { color: isReleased ? '#166534' : '#991B1B' }]}>
+              {plan.remedial_reason_label || 'Remedial required — 3 consecutive failures'}
+              {plan.class_name ? ` · ${plan.class_name}` : ''}
+              {plan.grade_level ? ` (Grade ${plan.grade_level})` : ''}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.contentBox}>
+          <Text style={styles.questName}>{plan.skill_name}</Text>
+          <Text style={styles.metaLine}>
+            {plan.mastery_band_label ? `Current Band: ${plan.mastery_band_label}` : 'Targeted Remediation'}
+            {typeof plan.consecutive_failures === 'number' && plan.consecutive_failures > 0
+              ? ` · ${plan.consecutive_failures} consecutive failed quizzes`
+              : ''}
+          </Text>
+
+          {weakKcs.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {weakKcs.map((kc) => (
+                <View key={kc.code} style={styles.weakKcChip}>
+                  <Text style={styles.weakKcChipText}>Weak skill: {kc.name}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {!isReleased && needsDrafts && (
+            <Pressable
+              accessibilityRole="button"
+              disabled={remedialBusy}
+              onPress={() => void handleGenerateRemedialPackage(plan)}
+              style={[styles.generateRemedialBtn, remedialBusy && { opacity: 0.6 }]}
+            >
+              {remedialBusy ? (
+                <ActivityIndicator color="#FFF" size="small" />
+              ) : (
+                <MaterialIcons name="auto-awesome" size={18} color="#FFF" />
+              )}
+              <Text style={styles.generateRemedialBtnText}>
+                {remedialBusy ? 'Drafting 3-Part Remedial…' : 'Generate 3-Part Remedial (Recap + Practice + Fresh Quiz)'}
+              </Text>
+            </Pressable>
+          )}
+
+          {/* Part 1: Targeted Mini-Lesson */}
+          {plan.explanation ? (
+            <View style={styles.remedialPartBox}>
+              <Text style={styles.remedialPartLabel}>1. TARGETED MINI-LESSON RECAP</Text>
+              <TeacherMarkdownPreview content={plan.explanation} />
+            </View>
+          ) : null}
+
+          {/* Parts 2 & 3: Guided Practice + Fresh Remedial Quiz */}
+          {(['practice', 'followup'] as const).map((purpose, partIdx) => {
+            const draft = plan.drafts?.[purpose];
+            const st = plan.draft_status?.[purpose];
+            const probs = draft ? extractProblems(draft.payload) : [];
+            const matchingQueueItem = draft?.queue_id ? queue.find((q) => q.id === draft.queue_id) : undefined;
+            return (
+              <View key={purpose} style={styles.remedialPartBox}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                  <Text style={styles.remedialPartLabel}>
+                    {partIdx === 0 ? '2. GUIDED PRACTICE (NO BKT PENALTY)' : '3. FRESH REMEDIAL QUIZ (COUNTS FOR BKT)'}
+                  </Text>
+                  <Text style={styles.remedialPartStatus}>
+                    {st ? st.replace(/_/g, ' ').toUpperCase() : 'NOT DRAFTED'}
+                  </Text>
+                </View>
+                {draft ? (
+                  <>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: teacherColors.ink, marginBottom: 6 }}>
+                      {draft.payload.quest_name || (purpose === 'practice' ? 'Guided Practice' : 'Remedial Quiz')} · {probs.length} {probs.length === 1 ? 'problem' : 'problems'}
+                    </Text>
+                    {probs.map((prob, idx) => (
+                      <View key={idx} style={[styles.problemCard, { marginBottom: 8 }]}>
+                        <Text style={styles.problemIndexLabel}>PROBLEM {idx + 1}</Text>
+                        <Text style={styles.problemText}>{prob.problem_text}</Text>
+                        {(prob.steps || []).map((step, sIdx) => (
+                          <View key={sIdx} style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <Text style={{ fontSize: 12, color: teacherColors.inkSecondary, flex: 1 }}>
+                              {prob.steps && prob.steps.length > 1 ? `Step ${sIdx + 1}: ` : ''}{step.instruction || 'Answer'}
+                            </Text>
+                            <AnswerChip step={step} />
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                    {!isReleased && (st === 'pending' || st === 'in_review') ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
+                        {matchingQueueItem ? (
+                          <Pressable
+                            disabled={remedialBusy}
+                            style={[styles.copilotBtn, remedialBusy && { opacity: 0.5 }]}
+                            onPress={() => closeReviewThen(() => openQuizStudio(matchingQueueItem))}
+                          >
+                            <MaterialIcons name="edit" size={14} color={teacherColors.aiViolet} />
+                            <Text style={styles.copilotBtnText}>Edit {purpose === 'practice' ? 'Practice' : 'Remedial Quiz'}</Text>
+                          </Pressable>
+                        ) : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={remedialBusy}
+                          style={[styles.rejectBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }, remedialBusy && { opacity: 0.5 }]}
+                          onPress={() => void handleRejectAndRegenerateRemedial(plan, purpose)}
+                        >
+                          <MaterialIcons name="refresh" size={14} color={teacherColors.danger} />
+                          <Text style={styles.rejectBtnText}>Reject & Regenerate</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text style={styles.metaLine}>
+                    Click “Generate 3-Part Remedial” above to draft {purpose === 'practice' ? 'guided practice' : 'fresh remedial quiz questions'} automatically.
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.actions}>
+          <Pressable
+            disabled={remedialBusy}
+            style={styles.openClassBtn}
+            onPress={() =>
+              closeReviewThen(() =>
+                router.push({
+                  pathname: remediationRoute,
+                  params: { classId: plan.class_id, studentId: plan.student_id },
+                } as any),
+              )
+            }
+          >
+            <Text style={styles.openClassBtnText}>Full Plan</Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          {!isReleased && ((pracStatus === 'pending' || pracStatus === 'in_review') || (follStatus === 'pending' || follStatus === 'in_review')) ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={remedialBusy}
+              style={[styles.rejectBtn, remedialBusy && { opacity: 0.6 }]}
+              onPress={() => void handleRejectAndRegenerateRemedial(plan)}
+            >
+              <Text style={styles.rejectBtnText}>Reject & Regenerate</Text>
+            </Pressable>
+          ) : null}
+          {canApproveAndRelease ? (
+            <Pressable
+              disabled={remedialBusy}
+              style={[styles.approveBtn, remedialBusy && { opacity: 0.6 }]}
+              onPress={() => void handleApproveAndReleaseRemedial(plan)}
+            >
+              {remedialBusy ? (
+                <ActivityIndicator color="#FFF" size="small" />
+              ) : (
+                <Text style={styles.approveBtnText}>Approve & Release</Text>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  };
+
+  const sortedRemedials = useMemo(() => {
     const dir = sortOrder === 'newest' ? -1 : 1;
-    return [...queue].sort((a, b) => {
-      const ta = parseIsoDate(a.created_at || a.template?.created_at)?.getTime() ?? 0;
-      const tb = parseIsoDate(b.created_at || b.template?.created_at)?.getTime() ?? 0;
+    return [...remedialPlans].sort((a, b) => {
+      const ta = parseIsoDate(a.created_at || undefined)?.getTime() ?? 0;
+      const tb = parseIsoDate(b.created_at || undefined)?.getTime() ?? 0;
       return (ta - tb) * dir;
     });
+  }, [remedialPlans, sortOrder]);
+
+  const sortedQueue = useMemo(() => {
+    const dir = sortOrder === 'newest' ? -1 : 1;
+    return [...queue]
+      .filter((item) => !item.template?.remediation)
+      .sort((a, b) => {
+        const ta = parseIsoDate(a.created_at || a.template?.created_at)?.getTime() ?? 0;
+        const tb = parseIsoDate(b.created_at || b.template?.created_at)?.getTime() ?? 0;
+        return (ta - tb) * dir;
+      });
   }, [queue, sortOrder]);
 
   const sortedLessonItems = useMemo(() => {
@@ -1212,11 +1573,19 @@ export default function TeacherReviewQueue({
     });
   }, [lessonItems, sortOrder]);
 
-  const displayedCount = contentKind === 'quizzes' ? sortedQueue.length : sortedLessonItems.length;
+  const displayedCount =
+    contentKind === 'remedials'
+      ? sortedRemedials.length
+      : contentKind === 'quizzes'
+        ? sortedQueue.length
+        : sortedLessonItems.length;
+  const selectedRemedial = reviewSelection?.kind === 'remedials' ? remedialPlans.find(item => item.id === reviewSelection.id) : undefined;
   const selectedQuiz = reviewSelection?.kind === 'quizzes' ? queue.find(item => item.id === reviewSelection.id) : undefined;
   const selectedLesson = reviewSelection?.kind === 'lessons' ? lessonItems.find(item => item.id === reviewSelection.id) : undefined;
-  const reviewTitle = selectedQuiz?.template?.content_payload?.quest_name || selectedQuiz?.skill_name || selectedLesson?.title || 'Review';
-  const closeReview = () => { if (!reviewingId) setReviewSelection(null); };
+  const reviewTitle = selectedRemedial
+    ? `${formatStudentLrn(selectedRemedial.student_lrn, selectedRemedial.student_name, selectedRemedial.student_username)}`
+    : selectedQuiz?.template?.content_payload?.quest_name || selectedQuiz?.skill_name || selectedLesson?.title || 'Review';
+  const closeReview = () => { if (!reviewingId && !remedialBusy) setReviewSelection(null); };
 
   const renderReviewRow = (id: string, title: string, subtitle: string, kind: 'quizzes' | 'lessons') => (
     <Pressable accessibilityRole="button" accessibilityLabel={`Review ${title}`} onPress={() => { setQuizProblemIndex(0); setReviewSelection({ kind, id }); }} style={({ pressed }) => [styles.reviewSummaryRow, pressed && { opacity: 0.7 }]}>
@@ -1257,18 +1626,34 @@ export default function TeacherReviewQueue({
         </View>
       ) : null}
 
-      {/* Clean Studio Segmented Content Switcher: Quizzes vs Lessons */}
+      {/* Clean Studio Segmented Content Switcher: Remedials vs Quizzes vs Lessons */}
       <View style={styles.kindSwitcherWrap}>
         <View style={styles.kindSwitcherTrack}>
           <Pressable
             accessibilityRole="tab"
+            accessibilityState={{ selected: contentKind === 'remedials' }}
+            onPress={() => { userPickedTabRef.current = true; setContentKind('remedials'); }}
+            style={[styles.kindTab, contentKind === 'remedials' && styles.kindTabActive]}
+          >
+            <MaterialIcons name="healing" size={15} color={contentKind === 'remedials' ? '#B91C1C' : teacherColors.inkMuted} />
+            <Text style={[styles.kindTabText, contentKind === 'remedials' && { color: '#B91C1C' }]}>
+              Remedials
+            </Text>
+            {pendingCounts.remedials > 0 && (
+              <View style={[styles.kindBadge, { backgroundColor: '#DC2626' }]}>
+                <Text style={styles.kindBadgeText}>{pendingCounts.remedials}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
             accessibilityState={{ selected: contentKind === 'quizzes' }}
-            onPress={() => setContentKind('quizzes')}
+            onPress={() => { userPickedTabRef.current = true; setContentKind('quizzes'); }}
             style={[styles.kindTab, contentKind === 'quizzes' && styles.kindTabActive]}
           >
             <MaterialIcons name="quiz" size={15} color={contentKind === 'quizzes' ? teacherColors.primary : teacherColors.inkMuted} />
             <Text style={[styles.kindTabText, contentKind === 'quizzes' && styles.kindTabTextActive]}>
-              AI Quizzes
+              Quizzes
             </Text>
             {pendingCounts.quizzes > 0 && (
               <View style={[styles.kindBadge, contentKind === 'quizzes' && styles.kindBadgeActive]}>
@@ -1279,12 +1664,12 @@ export default function TeacherReviewQueue({
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: contentKind === 'lessons' }}
-            onPress={() => setContentKind('lessons')}
+            onPress={() => { userPickedTabRef.current = true; setContentKind('lessons'); }}
             style={[styles.kindTab, contentKind === 'lessons' && styles.kindTabActive]}
           >
             <MaterialIcons name="auto-stories" size={15} color={contentKind === 'lessons' ? teacherColors.primary : teacherColors.inkMuted} />
             <Text style={[styles.kindTabText, contentKind === 'lessons' && styles.kindTabTextActive]}>
-              AI Lessons
+              Lessons
             </Text>
             {pendingCounts.lessons > 0 && (
               <View style={[styles.kindBadge, contentKind === 'lessons' && styles.kindBadgeActive]}>
@@ -1294,6 +1679,20 @@ export default function TeacherReviewQueue({
           </Pressable>
         </View>
       </View>
+
+      {contentKind !== 'remedials' && pendingCounts.remedials > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => { userPickedTabRef.current = true; setContentKind('remedials'); setStatusFilter('pending'); }}
+          style={styles.remedialAlertStrip}
+        >
+          <MaterialIcons name="warning-amber" size={18} color="#B91C1C" />
+          <Text style={styles.remedialAlertStripText}>
+            {pendingCounts.remedials} {pendingCounts.remedials === 1 ? 'student is' : 'students are'} awaiting remedial approval (3 consecutive failures) — Tap to review
+          </Text>
+          <MaterialIcons name="chevron-right" size={18} color="#B91C1C" />
+        </Pressable>
+      )}
 
       {/* Clean Status Filter Strip */}
       <View style={styles.statusFilterRow}>
@@ -1309,7 +1708,7 @@ export default function TeacherReviewQueue({
               style={[styles.statusChip, active && styles.statusChipActive]}
             >
               <Text style={[styles.statusChipText, active && styles.statusChipTextActive]}>
-                {value[0].toUpperCase() + value.slice(1)}
+                {value === 'approved' && contentKind === 'remedials' ? 'Released' : value[0].toUpperCase() + value.slice(1)}
               </Text>
             </Pressable>
           );
@@ -1319,7 +1718,12 @@ export default function TeacherReviewQueue({
       {/* Count & Newest/Oldest Sort Bar */}
       <View style={styles.sortMetaRow}>
         <Text style={styles.sortMetaCount}>
-          {displayedCount} {contentKind === 'quizzes' ? 'quiz' : 'lesson'} {displayedCount === 1 ? 'draft' : 'drafts'}
+          {displayedCount}{' '}
+          {contentKind === 'remedials'
+            ? displayedCount === 1 ? 'remedial review' : 'remedial reviews'
+            : contentKind === 'quizzes'
+              ? displayedCount === 1 ? 'quiz draft' : 'quiz drafts'
+              : displayedCount === 1 ? 'lesson draft' : 'lesson drafts'}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -1336,18 +1740,86 @@ export default function TeacherReviewQueue({
 
       {loading ? (
         <ActivityIndicator size="large" color={teacherColors.primary} style={styles.loader} />
+      ) : contentKind === 'remedials' ? (
+        <FlatList
+          data={sortedRemedials}
+          keyExtractor={(i) => i.id}
+          renderItem={({ item }) => {
+            const studentTag = formatStudentLrn(item.student_lrn, item.student_name, item.student_username);
+            const isReleased = Boolean(item.released_at);
+            const hasBothDrafts = Boolean(item.drafts?.practice && item.drafts?.followup);
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Review remedial for ${studentTag}`}
+                onPress={() => setReviewSelection({ kind: 'remedials', id: item.id })}
+                style={({ pressed }) => [
+                  styles.remedialReviewRow,
+                  isReleased && styles.remedialReviewRowReleased,
+                  pressed && { opacity: 0.78 },
+                ]}
+              >
+                <View style={[styles.remedialRowIcon, isReleased && { backgroundColor: teacherColors.successSoft }]}>
+                  <MaterialIcons
+                    name={isReleased ? 'check-circle' : 'warning-amber'}
+                    size={21}
+                    color={isReleased ? teacherColors.success : '#B91C1C'}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <View style={[styles.remedialStatusBadge, isReleased && styles.remedialStatusBadgeDone]}>
+                      <Text style={[styles.remedialStatusBadgeText, isReleased && { color: teacherColors.success }]}>
+                        {isReleased ? 'RELEASED' : 'REMEDIAL REQUIRED · AWAITING APPROVAL'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.remedialRowHeadline} numberOfLines={2}>
+                    {studentTag} {isReleased ? '— Remedial Released' : 'is awaiting teacher approval'}
+                  </Text>
+                  <Text style={styles.remedialRowReason} numberOfLines={1}>
+                    {item.remedial_reason_label || 'Remedial required — 3 consecutive failures'}
+                  </Text>
+                  <Text style={styles.reviewSummarySubtitle} numberOfLines={1}>
+                    {item.skill_name}
+                    {item.class_name ? ` · ${item.class_name}` : ''}
+                    {!isReleased ? ` · ${hasBothDrafts ? '3-part draft ready to approve' : 'Needs AI draft'}` : ''}
+                  </Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={22} color={isReleased ? teacherColors.inkMuted : '#B91C1C'} />
+              </Pressable>
+            );
+          }}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <View style={styles.emptyIconCircle}>
+                <MaterialIcons name="done-all" size={32} color={teacherColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>All clear</Text>
+              <Text style={styles.emptyText}>
+                {statusFilter === 'pending'
+                  ? 'No students are awaiting remedial approval right now.'
+                  : `No ${statusFilter === 'approved' ? 'released' : 'rejected'} remedials right now.`}
+              </Text>
+            </View>
+          }
+        />
       ) : contentKind === 'quizzes' ? (
         <FlatList
           data={sortedQueue}
           keyExtractor={(i) => i.id}
           renderItem={({ item }) => {
             const questionCount = extractProblems(item.template?.content_payload).length;
-            return renderReviewRow(
-              item.id,
-              item.template?.content_payload?.quest_name || item.skill_name || 'Quiz draft',
-              `Quiz · ${questionCount} ${questionCount === 1 ? 'question' : 'questions'}`,
-              'quizzes',
-            );
+            const meta = item.template?.generation_metadata;
+            const isFollowup = Boolean(meta?.mastery_followup);
+            const title = isFollowup
+              ? `${formatStudentLrn(item.student_info?.student_lrn, item.student_info?.student_name || meta?.student_name, item.student_info?.student_username)} — Additional mastery questions`
+              : (item.template?.content_payload?.quest_name || item.skill_name || 'Quiz draft');
+            const subtitle = isFollowup
+              ? `${item.skill_name || 'Topic'} · ${questionCount} fresh ${questionCount === 1 ? 'question' : 'questions'} (not a remedial)`
+              : `Quiz · ${questionCount} ${questionCount === 1 ? 'question' : 'questions'}`;
+            return renderReviewRow(item.id, title, subtitle, 'quizzes');
           }}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
@@ -1382,7 +1854,7 @@ export default function TeacherReviewQueue({
       <Modal
         transparent
         animationType="fade"
-        visible={!!(selectedQuiz || selectedLesson) && !editingItem && !activeLesson && !visualPreview}
+        visible={!!(selectedRemedial || selectedQuiz || selectedLesson) && !editingItem && !activeLesson && !visualPreview}
         onRequestClose={() => closeReviewThen()}
         onDismiss={flushPendingReviewAction}
       >
@@ -1392,7 +1864,7 @@ export default function TeacherReviewQueue({
             <View style={styles.reviewPopupHandle} />
             <View style={styles.reviewPopupHeader}>
               <Text numberOfLines={2} style={styles.reviewPopupTitle}>{reviewTitle}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close review" disabled={!!reviewingId} onPress={closeReview} style={styles.refreshBtn}><MaterialIcons name="close" size={22} color={teacherColors.primary} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close review" disabled={!!reviewingId || remedialBusy} onPress={closeReview} style={styles.refreshBtn}><MaterialIcons name="close" size={22} color={teacherColors.primary} /></Pressable>
             </View>
             {errorText ? <Text accessibilityRole="alert" style={[styles.inlineErrorText, { paddingHorizontal: 16, paddingBottom: 8 }]}>{errorText}</Text> : null}
             {selectedQuiz && (() => {
@@ -1406,7 +1878,13 @@ export default function TeacherReviewQueue({
               </View> : null;
             })()}
             <ScrollView ref={reviewScrollRef} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-              {selectedQuiz ? renderQuizItem({ item: selectedQuiz }) : selectedLesson ? renderModuleLessonItem({ item: selectedLesson }) : null}
+              {selectedRemedial
+                ? renderRemedialDetail(selectedRemedial)
+                : selectedQuiz
+                  ? renderQuizItem({ item: selectedQuiz })
+                  : selectedLesson
+                    ? renderModuleLessonItem({ item: selectedLesson })
+                    : null}
             </ScrollView>
           </View>
         </View>
@@ -2136,7 +2614,7 @@ export default function TeacherReviewQueue({
 
       <TeacherBottomNav
         activeTab="review"
-        pendingReviewCount={pendingCounts.quizzes + pendingCounts.lessons}
+        pendingReviewCount={pendingCounts.remedials + pendingCounts.quizzes + pendingCounts.lessons}
         host={host}
       />
     </SafeAreaView>
@@ -2155,6 +2633,181 @@ const styles = StyleSheet.create({
   reviewPopupHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: teacherColors.border, alignSelf: 'center', marginTop: 10 },
   reviewPopupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   reviewPopupTitle: { flex: 1, fontSize: 20, fontWeight: '800', color: teacherColors.ink },
+  remedialAlertStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  remedialAlertStripText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#991B1B',
+  },
+  remedialReviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    backgroundColor: '#FFFBFB',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    borderRadius: 16,
+    marginBottom: 10,
+  },
+  remedialReviewRowReleased: {
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+  },
+  remedialRowIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  remedialStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#FEE2E2',
+  },
+  remedialStatusBadgeDone: {
+    backgroundColor: teacherColors.successSoft,
+  },
+  remedialStatusBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#B91C1C',
+    letterSpacing: 0.4,
+  },
+  remedialRowHeadline: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: teacherColors.ink,
+  },
+  remedialRowReason: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#991B1B',
+  },
+  remedialRequiredBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    margin: 12,
+    marginBottom: 4,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  remedialApprovedBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    margin: 12,
+    marginBottom: 4,
+    borderRadius: 12,
+    backgroundColor: teacherColors.successSoft,
+    borderWidth: 1,
+    borderColor: teacherColors.successBorder,
+  },
+  remedialBannerEyebrow: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  remedialBannerMain: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  remedialBannerSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  weakKcChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  weakKcChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  generateRemedialBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: teacherColors.aiViolet,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  generateRemedialBtnText: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  remedialPartBox: {
+    backgroundColor: teacherColors.canvas,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    padding: 12,
+    marginBottom: 10,
+  },
+  remedialPartLabel: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: teacherColors.primary,
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  remedialPartStatus: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: teacherColors.inkMuted,
+  },
+  studentAlertBannerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.primaryBorder,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+  },
+  studentAlertBannerInfoText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: teacherColors.ink,
+    lineHeight: 17,
+  },
   screen: { flex: 1, backgroundColor: teacherColors.canvas },
   topBar: {
     minHeight: 56,

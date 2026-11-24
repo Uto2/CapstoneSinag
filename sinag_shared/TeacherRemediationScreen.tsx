@@ -35,11 +35,17 @@ export type RemediationDraft = {
 export type RemediationPlan = {
   origin?: string;
   micro_skill_name?: string | null;
+  requested_by_student?: boolean;
+  remedial_reason_label?: string;
+  remedial_trigger?: string;
   id: string;
   source_attempt_id: string;
   student_id: string;
+  student_lrn?: string;
+  student_username?: string;
   student_name: string;
   class_id: string;
+  class_name?: string;
   skill_id: string;
   skill_name: string;
   explanation: string;
@@ -141,7 +147,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
         }),
       ]);
       if (owner.current !== userId) return;
-      setPlans(p.data);
+      setPlans(Array.isArray(p.data) ? p.data : []);
       setCandidates(c.data);
     } catch (e: any) {
       if (owner.current === userId) {
@@ -335,7 +341,7 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.title}>
-                    {plan.student_name} · {plan.micro_skill_name || plan.skill_name}{plan.origin==='struggle_event'?' · Micro-skill struggle':''}
+                    {plan.student_lrn ? `LRN ${plan.student_lrn} · ` : ''}{plan.student_name} · {plan.micro_skill_name || plan.skill_name}{plan.origin==='struggle_event'?' · Micro-skill struggle':''}
                   </Text>
                   <Text style={styles.planMetaSub}>
                     Status: {plan.state.replace(/_/g, ' ')}
@@ -348,6 +354,16 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                   icon={isReleased ? 'check-circle' : 'pending-actions'}
                 />
               </View>
+
+              {/* Automatic Trigger Banner */}
+              {plan.remedial_reason_label ? (
+                <View style={[styles.reasonBanner, styles.reasonBannerRequired]}>
+                  <MaterialIcons name="warning-amber" size={16} color="#B91C1C" />
+                  <Text style={[styles.reasonBannerText, { color: '#991B1B' }]}>
+                    {plan.remedial_reason_label}
+                  </Text>
+                </View>
+              ) : null}
 
               {/* 3-Step Visual Pipeline */}
               <View style={styles.pipelineStrip}>
@@ -422,8 +438,8 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
 
               {plan.explanation ? (
                 <View style={styles.explanationBox}>
-                  <Text style={styles.explanationLabel}>ADVISORY AI EXPLANATION</Text>
-                  <Text style={styles.copy} numberOfLines={4}>
+                  <Text style={styles.explanationLabel}>TARGETED REMEDIAL MINI-LESSON</Text>
+                  <Text style={styles.copy} numberOfLines={8}>
                     {plan.explanation}
                   </Text>
                 </View>
@@ -439,14 +455,14 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                       onPress={() =>
                         void perform(
                           () => api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS }),
-                          plan.origin === 'struggle_event' ? 'Draft request accepted. Refresh after the worker processes it.' : 'Drafts are ready for review. Nothing has been assigned yet.'
+                          plan.origin === 'struggle_event' ? 'Draft request accepted. Refresh after the worker processes it.' : '3-part remedial package drafted for review. Nothing has been assigned yet.'
                         )
                       }
                       style={[styles.aiBtn, busy && { opacity: 0.5 }]}
                     >
                       <MaterialIcons name="auto-awesome" size={18} color="#FFF" />
                       <Text style={styles.aiBtnText}>
-                        Generate practice + new-question follow-up drafts
+                        Generate 3-part remedial (recap + practice + fresh quiz)
                       </Text>
                     </Pressable>
 
@@ -614,21 +630,27 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                                   disabled={busy}
                                   onPress={() =>
                                     void perform(
-                                      () =>
-                                        api.post(
+                                      async () => {
+                                        await api.post(
                                           `/teacher/review-queue/${draft.queue_id}/reject/`
-                                        ),
-                                      'Rejected draft retained in history.'
+                                        );
+                                        await api.post(
+                                          `/remediations/${plan.id}/generate-drafts/`,
+                                          undefined,
+                                          { timeout: AI_REQUEST_TIMEOUT_MS }
+                                        );
+                                      },
+                                      `Rejected old ${purpose} draft and generated a fresh replacement for review.`
                                     )
                                   }
                                   style={[styles.rejectOutlineBtn, busy && { opacity: 0.5 }]}
                                 >
                                   <MaterialIcons
-                                    name="close"
+                                    name="refresh"
                                     size={16}
                                     color={teacherColors.danger}
                                   />
-                                  <Text style={styles.rejectOutlineBtnText}>Reject {purpose}</Text>
+                                  <Text style={styles.rejectOutlineBtnText}>Reject & Regenerate</Text>
                                 </Pressable>
                               </View>
                             )}
@@ -791,7 +813,97 @@ export default function TeacherRemediationScreen({ api, viewerId }: Props) {
                   />
                 </View>
 
-                {editor.microSkill ? <MicroSkillDraftEditor payload={editor.payload} onChange={payload=>setEditor({...editor,payload})}/> : <>
+                {editor.microSkill ? (
+                  <MicroSkillDraftEditor payload={editor.payload} onChange={payload=>setEditor({...editor,payload})}/>
+                ) : Array.isArray(editor.payload.problems) && editor.payload.problems.length > 1 ? (
+                  <>
+                    {editor.payload.problems.map((prob: any, pIdx: number) => {
+                      const updateProblem = (updater: (cur: any) => any) => {
+                        const nextProblems = editor.payload.problems.map((p: any, idx: number) =>
+                          idx === pIdx ? updater(p) : p
+                        );
+                        setEditor({
+                          ...editor,
+                          payload: {
+                            ...editor.payload,
+                            problems: nextProblems,
+                            problem_text: nextProblems[0]?.problem_text ?? editor.payload.problem_text,
+                            steps: nextProblems[0]?.steps ?? editor.payload.steps,
+                          },
+                        });
+                      };
+                      return (
+                        <View key={pIdx} style={[styles.editorStepCard, { gap: 10 }]}>
+                          <Text style={styles.fieldLabel}>Problem {pIdx + 1}</Text>
+                          <TextInput
+                            accessibilityLabel={`Problem ${pIdx + 1} text`}
+                            multiline
+                            value={prob.problem_text || ''}
+                            onChangeText={(problem_text) =>
+                              updateProblem((cur) => ({ ...cur, problem_text }))
+                            }
+                            style={[styles.input, { minHeight: 76 }]}
+                          />
+                          {(prob.steps || []).map((step: any, sIdx: number) => (
+                            <View key={sIdx} style={{ gap: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: teacherColors.border }}>
+                              <Text style={styles.copy}>Step {sIdx + 1} instruction</Text>
+                              <TextInput
+                                accessibilityLabel={`Problem ${pIdx + 1} Step ${sIdx + 1} instruction`}
+                                value={step.instruction || ''}
+                                onChangeText={(instruction) =>
+                                  updateProblem((cur) => ({
+                                    ...cur,
+                                    steps: (cur.steps || []).map((row: any, i: number) =>
+                                      i === sIdx ? { ...row, instruction } : row
+                                    ),
+                                  }))
+                                }
+                                style={styles.input}
+                              />
+                              <Text style={styles.copy}>Expected answer</Text>
+                              <TextInput
+                                accessibilityLabel={`Problem ${pIdx + 1} Step ${sIdx + 1} answer`}
+                                value={step.answer_plain || step.expected_display || ''}
+                                onChangeText={(answer_plain) =>
+                                  updateProblem((cur) => ({
+                                    ...cur,
+                                    steps: (cur.steps || []).map((row: any, i: number) =>
+                                      i === sIdx
+                                        ? { ...row, answer_plain, answer_latex: '', expected_display: answer_plain }
+                                        : row
+                                    ),
+                                  }))
+                                }
+                                style={styles.input}
+                              />
+                              {step.step_type === 'multiple_choice' && (
+                                <>
+                                  <Text style={styles.copy}>Choices (one per line)</Text>
+                                  <TextInput
+                                    accessibilityLabel={`Problem ${pIdx + 1} Step ${sIdx + 1} choices`}
+                                    multiline
+                                    value={(step.options || []).join('\n')}
+                                    onChangeText={(text) =>
+                                      updateProblem((cur) => ({
+                                        ...cur,
+                                        steps: (cur.steps || []).map((row: any, i: number) =>
+                                          i === sIdx
+                                            ? { ...row, options: text.split('\n').filter(Boolean) }
+                                            : row
+                                        ),
+                                      }))
+                                    }
+                                    style={[styles.input, { minHeight: 76 }]}
+                                  />
+                                </>
+                              )}
+                            </View>
+                          ))}
+                        </View>
+                      );
+                    })}
+                  </>
+                ) : <>
                 <View>
                   <Text style={styles.fieldLabel}>Problem</Text>
                   <TextInput
@@ -1197,6 +1309,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: teacherColors.inkMuted,
     marginTop: 2,
+  },
+  reasonBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  reasonBannerStudent: {
+    backgroundColor: '#F3E8FF',
+    borderColor: '#C084FC',
+  },
+  reasonBannerRequired: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  reasonBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   copy: {
     fontSize: 13,

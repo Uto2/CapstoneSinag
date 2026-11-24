@@ -138,7 +138,7 @@ def pending_activity(user, classroom, skill):
     unreleased_remedial = None
     for plan in RemediationPlan.objects.filter(source_attempt__student=user,
             source_attempt__class_ref=classroom, skill=skill).select_related(
-                'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt').order_by('created_at'):
+                'source_attempt', 'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt').order_by('created_at'):
         if plan.followup_attempt_id and plan.followup_attempt.completed_at:
             continue
         purpose = (
@@ -150,12 +150,12 @@ def pending_activity(user, classroom, skill):
         if plan.released_at and assignment and assignment.is_active:
             return {'quest_id': str(assignment.quest_id), 'assignment_id': str(assignment.pk),
                 'route': '/quest/quiz', 'support_kind': 'remedial'}
-        # Keep the oldest unreleased draft as fallback, but do not block an
-        # already-approved, ready follow-up assignment below.
         if not plan.released_at and unreleased_remedial is None:
             unreleased_remedial = {'quest_id': str(plan.source_attempt.quest_id),
                 'attempt_id': str(plan.source_attempt_id),
                 'skill_id': str(skill.pk), 'route': '/quest/remedial-sandbox', 'support_kind': 'remedial'}
+    if unreleased_remedial is not None:
+        return unreleased_remedial
     pending_followup = None
     for job in AIDraftJob.objects.filter(kind=KIND, source_attempt__student=user,
             source_attempt__class_ref=classroom, source_attempt__quest__skill=skill).exclude(
@@ -169,7 +169,46 @@ def pending_activity(user, classroom, skill):
             pending_followup = {'quest_id': str(job.source_attempt.quest_id),
                 'attempt_id': str(job.source_attempt_id),
                 'route': '/quest/victory', 'support_kind': 'followup'}
-    return unreleased_remedial or pending_followup
+    return pending_followup
+
+
+def pending_required_remedial_any_skill(user, classroom):
+    """Return an unfinished required RemediationPlan (e.g. 3 consecutive failures) across any topic in this class."""
+    from sinag_core.models import RemediationPlan
+    for plan in RemediationPlan.objects.filter(
+        source_attempt__student=user,
+        source_attempt__class_ref=classroom,
+    ).select_related(
+        'source_attempt', 'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt',
+    ).order_by('created_at'):
+        if plan.followup_attempt_id and plan.followup_attempt.completed_at:
+            continue
+        meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
+        if meta.get('requested_by_student') or meta.get('trigger') == 'student_requested':
+            continue
+        purpose = (
+            'followup'
+            if (not plan.practice_assignment_id or (plan.practice_attempt_id and plan.practice_attempt.completed_at))
+            else 'practice'
+        )
+        assignment = getattr(plan, f'{purpose}_assignment')
+        if plan.released_at and assignment and assignment.is_active:
+            return {
+                'quest_id': str(assignment.quest_id),
+                'assignment_id': str(assignment.pk),
+                'skill_id': str(plan.skill_id),
+                'route': '/quest/quiz',
+                'support_kind': 'remedial',
+            }
+        if not plan.released_at:
+            return {
+                'quest_id': str(plan.source_attempt.quest_id),
+                'attempt_id': str(plan.source_attempt_id),
+                'skill_id': str(plan.skill_id),
+                'route': '/quest/remedial-sandbox',
+                'support_kind': 'remedial',
+            }
+    return None
 
 
 def next_learning_activity(attempt):
@@ -270,7 +309,9 @@ def store(job, generated, token):
             skill = attempt.quest.skill
             metadata = {**generation_metadata(generated, skill), 'mastery_followup': True,
                         'source_attempt_id': str(attempt.pk), 'job_id': str(job.pk),
-                        'student_name': attempt.student.get_full_name() or attempt.student.username}
+                        'student_name': attempt.student.get_full_name() or attempt.student.username,
+                        'student_lrn': attempt.student.student_id_number or '',
+                        'student_username': attempt.student.username}
             if attempt.quest.delivery_mode == 'adaptive':
                 from .tiered_pools import normalize_pool, exposed, fingerprint, whitelist, visual_modes
                 payload = normalize_pool(generated, skill, avoid=exposed(attempt.class_ref))

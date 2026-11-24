@@ -303,7 +303,14 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         if user.role != 'teacher':
             return LessonReviewQueue.objects.none()
         # Legacy drafts without an established owner remain inaccessible.
-        queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related('template', 'template__skill', 'skill').order_by('-created_at')
+        queryset = LessonReviewQueue.objects.filter(template__created_by=user).select_related(
+            'template',
+            'template__skill',
+            'template__remediation',
+            'template__remediation__source_attempt__student',
+            'template__remediation__source_attempt__class_ref',
+            'skill',
+        ).order_by('-created_at')
         if self.action == 'list':
             review_status = self.request.query_params.get('status', 'pending')
             if review_status not in ['pending', 'in_review', 'approved', 'rejected', 'all']:
@@ -344,8 +351,13 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
     def summary(self, request):
         if request.user.role != 'teacher':
             raise PermissionDenied('Only teachers can view the review summary.')
+        from sinag_core.models import RemediationPlan
+        from .remediation import plan_data, source_context
+
         pending_quizzes = LessonReviewQueue.objects.filter(
-            template__created_by=request.user, status__in=['pending','in_review'],
+            template__created_by=request.user,
+            template__remediation__isnull=True,
+            status__in=['pending', 'in_review'],
         ).count()
         lesson_base = (
             LessonItem.objects
@@ -354,11 +366,29 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
             .order_by('-created_at')
         )
         pending_lessons = lesson_base.filter(status='pending_review').count()
+        remedial_base = (
+            RemediationPlan.objects
+            .filter(source_attempt__class_ref__teacher=request.user)
+            .select_related(
+                'source_attempt__student',
+                'source_attempt__class_ref__teacher',
+                'source_attempt__quest',
+                'skill',
+                'micro_skill',
+                'practice_assignment__quest',
+                'followup_assignment__quest',
+                'practice_attempt',
+                'followup_attempt',
+            )
+            .order_by('-created_at')
+        )
+        pending_remedials = remedial_base.filter(released_at__isnull=True).count()
         if str(request.query_params.get('counts_only', '')).lower() in ('1', 'true', 'yes'):
             return Response({
                 'pending_quizzes': pending_quizzes,
                 'pending_lessons': pending_lessons,
-                'total_pending': pending_quizzes + pending_lessons,
+                'pending_remedials': pending_remedials,
+                'total_pending': pending_quizzes + pending_lessons + pending_remedials,
             })
         lesson_filter = request.query_params.get('lesson_status', 'pending_review')
         if lesson_filter not in ('pending_review', 'published', 'rejected', 'all'):
@@ -376,11 +406,31 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
                 'skill_name': item.module.skill.name,
             })
             lesson_items.append(serialized)
+        remedial_filter = request.query_params.get('remedial_status', 'pending')
+        if remedial_filter not in ('pending', 'approved', 'rejected', 'all'):
+            raise APIValidationError('Select a valid remedial_status filter.')
+        if remedial_filter == 'pending':
+            filtered_remedials = remedial_base.filter(released_at__isnull=True)
+        elif remedial_filter == 'approved':
+            filtered_remedials = remedial_base.filter(released_at__isnull=False)
+        elif remedial_filter == 'rejected':
+            filtered_remedials = remedial_base.filter(templates__queue_items__status='rejected').distinct()
+        else:
+            filtered_remedials = remedial_base
+        remedial_plans = []
+        for plan in filtered_remedials[:100]:
+            try:
+                source_context(request.user, plan.source_attempt)
+            except (PermissionDenied, APIValidationError):
+                continue
+            remedial_plans.append(plan_data(plan, request.user))
         return Response({
             'pending_quizzes': pending_quizzes,
             'pending_lessons': pending_lessons,
-            'total_pending': pending_quizzes + pending_lessons,
+            'pending_remedials': pending_remedials,
+            'total_pending': pending_quizzes + pending_lessons + pending_remedials,
             'lesson_items': lesson_items,
+            'remedial_plans': remedial_plans,
         })
 
 # ==============================================================================

@@ -299,6 +299,13 @@ export default function VictoryScreen() {
                 Answer independently at each difficulty to reach mastery.
               </Text>
             )}
+            {!pres.mastered && typeof report?.consecutive_failures === 'number' && report.consecutive_failures > 0 && (
+              <Text style={[styles.explanationSub, { fontWeight: '700', color: report.consecutive_failures >= (report.remediation_failure_threshold ?? 3) ? colors.danger : colors.brand }]}>
+                {report.consecutive_failures >= (report.remediation_failure_threshold ?? 3)
+                  ? `Remedial required (${report.consecutive_failures} consecutive failed quizzes) — awaiting teacher approval. You can still read lessons while waiting.`
+                  : `${report.consecutive_failures} of ${report.remediation_failure_threshold ?? 3} failed attempts before remediation is required. Passing (≥70%) resets this count.`}
+              </Text>
+            )}
           </View>
         </Card>
       )}

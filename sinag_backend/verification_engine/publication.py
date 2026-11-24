@@ -286,8 +286,8 @@ def review_draft(user, queue_id, decision, edited_payload=None):
     if template.target_class_id and template.target_class.grade_level != template.skill.grade_level:
         raise ValidationError('Draft skill does not match the class grade.')
     if template.remediation_id:
-        if template.remediation.origin!='struggle_event' and payload.get('problems') and len(payload['problems']) != 1:
-            raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
+        if template.remediation.origin!='struggle_event' and payload.get('problems') and not (1 <= len(payload['problems']) <= 6):
+            raise ValidationError('Targeted remediation drafts must contain between 1 and 6 problems.')
         from api.remediation import validate_followup_payload
         validate_followup_payload(template.remediation, payload, template.purpose)
         if template.remediation.origin=='struggle_event':

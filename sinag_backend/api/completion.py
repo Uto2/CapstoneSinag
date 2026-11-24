@@ -268,16 +268,23 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         if attempt and attempt.content_version and attempt.content_version != version:
             raise ValidationError('The activity content changed during this run.')
         if not attempt:
-            is_standalone_hw = bool(not item_id and assignment and assignment.target_student_id is None)
-            if not is_standalone_hw:
-                from .mastery_followup import pending_activity
-                pending = pending_activity(user, classroom, quest.skill)
+            from .mastery import is_teacher_generated_quiz
+            is_non_bkt_quiz = bool(
+                (not item_id and assignment and assignment.target_student_id is None)
+                or is_teacher_generated_quiz(quest)
+            )
+            if not is_non_bkt_quiz:
+                from .mastery_followup import pending_activity, pending_required_remedial_any_skill
+                pending = (
+                    pending_activity(user, classroom, quest.skill)
+                    or pending_required_remedial_any_skill(user, classroom)
+                )
                 pending_mismatch = pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None))
                 if pending_mismatch and (pending.get('support_kind') == 'remedial' or not topic_entry):
                     raise PermissionDenied({'code': 'pending_remediation',
-                        'detail': ('A remedial lesson is required. Awaiting teacher approval.'
+                        'detail': ('Remedial required — awaiting teacher approval. You can still read lessons while waiting.'
                             if pending.get('route') == '/quest/remedial-sandbox'
-                            else 'Complete your remedial lesson before continuing this quiz.'),
+                            else 'Complete your remedial practice and follow-up quiz to unlock new quizzes. Lessons remain open.'),
                         'pending_activity': pending})
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,

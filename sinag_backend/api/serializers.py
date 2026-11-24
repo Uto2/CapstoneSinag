@@ -333,10 +333,64 @@ class LessonTemplateSerializer(serializers.ModelSerializer):
 class LessonReviewQueueSerializer(serializers.ModelSerializer):
     template = LessonTemplateSerializer(read_only=True)
     skill_name = serializers.CharField(source='skill.name', read_only=True)
+    student_info = serializers.SerializerMethodField()
+
+    def get_student_info(self, obj):
+        tpl = getattr(obj, 'template', None)
+        if not tpl:
+            return None
+        meta = tpl.generation_metadata if isinstance(tpl.generation_metadata, dict) else {}
+        if tpl.remediation_id and tpl.remediation:
+            plan = tpl.remediation
+            attempt = plan.source_attempt
+            student = attempt.student
+            from .remediation import remedial_reason_info
+            reason = remedial_reason_info(plan)
+            return {
+                'student_id': str(student.pk),
+                'student_name': student.get_full_name() or student.username,
+                'student_lrn': student.student_id_number or '',
+                'student_username': student.username,
+                'class_id': str(attempt.class_ref_id),
+                'class_name': attempt.class_ref.name,
+                'grade_level': attempt.class_ref.grade_level,
+                'remediation_id': str(plan.pk),
+                'purpose': tpl.purpose or None,
+                'is_remedial': True,
+                'reason_label': reason['remedial_reason_label'],
+            }
+        if meta.get('mastery_followup'):
+            student_name = meta.get('student_name') or ''
+            student_lrn = meta.get('student_lrn') or ''
+            student_username = meta.get('student_username') or ''
+            class_name = ''
+            grade_level = None
+            if (not student_lrn or not class_name) and meta.get('source_attempt_id'):
+                from sinag_core.models import QuestAttempt
+                att = QuestAttempt.objects.filter(pk=meta['source_attempt_id']).select_related('student', 'class_ref').first()
+                if att:
+                    student_name = student_name or att.student.get_full_name() or att.student.username
+                    student_lrn = student_lrn or (att.student.student_id_number or '')
+                    student_username = student_username or att.student.username
+                    class_name = att.class_ref.name
+                    grade_level = att.class_ref.grade_level
+            return {
+                'student_name': student_name,
+                'student_lrn': student_lrn,
+                'student_username': student_username,
+                'class_id': str(tpl.target_class_id) if tpl.target_class_id else None,
+                'class_name': class_name,
+                'grade_level': grade_level,
+                'remediation_id': None,
+                'purpose': 'mastery_followup',
+                'is_remedial': False,
+                'reason_label': 'Additional mastery questions',
+            }
+        return None
     
     class Meta:
         model = LessonReviewQueue
-        fields = ['id', 'template', 'skill', 'skill_name', 'tier', 'status', 'created_at', 'escalates_at', 'reviewed_by']
+        fields = ['id', 'template', 'skill', 'skill_name', 'student_info', 'tier', 'status', 'created_at', 'escalates_at', 'reviewed_by']
 
 # --- Gameplay Loop Serializers ---
 

@@ -3,7 +3,7 @@ from django.db.models import Q
 
 MASTERY_THRESHOLD = float(os.getenv('SINAG_BKT_MASTERY_THRESHOLD', '0.95'))
 ASSESSMENT_PASS_SCORE = float(os.getenv('SINAG_ASSESSMENT_PASS_SCORE', '0.70'))
-REMEDIATION_FAILURE_THRESHOLD = max(1, int(os.getenv('SINAG_REMEDIATION_FAILURE_THRESHOLD', '1')))
+REMEDIATION_FAILURE_THRESHOLD = max(1, int(os.getenv('SINAG_REMEDIATION_FAILURE_THRESHOLD', '3')))
 EVIDENCE_POLICY = 'independent-first-v2'
 BKT_MODEL_VERSION = 'format-aware-guess-v1'
 
@@ -263,7 +263,12 @@ def evaluate_assessment_remediation(user, attempt):
     # Failed assessment: score < ASSESSMENT_PASS_SCORE and not mastered
     if mastery is None:
         mastery, _ = UserMastery.objects.get_or_create(user=user, skill=skill)
-    mastery.consecutive_failures = int(mastery.consecutive_failures or 0) + 1
+    if linked_plan and linked_purpose == 'followup':
+        # Completing remediation unlocks other quizzes; start a fresh failure counter at 1
+        # so the learner is not immediately re-locked by the prior 3-failure streak.
+        mastery.consecutive_failures = 1
+    else:
+        mastery.consecutive_failures = int(mastery.consecutive_failures or 0) + 1
     mastery.save(update_fields=['consecutive_failures'])
     m_state = mastery_state(mastery)
     triggered = mastery.consecutive_failures >= REMEDIATION_FAILURE_THRESHOLD
@@ -281,8 +286,15 @@ def evaluate_assessment_remediation(user, attempt):
             plan_id = str(existing_pending.pk)
         else:
             weak_kcs = weak_knowledge_components(user, skill)
+            reason_label = (
+                f'Remedial required — {REMEDIATION_FAILURE_THRESHOLD} consecutive failures'
+                if REMEDIATION_FAILURE_THRESHOLD > 1
+                else 'Remedial required — assessment below passing score'
+            )
             plan_meta = {
-                'trigger': 'assessment_below_pass_score',
+                'trigger': 'three_consecutive_failures' if REMEDIATION_FAILURE_THRESHOLD >= 3 else 'assessment_below_pass_score',
+                'remedial_reason_label': reason_label,
+                'requested_by_student': False,
                 'assessment_score': round(float(score), 4),
                 'pass_threshold': ASSESSMENT_PASS_SCORE,
                 'failure_threshold': REMEDIATION_FAILURE_THRESHOLD,

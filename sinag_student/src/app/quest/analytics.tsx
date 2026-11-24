@@ -153,7 +153,7 @@ export default function AnalyticsScreen() {
             <View className="bg-light-card rounded-2xl p-5 mb-4 border border-light-border shadow-sm">
               <Text className="text-base font-black text-light-heading">Reward Breakdown</Text>
               <Text className="text-light-muted text-xs mt-2">
-                Step XP: {xp(report.rewards.step_xp)} · Module Bonus: {xp(report.rewards.module_xp)} · Hint Cost: {xp(report.rewards.hint_cost)}
+                Step XP: {xp(report.rewards.step_xp)} · Module Bonus: {xp(report.rewards.module_xp)}
               </Text>
               {report.rewards.new_badges.map(badge => (
                 <View key={badge.award_id} className="bg-light-soft p-3.5 rounded-xl mt-3">

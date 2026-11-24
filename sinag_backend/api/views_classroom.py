@@ -393,17 +393,29 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             .annotate(problem_count=Count('problems', distinct=True))
             .values_list('pk', 'problem_count')
         )
+        from .remediation import remedial_reason_info
         plan_by_assignment = {}
         if targeted_ids:
             for plan in RemediationPlan.objects.filter(
                 Q(practice_assignment_id__in=targeted_ids) | Q(followup_assignment_id__in=targeted_ids)
-            ).only('id', 'practice_assignment_id', 'followup_assignment_id', 'origin'):
+            ).only('id', 'practice_assignment_id', 'followup_assignment_id', 'origin', 'generation_metadata'):
+                reason = remedial_reason_info(plan)
                 if plan.practice_assignment_id in targeted_ids:
-                    plan_by_assignment[plan.practice_assignment_id] = ('practice', 'Remedial Practice')
+                    plan_by_assignment[plan.practice_assignment_id] = (
+                        'practice',
+                        'Remedial Practice',
+                        reason['remedial_reason_label'],
+                        False,
+                    )
                 if plan.followup_assignment_id in targeted_ids:
                     kind = 'followup' if plan.practice_assignment_id else 'mastery_followup'
-                    label = 'Remedial Follow-up' if plan.practice_assignment_id else 'BKT Remedial'
-                    plan_by_assignment[plan.followup_assignment_id] = (kind, label)
+                    label = 'Remedial Follow-up' if plan.practice_assignment_id else reason['remedial_reason_label']
+                    plan_by_assignment[plan.followup_assignment_id] = (
+                        kind,
+                        label,
+                        reason['remedial_reason_label'],
+                        False,
+                    )
         progress_by_pair = {
             (row.quest_id, row.student_id): row
             for row in QuestProgress.objects.filter(
@@ -432,7 +444,10 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 term_number=skill.term_number,
                 domain=skill.domain or '',
             )
-            kind, label = plan_by_assignment.get(a.pk, ('mastery_followup', 'BKT Remedial'))
+            kind, label, reason_label, req_by_student = plan_by_assignment.get(
+                a.pk,
+                ('mastery_followup', 'Additional mastery questions', 'Additional mastery questions', False),
+            )
             prog = progress_by_pair.get((a.quest_id, a.target_student_id))
             att = attempts_by_assignment.get(a.pk)
             completed_at = None
@@ -448,6 +463,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             student_name = (f"{student.first_name} {student.last_name}".strip() or student.username) if student else ''
             remedials_payload.append({
                 '_sort': (
+                    0 if req_by_student else 1,
                     skill_curriculum_sort_key(skill),
                     status_rank.get(rem_status, 9),
                     student_name.lower(),
@@ -467,6 +483,8 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 'target_student_name': student_name,
                 'remedial_kind': kind,
                 'remedial_label': label,
+                'remedial_reason_label': reason_label,
+                'requested_by_student': req_by_student,
                 'status': rem_status,
                 'completed_at': completed_at.isoformat() if completed_at else None,
                 'due_date': a.due_date.isoformat() if a.due_date else None,

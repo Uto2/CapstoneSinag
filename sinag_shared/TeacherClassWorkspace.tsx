@@ -64,6 +64,8 @@ type RemedialAssignmentItem = {
   target_student_name: string;
   remedial_kind: 'practice' | 'followup' | 'mastery_followup';
   remedial_label: string;
+  remedial_reason_label?: string;
+  requested_by_student?: boolean;
   status: 'completed' | 'in_progress' | 'overdue' | 'pending';
   completed_at: string | null;
   due_date: string | null;
@@ -791,7 +793,9 @@ export default function TeacherClassWorkspace({
               target_student_id: String(matchedPlan?.plan?.student_id || p0?.student || ''),
               target_student_name: matchedPlan?.plan?.student_name || p0?.student_name || 'Targeted Student',
               remedial_kind: matchedPlan ? matchedPlan.kind : 'mastery_followup',
-              remedial_label: matchedPlan ? matchedPlan.label : 'BKT Remedial',
+              remedial_label: matchedPlan ? matchedPlan.label : 'Additional mastery questions',
+              remedial_reason_label: matchedPlan?.plan?.remedial_reason_label || (!matchedPlan ? 'Additional mastery questions (question bank exhausted)' : undefined),
+              requested_by_student: Boolean(matchedPlan?.plan?.requested_by_student),
               status: remStatus,
               completed_at: p0?.completed_at || null,
               due_date: q.due_date,
@@ -827,7 +831,9 @@ export default function TeacherClassWorkspace({
               target_student_id: String(plan.student_id || ''),
               target_student_name: plan.student_name || 'Targeted Student',
               remedial_kind: kind,
-              remedial_label: kind === 'practice' ? 'Remedial Practice' : (plan.practice ? 'Remedial Follow-up' : 'BKT Remedial'),
+              remedial_label: kind === 'practice' ? 'Remedial Practice' : (plan.practice ? 'Remedial Follow-up' : 'Remedial Quiz'),
+              remedial_reason_label: plan.remedial_reason_label || undefined,
+              requested_by_student: Boolean(plan.requested_by_student),
               status: isDone ? 'completed' : 'pending',
               completed_at: null,
               due_date: null,
@@ -2612,6 +2618,11 @@ export default function TeacherClassWorkspace({
                       ) : null}
                     </View>
                     <Text style={styles.questName}>{rem.name}</Text>
+                    {rem.remedial_reason_label ? (
+                      <Text style={[styles.questMeta, { color: teacherColors.inkSecondary, fontWeight: '700' }]}>
+                        {rem.remedial_reason_label}
+                      </Text>
+                    ) : null}
                     <Text style={styles.questMeta}>
                       {topicLabel} {'·'} {rem.problem_count ?? 0} {(rem.problem_count ?? 0) === 1 ? 'problem' : 'problems'}
                     </Text>
@@ -2948,7 +2959,7 @@ export default function TeacherClassWorkspace({
             >
               <MaterialIcons name="rate-review" size={17} color={teacherColors.aiViolet} />
               <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: teacherColors.aiViolet }}>
-                {pendingReviewCount} pending AI {pendingReviewCount === 1 ? 'draft' : 'drafts'} awaiting approval
+                {pendingReviewCount} pending {pendingReviewCount === 1 ? 'review' : 'reviews'} awaiting teacher approval
               </Text>
               <MaterialIcons name="chevron-right" size={18} color={teacherColors.aiViolet} />
             </Pressable>

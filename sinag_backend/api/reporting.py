@@ -187,7 +187,11 @@ def attempt_report(attempt):
     if attempt.adaptive_state:
         from bkt_engine.runtime import public_state
         adaptive_report = {'adaptive': {**public_state(attempt), 'pool_steps':len(attempt.step_ids), 'eligible_observations':attempt.adaptive_state['eligible_observations'], 'hard_independent_correct':attempt.adaptive_state['hard_independent_correct']}}
-    return {**adaptive_report, 'is_homework': is_homework_attempt(attempt), 'next_activity': next_learning_activity(attempt), 'mastery_followup': followup_status(attempt), 'report_version': 'attempt-report-v1', 'origin': attempt.origin, 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
+    from .mastery import REMEDIATION_FAILURE_THRESHOLD
+    from sinag_core.models import UserMastery
+    current_mastery = UserMastery.objects.filter(user_id=attempt.student_id, skill_id=attempt.quest.skill_id).only('consecutive_failures').first()
+    consecutive_failures = int(current_mastery.consecutive_failures or 0) if current_mastery else 0
+    return {**adaptive_report, 'is_homework': is_homework_attempt(attempt), 'consecutive_failures': consecutive_failures, 'remediation_failure_threshold': REMEDIATION_FAILURE_THRESHOLD, 'next_activity': next_learning_activity(attempt), 'mastery_followup': followup_status(attempt), 'report_version': 'attempt-report-v1', 'origin': attempt.origin, 'attempt_id': str(attempt.pk), 'quest_id': str(attempt.quest_id),
         'quest_name': attempt.quest.name, 'class_id': str(attempt.class_ref_id), 'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
         'completion_item_id': str(attempt.item_id) if attempt.item_id else None,
         'module_id': str(attempt.item.module_id) if attempt.item_id else None,

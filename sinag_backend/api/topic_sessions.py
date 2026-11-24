@@ -94,7 +94,16 @@ def candidate(user, classroom, skill):
             module__class_ref=classroom, module__skill=skill,
             type='activity', status='published', quest__isnull=False,
             ai_generated=False,
-        ).exclude(quest_id__in=seen).select_related('quest')
+        ).exclude(quest_id__in=seen).select_related('quest', 'module').order_by('module__order', 'order', 'created_at')
+    )
+    # Step 1 -> Step 2 flow: always serve the common initial baseline assessment (fixed)
+    # before personalized adaptive pools when both are unseen.
+    activity_items.sort(
+        key=lambda it: (
+            0 if it.quest.delivery_mode == 'fixed' else 1,
+            it.module.order if it.module_id else 0,
+            it.order,
+        )
     )
     excluded_teacher_quests = teacher_generated_quest_ids([it.quest_id for it in activity_items])
     for item in activity_items:
@@ -117,11 +126,20 @@ class TopicEntryView(APIView):
         classroom, skill = scope(request.user, skill_id)
         is_mastered = mastered(request.user, skill)
         next_item = None if is_mastered else candidate(request.user, classroom, skill)
+        from .mastery_followup import pending_activity
+        pending = None if is_mastered else pending_activity(request.user, classroom, skill)
+        awaiting_kind = None
+        if not is_mastered and not next_item:
+            if pending and pending.get('support_kind') == 'remedial':
+                awaiting_kind = 'remedial_required'
+            else:
+                awaiting_kind = 'additional_mastery_questions'
         payload = {
             'skill_id': str(skill.pk),
             'title': skill.name,
             'status': 'mastered' if is_mastered else
                 'continue' if next_item and next_item.get('attempt_id') else 'start' if next_item else 'awaiting_teacher',
+            'awaiting_kind': awaiting_kind,
         }
         if next_item and next_item.get('quest_id'):
             from sinag_core.models import QuestLine

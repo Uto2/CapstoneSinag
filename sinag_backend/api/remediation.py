@@ -59,6 +59,29 @@ def skill_evidence(attempt, skill_id, micro_skill_id=None):
     return {'weak': weak, 'first': accuracy(first), 'independent': accuracy(independent), 'evidence': evidence}
 
 
+def remedial_reason_info(plan):
+    """Return human-readable trigger metadata for teacher and student surfaces."""
+    meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
+    if meta.get('remedial_reason_label'):
+        label = str(meta['remedial_reason_label'])
+    elif plan.origin == 'struggle_event':
+        label = 'Remedial required — micro-skill struggle'
+    elif meta.get('trigger') in ('three_consecutive_failures', 'assessment_below_pass_score'):
+        threshold = meta.get('failure_threshold') or 3
+        label = (
+            f'Remedial required — {threshold} consecutive failures'
+            if int(threshold) > 1
+            else 'Remedial required — assessment below passing score'
+        )
+    else:
+        label = 'Remedial required'
+    return {
+        'requested_by_student': False,
+        'remedial_reason_label': label,
+        'trigger': meta.get('trigger') or plan.origin,
+    }
+
+
 @transaction.atomic
 def create_plan(user, attempt_id, skill_id):
     from rest_framework import serializers
@@ -93,15 +116,30 @@ def current_templates(plan):
             for purpose in ['practice', 'followup']}
 
 
+def payload_problem_texts(payload):
+    if not isinstance(payload, dict):
+        return []
+    problems = payload.get('problems')
+    if isinstance(problems, list) and problems:
+        return [str(p.get('problem_text') or '').strip() for p in problems if isinstance(p, dict) and p.get('problem_text')]
+    text = str(payload.get('problem_text') or '').strip()
+    return [text] if text else []
+
+
 def validate_followup_payload(plan, payload, purpose):
     if purpose != 'followup':
         return
-    avoided = exposed_questions(plan)
+    avoided = set(exposed_questions(plan))
     practice = current_templates(plan)['practice']
     if practice:
-        avoided.add(practice.content_payload.get('problem_text', ''))
-    if question_key(payload['problem_text']) in {question_key(text) for text in avoided if text}:
-        raise ValidationError('Follow-up must use a new question, not a previously exposed or practice problem.')
+        avoided.update(payload_problem_texts(practice.content_payload))
+    avoided_keys = {question_key(text) for text in avoided if text}
+    followup_texts = payload_problem_texts(payload)
+    followup_keys = [question_key(text) for text in followup_texts]
+    if len(set(followup_keys)) != len(followup_keys):
+        raise ValidationError('Follow-up problems must all be distinct.')
+    if any(key in avoided_keys for key in followup_keys):
+        raise ValidationError('Follow-up must use new questions, not previously exposed or practice problems.')
 
 
 def plan_data(plan, user):
@@ -124,12 +162,22 @@ def plan_data(plan, user):
     student_mastery = UserMastery.objects.filter(user=plan.source_attempt.student, skill=plan.skill).first()
     m_state = mastery_state(student_mastery)
     meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
+    reason = remedial_reason_info(plan)
     weak_kcs = weak_knowledge_components(plan.source_attempt.student, plan.skill)
     data = {'origin':plan.origin,'micro_skill_name':plan.micro_skill.name if plan.micro_skill_id else None,'micro_skill_id':str(plan.micro_skill_id) if plan.micro_skill_id else None, 'id': str(plan.pk), 'source_attempt_id': str(plan.source_attempt_id),
-        'class_id': str(plan.source_attempt.class_ref_id), 'student_id': str(plan.source_attempt.student_id),
+        'class_id': str(plan.source_attempt.class_ref_id),
+        'class_name': plan.source_attempt.class_ref.name,
+        'grade_level': plan.source_attempt.class_ref.grade_level,
+        'student_id': str(plan.source_attempt.student_id),
+        'student_lrn': plan.source_attempt.student.student_id_number or '',
+        'student_username': plan.source_attempt.student.username,
         'student_name': plan.source_attempt.student.get_full_name() or plan.source_attempt.student.username,
+        'created_at': plan.created_at.isoformat() if plan.created_at else None,
         'skill_id': str(plan.skill_id), 'skill_name': plan.skill.name, 'explanation': plan.explanation if user.role == 'teacher' or plan.released_at or plan.origin != 'struggle_event' else '',
         'generation_metadata': plan.generation_metadata, 'released_at': plan.released_at,
+        'requested_by_student': reason['requested_by_student'],
+        'remedial_reason_label': reason['remedial_reason_label'],
+        'remedial_trigger': reason['trigger'],
         'current_mastery_p_l': round(float(student_mastery.p_l), 4) if student_mastery else None,
         'mastery_band': m_state['mastery_band'],
         'mastery_band_label': m_state['mastery_band_label'],
@@ -160,8 +208,11 @@ def plan_data(plan, user):
 
 
 def generate_drafts(user, plan):
-    from rag_engine.utils import generate_quiz_item, generation_metadata
+    from rag_engine.utils import generate_quiz_item, generate_remedial_lesson, generation_metadata
     from verification_engine.publication import normalized_payload
+    from sinag_core.models import UserMastery
+    from .mastery import mastery_state, weak_knowledge_components
+
     source_context(user, plan.source_attempt)
     if user.role != 'teacher':
         raise PermissionDenied('Only the class teacher can request assessment drafts.')
@@ -176,18 +227,119 @@ def generate_drafts(user, plan):
     missing = [key for key, value in existing.items() if not value or value.queue_items.filter(status='rejected').exists()]
     if not missing:
         return plan
+
+    student = plan.source_attempt.student
+    mastery = UserMastery.objects.filter(user=student, skill=plan.skill).first()
+    m_state = mastery_state(mastery)
+    band = m_state['mastery_band']
+    weak_kcs = weak_knowledge_components(student, plan.skill)
+    weak_names = [kc['name'] for kc in weak_kcs if kc.get('needs_support')][:3]
+
+    # Collect recorded mistake evidence from the source attempt and recent failed attempts on this topic.
+    evidence_parts = [skill_evidence(plan.source_attempt, plan.skill_id, plan.micro_skill_id)['evidence']]
+    recent_attempts = (
+        QuestAttempt.objects.filter(
+            student=student,
+            class_ref=plan.source_attempt.class_ref,
+            quest__skill=plan.skill,
+            mode='assessment',
+            state='finalized',
+            completed_at__isnull=False,
+        )
+        .exclude(pk=plan.source_attempt_id)
+        .order_by('-completed_at')[:2]
+    )
+    for past in recent_attempts:
+        ev = skill_evidence(past, plan.skill_id, plan.micro_skill_id)['evidence']
+        if ev:
+            evidence_parts.append(ev)
+    combined_evidence = '\n---\n'.join(part for part in evidence_parts if part)[:2500]
+
+    weak_kc_note = (
+        f"Weakest micro-skills to target: {', '.join(weak_names)}."
+        if weak_names
+        else f"Target foundational understanding of {plan.skill.name}."
+    )
+    band_note = f"Student mastery band: {m_state['mastery_band_label']} ({m_state['remediation_focus']})."
+
+    # Compact 3-part remedial package configuration:
+    # 1. Targeted mini-explanation (saved on plan.explanation)
+    # 2. Guided Practice: 2 scaffolded step-by-step problems (mode='practice', does not affect BKT)
+    # 3. Fresh Remedial Quiz: 3-4 unseen independent multiple-choice questions (mode='assessment', counts for BKT)
+    is_foundational = band in ('not_assessed', 'beginner', 'developing')
+    practice_difficulty = 'easy' if is_foundational else 'average'
+    followup_difficulty = 'easy' if band in ('not_assessed', 'beginner') else 'average'
+    followup_count = 4 if is_foundational else 3
+
     avoid = list(exposed_questions(plan))
-    if existing['practice']:
-        avoid.append(existing['practice'].content_payload.get('problem_text', ''))
+    for existing_tpl in existing.values():
+        if existing_tpl:
+            avoid.extend(payload_problem_texts(existing_tpl.content_payload))
+    # Also avoid any previously rejected remedial drafts on this plan so Regenerate yields fresh questions.
+    for rejected_tpl in plan.templates.filter(queue_items__status='rejected').distinct():
+        avoid.extend(payload_problem_texts(rejected_tpl.content_payload))
+    avoid = list(dict.fromkeys(text for text in avoid if text))
+
     generated = {}
     for purpose in missing:
-        raw = generate_quiz_item(plan.skill.name, grade_level=plan.skill.grade_level, domain=plan.skill.domain,
-            purpose=purpose, avoid_problems=avoid, evidence=skill_evidence(plan.source_attempt, plan.skill_id, plan.micro_skill_id)['evidence'])
+        if purpose == 'practice':
+            focus = (
+                f"Generate 2 short guided scaffolded remedial practice problems. {weak_kc_note} {band_note} "
+                "Break each problem into 2–3 clear sequential steps with simple numbers so the student builds confidence."
+            )
+            raw = generate_quiz_item(
+                plan.skill.name,
+                grade_level=plan.skill.grade_level,
+                domain=plan.skill.domain,
+                deped_code=plan.skill.deped_code or '',
+                purpose='practice',
+                question_count=2,
+                question_format='scaffolded',
+                difficulty=practice_difficulty,
+                focus_context=focus,
+                avoid_problems=avoid,
+                evidence=combined_evidence,
+            )
+        else:
+            focus = (
+                f"Generate {followup_count} fresh, unseen independent remedial assessment questions. {weak_kc_note} {band_note} "
+                "Every question must be completely new (never repeating prior quiz or practice problems) and test the targeted skill cleanly."
+            )
+            raw = generate_quiz_item(
+                plan.skill.name,
+                grade_level=plan.skill.grade_level,
+                domain=plan.skill.domain,
+                deped_code=plan.skill.deped_code or '',
+                purpose='followup',
+                question_count=followup_count,
+                question_format='multiple_choice',
+                difficulty=followup_difficulty,
+                focus_context=focus,
+                avoid_problems=avoid,
+                evidence=combined_evidence,
+            )
         payload = normalized_payload(raw, plan.skill)
-        if purpose == 'followup' and question_key(payload['problem_text']) in {question_key(text) for text in avoid}:
+        new_texts = payload_problem_texts(payload)
+        avoid_keys = {question_key(text) for text in avoid if text}
+        if purpose == 'followup' and any(question_key(text) in avoid_keys for text in new_texts):
             raise ValidationError('Generated follow-up repeated an exposed question. No drafts were saved; retry or use teacher-authored content.')
         generated[purpose] = (payload, generation_metadata(raw, plan.skill))
-        avoid.append(payload['problem_text'])
+        avoid.extend(new_texts)
+
+    # Part 1: Auto-draft the short targeted mini-explanation if not already written.
+    generated_explanation = None
+    if not (plan.explanation or '').strip():
+        try:
+            explanation_evidence = f"{weak_kc_note}\n{band_note}\n{combined_evidence}".strip()
+            generated_explanation = generate_remedial_lesson(
+                plan.skill.name,
+                explanation_evidence,
+                grade_level=plan.skill.grade_level,
+                domain=plan.skill.domain,
+            )
+        except Exception:
+            generated_explanation = None
+
     with transaction.atomic():
         Class.objects.select_for_update().get(pk=plan.source_attempt.class_ref_id)
         plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
@@ -204,6 +356,9 @@ def generate_drafts(user, plan):
                 skill=plan.skill, remediation=plan, purpose=purpose, tier='low_confidence',
                 content_payload=payload, generation_metadata=metadata)
             LessonReviewQueue.objects.create(template=template, skill=plan.skill, tier='low_confidence')
+        if generated_explanation and not (plan.explanation or '').strip():
+            plan.explanation = str(generated_explanation).strip()
+            plan.save(update_fields=['explanation'])
     return plan
 
 
@@ -263,12 +418,36 @@ def release_plan(user, plan):
             from .completion import content_version
             if not expected or content_version(snapshot)!=expected: raise ValidationError('Approved adaptive content changed.')
             continue
-        if len(snapshot) != len(payload['steps']) or any(row['problem__text'] != payload['problem_text'] or
-                str(row['skill_id']) != str(plan.skill_id) for row in snapshot):
+        expected_problems = payload.get('problems') or [payload]
+        expected_steps = [
+            (
+                prob['problem_text'],
+                idx + 1,
+                step.get('instruction', ''),
+                step.get('step_type', 'text_input'),
+                step.get('options', []),
+                step['regex'],
+            )
+            for prob in expected_problems
+            for idx, step in enumerate(prob['steps'])
+        ]
+        if len(snapshot) != len(expected_steps) or any(str(row['skill_id']) != str(plan.skill_id) for row in snapshot):
             raise ValidationError('The approved content changed. Request a new reviewed draft.')
-        for field, step in zip(sorted(snapshot, key=lambda row: row['step_order']), payload['steps']):
-            if any(field[key] != step.get(key, default) for key, default in [('instruction', ''), ('step_type', 'text_input'), ('options', [])]) or field['expected_regex'] != step['regex']:
-                raise ValidationError('The published answer or instructions changed after review.')
+        actual_steps = sorted(
+            [
+                (
+                    row['problem__text'],
+                    row['step_order'],
+                    row.get('instruction', ''),
+                    row.get('step_type', 'text_input'),
+                    row.get('options', []),
+                    row['expected_regex'],
+                )
+                for row in snapshot
+            ]
+        )
+        if actual_steps != sorted(expected_steps):
+            raise ValidationError('The published answer or instructions changed after review.')
     for purpose, template in templates.items():
         assignment = QuestAssignment.objects.create(quest=template.published_quest, class_ref=plan.source_attempt.class_ref,
             target_student=plan.source_attempt.student, mode='practice' if purpose == 'practice' else 'assessment', time_limit_seconds=900)

@@ -97,7 +97,15 @@ export default function TopicEntry() {
       <ChunkyButton title="Retry" variant={offlineError ? 'ghost' : 'primary'} onPress={() => void load()} />
     </Card> : entry && <Card>
       <Text style={{ fontSize: 20, fontWeight: '700', marginBottom: 12 }}>
-        {entry.status === 'completed' ? 'Questions complete' : entry.status === 'awaiting_teacher' ? 'Awaiting teacher approval.' : entry.status === 'mastered' ? 'Topic mastered' : 'About this topic'}
+        {entry.status === 'completed'
+          ? 'Questions complete'
+          : entry.status === 'awaiting_teacher'
+            ? entry.awaiting_kind === 'remedial_required'
+              ? 'Remedial required — awaiting teacher approval'
+              : 'Additional mastery questions requested'
+            : entry.status === 'mastered'
+              ? 'Topic mastered'
+              : 'About this topic'}
       </Text>
       {['start', 'continue'].includes(entry.status) && <>
         <Text style={{ fontSize: 15, lineHeight: 23, marginBottom: entry.quest_name ? 10 : 20 }}>{/polygon/i.test(entry.title) ? 'Explore polygons, their sides, angles, and properties.' : `Explore the key ideas in ${topicTitle(entry.title).toLowerCase()} and build your understanding.`}</Text>
@@ -121,7 +129,9 @@ export default function TopicEntry() {
       </>}
       {entry.status === 'awaiting_teacher' && <>
         <Text style={{ fontSize: 14, lineHeight: 20, color: '#6E554B', marginBottom: 16 }}>
-          Offline download becomes available once your teacher approves a quiz for this topic.
+          {entry.awaiting_kind === 'remedial_required'
+            ? 'Your teacher is reviewing a targeted remedial lesson and quiz for this topic. You can still read lessons while waiting.'
+            : 'You have finished all currently available questions for this topic. Your teacher has been notified to approve additional mastery questions (not a remedial).'}
         </Text>
         <ChunkyButton title="Refresh" onPress={() => void load()} />
       </>}

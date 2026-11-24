@@ -646,9 +646,21 @@ export default function SkillTreeScreen() {
                     }
                     rows.sort((a, b) => a.priority - b.priority);
                     if (rows.length === 0) return null;
+                    const activeRecap = activeSkill.remediations.find(
+                      (p) => Boolean(p.released_at) && Boolean(p.explanation?.trim()) && p.state !== 'followup_complete',
+                    )?.explanation?.trim();
                     return (
                       <View style={styles.moduleFolderGroup}>
                         <Text style={styles.sectionHeader}>REMEDIAL ({rows.length})</Text>
+                        {activeRecap ? (
+                          <View style={styles.remedialRecapCard}>
+                            <View style={styles.remedialRecapHeader}>
+                              <MaterialIcons name="menu-book" size={16} color="#6B21A8" />
+                              <Text style={styles.remedialRecapLabel}>TARGETED MINI-LESSON</Text>
+                            </View>
+                            <Text style={styles.remedialRecapBody}>{activeRecap}</Text>
+                          </View>
+                        ) : null}
                         {rows.map((row) => (
                           <TouchableOpacity
                             key={row.key}
@@ -1045,6 +1057,31 @@ const styles = StyleSheet.create({
   remedialSheetCardPending: {
     backgroundColor: '#FFFBEB',
     borderColor: '#F59E0B',
+  },
+  remedialRecapCard: {
+    backgroundColor: '#FAF5FF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#D8B4FE',
+    padding: 12,
+    marginBottom: 8,
+    gap: 6,
+  },
+  remedialRecapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  remedialRecapLabel: {
+    color: '#6B21A8',
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  remedialRecapBody: {
+    color: '#3B0764',
+    fontSize: 12.5,
+    lineHeight: 19,
   },
   itemMetaRow: {
     flexDirection: 'row',

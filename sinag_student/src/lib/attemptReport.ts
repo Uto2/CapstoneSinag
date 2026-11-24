@@ -10,7 +10,9 @@ export type ReportSkill = {
 };
 export type AttemptReport = {
   is_homework?: boolean;
-  next_activity?: { route: string; module_id?: string; quest_id?: string; assignment_id?: string; attempt_id?: string; skill_id?: string } | null;
+  consecutive_failures?: number;
+  remediation_failure_threshold?: number;
+  next_activity?: { route: string; module_id?: string; quest_id?: string; assignment_id?: string; attempt_id?: string; skill_id?: string; support_kind?: string } | null;
   mastery_followup?: { status: string; requires_teacher_approval: boolean; reused?: boolean; quest_id?: string; assignment_id?: string } | null;
   adaptive?: {tier_path:string[];terminal_reason:string|null;skipped_direct_items:number;unlocked_skill_ids:string[]};
   report_version: 'attempt-report-v1'; attempt_id: string; quest_id: string; quest_name: string;

@@ -24,7 +24,7 @@ function prefetchTeacherAccount(decoded: Teacher): Promise<void> {
   }).catch(() => null);
   return Promise.allSettled([classesTask, summaryTask]).then(() => {
     void readGet('/teacher/review-queue/', { params: { status: 'pending' }, staleTime: 30000 }).catch(() => null);
-    void readGet('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review' }, staleTime: 30000 }).catch(() => null);
+    void readGet('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' }, staleTime: 30000 }).catch(() => null);
     void readGet('/struggle-events/', { staleTime: 45000 }).catch(() => null);
     void readGet('/auth/profile/', { staleTime: 60000 }).catch(() => null);
   });

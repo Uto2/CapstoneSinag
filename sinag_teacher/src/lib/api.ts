@@ -12,7 +12,7 @@ const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig
   Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined);
 
 function isLongRunningAiRequest(url = '') {
-  return /\/rag\/|\/generate-drafts\//.test(url);
+  return /\/rag\/|\/generate-drafts\/|\/question-bank\/generate\/|\/reject\//.test(url);
 }
 
 const api = axios.create({

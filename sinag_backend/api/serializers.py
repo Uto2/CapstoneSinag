@@ -451,11 +451,16 @@ class QuestProgressSerializer(serializers.ModelSerializer):
         return obj.student.username
 
     def get_status(self, obj):
+        if obj.status == 'completed':
+            return 'completed'
         from django.utils import timezone
         from django.db.models import Q
-        assignment = obj.quest.assignments.filter(class_ref=obj.class_ref, is_active=True).filter(
-            Q(target_student=obj.student) | Q(target_student__isnull=True)).order_by('target_student_id').first()
-        if obj.status != 'completed' and assignment and assignment.due_date and assignment.due_date < timezone.now():
+        if 'prefetched_assignment' in self.context:
+            assignment = self.context['prefetched_assignment']
+        else:
+            assignment = obj.quest.assignments.filter(class_ref=obj.class_ref, is_active=True).filter(
+                Q(target_student=obj.student) | Q(target_student__isnull=True)).order_by('target_student_id').first()
+        if assignment and assignment.due_date and assignment.due_date < timezone.now():
             return 'overdue'
         return obj.status
 
@@ -513,6 +518,8 @@ class QuestLineSerializer(serializers.ModelSerializer):
         return cache[obj.pk]
 
     def _find_assignment(self, obj):
+        if 'assignments_by_quest' in self.context:
+            return self.context['assignments_by_quest'].get(obj.pk)
         classroom = self.context.get('classroom')
         assignments = obj.assignments.filter(is_active=True).select_related('class_ref')
         request = self.context.get('request')
@@ -552,8 +559,14 @@ class QuestLineSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if not request or not request.user.is_authenticated:
             return []
+        if 'progress_by_quest' in self.context:
+            rows = self.context['progress_by_quest'].get(obj.pk, [])
+            if not rows:
+                return []
+            ctx = {**self.context, 'prefetched_assignment': self.assignment(obj)}
+            return QuestProgressSerializer(rows, many=True, context=ctx).data
         user = request.user
-        progress = obj.progress.all()
+        progress = obj.progress.select_related('student')
         if self.context.get('classroom'):
             progress = progress.filter(class_ref=self.context['classroom'])
         if user.role == 'student':

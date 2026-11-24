@@ -370,7 +370,6 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             )
             .exclude(pk__in=excluded_from_homework)
             .select_related('skill')
-            .prefetch_related('progress__student')
             .annotate(problem_count=Count('problems', distinct=True))
             .distinct()
         )
@@ -388,10 +387,14 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         )
         targeted_ids = [a.pk for a in targeted_assignments]
         targeted_quest_ids = list({a.quest_id for a in targeted_assignments})
-        problem_counts = dict(
-            QuestLine.objects.filter(pk__in=targeted_quest_ids)
-            .annotate(problem_count=Count('problems', distinct=True))
-            .values_list('pk', 'problem_count')
+        problem_counts = (
+            dict(
+                QuestLine.objects.filter(pk__in=targeted_quest_ids)
+                .annotate(problem_count=Count('problems', distinct=True))
+                .values_list('pk', 'problem_count')
+            )
+            if targeted_quest_ids
+            else {}
         )
         from .remediation import remedial_reason_info
         plan_by_assignment = {}
@@ -416,13 +419,17 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                         reason['remedial_reason_label'],
                         False,
                     )
-        progress_by_pair = {
-            (row.quest_id, row.student_id): row
-            for row in QuestProgress.objects.filter(
-                class_ref=classroom,
-                quest_id__in=targeted_quest_ids,
-            )
-        }
+        progress_by_pair = (
+            {
+                (row.quest_id, row.student_id): row
+                for row in QuestProgress.objects.filter(
+                    class_ref=classroom,
+                    quest_id__in=targeted_quest_ids,
+                )
+            }
+            if targeted_quest_ids
+            else {}
+        )
         attempts_by_assignment = {}
         if targeted_ids:
             for att in QuestAttempt.objects.filter(
@@ -518,7 +525,6 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
         from .serializers import HomeworkSummarySerializer
         from .mastery import teacher_generated_quest_ids
-        context = {'request': request, 'classroom': classroom, 'class_wide_only': True}
         assigned_ids = {q.pk for q in assigned}
         # Also include any previously published module AI quizzes so they show up in the Teacher Quizzes tab.
         module_ai_quest_ids = set(
@@ -530,15 +536,52 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 quest__isnull=False,
             ).values_list('quest_id', flat=True)
         ) - excluded_from_homework
-        extra_module_quizzes = list(
-            QuestLine.objects.filter(pk__in=(module_ai_quest_ids - assigned_ids))
-            .select_related('skill')
-            .prefetch_related('progress__student')
-            .annotate(problem_count=Count('problems', distinct=True))
-            .distinct()
+        extra_ids = module_ai_quest_ids - assigned_ids
+        extra_module_quizzes = (
+            list(
+                QuestLine.objects.filter(pk__in=extra_ids)
+                .select_related('skill')
+                .annotate(problem_count=Count('problems', distinct=True))
+                .distinct()
+            )
+            if extra_ids
+            else []
         )
         all_candidates = assigned + available + extra_module_quizzes
-        teacher_ai_ids = teacher_generated_quest_ids([q.pk for q in all_candidates])
+        candidate_ids = [q.pk for q in all_candidates]
+        teacher_ai_ids = teacher_generated_quest_ids(candidate_ids)
+
+        # Bulk-preload assignments and student progress in 2 queries instead of N+1 per quest/student.
+        assignments_by_quest = {}
+        if candidate_ids:
+            for asgn in (
+                QuestAssignment.objects.filter(
+                    class_ref=classroom,
+                    quest_id__in=candidate_ids,
+                    is_active=True,
+                    target_student__isnull=True,
+                )
+                .select_related('class_ref')
+                .order_by('pk')
+            ):
+                assignments_by_quest.setdefault(asgn.quest_id, asgn)
+
+        progress_by_quest = {}
+        progress_quest_ids = [q.pk for q in (assigned + extra_module_quizzes)]
+        if progress_quest_ids:
+            for prog in QuestProgress.objects.filter(
+                class_ref=classroom,
+                quest_id__in=progress_quest_ids,
+            ).select_related('student'):
+                progress_by_quest.setdefault(prog.quest_id, []).append(prog)
+
+        context = {
+            'request': request,
+            'classroom': classroom,
+            'class_wide_only': True,
+            'assignments_by_quest': assignments_by_quest,
+            'progress_by_quest': progress_by_quest,
+        }
 
         assigned_data = HomeworkSummarySerializer(assigned, many=True, context=context).data
         for q, row in zip(assigned, assigned_data):

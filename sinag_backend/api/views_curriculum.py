@@ -228,7 +228,10 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
             return candidates.filter(pk__in=allowed)
         elif user.role == 'teacher':
             qs = QuestLine.objects.filter(
-                Q(assignments__class_ref__teacher=user, assignments__is_active=True) | Q(lesson_items__module__class_ref__teacher=user) | Q(created_by=user)
+                Q(assignments__class_ref__teacher=user, assignments__is_active=True)
+                | Q(lesson_items__module__class_ref__teacher=user)
+                | Q(created_by=user)
+                | Q(created_by__isnull=True, is_shared=True)
             ).select_related('skill').distinct()
             return qs.prefetch_related('problems__steps__hints') if needs_problems else qs
         elif user.is_superuser:

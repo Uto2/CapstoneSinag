@@ -1075,6 +1075,21 @@ export default function TeacherClassWorkspace({
     setShowNoteEditor(true);
   };
 
+  const openQuestPreview = useCallback((questId: string, title?: string) => {
+    if (!questId) return;
+    setPreviewingActivityItem({ title: title || 'Quiz Preview', quest_id: questId });
+    setPreviewingQuest(null);
+    setLoadingActivityPreview(true);
+    api
+      .get(`/quests/${questId}/`)
+      .then((res) => setPreviewingQuest(res.data))
+      .catch((err) => {
+        Alert.alert('Could not load quiz preview', formatTeacherError(err, 'Unable to load quiz questions.'));
+        setPreviewingActivityItem(null);
+      })
+      .finally(() => setLoadingActivityPreview(false));
+  }, [api]);
+
   const openExistingItem = (item: any) => {
     if (item.type === 'ai_lesson' && item.status !== 'published') {
       void reopenAndOpenReviewStudio(item);
@@ -1108,18 +1123,9 @@ export default function TeacherClassWorkspace({
       setShowPollCreator(true);
       return;
     }
-    if (item.type === 'activity' && item.quest) {
-      setPreviewingActivityItem(item);
-      setPreviewingQuest(null);
-      setLoadingActivityPreview(true);
-      api
-        .get(`/quests/${item.quest}/`)
-        .then((res) => setPreviewingQuest(res.data))
-        .catch((err) => {
-          Alert.alert('Could not load activity preview', formatTeacherError(err, 'Unable to load activity questions.'));
-          setPreviewingActivityItem(null);
-        })
-        .finally(() => setLoadingActivityPreview(false));
+    const linkedQuestId = item.quest_id || item.quest;
+    if (item.type === 'activity' && linkedQuestId) {
+      openQuestPreview(String(linkedQuestId), item.title);
     }
   };
 
@@ -2127,12 +2133,13 @@ export default function TeacherClassWorkspace({
                         </Pressable>
                       )}
                       {visibleItems.map((item: any) => {
+                        const linkedQuestId = item.quest_id || item.quest;
                         const canOpen =
                           item.type === 'note' ||
                           item.type === 'ai_lesson' ||
                           item.type === 'poll' ||
                           item.type === 'resource' ||
-                          (item.type === 'activity' && Boolean(item.quest));
+                          (item.type === 'activity' && Boolean(linkedQuestId));
                         const isAI = item.type === 'ai_lesson' || item.ai_generated;
                         const needsReview =
                           item.status === 'pending_review' ||
@@ -2194,6 +2201,7 @@ export default function TeacherClassWorkspace({
                                 </Text>
                                 <Text style={styles.lessonItemSub} numberOfLines={1}>
                                   {typeLabel}
+                                  {item.type === 'activity' && linkedQuestId ? ' · Tap to view' : ''}
                                   {isAI && relativeAge ? ` · ${relativeAge.isRecent ? `NEW (${relativeAge.label})` : relativeAge.label}` : ''}
                                 </Text>
                                 {isAI && createdLabel ? (
@@ -2428,6 +2436,13 @@ export default function TeacherClassWorkspace({
                         </Text>
                       </View>
                     </View>
+                    <Pressable
+                      accessibilityLabel={`Preview ${quest.name}`}
+                      onPress={() => openQuestPreview(quest.id, quest.name)}
+                      style={[styles.questRemove, { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.border, marginRight: 6 }]}
+                    >
+                      <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                    </Pressable>
                     <Pressable
                       accessibilityLabel={`Remove ${quest.name}`}
                       onPress={() => unassignQuest(quest)}
@@ -2796,8 +2811,21 @@ export default function TeacherClassWorkspace({
                       {topicLabel} {'·'} {problemCount} {problemCount === 1 ? 'problem' : 'problems'}
                     </Text>
                   </View>
-                  <View style={styles.assignButton}>
-                    <MaterialIcons name="add" size={20} color="#FFFFFF" />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Preview ${quest.name}`}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        openQuestPreview(quest.id, quest.name);
+                      }}
+                      style={[styles.assignButton, { backgroundColor: teacherColors.primarySoft }]}
+                    >
+                      <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                    </Pressable>
+                    <View style={styles.assignButton}>
+                      <MaterialIcons name="add" size={20} color="#FFFFFF" />
+                    </View>
                   </View>
                 </Pressable>
               );
@@ -3083,6 +3111,17 @@ export default function TeacherClassWorkspace({
                                     <Text style={styles.hwGroupCountText}>{quest.problem_count} Q</Text>
                                   </View>
                                 )}
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Preview ${quest.name}`}
+                                  onPress={(e) => {
+                                    e.stopPropagation?.();
+                                    openQuestPreview(quest.id, quest.name);
+                                  }}
+                                  style={{ padding: 4 }}
+                                >
+                                  <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                                </Pressable>
                                 <MaterialIcons
                                   name={expanded ? 'expand-less' : 'expand-more'}
                                   size={20}
@@ -3159,16 +3198,26 @@ export default function TeacherClassWorkspace({
                                 {quest.problem_count ?? 0} {(quest.problem_count ?? 0) === 1 ? 'problem' : 'problems'} · Non-BKT Quiz
                               </Text>
                             </View>
-                            <Pressable
-                              accessibilityRole="button"
-                              onPress={() => {
-                                setAssignmentMode('assessment');
-                                setQuestToAssign(quest);
-                              }}
-                              style={styles.generatePrimaryCta}
-                            >
-                              <Text style={styles.generatePrimaryCtaText}>Assign</Text>
-                            </Pressable>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Preview ${quest.name}`}
+                                onPress={() => openQuestPreview(quest.id, quest.name)}
+                                style={[styles.questRemove, { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.border }]}
+                              >
+                                <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                              </Pressable>
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() => {
+                                  setAssignmentMode('assessment');
+                                  setQuestToAssign(quest);
+                                }}
+                                style={styles.generatePrimaryCta}
+                              >
+                                <Text style={styles.generatePrimaryCtaText}>Assign</Text>
+                              </Pressable>
+                            </View>
                           </View>
                         </View>
                       );
@@ -4525,6 +4574,18 @@ export default function TeacherClassWorkspace({
                               ))}
                             </View>
                           )}
+                          {Array.isArray(st.hints) && st.hints.length > 0 && (
+                            <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: teacherColors.inkMuted, marginBottom: 2 }}>
+                                HINTS
+                              </Text>
+                              {st.hints.map((h: any, hIdx: number) => (
+                                <Text key={h.id || hIdx} style={{ fontSize: 11.5, color: teacherColors.inkSecondary, lineHeight: 16 }}>
+                                  {hIdx + 1}. {typeof h === 'string' ? h : h.hint_text}
+                                </Text>
+                              ))}
+                            </View>
+                          )}
                         </View>
                       ))}
                     </View>
@@ -4659,9 +4720,17 @@ export default function TeacherClassWorkspace({
                       />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.addItemSheetOptionTitle}>
-                          {canRefine ? 'Preview, Edit, or Refine with AI' : 'Open / Edit Item'}
+                          {canRefine
+                            ? 'Preview, Edit, or Refine with AI'
+                            : item.type === 'activity'
+                              ? 'Preview Quiz Questions'
+                              : 'Open / Edit Item'}
                         </Text>
-                        <Text style={styles.addItemSheetOptionSub}>View content or adjust details</Text>
+                        <Text style={styles.addItemSheetOptionSub}>
+                          {item.type === 'activity'
+                            ? 'View all problems, choices & expected answers'
+                            : 'View content or adjust details'}
+                        </Text>
                       </View>
                     </Pressable>
                   )}

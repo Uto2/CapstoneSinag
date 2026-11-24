@@ -1094,15 +1094,10 @@ function App() {
                 >
                   <Send size={16} /> Apply your school
                 </motion.button>
-                <button type="button" className="secondary" onClick={() => {
-                  setDemoStep(0);
-                  setDemoChoice(null);
-                  setDemoModalOpen(true);
-                }}>Try demo</button>
                 <a
                   href={ANDROID_APK_URL}
                   download="SINAG-Mobile-v1.0.0.apk"
-                  className="hero-apk-link"
+                  className="btn secondary hero-apk-link"
                 >
                   <Download size={16} /> Download Android App (.apk)
                 </a>

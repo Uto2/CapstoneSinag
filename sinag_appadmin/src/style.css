@@ -299,28 +299,6 @@ body {
   justify-content: center;
 }
 
-.hero-apk-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  color: var(--text);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.hero-apk-link:hover {
-  transform: translateY(-1px);
-  border-color: var(--accent);
-}
-
 /* Interactive BKT Simulator Card */
 .simulator-card {
   position: relative;
@@ -1538,7 +1516,7 @@ img.sinag-brand-image {
 .public-shell .hero-kicker { font-size: 13px; letter-spacing: .2em; margin-bottom: 26px; }
 .public-shell .hero-desc { font-size: 18px; line-height: 1.65; max-width: 570px; margin: 0 0 30px; color: var(--muted); }
 .public-shell .hero-cta-row { justify-content: flex-start; gap: 12px; }
-.public-shell .hero-cta-row button, .public-shell .hero-demo-button { min-height: 50px; padding: 12px 19px; font-weight: 700; }
+.public-shell .hero-cta-row button, .public-shell .hero-cta-row .hero-apk-link, .public-shell .hero-demo-button { min-height: 50px; padding: 12px 19px; font-weight: 700; }
 .hero-demo-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border-radius: 10px; }
 .mastery-preview { background: #0f1729; border: 1px solid #22304d; border-radius: 24px; padding: clamp(25px, 3vw, 38px); }
 .mastery-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1776,7 +1754,7 @@ html[data-theme='light'] .public-atmosphere { background: #f8fafc; }
 }
 .public-shell .hero-desc { max-width: 650px; color: #aebed2; font-size: clamp(18px, 1.2vw, 22px); }
 .public-shell .hero-cta-row { margin-top: 32px; }
-.public-shell .hero-cta-row button { min-width: 150px; min-height: 56px; padding-inline: 22px; }
+.public-shell .hero-cta-row button, .public-shell .hero-cta-row .hero-apk-link { min-width: 150px; min-height: 56px; padding-inline: 22px; }
 .mastery-preview {
   position: relative;
   overflow: hidden;
@@ -2949,7 +2927,8 @@ body {
     flex-direction: column;
     align-items: stretch;
   }
-  .public-shell .hero-cta-row button {
+  .public-shell .hero-cta-row button,
+  .public-shell .hero-cta-row .hero-apk-link {
     width: 100%;
     min-height: 48px;
   }

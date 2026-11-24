@@ -255,9 +255,10 @@ export default function AdaptiveQuest() {
             <View style={[styles.progressBarFill, { width: `${progressPct}%` }]} />
           </View>
           <View style={styles.progressLabelRow}>
-            <Text style={styles.progressSubLabel}>Topic questions</Text>
+            <Text style={styles.progressSubLabel}>Adaptive practice</Text>
             <Text style={styles.progressCountLabel}>
               Question {answeredCount + 1}
+              {(pack?.state as any)?.config?.max_items ? ` of up to ${(pack?.state as any).config.max_items}` : ''}
             </Text>
           </View>
         </View>

@@ -17,6 +17,7 @@ import { ChoiceSheetHostModal, MobileChoiceSheet, type ChoiceOption } from './Mo
 import { teacherCardShadow, teacherColors } from './teacherTheme';
 import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
+import TeacherQuestionBankPanel, { type BankItem, type BankShortage } from './TeacherQuestionBankPanel';
 
 type Step = {
   presentation?: 'direct'|'scaffold'; micro_skill_code?: string|null;
@@ -270,8 +271,14 @@ export default function TeacherReviewQueue({
 }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [contentKind, setContentKind] = useState<'remedials' | 'quizzes' | 'lessons'>(
-    params.tab === 'remedials' ? 'remedials' : params.tab === 'lessons' ? 'lessons' : 'remedials',
+  const [contentKind, setContentKind] = useState<'remedials' | 'bank' | 'quizzes' | 'lessons'>(
+    params.tab === 'remedials'
+      ? 'remedials'
+      : params.tab === 'bank'
+        ? 'bank'
+        : params.tab === 'lessons'
+          ? 'lessons'
+          : 'remedials',
   );
   const userPickedTabRef = useRef(Boolean(params.tab));
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
@@ -284,27 +291,36 @@ export default function TeacherReviewQueue({
   const reviewInsets = useSafeAreaInsets();
   const [reviewSelection, setReviewSelection] = useState<{ kind: 'remedials' | 'quizzes' | 'lessons'; id: string } | null>(null);
   const [remedialPlans, setRemedialPlans] = useState<RemedialPlanReview[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
     return cached?.remedial_plans ?? [];
+  });
+  const [bankItems, setBankItems] = useState<BankItem[]>(() => {
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
+    return cached?.bank_items ?? [];
+  });
+  const [bankShortages, setBankShortages] = useState<BankShortage[]>(() => {
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
+    return cached?.bank_shortages ?? [];
   });
   const [remedialBusy, setRemedialBusy] = useState(false);
   const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
     return cached?.lesson_items ?? [];
   });
   const [pendingCounts, setPendingCounts] = useState(() => {
     const cached =
-      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data ??
+      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data ??
       readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
     return {
       remedials: Number(cached?.pending_remedials ?? 0),
+      bank: Number(cached?.pending_bank_items ?? 0) + Number(cached?.open_bank_shortages ?? 0),
       quizzes: Number(cached?.pending_quizzes ?? 0),
       lessons: Number(cached?.pending_lessons ?? 0),
     };
   });
   const [loading, setLoading] = useState(() => {
     const hasQuizzes = Boolean(readsCache?.peek('/teacher/review-queue/', { params: { status: 'pending' } }));
-    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } }));
+    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } }));
     return !(hasQuizzes && hasSummary);
   });
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -404,13 +420,16 @@ export default function TeacherReviewQueue({
     const lessonStatusParam =
       statusFilter === 'pending' ? 'pending_review' : statusFilter === 'approved' ? 'published' : 'rejected';
     const cachedQ = !force ? readsCache?.peek<any>('/teacher/review-queue/', { params: { status: statusFilter } })?.data : null;
-    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } })?.data : null;
+    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter } })?.data : null;
     if (cachedQ && cachedS) {
       setQueue(cachedQ.results ?? cachedQ ?? []);
       setLessonItems(cachedS.lesson_items ?? []);
       setRemedialPlans(cachedS.remedial_plans ?? []);
+      setBankItems(cachedS.bank_items ?? []);
+      setBankShortages(cachedS.bank_shortages ?? []);
       setPendingCounts({
         remedials: Number(cachedS.pending_remedials ?? 0),
+        bank: Number(cachedS.pending_bank_items ?? 0) + Number(cachedS.open_bank_shortages ?? 0),
         quizzes: Number(cachedS.pending_quizzes ?? 0),
         lessons: Number(cachedS.pending_lessons ?? 0),
       });
@@ -424,24 +443,29 @@ export default function TeacherReviewQueue({
           ? readGet<any>('/teacher/review-queue/', { params: { status: statusFilter }, staleTime: 25000, force })
           : api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
         readGet
-          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter }, staleTime: 25000, force })
-          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } }),
+          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter }, staleTime: 25000, force })
+          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter } }),
       ]);
       if (loadId !== queueLoad.current) return;
       const nextRemedials = Number(summaryRes.data?.pending_remedials ?? 0);
+      const nextBank = Number(summaryRes.data?.pending_bank_items ?? 0) + Number(summaryRes.data?.open_bank_shortages ?? 0);
       const nextQuizzes = Number(summaryRes.data?.pending_quizzes ?? 0);
       const nextLessons = Number(summaryRes.data?.pending_lessons ?? 0);
       setQueue(quizRes.data.results ?? quizRes.data ?? []);
       setLessonItems(summaryRes.data?.lesson_items ?? []);
       setRemedialPlans(summaryRes.data?.remedial_plans ?? []);
+      setBankItems(summaryRes.data?.bank_items ?? []);
+      setBankShortages(summaryRes.data?.bank_shortages ?? []);
       setPendingCounts({
         remedials: nextRemedials,
+        bank: nextBank,
         quizzes: nextQuizzes,
         lessons: nextLessons,
       });
       if (!userPickedTabRef.current) {
         userPickedTabRef.current = true;
         if (nextRemedials > 0) setContentKind('remedials');
+        else if (nextBank > 0) setContentKind('bank');
         else if (nextQuizzes > 0) setContentKind('quizzes');
         else if (nextLessons > 0) setContentKind('lessons');
       }
@@ -1576,9 +1600,11 @@ export default function TeacherReviewQueue({
   const displayedCount =
     contentKind === 'remedials'
       ? sortedRemedials.length
-      : contentKind === 'quizzes'
-        ? sortedQueue.length
-        : sortedLessonItems.length;
+      : contentKind === 'bank'
+        ? bankItems.length
+        : contentKind === 'quizzes'
+          ? sortedQueue.length
+          : sortedLessonItems.length;
   const selectedRemedial = reviewSelection?.kind === 'remedials' ? remedialPlans.find(item => item.id === reviewSelection.id) : undefined;
   const selectedQuiz = reviewSelection?.kind === 'quizzes' ? queue.find(item => item.id === reviewSelection.id) : undefined;
   const selectedLesson = reviewSelection?.kind === 'lessons' ? lessonItems.find(item => item.id === reviewSelection.id) : undefined;
@@ -1642,6 +1668,22 @@ export default function TeacherReviewQueue({
             {pendingCounts.remedials > 0 && (
               <View style={[styles.kindBadge, { backgroundColor: '#DC2626' }]}>
                 <Text style={styles.kindBadgeText}>{pendingCounts.remedials}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: contentKind === 'bank' }}
+            onPress={() => { userPickedTabRef.current = true; setContentKind('bank'); }}
+            style={[styles.kindTab, contentKind === 'bank' && styles.kindTabActive]}
+          >
+            <MaterialIcons name="library-books" size={15} color={contentKind === 'bank' ? teacherColors.primary : teacherColors.inkMuted} />
+            <Text style={[styles.kindTabText, contentKind === 'bank' && styles.kindTabTextActive]}>
+              Bank
+            </Text>
+            {pendingCounts.bank > 0 && (
+              <View style={[styles.kindBadge, contentKind === 'bank' && styles.kindBadgeActive]}>
+                <Text style={styles.kindBadgeText}>{pendingCounts.bank}</Text>
               </View>
             )}
           </Pressable>
@@ -1721,9 +1763,11 @@ export default function TeacherReviewQueue({
           {displayedCount}{' '}
           {contentKind === 'remedials'
             ? displayedCount === 1 ? 'remedial review' : 'remedial reviews'
-            : contentKind === 'quizzes'
-              ? displayedCount === 1 ? 'quiz draft' : 'quiz drafts'
-              : displayedCount === 1 ? 'lesson draft' : 'lesson drafts'}
+            : contentKind === 'bank'
+              ? displayedCount === 1 ? 'bank item' : 'bank items'
+              : contentKind === 'quizzes'
+                ? displayedCount === 1 ? 'quiz draft' : 'quiz drafts'
+                : displayedCount === 1 ? 'lesson draft' : 'lesson drafts'}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -1804,6 +1848,16 @@ export default function TeacherReviewQueue({
               </Text>
             </View>
           }
+        />
+      ) : contentKind === 'bank' ? (
+        <TeacherQuestionBankPanel
+          api={api}
+          items={bankItems}
+          shortages={bankShortages}
+          statusFilter={statusFilter}
+          onReload={() => loadQueue(true)}
+          onNotice={setNotice}
+          onError={setErrorText}
         />
       ) : contentKind === 'quizzes' ? (
         <FlatList
@@ -2614,7 +2668,7 @@ export default function TeacherReviewQueue({
 
       <TeacherBottomNav
         activeTab="review"
-        pendingReviewCount={pendingCounts.remedials + pendingCounts.quizzes + pendingCounts.lessons}
+        pendingReviewCount={pendingCounts.remedials + pendingCounts.bank + pendingCounts.quizzes + pendingCounts.lessons}
         host={host}
       />
     </SafeAreaView>

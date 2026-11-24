@@ -286,7 +286,7 @@ def item_status(user, item, context=None, *, review_checked=False):
 def quest_review_status(quest):
     from sinag_core.models import LessonTemplate
     template = LessonTemplate.objects.filter(published_quest=quest).first()
-    if not template and quest.content_origin != 'core_pool' and quest.problems.filter(is_generated=True).exists():
+    if not template and quest.content_origin not in ('core_pool', 'question_bank') and quest.problems.filter(is_generated=True).exists():
         return result('unreviewed', 'Awaiting teacher approval.', 'Return when your teacher approves the question.')
     if template and (not template.approved_at or not template.approved_by_id or template.approved_by_id != template.created_by_id
             or template.skill_id != quest.skill_id or not template.queue_items.filter(status='approved', reviewed_by_id=template.approved_by_id).exists()):

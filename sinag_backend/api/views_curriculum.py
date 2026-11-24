@@ -161,12 +161,12 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
         )})
 
     @action(detail=True, methods=['get'], url_path='run-status')
-    @transaction.atomic
     def run_status(self, request, pk=None):
         from sinag_core.models import QuestAttempt, ModuleCompletion
         from .completion import readable_attempt, attempt_timing, attempt_summary
         quest = self.get_object()
-        attempt = readable_attempt(request.user, quest, request.query_params.get('attempt_id'), lock=True)
+        # Pure read endpoint polled during offline reconciliation — never hold Class/User row locks.
+        attempt = readable_attempt(request.user, quest, request.query_params.get('attempt_id'), lock=False)
         from .reporting import attempt_report
         rewards = attempt_report(attempt)['rewards']
         claim = ModuleCompletion.objects.filter(student=request.user, module=attempt.item.module).first() if attempt.item_id else None
@@ -206,11 +206,16 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
             candidates = QuestLine.objects.filter(
                 Q(assignments__class_ref__in=enrolled_classes, assignments__is_active=True)
                 | Q(lesson_items__module__class_ref__in=enrolled_classes)
+                | Q(content_origin='question_bank', assigned_class_id__in=enrolled_classes)
             ).select_related('skill').distinct()
             if needs_problems:
                 candidates = candidates.prefetch_related('problems__steps__hints')
             if user.school_id:
-                candidates = candidates.filter(Q(assignments__class_ref__teacher__school_id=user.school_id) | Q(lesson_items__module__class_ref__teacher__school_id=user.school_id)).distinct()
+                candidates = candidates.filter(
+                    Q(assignments__class_ref__teacher__school_id=user.school_id)
+                    | Q(lesson_items__module__class_ref__teacher__school_id=user.school_id)
+                    | Q(content_origin='question_bank', assigned_class__teacher__school_id=user.school_id)
+                ).distinct()
             if action != 'list':
                 return candidates
             allowed = []
@@ -351,7 +356,8 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
     def summary(self, request):
         if request.user.role != 'teacher':
             raise PermissionDenied('Only teachers can view the review summary.')
-        from sinag_core.models import RemediationPlan
+        from sinag_core.models import BankShortageRequest, QuestionBankItem, RemediationPlan
+        from .question_bank import serialize_bank_item, serialize_shortage
         from .remediation import plan_data, source_context
 
         pending_quizzes = LessonReviewQueue.objects.filter(
@@ -383,12 +389,31 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
             .order_by('-created_at')
         )
         pending_remedials = remedial_base.filter(released_at__isnull=True).count()
+        bank_base = (
+            QuestionBankItem.objects
+            .filter(class_ref__teacher=request.user)
+            .select_related('skill', 'micro_skill', 'class_ref')
+            .order_by('-created_at')
+        )
+        pending_bank_items = bank_base.filter(review_status='pending').count()
+        shortage_base = (
+            BankShortageRequest.objects
+            .filter(class_ref__teacher=request.user, status='open')
+            .select_related('class_ref', 'skill')
+            .order_by('-updated_at')
+        )
+        open_bank_shortages = shortage_base.count()
+        total_pending = (
+            pending_quizzes + pending_lessons + pending_remedials + pending_bank_items + open_bank_shortages
+        )
         if str(request.query_params.get('counts_only', '')).lower() in ('1', 'true', 'yes'):
             return Response({
                 'pending_quizzes': pending_quizzes,
                 'pending_lessons': pending_lessons,
                 'pending_remedials': pending_remedials,
-                'total_pending': pending_quizzes + pending_lessons + pending_remedials,
+                'pending_bank_items': pending_bank_items,
+                'open_bank_shortages': open_bank_shortages,
+                'total_pending': total_pending,
             })
         lesson_filter = request.query_params.get('lesson_status', 'pending_review')
         if lesson_filter not in ('pending_review', 'published', 'rejected', 'all'):
@@ -424,13 +449,23 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
             except (PermissionDenied, APIValidationError):
                 continue
             remedial_plans.append(plan_data(plan, request.user))
+        bank_filter = request.query_params.get('bank_status', 'pending')
+        if bank_filter not in ('pending', 'approved', 'rejected', 'archived', 'all'):
+            raise APIValidationError('Select a valid bank_status filter.')
+        filtered_bank = bank_base if bank_filter == 'all' else bank_base.filter(review_status=bank_filter)
+        bank_items = [serialize_bank_item(row) for row in filtered_bank[:100]]
+        bank_shortages = [serialize_shortage(row) for row in shortage_base[:50]]
         return Response({
             'pending_quizzes': pending_quizzes,
             'pending_lessons': pending_lessons,
             'pending_remedials': pending_remedials,
-            'total_pending': pending_quizzes + pending_lessons + pending_remedials,
+            'pending_bank_items': pending_bank_items,
+            'open_bank_shortages': open_bank_shortages,
+            'total_pending': total_pending,
             'lesson_items': lesson_items,
             'remedial_plans': remedial_plans,
+            'bank_items': bank_items,
+            'bank_shortages': bank_shortages,
         })
 
 # ==============================================================================

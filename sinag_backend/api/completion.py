@@ -238,12 +238,7 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         current_class = require_quest_access(user, quest, item_id, assignment_id)
         if current_class.pk != classroom.pk:
             raise PermissionDenied('The assignment changed. Reload your class library.')
-        snapshot = quest_snapshot(quest)
-        steps = sorted(str(row['id']) for row in snapshot)
-        if any(row['skill_id'] != quest.skill_id for row in snapshot):
-            raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
-        if not steps or quest.problems.filter(steps__isnull=True).exists():
-            raise ValidationError('This quest has incomplete assessment content.')
+        is_bank_quest = quest.content_origin == 'question_bank'
         enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
         assignments = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).filter(
             Q(target_student=user) | Q(target_student__isnull=True))
@@ -257,16 +252,31 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
             if purpose == 'followup' and not recorded:
                 for problem in quest.problems.all():
                     validate_followup_payload(plan, {'problem_text': problem.text}, purpose)
-        version = content_version(snapshot)
         attempt = QuestAttempt.objects.filter(
             student=user, quest=quest, class_ref=classroom, item_id=item_id,
             completed_at__isnull=True, state__in=['in_progress', 'submitted', 'awaiting_validation'], started_at__gte=enrollment.enrolled_at,
             mode='practice' if practice else 'assessment',
         ).order_by('-started_at').first()
-        if attempt and attempt.step_ids != steps:
-            raise ValidationError('This activity changed. Ask your teacher to review the unfinished run.')
-        if attempt and attempt.content_version and attempt.content_version != version:
-            raise ValidationError('The activity content changed during this run.')
+        if is_bank_quest:
+            if attempt:
+                from bkt_engine.runtime import refresh_revocations
+                refresh_revocations(attempt)
+                return attempt
+            snapshot = None
+            steps = None
+            version = None
+        else:
+            snapshot = quest_snapshot(quest)
+            steps = sorted(str(row['id']) for row in snapshot)
+            if any(row['skill_id'] != quest.skill_id for row in snapshot):
+                raise ValidationError('Each step must assess this quest’s skill. Split prerequisite diagnostics into a separate quest.')
+            if not steps or quest.problems.filter(steps__isnull=True).exists():
+                raise ValidationError('This quest has incomplete assessment content.')
+            version = content_version(snapshot)
+            if attempt and attempt.step_ids != steps:
+                raise ValidationError('This activity changed. Ask your teacher to review the unfinished run.')
+            if attempt and attempt.content_version and attempt.content_version != version:
+                raise ValidationError('The activity content changed during this run.')
         if not attempt:
             from .mastery import is_teacher_generated_quiz
             is_non_bkt_quiz = bool(
@@ -286,6 +296,14 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
                             if pending.get('route') == '/quest/remedial-sandbox'
                             else 'Complete your remedial practice and follow-up quiz to unlock new quizzes. Lessons remain open.'),
                         'pending_activity': pending})
+            if is_bank_quest:
+                from .question_bank import bank_snapshot_for_student, record_bank_shortage
+                snapshot = bank_snapshot_for_student(user, classroom, quest.skill)
+                steps = sorted(str(row['id']) for row in snapshot)
+                if not steps:
+                    record_bank_shortage(user, classroom, quest.skill)
+                    raise ValidationError('No unseen question bank items remain for this topic yet.')
+                version = content_version(snapshot)
             attempt = QuestAttempt.objects.create(
                 student=user, quest=quest, class_ref=classroom, item_id=item_id, step_ids=steps,
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
@@ -345,6 +363,10 @@ def validate_attempt(user, step, attempt_id, item_id=None, *, replay=False, auth
         raise ValidationError({'code': 'answer_already_submitted', 'detail': 'Assessment answers are final. Reopen the run to continue with its next step.'})
     if attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
         raise ValidationError({'detail': 'Time has expired for this quest run. Saved answers remain recorded; no new answers can be graded.', 'code': 'attempt_expired'})
+    if attempt.quest.content_origin == 'question_bank':
+        attempt._verified_snapshot = attempt.content_snapshot
+        attempt._verified_access = True
+        return attempt
     current_snapshot = quest_snapshot(attempt.quest)
     current_steps = sorted(str(row['id']) for row in current_snapshot)
     if current_steps != attempt.step_ids:
@@ -411,7 +433,7 @@ def finalize_attempt(user, attempt):
     if (not attempt.terminal_reason if adaptive_run else submitted != set(attempt.step_ids) or not submitted):
         return {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
     if not getattr(attempt, '_verified_access', False):
-        if attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
+        if attempt.quest.content_origin != 'question_bank' and attempt.content_version and content_version(quest_snapshot(attempt.quest)) != attempt.content_version:
             raise ValidationError('The activity content changed during this run.')
         require_quest_access(user, attempt.quest, attempt.item_id, attempt.assignment_id)
     attempt.submitted_at = timezone.now()
@@ -425,9 +447,19 @@ def finalize_attempt(user, attempt):
     attempt.completed_at = timezone.now()
     attempt.state = 'finalized'
     attempt.save(update_fields=['completed_at', 'state'])
-    from .mastery import evaluate_assessment_remediation
+    from .mastery import evaluate_assessment_remediation, mastery_state
+    from sinag_core.models import UserMastery
     remediation_eval = evaluate_assessment_remediation(user, attempt)
-    enqueue_followup(attempt)
+    if attempt.quest.content_origin == 'question_bank':
+        # Bank sessions use deduplicated BankShortageRequests instead of per-student AI followup sets.
+        if not remediation_eval.get('remediation_triggered'):
+            cur_m = UserMastery.objects.filter(user=user, skill=attempt.quest.skill).first()
+            if not mastery_state(cur_m)['is_mastered']:
+                from .question_bank import unseen_bank_items, record_bank_shortage
+                if not unseen_bank_items(user, attempt.class_ref, attempt.quest.skill, limit=1):
+                    record_bank_shortage(user, attempt.class_ref, attempt.quest.skill)
+    else:
+        enqueue_followup(attempt)
     if attempt.class_ref.struggle_alerts_enabled and attempt.adaptive_state.get('struggle_event_ids'):
         from .ai_jobs import enqueue_events
         enqueue_events(attempt.adaptive_state['struggle_event_ids'])

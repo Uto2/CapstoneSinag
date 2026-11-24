@@ -47,6 +47,12 @@ def require_teacher_quest_access(user, quest):
 def require_quest_access(user, quest, item_id=None, assignment_id=None, context=None):
     from .availability import quest_review_status
     require_status(quest_review_status(quest))
+    if quest.content_origin == 'question_bank':
+        if not quest.assigned_class_id:
+            raise PermissionDenied('This question bank is not linked to a class.')
+        assign_ctx = context if context and context.owner == (user.pk, user.role, user.school_id, quest.assigned_class_id) else None
+        require_status(learning_status(user, quest.assigned_class, quest.skill, context=assign_ctx))
+        return quest.assigned_class
     # Linked curriculum quests must use a published, released activity context.
     linked = quest.lesson_items.all()
     if item_id:

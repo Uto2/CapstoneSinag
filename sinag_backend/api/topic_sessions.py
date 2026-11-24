@@ -76,6 +76,41 @@ def candidate(user, classroom, skill):
         return None
     seen = set(QuestAttempt.objects.filter(student=user, quest__skill=skill).values_list('quest_id', flat=True))
     exposed = exposed_question_keys(user, skill)
+    from .mastery import teacher_generated_quest_ids
+    activity_items = list(
+        LessonItem.objects.filter(
+            module__class_ref=classroom, module__skill=skill,
+            type='activity', status='published', quest__isnull=False,
+            ai_generated=False,
+        ).exclude(quest_id__in=seen).select_related('quest', 'module').order_by('module__order', 'order', 'created_at')
+    )
+    excluded_teacher_quests = teacher_generated_quest_ids([it.quest_id for it in activity_items])
+    # Step 1: Always serve the common initial baseline assessment (fixed) FIRST.
+    baseline_items = [
+        it for it in activity_items
+        if it.quest.delivery_mode == 'fixed' and it.quest_id not in excluded_teacher_quests
+    ]
+    for item in baseline_items:
+        try:
+            require_quest_access(user, item.quest, item.pk)
+            if not has_fresh_questions(item.quest, exposed):
+                continue
+            return {'quest_id': str(item.quest_id), 'completion_item_id': str(item.pk)}
+        except PermissionDenied:
+            continue
+
+    # Step 2: Bank-wide adaptive delivery (shared per-item Question Bank, 1 item at a time, min 4 / max 6).
+    if classroom.adaptive_engine_enabled:
+        from .question_bank import get_or_create_bank_quest, unseen_bank_items
+        if unseen_bank_items(user, classroom, skill, limit=1):
+            bank_quest = get_or_create_bank_quest(classroom, skill)
+            try:
+                require_quest_access(user, bank_quest)
+                return {'quest_id': str(bank_quest.pk), 'delivery_mode': 'adaptive'}
+            except PermissionDenied:
+                pass
+
+    # Step 3: Any targeted student assignments (e.g. teacher-approved extra questions) or legacy adaptive items.
     for assignment in QuestAssignment.objects.filter(class_ref=classroom, is_active=True,
             quest__skill=skill, target_student=user).exclude(
                 quest_id__in=seen).select_related('quest').order_by('-assigned_at'):
@@ -88,27 +123,12 @@ def candidate(user, classroom, skill):
                 'completion_item_id': str(item.pk) if item else None}
         except PermissionDenied:
             continue
-    from .mastery import teacher_generated_quest_ids
-    activity_items = list(
-        LessonItem.objects.filter(
-            module__class_ref=classroom, module__skill=skill,
-            type='activity', status='published', quest__isnull=False,
-            ai_generated=False,
-        ).exclude(quest_id__in=seen).select_related('quest', 'module').order_by('module__order', 'order', 'created_at')
-    )
-    # Step 1 -> Step 2 flow: always serve the common initial baseline assessment (fixed)
-    # before personalized adaptive pools when both are unseen.
-    activity_items.sort(
-        key=lambda it: (
-            0 if it.quest.delivery_mode == 'fixed' else 1,
-            it.module.order if it.module_id else 0,
-            it.order,
-        )
-    )
-    excluded_teacher_quests = teacher_generated_quest_ids([it.quest_id for it in activity_items])
-    for item in activity_items:
-        if item.quest_id in excluded_teacher_quests:
-            continue
+
+    adaptive_items = [
+        it for it in activity_items
+        if it.quest.delivery_mode != 'fixed' and it.quest_id not in excluded_teacher_quests
+    ]
+    for item in adaptive_items:
         try:
             require_quest_access(user, item.quest, item.pk)
             if not has_fresh_questions(item.quest, exposed):
@@ -129,17 +149,29 @@ class TopicEntryView(APIView):
         from .mastery_followup import pending_activity
         pending = None if is_mastered else pending_activity(request.user, classroom, skill)
         awaiting_kind = None
+        shortage_tier = None
         if not is_mastered and not next_item:
             if pending and pending.get('support_kind') == 'remedial':
                 awaiting_kind = 'remedial_required'
             else:
                 awaiting_kind = 'additional_mastery_questions'
+                # Record a deduplicated bank shortage when a class uses the Question Bank.
+                from sinag_core.models import QuestionBankItem
+                if QuestionBankItem.objects.filter(
+                    Q(class_ref=classroom) | Q(class_ref__isnull=True),
+                    skill=skill,
+                    usage_mode='bank',
+                ).exists():
+                    from .question_bank import current_student_tier, record_bank_shortage
+                    shortage = record_bank_shortage(request.user, classroom, skill)
+                    shortage_tier = shortage.difficulty_tier or current_student_tier(request.user, skill)
         payload = {
             'skill_id': str(skill.pk),
             'title': skill.name,
             'status': 'mastered' if is_mastered else
                 'continue' if next_item and next_item.get('attempt_id') else 'start' if next_item else 'awaiting_teacher',
             'awaiting_kind': awaiting_kind,
+            **({'shortage_tier': shortage_tier} if shortage_tier else {}),
         }
         if next_item and next_item.get('quest_id'):
             from sinag_core.models import QuestLine
@@ -173,52 +205,60 @@ class TopicSessionView(APIView):
             raise PermissionDenied('This session belongs to an earlier class.')
         return session
 
-    def get(self, request, session_id):
-        session = self.owned(request, session_id)
+    def _summary_payload(self, user, session):
         end = session.ended_at or timezone.now()
-        rows = list(Interaction.objects.filter(user=request.user, attempt__in=session.attempts.all(),
+        attempts = list(session.attempts.all())
+        rows = list(Interaction.objects.filter(user=user, attempt__in=attempts,
             timestamp__gte=session.started_at, timestamp__lte=end).select_related('step').order_by('timestamp'))
         review = []
         if session.ended_at:
-            snapshots = {str(row['id']): row for a in session.attempts.all() for row in a.content_snapshot}
+            snapshots = {str(row['id']): row for a in attempts for row in (a.content_snapshot or [])}
             for row in rows:
                 saved = snapshots.get(str(row.step_id), {})
                 review.append({'id': str(row.pk), 'question': saved.get('problem__text', ''),
                     'answer': row.normalized_answer, 'correct': row.is_correct,
                     'expected': saved.get('expected_display') or ''})
-        mastery = UserMastery.objects.filter(user=request.user, skill=session.skill).first()
-        return Response({'session_id': str(session.pk), 'skill_id': str(session.skill_id), 'title': session.skill.name,
+        mastery = UserMastery.objects.filter(user=user, skill=session.skill).first()
+        return {'session_id': str(session.pk), 'skill_id': str(session.skill_id), 'title': session.skill.name,
             'ended': bool(session.ended_at), 'end_reason': session.end_reason,
             'answered': len(rows), 'correct': sum(row.is_correct is True for row in rows),
-            'xp': sum(row.xp_awarded or 0 for row in rows), 'mastered': mastered(request.user, session.skill),
-            'mastery': mastery.p_l if mastery else None, 'review': review})
+            'xp': sum(row.xp_awarded or 0 for row in rows), 'mastered': mastered(user, session.skill),
+            'mastery': mastery.p_l if mastery else None, 'review': review}
 
-    @transaction.atomic
+    def get(self, request, session_id):
+        session = self.owned(request, session_id)
+        return Response(self._summary_payload(request.user, session))
+
     def post(self, request, session_id):
         session = self.owned(request, session_id)
-        Class.objects.select_for_update().get(pk=session.class_ref_id)
-        SinagUser.objects.select_for_update().get(pk=request.user.pk)
-        session = TopicSession.objects.select_for_update().get(pk=session.pk)
         if session.ended_at:
-            return Response({'status': 'ended', 'session_id': str(session.pk)})
-        is_mastered = mastered(request.user, session.skill)
-        unfinished = session.attempts.filter(completed_at__isnull=True).exclude(state='cancelled').exists()
-        if request.data.get('action') == 'finish' and (unfinished or not session.attempts.exists()):
-            raise ValidationError({'code': 'questions_remaining', 'detail': 'Answer all current questions before finishing.'})
-        if request.data.get('action') == 'finish' or (is_mastered and not unfinished):
-            session.ended_at = timezone.now()
-            session.end_reason = 'mastered' if is_mastered else 'student_finished'
-            session.save()
-            return Response({'status': 'ended', 'session_id': str(session.pk)})
-        next_item = candidate(request.user, session.class_ref, session.skill)
-        if not next_item:
-            session.ended_at = timezone.now()
-            session.end_reason = 'awaiting_teacher'
-            session.save()
-            return Response({'status': 'ended', 'session_id': str(session.pk)})
-        from .completion import start_attempt
-        from sinag_core.models import QuestLine
-        quest = get_object_or_404(QuestLine, pk=next_item['quest_id'])
-        attempt = start_attempt(request.user, quest, next_item.get('completion_item_id'), next_item.get('assignment_id'), topic_entry=True)
-        session.attempts.add(attempt)
-        return Response({'status': 'ready', **destination(attempt), 'session_id': str(session.pk)})
+            return Response({'status': 'ended', 'session_id': str(session.pk), 'summary': self._summary_payload(request.user, session)})
+        action = request.data.get('action')
+        with transaction.atomic():
+            if action != 'finish':
+                Class.objects.select_for_update().get(pk=session.class_ref_id)
+            SinagUser.objects.select_for_update().get(pk=request.user.pk)
+            session = TopicSession.objects.select_for_update().select_related('skill', 'class_ref').get(pk=session.pk)
+            if session.ended_at:
+                return Response({'status': 'ended', 'session_id': str(session.pk), 'summary': self._summary_payload(request.user, session)})
+            is_mastered = mastered(request.user, session.skill)
+            unfinished = session.attempts.filter(completed_at__isnull=True).exclude(state='cancelled').exists()
+            if action == 'finish' and (unfinished or not session.attempts.exists()):
+                raise ValidationError({'code': 'questions_remaining', 'detail': 'Answer all current questions before finishing.'})
+            if action == 'finish' or (is_mastered and not unfinished):
+                session.ended_at = timezone.now()
+                session.end_reason = 'mastered' if is_mastered else 'student_finished'
+                session.save(update_fields=['ended_at', 'end_reason'])
+                return Response({'status': 'ended', 'session_id': str(session.pk), 'summary': self._summary_payload(request.user, session)})
+            next_item = candidate(request.user, session.class_ref, session.skill)
+            if not next_item:
+                session.ended_at = timezone.now()
+                session.end_reason = 'awaiting_teacher'
+                session.save(update_fields=['ended_at', 'end_reason'])
+                return Response({'status': 'ended', 'session_id': str(session.pk), 'summary': self._summary_payload(request.user, session)})
+            from .completion import start_attempt
+            from sinag_core.models import QuestLine
+            quest = get_object_or_404(QuestLine, pk=next_item['quest_id'])
+            attempt = start_attempt(request.user, quest, next_item.get('completion_item_id'), next_item.get('assignment_id'), topic_entry=True)
+            session.attempts.add(attempt)
+            return Response({'status': 'ready', **destination(attempt), 'session_id': str(session.pk)})

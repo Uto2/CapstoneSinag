@@ -33,6 +33,7 @@ export default function QuizScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingValidation, setPendingValidation] = useState(false);
   const [isReconciling, setIsReconciling] = useState(false);
+  const reconcilingRef = useRef(false);
   const submitting = useRef(false);
   const eventIds = useRef<string[]>([]);
   const pendingAnswer = useRef<{ key: string; payload: any } | null>(null);
@@ -318,7 +319,8 @@ export default function QuizScreen() {
 
   const reconcilePendingNow = useCallback(async () => {
     const scope = sessionScope();
-    if (!pendingValidation || !attemptId || !pendingAnswer.current || !scope.owner) return;
+    if (reconcilingRef.current || !pendingValidation || !attemptId || !pendingAnswer.current || !scope.owner) return;
+    reconcilingRef.current = true;
     setIsReconciling(true);
     try {
       const pending = pendingAnswer.current;
@@ -354,6 +356,7 @@ export default function QuizScreen() {
     } catch {
       // Keep pending on connectivity/access errors; never synthesize credit.
     } finally {
+      reconcilingRef.current = false;
       setIsReconciling(false);
     }
   }, [pendingValidation, attemptId, questId, activeStep?.id, failedTopics, isPractice, showInlineToast]);
@@ -363,7 +366,7 @@ export default function QuizScreen() {
   useFocusEffect(useCallback(() => {
     if (!pendingValidation || !attemptId || !pendingAnswer.current) return;
     void reconcilePendingNow();
-    const timer = setInterval(() => { void reconcilePendingNow(); }, 4000);
+    const timer = setInterval(() => { void reconcilePendingNow(); }, 6000);
     return () => { clearInterval(timer); };
   }, [pendingValidation, attemptId, reconcilePendingNow]));
 

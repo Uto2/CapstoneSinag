@@ -16,7 +16,7 @@ def build_pack(user, quest, attempt_id):
     run = readable_attempt(user,quest,attempt_id)
     if quest.delivery_mode != 'adaptive' or not run.adaptive_state or not run.class_ref.adaptive_engine_enabled:
         raise PermissionDenied('Adaptive learning is not enabled for this run.')
-    if content_version(quest_snapshot(quest)) != run.content_version:
+    if quest.content_origin != 'question_bank' and content_version(quest_snapshot(quest)) != run.content_version:
         raise ValidationError('Content changed. Refresh the run.')
     from bkt_engine.runtime import refresh_revocations
     refresh_revocations(run)

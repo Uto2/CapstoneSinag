@@ -256,14 +256,14 @@ def newly_unlocked(user, classroom, skill_id):
 
 def available_pool(attempt):
     pool=pool_from_snapshot(attempt.content_snapshot)
-    if attempt.quest.content_origin != 'core_pool': return pool
+    if attempt.quest.content_origin not in ('core_pool', 'question_bank'): return pool
     from sinag_core.models import Problem
     revoked={str(x) for x in Problem.objects.filter(quest=attempt.quest,revoked_at__isnull=False).values_list('pk',flat=True)}
     return [p for p in pool if p['id'] not in revoked]
 
 
 def refresh_revocations(attempt):
-    if attempt.quest.content_origin != 'core_pool' or not attempt.adaptive_state: return
+    if attempt.quest.content_origin not in ('core_pool', 'question_bank') or not attempt.adaptive_state: return
     pool=available_pool(attempt)
     allowed={x for p in pool for x in [p['direct'],*p['scaffolds']]}
     state=attempt.adaptive_state

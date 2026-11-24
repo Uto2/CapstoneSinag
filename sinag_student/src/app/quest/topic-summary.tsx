@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../lib/api';
+import { apiErrorMessage } from '../../lib/availability';
 import { topicTitle } from '../../lib/topicTitle';
 import { latexToReadable } from '../../lib/latexToReadable';
 import { Screen, Card, ChunkyButton, AppHeader } from '../../../../sinag_shared/ui';
 import { syncQueue } from '../../lib/offlineSync';
 import { sessionScope } from '../../lib/sessionScope';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function TopicSummary() {
   const { sessionId, finish } = useLocalSearchParams<{ sessionId: string; finish?: string }>();
@@ -15,16 +18,43 @@ export default function TopicSummary() {
   const [entryStatus, setEntryStatus] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const loadingRef = useRef(false);
+  const finishedRef = useRef(false);
 
   const load = useCallback(async (silent = false) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     if (!silent) setError('');
     try {
-      if (finish && !silent) {
-        const owner = sessionScope().owner;
-        if (owner) await syncQueue(api, owner);
-        await api.post(`/topic-sessions/${sessionId}/`, { action: 'finish' });
+      let sessionData: any = null;
+      const maxAttempts = silent ? 1 : 3;
+      let lastErr: any = null;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          if (finish && !silent && !finishedRef.current) {
+            const owner = sessionScope().owner;
+            if (owner) await syncQueue(api, owner);
+            const finRes = await api.post(`/topic-sessions/${sessionId}/`, { action: 'finish' });
+            finishedRef.current = true;
+            if (finRes.data?.summary) {
+              sessionData = finRes.data.summary;
+            }
+          }
+          if (!sessionData) {
+            sessionData = (await api.get(`/topic-sessions/${sessionId}/`)).data;
+          }
+          lastErr = null;
+          break;
+        } catch (err: any) {
+          lastErr = err;
+          const status = err?.response?.status;
+          const isTransient = !status || status >= 500 || status === 429;
+          if (!isTransient || attempt === maxAttempts - 1) throw err;
+          await sleep(800 * (attempt + 1));
+        }
       }
-      const sessionData = (await api.get(`/topic-sessions/${sessionId}/`)).data;
+      if (lastErr) throw lastErr;
+      if (sessionData?.ended) finishedRef.current = true;
       setReport(sessionData);
       if (sessionData?.skill_id && !sessionData?.mastered) {
         try {
@@ -32,8 +62,19 @@ export default function TopicSummary() {
           setEntryStatus(entry?.status ?? null);
         } catch {}
       }
-    } catch {
-      if (!silent) setError('Connect to save and view your session summary.');
+    } catch (err: any) {
+      if (!silent) {
+        const status = err?.response?.status;
+        if (status && status >= 500) {
+          setError('Server is momentarily busy. Tap Retry to view your session summary.');
+        } else if (status && status >= 400 && status < 500) {
+          setError(apiErrorMessage(err, 'Could not load your session summary.'));
+        } else {
+          setError('Connect to save and view your session summary.');
+        }
+      }
+    } finally {
+      loadingRef.current = false;
     }
   }, [sessionId, finish]);
 
@@ -42,7 +83,7 @@ export default function TopicSummary() {
   useEffect(() => {
     const waiting = !report?.mastered && (entryStatus === 'awaiting_teacher' || (entryStatus === null && report?.end_reason === 'awaiting_teacher'));
     if (!waiting || !report?.skill_id) return;
-    const timer = setInterval(() => { void load(true); }, 5000);
+    const timer = setInterval(() => { void load(true); }, 10000);
     return () => clearInterval(timer);
   }, [report?.mastered, report?.end_reason, report?.skill_id, entryStatus, load]);
 

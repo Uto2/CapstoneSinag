@@ -142,6 +142,7 @@ _local_pg_host = os.getenv('DB_HOST', 'localhost')
 _local_pg_port = os.getenv('DB_PORT', '5432')
 
 if USE_CLOUD_DB and (not DEBUG or _can_resolve_host(_supabase_host, _supabase_port)):
+    _is_transaction_pooler = str(_supabase_port).strip() == '6543'
     if DEBUG:
         print(f"[SINAG DB] Using Supabase Cloud ({_supabase_host}:{_supabase_port}).")
     DATABASES = {
@@ -152,9 +153,11 @@ if USE_CLOUD_DB and (not DEBUG or _can_resolve_host(_supabase_host, _supabase_po
             'PASSWORD': os.getenv('SUPABASE_DB_PASSWORD'),
             'HOST': _supabase_host,
             'PORT': _supabase_port,
-            # Development request threads must release scarce session-pool slots.
-            'CONN_MAX_AGE': 0 if DEBUG else int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
-            'CONN_HEALTH_CHECKS': True,
+            # Development request threads and PgBouncer/Supavisor transaction pooler (6543)
+            # must release connections immediately and disable server-side cursors.
+            'CONN_MAX_AGE': 0 if (DEBUG or _is_transaction_pooler) else int(os.getenv('SINAG_DB_CONN_MAX_AGE', '60')),
+            'CONN_HEALTH_CHECKS': not _is_transaction_pooler,
+            'DISABLE_SERVER_SIDE_CURSORS': _is_transaction_pooler,
             'OPTIONS': {'sslmode': os.getenv('SINAG_DB_SSLMODE', 'prefer' if DEBUG else 'require'), 'connect_timeout': 10},
         }
     }

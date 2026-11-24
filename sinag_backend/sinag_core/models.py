@@ -300,7 +300,16 @@ class QuestLine(models.Model):
                     raise ModelValidationError('Shipped Core Pool quests are immutable. Create a new quest.')
             return super().save(*args, **kwargs)
 
-    content_origin = models.CharField(max_length=16, default="teacher", choices=[("teacher","Teacher"),("core_pool","Core pool"),("remediation","Remediation")])
+    content_origin = models.CharField(
+        max_length=16,
+        default="teacher",
+        choices=[
+            ("teacher", "Teacher"),
+            ("core_pool", "Core pool"),
+            ("remediation", "Remediation"),
+            ("question_bank", "Question bank"),
+        ],
+    )
     delivery_mode = models.CharField(max_length=10, default='fixed', choices=[('fixed', 'Fixed'), ('adaptive', 'Adaptive')])
     adaptive_config = models.JSONField(default=dict, blank=True)
     is_shared = models.BooleanField(default=True)
@@ -753,6 +762,83 @@ class LessonReviewQueue(models.Model):
 
     class Meta:
         db_table = 'LESSON_REVIEW_QUEUE'
+
+
+class QuestionBankItem(models.Model):
+    """Individual teacher-reviewed problem stored in a shared topic Question Bank."""
+    TIER_CHOICES = [('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard')]
+    USAGE_CHOICES = [('bank', 'Adaptive Bank'), ('baseline', 'Common Baseline'), ('remedial', 'Remedial')]
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('archived', 'Archived'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='bank_items')
+    micro_skill = models.ForeignKey('MicroSkill', on_delete=models.PROTECT, null=True, blank=True, related_name='bank_items')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, null=True, blank=True, related_name='bank_items')
+    created_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_bank_items')
+    reviewed_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_bank_items')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    difficulty_tier = models.CharField(max_length=8, choices=TIER_CHOICES, default='medium')
+    usage_mode = models.CharField(max_length=16, choices=USAGE_CHOICES, default='bank')
+    review_status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='pending')
+    family_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    content_payload = models.JSONField(default=dict)
+    generation_metadata = models.JSONField(default=dict, blank=True)
+    published_problem = models.OneToOneField(Problem, on_delete=models.SET_NULL, null=True, blank=True, related_name='bank_item')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'QUESTION_BANK_ITEMS'
+        indexes = [
+            models.Index(fields=['class_ref', 'skill', 'review_status', 'difficulty_tier'], name='qbank_cls_skl_st_tier_idx'),
+            models.Index(fields=['skill', 'review_status', 'difficulty_tier'], name='qbank_skl_st_tier_idx'),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(difficulty_tier__in=['easy', 'medium', 'hard']), name='qbank_valid_tier'),
+            models.CheckConstraint(condition=models.Q(review_status__in=['pending', 'approved', 'rejected', 'archived']), name='qbank_valid_status'),
+        ]
+
+    def __str__(self):
+        return f"BankItem({self.skill.name}, {self.difficulty_tier}, {self.review_status})"
+
+
+class BankShortageRequest(models.Model):
+    """Deduplicated teacher alert when students exhaust unseen items in a topic Question Bank."""
+    TIER_CHOICES = [('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard'), ('any', 'Any')]
+    STATUS_CHOICES = [('open', 'Open'), ('resolved', 'Resolved')]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='bank_shortages')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='bank_shortages')
+    difficulty_tier = models.CharField(max_length=8, choices=TIER_CHOICES, default='any')
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='open')
+    waiting_student_ids = models.JSONField(default=list, blank=True)
+    requested_count = models.PositiveSmallIntegerField(default=3)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='resolved_bank_shortages')
+
+    class Meta:
+        db_table = 'BANK_SHORTAGE_REQUESTS'
+        indexes = [
+            models.Index(fields=['class_ref', 'status', '-updated_at'], name='shortage_cls_status_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['class_ref', 'skill', 'difficulty_tier'],
+                condition=models.Q(status='open'),
+                name='unique_open_bank_shortage',
+            ),
+        ]
+
+    def __str__(self):
+        return f"Shortage({self.class_ref.name}, {self.skill.name}, {self.difficulty_tier}, {self.status})"
 
 
 # ==============================================================================

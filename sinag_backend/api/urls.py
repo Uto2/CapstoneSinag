@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
 from .remediation_views import RemediationViewSet
+from .question_bank_views import TeacherQuestionBankViewSet
 from .recommendations import MyRecommendationsView
 from .topic_sessions import TopicEntryView, TopicSessionView
 from .documents import DocumentView, OpenDocumentView
@@ -27,6 +28,7 @@ router.register(r'problems', views.ProblemViewSet, basename='problems')
 router.register(r'modules', views.LessonModuleViewSet, basename='modules')
 router.register(r'items', views.LessonItemViewSet, basename='items')
 router.register(r'teacher/review-queue', views.TeacherReviewQueueViewSet, basename='review-queue')
+router.register(r'teacher/question-bank', TeacherQuestionBankViewSet, basename='question-bank')
 
 from .offline_attempts import OfflineAttemptView
 from .core_pool_views import CorePoolStatusView, CorePoolPatchView, CorePoolGrantsView

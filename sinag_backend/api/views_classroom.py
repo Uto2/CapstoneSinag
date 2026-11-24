@@ -345,7 +345,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             ).values_list('published_quest_id', flat=True)
         )
         remediation_quest_ids.update(
-            QuestLine.objects.filter(content_origin='remediation').values_list('pk', flat=True)
+            QuestLine.objects.filter(content_origin__in=['remediation', 'question_bank']).values_list('pk', flat=True)
         )
         for p_qid, f_qid in RemediationPlan.objects.filter(
             source_attempt__class_ref=classroom

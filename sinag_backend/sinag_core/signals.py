@@ -7,7 +7,8 @@ from .models import Enrollment, QuestProgress, QuestAttempt, QuestLine, QuestAss
 @receiver(post_save, sender=QuestLine)
 def bridge_legacy_assignment(sender, instance, **kwargs):
     # Compatibility for seed/import clients. New assignment API never mutates this FK.
-    if instance.assigned_class_id:
+    # Shared per-item Question Bank containers are authorized directly via class/skill, never as class homework.
+    if instance.assigned_class_id and instance.content_origin != 'question_bank':
         QuestAssignment.objects.get_or_create(quest=instance, class_ref_id=instance.assigned_class_id, target_student=None,
             defaults={'due_date': instance.due_date})
 

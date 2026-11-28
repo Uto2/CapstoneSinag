@@ -5,7 +5,6 @@ import api from '../../lib/api';
 import { apiErrorMessage } from '../../lib/availability';
 import { learningDownloads, LearningDownload, recoverableConnectionError } from '../../lib/offlineLearning';
 import { topicTitle } from '../../lib/topicTitle';
-import OfflineDownloadButton from '../../components/OfflineDownloadButton';
 import { Screen, Card, ChunkyButton, AppHeader } from '../../../../sinag_shared/ui';
 
 export default function TopicEntry() {
@@ -115,17 +114,6 @@ export default function TopicEntry() {
           </Text>
         )}
         <ChunkyButton title={entry.status === 'continue' ? 'Continue' : 'Start'} onPress={start} />
-        {!!entry.quest_id && (
-          <View style={{ marginTop: 8 }}>
-            <OfflineDownloadButton
-              quest={{
-                questId: entry.quest_id,
-                ...(entry.assignment_id ? { assignmentId: entry.assignment_id } : {}),
-                ...(entry.completion_item_id ? { completionItemId: entry.completion_item_id } : {}),
-              }}
-            />
-          </View>
-        )}
       </>}
       {entry.status === 'awaiting_teacher' && <>
         <Text style={{ fontSize: 14, lineHeight: 20, color: '#6E554B', marginBottom: 16 }}>

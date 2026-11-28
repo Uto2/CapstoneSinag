@@ -42,6 +42,13 @@ type EducationalQuest = {
   skill_week_start?: number | null;
   source_kind?: 'teacher_ai' | 'deped_starter';
   is_teacher_quiz?: boolean;
+  is_module_quiz?: boolean;
+  item_id?: string;
+  module_id?: string;
+  module_title?: string;
+  module_is_published?: boolean;
+  item_status?: string;
+  is_live?: boolean;
   is_assigned?: boolean;
   due_date: string | null;
   problem_count?: number;
@@ -121,8 +128,11 @@ export default function TeacherClassWorkspace({
   const [assignedQuests, setAssignedQuests] = useState<EducationalQuest[]>([]);
   const [remedialAssignments, setRemedialAssignments] = useState<RemedialAssignmentItem[]>([]);
   const [availableQuests, setAvailableQuests] = useState<EducationalQuest[]>([]);
+  const [moduleQuizzes, setModuleQuizzes] = useState<EducationalQuest[]>([]);
   const [teacherQuizzesAssigned, setTeacherQuizzesAssigned] = useState<EducationalQuest[]>([]);
   const [teacherQuizzesReady, setTeacherQuizzesReady] = useState<EducationalQuest[]>([]);
+  const [quizSourceFilter, setQuizSourceFilter] = useState<'all' | 'module' | 'teacher'>('all');
+  const [expandedQuizGroups, setExpandedQuizGroups] = useState<Set<string>>(() => new Set());
   const [questsLoading, setQuestsLoading] = useState(false);
   const [homeworkSubTab, setHomeworkSubTab] = useState<'assigned' | 'remedials' | 'library'>('assigned');
   const [homeworkTermFilter, setHomeworkTermFilter] = useState<'all' | 1 | 2 | 3>('all');
@@ -238,6 +248,20 @@ export default function TeacherClassWorkspace({
   const [newModuleTitle, setNewModuleTitle] = useState('');
   const [publishImmediately, setPublishImmediately] = useState(false);
   const [creatingModule, setCreatingModule] = useState(false);
+
+  // Bulk Live / Draft Content Manager
+  const [bulkPublishing, setBulkPublishing] = useState(false);
+  const [bulkFeedback, setBulkFeedback] = useState<{ text: string; tone: 'success' | 'warning' } | null>(null);
+  const bulkFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showBulkPublishModal, setShowBulkPublishModal] = useState(false);
+  const [bulkModalTerm, setBulkModalTerm] = useState<'all' | 1 | 2 | 3>('all');
+  const [bulkSelectedModuleIds, setBulkSelectedModuleIds] = useState<string[]>([]);
+  const [bulkSelectedItemIds, setBulkSelectedItemIds] = useState<string[]>([]);
+  const [bulkExpandedModuleIds, setBulkExpandedModuleIds] = useState<string[]>([]);
+
+  useEffect(() => () => {
+    if (bulkFeedbackTimerRef.current) clearTimeout(bulkFeedbackTimerRef.current);
+  }, []);
 
   // Add Item Sheet
   const [showAddItem, setShowAddItem] = useState(false);
@@ -387,7 +411,9 @@ export default function TeacherClassWorkspace({
     setSkills([]); setSelectedSkill(null); setQuizTargetModule(null); setTopicChangeNotice('');
     setQuizFocus(''); setTieredDraft(false); setShowGenerateModal(false);
     setQuizGenError(''); setQuizGenSuccess(null);
-    setAssignedQuests([]); setRemedialAssignments([]); setAvailableQuests([]); setTeacherQuizzesAssigned([]); setTeacherQuizzesReady([]);
+    setAssignedQuests([]); setRemedialAssignments([]); setAvailableQuests([]); setModuleQuizzes([]); setTeacherQuizzesAssigned([]); setTeacherQuizzesReady([]);
+    setQuizSourceFilter('all');
+    setExpandedQuizGroups(new Set());
     setHomeworkSubTab('assigned');
     setHomeworkTermFilter('all');
     setHomeworkSort('due');
@@ -725,6 +751,10 @@ export default function TeacherClassWorkspace({
 
       const rawAssigned: EducationalQuest[] = (response.data.assigned ?? []).map(enrichQuest);
       const rawAvailable: EducationalQuest[] = (response.data.available ?? []).map(enrichQuest);
+      const rawModuleQuizzes: EducationalQuest[] = Array.isArray(response.data.module_quizzes)
+        ? response.data.module_quizzes.map(enrichQuest)
+        : [];
+      setModuleQuizzes(rawModuleQuizzes);
 
       if (Array.isArray(response.data.remedials)) {
         setAssignedQuests(rawAssigned);
@@ -1046,6 +1076,267 @@ export default function TeacherClassWorkspace({
       setClassModules((prev) => prev.map((m) => (m.id === moduleId ? { ...m, is_published: !m.is_published } : m)));
       Alert.alert('Error', 'Could not update module visibility.');
     }
+  };
+
+  const isBulkSelectableItem = useCallback((item: any) => {
+    if (!item || item.type === 'poll' || item.type === 'resource') return false;
+    const awaitingAiReview =
+      item.status === 'pending_review' ||
+      item.status === 'rejected' ||
+      (item.type === 'ai_lesson' && item.status === 'draft');
+    return !awaitingAiReview;
+  }, []);
+
+  const skillMetaById = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const s of classSkills) map.set(s.id, s);
+    return map;
+  }, [classSkills]);
+
+  const orderedBulkModules = useMemo(() => {
+    return [...classModules]
+      .map((mod) => {
+        const sk = skillMetaById.get(mod.skill);
+        const termNum: number = Number(sk?.term_number ?? mod.skill_term_number ?? 1);
+        const visibleItems = (mod.items ?? []).filter(
+          (item: any) => item.type !== 'poll' && item.type !== 'resource',
+        );
+        const selectableItems = visibleItems.filter(isBulkSelectableItem);
+        return {
+          mod,
+          termNum,
+          skillLabel: sk?.display_name || sk?.name || mod.skill_name || 'Curriculum Topic',
+          weekLabel: sk?.week_label || '',
+          visibleItems,
+          selectableItems,
+        };
+      })
+      .sort((a, b) => {
+        if (a.termNum !== b.termNum) return a.termNum - b.termNum;
+        const skA = skillMetaById.get(a.mod.skill);
+        const skB = skillMetaById.get(b.mod.skill);
+        const idxA = skA ? classSkills.indexOf(skA) : 9999;
+        const idxB = skB ? classSkills.indexOf(skB) : 9999;
+        if (idxA !== idxB) return idxA - idxB;
+        return (a.mod.order ?? 0) - (b.mod.order ?? 0);
+      });
+  }, [classModules, classSkills, skillMetaById, isBulkSelectableItem]);
+
+  const filteredBulkModules = useMemo(() => {
+    if (bulkModalTerm === 'all') return orderedBulkModules;
+    return orderedBulkModules.filter((entry) => entry.termNum === bulkModalTerm);
+  }, [orderedBulkModules, bulkModalTerm]);
+
+  const showBulkToast = useCallback((text: string, tone: 'success' | 'warning') => {
+    if (bulkFeedbackTimerRef.current) clearTimeout(bulkFeedbackTimerRef.current);
+    setBulkFeedback({ text, tone });
+    bulkFeedbackTimerRef.current = setTimeout(() => {
+      setBulkFeedback(null);
+    }, 3200);
+  }, []);
+
+  const applyBulkVisibilityOptimistic = useCallback(
+    (
+      modules: any[],
+      action: 'publish' | 'draft',
+      payload?: { term_number?: number; module_ids?: string[]; item_ids?: string[] },
+    ) => {
+      const targetPub = action === 'publish';
+      const hasModuleIds = payload?.module_ids !== undefined;
+      const hasItemIds = payload?.item_ids !== undefined;
+      const modIdSet = new Set(payload?.module_ids ?? []);
+      const itemIdSet = new Set(payload?.item_ids ?? []);
+      const termTarget = payload?.term_number;
+
+      const updateItem = (item: any, inScope: boolean) => {
+        if (!inScope) return item;
+        if (targetPub) {
+          if (item.status === 'draft' && item.type !== 'ai_lesson' && !item.ai_generated) {
+            return { ...item, status: 'published' };
+          }
+          return item;
+        }
+        if (item.status === 'published') {
+          return { ...item, status: 'draft' };
+        }
+        return item;
+      };
+
+      return modules.map((mod) => {
+        const sk = skillMetaById.get(mod.skill);
+        const modTerm = Number(sk?.term_number ?? mod.skill_term_number ?? 1);
+        const origItems = Array.isArray(mod.items) ? mod.items : [];
+
+        if (hasItemIds) {
+          let hasPublishableSelectedChild = false;
+          const nextItems = origItems.map((it: any) => {
+            const selected = itemIdSet.has(it.id);
+            if (selected && targetPub && it.type !== 'ai_lesson' && !it.ai_generated) {
+              hasPublishableSelectedChild = true;
+            }
+            return updateItem(it, selected);
+          });
+          const nextPublished = targetPub
+            ? (modIdSet.has(mod.id) || hasPublishableSelectedChild ? true : mod.is_published)
+            : (modIdSet.has(mod.id) ? false : mod.is_published);
+          return { ...mod, is_published: nextPublished, items: nextItems };
+        }
+
+        const modInScope = hasModuleIds
+          ? modIdSet.has(mod.id)
+          : termTarget !== undefined
+            ? modTerm === termTarget
+            : true;
+
+        if (!modInScope) return mod;
+        return {
+          ...mod,
+          is_published: targetPub,
+          items: origItems.map((it: any) => updateItem(it, true)),
+        };
+      });
+    },
+    [skillMetaById],
+  );
+
+  const runBulkPublish = async (
+    action: 'publish' | 'draft',
+    payload?: { term_number?: number; module_ids?: string[]; item_ids?: string[] },
+  ) => {
+    if (!classId || bulkPublishing) return;
+    const prevModules = classModules;
+    setBulkPublishing(true);
+    setShowBulkPublishModal(false);
+    setBulkSelectedModuleIds([]);
+    setBulkSelectedItemIds([]);
+    setClassModules((prev) => applyBulkVisibilityOptimistic(prev, action, payload));
+    try {
+      const response = await api.post(`/classes/${classId}/bulk-publish-content/`, {
+        action,
+        ...(payload ?? {}),
+      });
+      const updatedMods = Number(response.data?.updated_modules ?? 0);
+      const updatedItems = Number(response.data?.updated_items ?? 0);
+      const tone = action === 'publish' ? 'success' : 'warning';
+      if (updatedMods === 0 && updatedItems === 0) {
+        showBulkToast(
+          action === 'publish' ? 'All selected content is already LIVE.' : 'All selected content is already DRAFT.',
+          tone,
+        );
+      } else {
+        showBulkToast(
+          `${action === 'publish' ? 'Set LIVE' : 'Moved to DRAFT'}: ${updatedMods} ${updatedMods === 1 ? 'module' : 'modules'}, ${updatedItems} ${updatedItems === 1 ? 'item' : 'items'}.`,
+          tone,
+        );
+      }
+    } catch (error: any) {
+      setClassModules(prevModules);
+      Alert.alert(
+        'Could not update content',
+        formatTeacherError(error, 'Please check your connection and try again.'),
+      );
+    } finally {
+      setBulkPublishing(false);
+    }
+  };
+
+  const confirmQuickBulkPublish = (action: 'publish' | 'draft') => {
+    const scopeLabel = termFilter === 'all' ? 'all modules and lessons' : `all Term ${termFilter} modules and lessons`;
+    const title = action === 'publish'
+      ? (termFilter === 'all' ? 'Set all content to LIVE?' : `Set Term ${termFilter} to LIVE?`)
+      : (termFilter === 'all' ? 'Set all content to DRAFT?' : `Set Term ${termFilter} to DRAFT?`);
+    const message = action === 'publish'
+      ? `Make ${scopeLabel} visible to students? AI drafts awaiting review will stay untouched.`
+      : `Hide ${scopeLabel} from students and move them back to DRAFT?`;
+
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: action === 'publish' ? 'Set Live' : 'Set Draft',
+        style: action === 'draft' ? 'destructive' : 'default',
+        onPress: () => {
+          void runBulkPublish(
+            action,
+            termFilter === 'all' ? undefined : { term_number: termFilter },
+          );
+        },
+      },
+    ]);
+  };
+
+  const openBulkPickerModal = () => {
+    setBulkModalTerm(termFilter);
+    setBulkSelectedModuleIds([]);
+    setBulkSelectedItemIds([]);
+    setBulkExpandedModuleIds([]);
+    setShowBulkPublishModal(true);
+  };
+
+  const toggleBulkModuleSelection = (entry: (typeof orderedBulkModules)[number]) => {
+    const modId = entry.mod.id;
+    const itemIds = entry.selectableItems.map((i: any) => i.id);
+    const modSet = new Set(bulkSelectedModuleIds);
+    const itemSet = new Set(bulkSelectedItemIds);
+    const allItemsSelected = itemIds.length === 0 || itemIds.every((id: string) => itemSet.has(id));
+    const isFullySelected = modSet.has(modId) && allItemsSelected;
+
+    if (isFullySelected) {
+      modSet.delete(modId);
+      for (const id of itemIds) itemSet.delete(id);
+    } else {
+      modSet.add(modId);
+      for (const id of itemIds) itemSet.add(id);
+    }
+    setBulkSelectedModuleIds(Array.from(modSet));
+    setBulkSelectedItemIds(Array.from(itemSet));
+  };
+
+  const toggleBulkItemSelection = (entry: (typeof orderedBulkModules)[number], itemId: string) => {
+    const modId = entry.mod.id;
+    const itemIds = entry.selectableItems.map((i: any) => i.id);
+    const modSet = new Set(bulkSelectedModuleIds);
+    const itemSet = new Set(bulkSelectedItemIds);
+
+    if (itemSet.has(itemId)) {
+      itemSet.delete(itemId);
+      // Unchecking a child item removes whole-module selection so drafting won't hide sibling items unintentionally.
+      modSet.delete(modId);
+    } else {
+      itemSet.add(itemId);
+      if (itemIds.length > 0 && itemIds.every((id: string) => itemSet.has(id))) {
+        modSet.add(modId);
+      }
+    }
+    setBulkSelectedModuleIds(Array.from(modSet));
+    setBulkSelectedItemIds(Array.from(itemSet));
+  };
+
+  const applyBulkPreset = (preset: 'all' | 'drafts' | 'live' | 'clear') => {
+    if (preset === 'clear') {
+      setBulkSelectedModuleIds([]);
+      setBulkSelectedItemIds([]);
+      return;
+    }
+    const modSet = new Set<string>();
+    const itemSet = new Set<string>();
+    for (const entry of filteredBulkModules) {
+      if (preset === 'all') {
+        modSet.add(entry.mod.id);
+        for (const it of entry.selectableItems) itemSet.add(it.id);
+      } else if (preset === 'drafts') {
+        if (!entry.mod.is_published) modSet.add(entry.mod.id);
+        for (const it of entry.selectableItems) {
+          if (it.status !== 'published') itemSet.add(it.id);
+        }
+      } else if (preset === 'live') {
+        if (entry.mod.is_published) modSet.add(entry.mod.id);
+        for (const it of entry.selectableItems) {
+          if (it.status === 'published') itemSet.add(it.id);
+        }
+      }
+    }
+    setBulkSelectedModuleIds(Array.from(modSet));
+    setBulkSelectedItemIds(Array.from(itemSet));
   };
 
   const toggleItemPublish = async (moduleId: string, item: any) => {
@@ -1897,55 +2188,107 @@ export default function TeacherClassWorkspace({
           updateCellsBatchingPeriod={32}
           ListHeaderComponent={
             <View style={{ marginBottom: 8 }}>
-              <Text style={styles.workspaceTitle}>Content</Text>
+              <View style={styles.contentHeaderRow}>
+                <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Content</Text>
+                {classModules.length > 0 && (
+                  <View style={styles.contentSummaryBadge}>
+                    <Text style={styles.contentSummaryBadgeText}>
+                      {classModules.filter((m) => m.is_published).length}/{classModules.length} live
+                    </Text>
+                  </View>
+                )}
+              </View>
 
-              {/* Clean 2-Column Studio Tools Dock */}
-              <View style={styles.studioQuickGrid}>
-                <View style={styles.studioQuickRow}>
+              {/* Bulk Live / Draft Controls */}
+              {classModules.length > 0 && (
+                <View style={styles.bulkBar}>
                   <Pressable
+                    disabled={bulkPublishing}
                     accessibilityRole="button"
-                    onPress={() => router.push({ pathname: remediationRoute, params: { classId } } as any)}
-                    style={({ pressed }) => [styles.studioQuickTile, pressed && styles.pressed]}
+                    accessibilityLabel={termFilter === 'all' ? 'Set all content live' : `Set Term ${termFilter} content live`}
+                    onPress={() => confirmQuickBulkPublish('publish')}
+                    style={({ pressed }) => [
+                      styles.bulkBtn,
+                      styles.bulkBtnLive,
+                      (pressed || bulkPublishing) && { opacity: 0.65 },
+                    ]}
                   >
-                    <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.primarySoft }]}>
-                      <MaterialIcons name="healing" size={19} color={teacherColors.primary} />
-                    </View>
-                    <Text style={styles.studioQuickTitle} numberOfLines={1}>Remediation</Text>
+                    <MaterialIcons name="visibility" size={14} color={teacherColors.success} />
+                    <Text style={[styles.bulkBtnText, { color: teacherColors.success }]} numberOfLines={1}>
+                      {termFilter === 'all' ? 'Live All' : `Live Term ${termFilter}`}
+                    </Text>
                   </Pressable>
 
                   <Pressable
+                    disabled={bulkPublishing}
                     accessibilityRole="button"
-                    onPress={() => router.push({ pathname: accessRulesRoute, params: { classId } } as any)}
-                    style={({ pressed }) => [styles.studioQuickTile, pressed && styles.pressed]}
+                    accessibilityLabel={termFilter === 'all' ? 'Set all content to draft' : `Set Term ${termFilter} content to draft`}
+                    onPress={() => confirmQuickBulkPublish('draft')}
+                    style={({ pressed }) => [
+                      styles.bulkBtn,
+                      styles.bulkBtnDraft,
+                      (pressed || bulkPublishing) && { opacity: 0.65 },
+                    ]}
                   >
-                    <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.goldSoft }]}>
-                      <MaterialIcons name="rule" size={19} color={teacherColors.accentGoldText} />
-                    </View>
-                    <Text style={styles.studioQuickTitle} numberOfLines={1}>Access Rules</Text>
+                    <MaterialIcons name="visibility-off" size={14} color={teacherColors.warning} />
+                    <Text style={[styles.bulkBtnText, { color: teacherColors.warning }]} numberOfLines={1}>
+                      {termFilter === 'all' ? 'Draft All' : `Draft Term ${termFilter}`}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    disabled={bulkPublishing}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select specific modules or items to publish or draft"
+                    onPress={openBulkPickerModal}
+                    style={({ pressed }) => [
+                      styles.bulkBtn,
+                      styles.bulkBtnSelect,
+                      (pressed || bulkPublishing) && { opacity: 0.65 },
+                    ]}
+                  >
+                    <MaterialIcons name="checklist" size={15} color={teacherColors.primary} />
+                    <Text style={[styles.bulkBtnText, { color: teacherColors.primary }]} numberOfLines={1}>
+                      Select
+                    </Text>
                   </Pressable>
                 </View>
+              )}
 
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={loadingFiveModuleExpansion}
-                  onPress={handleProvisionFiveModuleExpansion}
-                  style={({ pressed }) => [styles.studioQuickCard, pressed && styles.pressed]}
+              {(bulkPublishing || bulkFeedback) && (
+                <View
+                  style={[
+                    styles.bulkStatusPill,
+                    bulkPublishing
+                      ? styles.bulkStatusPillSync
+                      : bulkFeedback?.tone === 'success'
+                        ? styles.bulkStatusPillSuccess
+                        : styles.bulkStatusPillWarning,
+                  ]}
                 >
-                  <View style={[styles.studioQuickIcon, { backgroundColor: teacherColors.successSoft }]}>
-                    <MaterialIcons name="library-books" size={19} color={teacherColors.success} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.studioQuickTitle}>
-                      {loadingFiveModuleExpansion ? 'Loading 5/5 DepEd Modules…' : 'Load 5/5 DepEd Curriculum Modules'}
-                    </Text>
-                    <Text style={styles.studioQuickSub}>
-                      Populate curriculum lessons and quizzes
-                    </Text>
-                  </View>
-                  <MaterialIcons name="add-circle-outline" size={20} color={teacherColors.success} />
-                </Pressable>
-
-              </View>
+                  {bulkPublishing ? (
+                    <ActivityIndicator size="small" color={teacherColors.primary} />
+                  ) : (
+                    <MaterialIcons
+                      name={bulkFeedback?.tone === 'success' ? 'check-circle' : 'visibility-off'}
+                      size={15}
+                      color={bulkFeedback?.tone === 'success' ? teacherColors.success : teacherColors.warning}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.bulkStatusPillText,
+                      bulkPublishing
+                        ? { color: teacherColors.primary }
+                        : bulkFeedback?.tone === 'success'
+                          ? { color: teacherColors.success }
+                          : { color: teacherColors.warning },
+                    ]}
+                  >
+                    {bulkPublishing ? 'Saving visibility changes…' : bulkFeedback?.text}
+                  </Text>
+                </View>
+              )}
 
               {/* Term Filter Pills */}
               <View style={styles.termFilterRow}>
@@ -2129,6 +2472,31 @@ export default function TeacherClassWorkspace({
                           <MaterialIcons name="visibility-off" size={16} color="#B45309" />
                           <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: '#92400E', lineHeight: 16 }}>
                             This module is DRAFT — students cannot see its LIVE items yet. Tap here or tap DRAFT above to publish this module.
+                          </Text>
+                        </Pressable>
+                      )}
+                      {mod.is_published && visibleItems.length > 0 && visibleItems.every((item: any) => item.status !== 'published') && (
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={bulkPublishing}
+                          onPress={() => void runBulkPublish('publish', { module_ids: [mod.id] })}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            backgroundColor: teacherColors.successSoft,
+                            borderWidth: 1,
+                            borderColor: teacherColors.successBorder,
+                            borderRadius: 10,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            marginTop: 6,
+                            marginBottom: 4,
+                          }}
+                        >
+                          <MaterialIcons name="publish" size={16} color={teacherColors.success} />
+                          <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: teacherColors.success, lineHeight: 16 }}>
+                            All items inside are still DRAFT. Tap here to set this module&apos;s lessons &amp; quizzes LIVE.
                           </Text>
                         </Pressable>
                       )}
@@ -2944,7 +3312,7 @@ export default function TeacherClassWorkspace({
         </ScrollView>
       )}
 
-      {/* ================= TAB 4: QUIZZES (NON-BKT TEACHER QUIZZES) ================= */}
+      {/* ================= TAB 4: QUIZZES (MODULE & TEACHER QUIZZES BY TERM & TOPIC) ================= */}
       {activeTab === 'quizzes' && (
         <ScrollView
           contentContainerStyle={styles.workspaceContent}
@@ -2954,18 +3322,9 @@ export default function TeacherClassWorkspace({
             <View style={{ flex: 1 }}>
               <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Quizzes</Text>
               <Text style={styles.hwSectionSub}>
-                Teacher-generated quizzes · Separate from Skill Tree & BKT mastery
+                Module &amp; teacher quizzes · Organized by term and topic
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Generate AI Quiz"
-              onPress={openGenerateModal}
-              style={({ pressed }) => [styles.generatePrimaryCta, pressed && styles.pressed]}
-            >
-              <MaterialIcons name="auto-awesome" size={16} color="#FFFFFF" />
-              <Text style={styles.generatePrimaryCtaText}>Generate</Text>
-            </Pressable>
           </View>
 
           {pendingReviewCount > 0 && reviewQueueRoute ? (
@@ -3024,7 +3383,7 @@ export default function TeacherClassWorkspace({
             <TextInput
               value={questSearch}
               onChangeText={setQuestSearch}
-              placeholder="Search teacher quizzes or topics…"
+              placeholder="Search quizzes, modules, or topics…"
               placeholderTextColor={teacherColors.inkSubtle}
               style={styles.searchInput}
             />
@@ -3036,193 +3395,394 @@ export default function TeacherClassWorkspace({
           </View>
 
           {(() => {
+            // Sync live/draft state from classModules if already loaded so bulk changes in Content reflect immediately.
+            const liveModuleMap = new Map<string, any>();
+            const liveItemMap = new Map<string, { mod: any; item: any }>();
+            for (const mod of classModules) {
+              liveModuleMap.set(String(mod.id), mod);
+              for (const it of (mod.items ?? [])) {
+                if (it.type === 'activity' && (it.quest_id || it.quest)) {
+                  liveItemMap.set(String(it.id), { mod, item: it });
+                }
+              }
+            }
+
+            // Build fallback module quizzes from classModules if backend module_quizzes hasn't loaded or older API is active.
+            const baseModuleQuizzes: EducationalQuest[] =
+              moduleQuizzes.length > 0
+                ? moduleQuizzes.map((mq) => {
+                    const liveEntry = mq.item_id ? liveItemMap.get(String(mq.item_id)) : undefined;
+                    if (!liveEntry) return mq;
+                    const modPub = Boolean(liveEntry.mod.is_published);
+                    const itStatus = liveEntry.item.status;
+                    return {
+                      ...mq,
+                      module_is_published: modPub,
+                      item_status: itStatus,
+                      is_live: modPub && itStatus === 'published',
+                    };
+                  })
+                : classModules.flatMap((mod) => {
+                    const sk = skillMetaById.get(mod.skill);
+                    return (mod.items ?? [])
+                      .filter((it: any) => it.type === 'activity' && Boolean(it.quest_id || it.quest))
+                      .map((it: any): EducationalQuest => {
+                        const qid = String(it.quest_id || it.quest);
+                        const isAi = Boolean(it.ai_generated);
+                        return {
+                          id: qid,
+                          item_id: String(it.id),
+                          module_id: String(mod.id),
+                          module_title: mod.title,
+                          module_is_published: Boolean(mod.is_published),
+                          item_status: it.status,
+                          is_live: Boolean(mod.is_published && it.status === 'published'),
+                          name: it.title || mod.title,
+                          skill: String(mod.skill || ''),
+                          skill_name: sk?.name || mod.skill_name || 'Curriculum Topic',
+                          skill_display_name: sk?.display_name || sk?.name || mod.skill_name || 'Curriculum Topic',
+                          skill_term_number: Number(sk?.term_number ?? mod.skill_term_number ?? 1),
+                          skill_week_label: sk?.week_label || '',
+                          skill_week_start: sk?.week_start ?? null,
+                          source_kind: isAi ? 'teacher_ai' : 'deped_starter',
+                          is_teacher_quiz: isAi,
+                          is_module_quiz: true,
+                          is_assigned: false,
+                          due_date: null,
+                          progress: [],
+                        };
+                      });
+                  });
+
+            // Merge module quizzes + standalone teacher quizzes without duplicating quests already inside modules.
+            const combinedQuizzes: EducationalQuest[] = [];
+            const seenQuestIds = new Set<string>();
+            for (const mq of baseModuleQuizzes) {
+              combinedQuizzes.push(mq);
+              seenQuestIds.add(String(mq.id));
+            }
+            for (const tq of teacherQuizzesAssigned) {
+              if (!seenQuestIds.has(String(tq.id))) {
+                combinedQuizzes.push({ ...tq, is_module_quiz: false, is_assigned: true, is_live: true });
+                seenQuestIds.add(String(tq.id));
+              }
+            }
+            for (const tq of teacherQuizzesReady) {
+              if (!seenQuestIds.has(String(tq.id))) {
+                combinedQuizzes.push({ ...tq, is_module_quiz: false, is_assigned: false, is_live: false });
+                seenQuestIds.add(String(tq.id));
+              }
+            }
+
             const q = questSearch.trim().toLowerCase();
-            const matchesQuiz = (item: EducationalQuest) => {
-              if (homeworkTermFilter !== 'all' && Number(item.skill_term_number) !== homeworkTermFilter) {
+            const filteredQuizzes = combinedQuizzes.filter((item) => {
+              if (homeworkTermFilter !== 'all' && Number(item.skill_term_number || 1) !== homeworkTermFilter) {
                 return false;
               }
+              if (quizSourceFilter === 'module' && !item.is_module_quiz) return false;
+              if (quizSourceFilter === 'teacher' && !item.is_teacher_quiz) return false;
               if (!q) return true;
-              const hay = `${item.name} ${item.skill_display_name || item.skill_name || ''} ${item.skill_week_label || ''}`.toLowerCase();
+              const hay = `${item.name} ${item.module_title || ''} ${item.skill_display_name || item.skill_name || ''} ${item.skill_week_label || ''} term ${item.skill_term_number || 1}`.toLowerCase();
               return hay.includes(q);
-            };
-            const activeList = teacherQuizzesAssigned.filter(matchesQuiz);
-            const readyList = teacherQuizzesReady.filter(matchesQuiz);
+            });
 
-            if (!questsLoading && activeList.length === 0 && readyList.length === 0) {
+            // Group & sort by Term -> Curriculum Topic (week order + topic name) -> Quiz Title
+            const byTerm = new Map<
+              number,
+              Map<string, { key: string; topic: string; weekLabel: string; weekStart: number; quizzes: EducationalQuest[] }>
+            >();
+            for (const quiz of filteredQuizzes) {
+              const term = Number(quiz.skill_term_number || 1);
+              const topic = quiz.skill_display_name || quiz.skill_name || 'Mathematics';
+              const topicKey = `quiz:${term}:${quiz.skill || topic}`;
+              let topics = byTerm.get(term);
+              if (!topics) {
+                topics = new Map();
+                byTerm.set(term, topics);
+              }
+              const existing = topics.get(topicKey);
+              if (existing) {
+                existing.quizzes.push(quiz);
+              } else {
+                topics.set(topicKey, {
+                  key: topicKey,
+                  topic,
+                  weekLabel: quiz.skill_week_label || '',
+                  weekStart: quiz.skill_week_start ?? 999,
+                  quizzes: [quiz],
+                });
+              }
+            }
+
+            const groupedQuizzesByTerm = Array.from(byTerm.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([term, topics]) => {
+                const topicGroups = Array.from(topics.values())
+                  .map((g) => ({
+                    ...g,
+                    quizzes: [...g.quizzes].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
+                  }))
+                  .sort((a, b) => a.weekStart - b.weekStart || a.topic.localeCompare(b.topic));
+                const total = topicGroups.reduce((sum, g) => sum + g.quizzes.length, 0);
+                return { term, total, topicGroups };
+              });
+
+            const allTopicKeys = groupedQuizzesByTerm.flatMap((tg) => tg.topicGroups.map((g) => g.key));
+            const allExpanded = allTopicKeys.length > 0 && allTopicKeys.every((k) => expandedQuizGroups.has(k));
+            const isSearching = q.length > 0;
+
+            const toggleQuizTopicGroup = (key: string) => {
+              setExpandedQuizGroups((prev) => {
+                const next = new Set(prev);
+                if (next.has(key)) next.delete(key);
+                else next.add(key);
+                return next;
+              });
+            };
+
+            const renderQuizCard = (quest: EducationalQuest) => {
+              const progress = Array.isArray(quest.progress) ? quest.progress : [];
+              const done = progress.filter((p: any) => p.status === 'completed').length;
+              const total = progress.length || learnerCount;
+              const expanded = expandedQuestIds.includes(quest.id);
+              const isModule = Boolean(quest.is_module_quiz);
+              const isReadyStandalone = !isModule && !quest.is_assigned;
+              const isLive = Boolean(quest.is_live);
+              const sourceLabel = isModule
+                ? (quest.is_teacher_quiz ? 'AI Module Quiz' : 'DepEd Module Quiz')
+                : 'Teacher Quiz';
+
+              if (isReadyStandalone) {
+                return (
+                  <View key={`${quest.id}:${quest.item_id || 'standalone'}`} style={styles.questCard}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                          <Text style={[styles.statusBadgeMini, { color: teacherColors.aiViolet, backgroundColor: teacherColors.aiVioletSoft }]}>
+                            READY
+                          </Text>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.inkMuted }} numberOfLines={1}>
+                            {sourceLabel}
+                          </Text>
+                        </View>
+                        <Text style={styles.questName}>{quest.name}</Text>
+                        <Text style={{ fontSize: 11.5, color: teacherColors.inkMuted, marginTop: 3 }}>
+                          {quest.problem_count ?? 0} {(quest.problem_count ?? 0) === 1 ? 'problem' : 'problems'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Preview ${quest.name}`}
+                          onPress={() => openQuestPreview(quest.id, quest.name)}
+                          style={[styles.questRemove, { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.border }]}
+                        >
+                          <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => {
+                            setAssignmentMode('assessment');
+                            setQuestToAssign(quest);
+                          }}
+                          style={styles.generatePrimaryCta}
+                        >
+                          <Text style={styles.generatePrimaryCtaText}>Assign</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
+                );
+              }
+
               return (
-                <View style={styles.smallEmpty}>
-                  <MaterialIcons name="quiz" size={34} color={teacherColors.aiViolet} />
-                  <Text style={styles.smallEmptyTitle}>
-                    {q || homeworkTermFilter !== 'all' ? 'No matching quizzes' : 'No teacher quizzes yet'}
-                  </Text>
-                  <Text style={styles.smallEmptyText}>
-                    Generate an AI quiz draft, approve it in the Review Queue, and assign it here — separate from Skill Tree & BKT mastery.
-                  </Text>
-                  <Pressable onPress={openGenerateModal} style={[styles.generateButton, { marginTop: 12 }]}>
-                    <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
-                    <Text style={styles.generateButtonText}>Generate AI Quiz</Text>
+                <View key={`${quest.id}:${quest.item_id || 'live'}`} style={styles.questCard}>
+                  <Pressable
+                    onPress={() =>
+                      setExpandedQuestIds((prev) =>
+                        prev.includes(quest.id) ? prev.filter((id) => id !== quest.id) : [...prev, quest.id],
+                      )
+                    }
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
+                          <Text
+                            style={[
+                              styles.statusBadgeMini,
+                              isLive ? styles.statusBadgeLive : styles.statusBadgeDraft,
+                            ]}
+                          >
+                            {isLive ? 'LIVE' : 'DRAFT'}
+                          </Text>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.inkMuted }} numberOfLines={1}>
+                            {sourceLabel}
+                          </Text>
+                        </View>
+                        <Text style={styles.questName}>{quest.name}</Text>
+                        {!!quest.module_title && (
+                          <Text style={{ fontSize: 11, color: teacherColors.inkMuted, marginTop: 2 }} numberOfLines={1}>
+                            Module: {quest.module_title}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        {quest.problem_count != null && (
+                          <View style={styles.hwGroupCountPill}>
+                            <Text style={styles.hwGroupCountText}>{quest.problem_count} Q</Text>
+                          </View>
+                        )}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Preview ${quest.name}`}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            openQuestPreview(quest.id, quest.name);
+                          }}
+                          style={{ padding: 4 }}
+                        >
+                          <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
+                        </Pressable>
+                        <MaterialIcons
+                          name={expanded ? 'expand-less' : 'expand-more'}
+                          size={20}
+                          color={teacherColors.inkMuted}
+                        />
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.primary }}>
+                        {done}/{total} submitted
+                      </Text>
+                      <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
+                        {quest.due_date
+                          ? `Due ${new Date(quest.due_date).toLocaleDateString()}`
+                          : isModule
+                            ? (isLive ? 'Visible in Content' : 'Hidden (Draft in Content)')
+                            : 'Class Quiz'}
+                      </Text>
+                    </View>
                   </Pressable>
+                  {expanded && progress.length > 0 && (
+                    <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, paddingTop: 8, gap: 6 }}>
+                      {progress.map((p: any) => (
+                        <View key={p.id || p.student} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ fontSize: 12, color: teacherColors.ink, fontWeight: '600' }}>
+                            {p.student_name || p.student_username || 'Student'}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '800',
+                              color:
+                                p.status === 'completed'
+                                  ? teacherColors.success
+                                  : p.status === 'overdue'
+                                    ? teacherColors.danger
+                                    : teacherColors.inkMuted,
+                            }}
+                          >
+                            {p.status === 'completed' ? 'Submitted' : p.status === 'overdue' ? 'Overdue' : 'Pending'}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               );
-            }
+            };
 
             return (
               <>
-                {activeList.length > 0 && (
-                  <>
-                    <View style={styles.hwGroupHeader}>
-                      <MaterialIcons name="check-circle" size={16} color={teacherColors.success} />
-                      <Text style={styles.hwGroupTitle}>Live for Class</Text>
-                      <View style={styles.hwGroupCountPill}>
-                        <Text style={styles.hwGroupCountText}>{activeList.length}</Text>
-                      </View>
-                    </View>
-                    {activeList.map((quest) => {
-                      const progress = Array.isArray(quest.progress) ? quest.progress : [];
-                      const done = progress.filter((p: any) => p.status === 'completed').length;
-                      const total = progress.length || learnerCount;
-                      const expanded = expandedQuestIds.includes(quest.id);
-                      const metaLine = [
-                        quest.skill_term_number ? `Term ${quest.skill_term_number}` : null,
-                        quest.skill_week_label || null,
-                        quest.skill_display_name || quest.skill_name || null,
-                      ].filter(Boolean).join(' · ');
+                <View style={[styles.hwSortBar, { justifyContent: 'space-between' }]}>
+                  <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
+                    {([
+                      { id: 'all', label: 'All Quizzes' },
+                      { id: 'module', label: 'Module' },
+                      { id: 'teacher', label: 'Teacher AI' },
+                    ] as const).map((src) => {
+                      const active = quizSourceFilter === src.id;
                       return (
-                        <View key={quest.id} style={styles.questCard}>
-                          <Pressable
-                            onPress={() =>
-                              setExpandedQuestIds((prev) =>
-                                prev.includes(quest.id) ? prev.filter((id) => id !== quest.id) : [...prev, quest.id],
-                              )
-                            }
-                          >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                              <View style={{ flex: 1 }}>
-                                {!!metaLine && (
-                                  <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.primary, marginBottom: 2 }} numberOfLines={1}>
-                                    {metaLine}
-                                  </Text>
-                                )}
-                                <Text style={styles.questName}>{quest.name}</Text>
-                              </View>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                {quest.problem_count != null && (
-                                  <View style={styles.hwGroupCountPill}>
-                                    <Text style={styles.hwGroupCountText}>{quest.problem_count} Q</Text>
-                                  </View>
-                                )}
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={`Preview ${quest.name}`}
-                                  onPress={(e) => {
-                                    e.stopPropagation?.();
-                                    openQuestPreview(quest.id, quest.name);
-                                  }}
-                                  style={{ padding: 4 }}
-                                >
-                                  <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
-                                </Pressable>
-                                <MaterialIcons
-                                  name={expanded ? 'expand-less' : 'expand-more'}
-                                  size={20}
-                                  color={teacherColors.inkMuted}
-                                />
-                              </View>
-                            </View>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.primary }}>
-                                {done}/{total} submitted
-                              </Text>
-                              <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
-                                {quest.due_date ? `Due ${new Date(quest.due_date).toLocaleDateString()}` : 'Non-BKT Quiz'}
-                              </Text>
-                            </View>
-                          </Pressable>
-                          {expanded && progress.length > 0 && (
-                            <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, paddingTop: 8, gap: 6 }}>
-                              {progress.map((p: any) => (
-                                <View key={p.id || p.student} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                                  <Text style={{ fontSize: 12, color: teacherColors.ink, fontWeight: '600' }}>
-                                    {p.student_name || p.student_username || 'Student'}
-                                  </Text>
-                                  <Text
-                                    style={{
-                                      fontSize: 11,
-                                      fontWeight: '800',
-                                      color:
-                                        p.status === 'completed'
-                                          ? teacherColors.success
-                                          : p.status === 'overdue'
-                                            ? teacherColors.danger
-                                            : teacherColors.inkMuted,
-                                    }}
-                                  >
-                                    {p.status === 'completed' ? 'Submitted' : p.status === 'overdue' ? 'Overdue' : 'Pending'}
-                                  </Text>
-                                </View>
-                              ))}
-                            </View>
-                          )}
-                        </View>
+                        <Pressable
+                          key={src.id}
+                          onPress={() => setQuizSourceFilter(src.id)}
+                          style={[styles.hwSortChip, active && styles.hwSortChipActive]}
+                        >
+                          <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
+                            {src.label}
+                          </Text>
+                        </Pressable>
                       );
                     })}
-                  </>
-                )}
+                  </View>
+                  {allTopicKeys.length > 0 && (
+                    <Pressable
+                      onPress={() =>
+                        setExpandedQuizGroups(allExpanded ? new Set() : new Set(allTopicKeys))
+                      }
+                      style={styles.hwSortChip}
+                    >
+                      <Text style={styles.hwSortChipText}>
+                        {allExpanded ? 'Collapse All' : 'Expand All'}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
 
-                {readyList.length > 0 && (
-                  <>
-                    <View style={[styles.hwGroupHeader, activeList.length > 0 && { marginTop: 12 }]}>
-                      <MaterialIcons name="auto-awesome" size={16} color={teacherColors.aiViolet} />
-                      <Text style={styles.hwGroupTitle}>Ready to Assign</Text>
-                      <View style={styles.hwGroupCountPill}>
-                        <Text style={styles.hwGroupCountText}>{readyList.length}</Text>
+                {!questsLoading && groupedQuizzesByTerm.length === 0 ? (
+                  <View style={styles.smallEmpty}>
+                    <MaterialIcons name="quiz" size={34} color={teacherColors.primary} />
+                    <Text style={styles.smallEmptyTitle}>
+                      {q || homeworkTermFilter !== 'all' || quizSourceFilter !== 'all'
+                        ? 'No matching quizzes'
+                        : 'No quizzes yet'}
+                    </Text>
+                    <Text style={styles.smallEmptyText}>
+                      Quizzes inside your Content modules and approved teacher quizzes will appear here, sorted by term and topic.
+                    </Text>
+                  </View>
+                ) : (
+                  groupedQuizzesByTerm.map((termGroup) => (
+                    <View key={termGroup.term} style={{ marginBottom: 10 }}>
+                      <View style={styles.libraryTermDivider}>
+                        <Text style={styles.libraryTermDividerText}>
+                          TERM {termGroup.term} · {termGroup.total} {termGroup.total === 1 ? 'QUIZ' : 'QUIZZES'}
+                        </Text>
                       </View>
-                    </View>
-                    {readyList.map((quest) => {
-                      const metaLine = [
-                        quest.skill_term_number ? `Term ${quest.skill_term_number}` : null,
-                        quest.skill_week_label || null,
-                        quest.skill_display_name || quest.skill_name || null,
-                      ].filter(Boolean).join(' · ');
-                      return (
-                        <View key={quest.id} style={styles.questCard}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                            <View style={{ flex: 1 }}>
-                              {!!metaLine && (
-                                <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.primary, marginBottom: 2 }} numberOfLines={1}>
-                                  {metaLine}
+                      {termGroup.topicGroups.map((tg) => {
+                        const isExpanded = isSearching || expandedQuizGroups.has(tg.key);
+                        const liveInTopic = tg.quizzes.filter((qz) => qz.is_live).length;
+                        return (
+                          <View key={tg.key} style={{ marginBottom: 8 }}>
+                            <Pressable onPress={() => toggleQuizTopicGroup(tg.key)} style={styles.hwGroupHeader}>
+                              <MaterialIcons
+                                name={isExpanded ? 'folder-open' : 'folder'}
+                                size={17}
+                                color={teacherColors.primary}
+                              />
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.hwGroupTitle} numberOfLines={2}>{tg.topic}</Text>
+                                <Text style={styles.hwGroupSub} numberOfLines={1}>
+                                  {[tg.weekLabel || null, `${liveInTopic}/${tg.quizzes.length} live`].filter(Boolean).join(' · ')}
                                 </Text>
-                              )}
-                              <Text style={styles.questName}>{quest.name}</Text>
-                              <Text style={{ fontSize: 11.5, color: teacherColors.inkMuted, marginTop: 3 }}>
-                                {quest.problem_count ?? 0} {(quest.problem_count ?? 0) === 1 ? 'problem' : 'problems'} · Non-BKT Quiz
-                              </Text>
-                            </View>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`Preview ${quest.name}`}
-                                onPress={() => openQuestPreview(quest.id, quest.name)}
-                                style={[styles.questRemove, { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.border }]}
-                              >
-                                <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
-                              </Pressable>
-                              <Pressable
-                                accessibilityRole="button"
-                                onPress={() => {
-                                  setAssignmentMode('assessment');
-                                  setQuestToAssign(quest);
-                                }}
-                                style={styles.generatePrimaryCta}
-                              >
-                                <Text style={styles.generatePrimaryCtaText}>Assign</Text>
-                              </Pressable>
-                            </View>
+                              </View>
+                              <View style={styles.hwGroupCountPill}>
+                                <Text style={styles.hwGroupCountText}>
+                                  {tg.quizzes.length} {tg.quizzes.length === 1 ? 'quiz' : 'quizzes'}
+                                </Text>
+                              </View>
+                              <MaterialIcons
+                                name={isExpanded ? 'expand-less' : 'expand-more'}
+                                size={20}
+                                color={teacherColors.inkMuted}
+                              />
+                            </Pressable>
+                            {isExpanded && tg.quizzes.map(renderQuizCard)}
                           </View>
-                        </View>
-                      );
-                    })}
-                  </>
+                        );
+                      })}
+                    </View>
+                  ))
                 )}
               </>
             );
@@ -4793,6 +5353,297 @@ export default function TeacherClassWorkspace({
           </FormSheet>
         </SheetBackdrop>
       </Modal>
+
+      {/* Bulk Live / Draft Content Selection Modal */}
+      <Modal
+        animationType="slide"
+        transparent
+        visible={showBulkPublishModal}
+        onRequestClose={() => {
+          if (!bulkPublishing) setShowBulkPublishModal(false);
+        }}
+      >
+        <SheetBackdrop style={styles.overlay}>
+          <FormSheet style={[styles.sheet, { maxHeight: '86%', paddingBottom: 22 }]}>
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetTitle}>Manage Live / Draft</Text>
+                <Text style={styles.sheetSubtitle}>
+                  Select modules or expand to pick specific lessons &amp; quizzes
+                </Text>
+              </View>
+              <Pressable
+                disabled={bulkPublishing}
+                onPress={() => setShowBulkPublishModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close bulk visibility manager"
+                style={styles.closeBtn}
+              >
+                <MaterialIcons name="close" size={22} color={teacherColors.inkMuted} />
+              </Pressable>
+            </View>
+
+            {/* Modal Term Filter */}
+            <View style={[styles.termFilterRow, { marginBottom: 10 }]}>
+              {([
+                { id: 'all', label: 'All' },
+                { id: 1, label: 'Term 1' },
+                { id: 2, label: 'Term 2' },
+                { id: 3, label: 'Term 3' },
+              ] as const).map((t) => {
+                const active = bulkModalTerm === t.id;
+                return (
+                  <Pressable
+                    key={String(t.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setBulkModalTerm(t.id)}
+                    style={[styles.termFilterPill, active && styles.termFilterPillActive]}
+                  >
+                    <Text style={[styles.termFilterPillText, active && styles.termFilterPillTextActive]}>
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Quick Select Presets */}
+            <View style={styles.bulkPresetRow}>
+              <Pressable onPress={() => applyBulkPreset('all')} style={styles.bulkPresetChip}>
+                <Text style={styles.bulkPresetChipText}>Select All</Text>
+              </Pressable>
+              <Pressable onPress={() => applyBulkPreset('drafts')} style={styles.bulkPresetChip}>
+                <Text style={styles.bulkPresetChipText}>Drafts Only</Text>
+              </Pressable>
+              <Pressable onPress={() => applyBulkPreset('live')} style={styles.bulkPresetChip}>
+                <Text style={styles.bulkPresetChipText}>Live Only</Text>
+              </Pressable>
+              <Pressable onPress={() => applyBulkPreset('clear')} style={styles.bulkPresetChip}>
+                <Text style={[styles.bulkPresetChipText, { color: teacherColors.inkMuted }]}>Clear</Text>
+              </Pressable>
+            </View>
+
+            {/* Modules & Inner Items Checklist */}
+            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+              {filteredBulkModules.length === 0 ? (
+                <Text style={[styles.noModulesHint, { textAlign: 'center', paddingVertical: 24 }]}>
+                  No modules in this term yet.
+                </Text>
+              ) : (
+                filteredBulkModules.map((entry) => {
+                  const { mod, termNum, skillLabel, visibleItems, selectableItems } = entry;
+                  const modSelected = bulkSelectedModuleIds.includes(mod.id);
+                  const selectedChildCount = selectableItems.filter((it: any) =>
+                    bulkSelectedItemIds.includes(it.id),
+                  ).length;
+                  const allChildrenSelected =
+                    selectableItems.length === 0 || selectedChildCount === selectableItems.length;
+                  const isChecked = modSelected && allChildrenSelected;
+                  const isPartial = !isChecked && (modSelected || selectedChildCount > 0);
+                  const isExpanded = bulkExpandedModuleIds.includes(mod.id);
+                  const liveItemCount = visibleItems.filter((it: any) => it.status === 'published').length;
+
+                  return (
+                    <View key={mod.id} style={styles.bulkModuleCard}>
+                      <View style={styles.bulkModuleRow}>
+                        <Pressable
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: isChecked ? true : isPartial ? 'mixed' : false }}
+                          onPress={() => toggleBulkModuleSelection(entry)}
+                          style={styles.bulkCheckTap}
+                        >
+                          <MaterialIcons
+                            name={
+                              isChecked
+                                ? 'check-box'
+                                : isPartial
+                                  ? 'indeterminate-check-box'
+                                  : 'check-box-outline-blank'
+                            }
+                            size={22}
+                            color={isChecked || isPartial ? teacherColors.primary : teacherColors.inkSubtle}
+                          />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.bulkModuleMeta} numberOfLines={1}>
+                              Term {termNum} · {skillLabel}
+                            </Text>
+                            <Text style={styles.bulkModuleTitle} numberOfLines={2}>
+                              {mod.title}
+                            </Text>
+                            <Text style={styles.bulkModuleSub}>
+                              {liveItemCount}/{visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'} live
+                            </Text>
+                          </View>
+                        </Pressable>
+
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text
+                            style={[
+                              styles.statusBadgeMini,
+                              mod.is_published ? styles.statusBadgeLive : styles.statusBadgeDraft,
+                            ]}
+                          >
+                            {mod.is_published ? 'LIVE' : 'DRAFT'}
+                          </Text>
+                          {visibleItems.length > 0 && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`${isExpanded ? 'Collapse' : 'Expand'} items in ${mod.title}`}
+                              onPress={() =>
+                                setBulkExpandedModuleIds((prev) =>
+                                  prev.includes(mod.id)
+                                    ? prev.filter((id) => id !== mod.id)
+                                    : [...prev, mod.id],
+                                )
+                              }
+                              style={styles.iconActionMini}
+                            >
+                              <MaterialIcons
+                                name={isExpanded ? 'expand-less' : 'expand-more'}
+                                size={20}
+                                color={teacherColors.inkSecondary}
+                              />
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+
+                      {isExpanded && visibleItems.length > 0 && (
+                        <View style={styles.bulkItemList}>
+                          {visibleItems.map((it: any) => {
+                            const selectable = isBulkSelectableItem(it);
+                            const checked = bulkSelectedItemIds.includes(it.id);
+                            const itemTypeLabel =
+                              it.type === 'note'
+                                ? 'Lesson Note'
+                                : it.type === 'activity'
+                                  ? 'Quiz'
+                                  : it.type === 'ai_lesson'
+                                    ? 'AI Lesson'
+                                    : 'Item';
+                            return (
+                              <Pressable
+                                key={it.id}
+                                disabled={!selectable}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked, disabled: !selectable }}
+                                onPress={() => toggleBulkItemSelection(entry, it.id)}
+                                style={[styles.bulkItemRow, !selectable && { opacity: 0.55 }]}
+                              >
+                                <MaterialIcons
+                                  name={checked ? 'check-box' : 'check-box-outline-blank'}
+                                  size={19}
+                                  color={checked ? teacherColors.primary : teacherColors.inkSubtle}
+                                />
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                  <Text style={styles.bulkItemTitle} numberOfLines={2}>
+                                    {it.title}
+                                  </Text>
+                                  <Text style={styles.bulkItemSub}>{itemTypeLabel}</Text>
+                                </View>
+                                <Text
+                                  style={[
+                                    styles.statusBadgeMini,
+                                    !selectable
+                                      ? styles.reviewActionBadge
+                                      : it.status === 'published'
+                                        ? styles.statusBadgeLive
+                                        : styles.statusBadgeDraft,
+                                  ]}
+                                >
+                                  {!selectable ? 'AI REVIEW' : it.status === 'published' ? 'LIVE' : 'DRAFT'}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            {/* Footer Action Buttons */}
+            <View style={styles.bulkModalFooter}>
+              <Text style={styles.bulkSelectionCount}>
+                {bulkSelectedModuleIds.length}{' '}
+                {bulkSelectedModuleIds.length === 1 ? 'module' : 'modules'} ·{' '}
+                {bulkSelectedItemIds.length}{' '}
+                {bulkSelectedItemIds.length === 1 ? 'item' : 'items'} selected
+              </Text>
+              <View style={styles.bulkModalActions}>
+                <Pressable
+                  disabled={
+                    bulkPublishing ||
+                    (bulkSelectedModuleIds.length === 0 && bulkSelectedItemIds.length === 0)
+                  }
+                  onPress={() =>
+                    void runBulkPublish('draft', {
+                      module_ids: bulkSelectedModuleIds,
+                      item_ids: bulkSelectedItemIds,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.bulkActionBtn,
+                    styles.bulkActionBtnDraft,
+                    (pressed ||
+                      bulkPublishing ||
+                      (bulkSelectedModuleIds.length === 0 && bulkSelectedItemIds.length === 0)) && {
+                      opacity: 0.5,
+                    },
+                  ]}
+                >
+                  {bulkPublishing ? (
+                    <ActivityIndicator size="small" color={teacherColors.warning} />
+                  ) : (
+                    <>
+                      <MaterialIcons name="visibility-off" size={16} color={teacherColors.warning} />
+                      <Text style={[styles.bulkActionBtnText, { color: teacherColors.warning }]}>
+                        Set Draft
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+
+                <Pressable
+                  disabled={
+                    bulkPublishing ||
+                    (bulkSelectedModuleIds.length === 0 && bulkSelectedItemIds.length === 0)
+                  }
+                  onPress={() =>
+                    void runBulkPublish('publish', {
+                      module_ids: bulkSelectedModuleIds,
+                      item_ids: bulkSelectedItemIds,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.bulkActionBtn,
+                    styles.bulkActionBtnLive,
+                    (pressed ||
+                      bulkPublishing ||
+                      (bulkSelectedModuleIds.length === 0 && bulkSelectedItemIds.length === 0)) && {
+                      opacity: 0.5,
+                    },
+                  ]}
+                >
+                  {bulkPublishing ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <MaterialIcons name="visibility" size={16} color="#FFFFFF" />
+                      <Text style={[styles.bulkActionBtnText, { color: '#FFFFFF' }]}>
+                        Set Live
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          </FormSheet>
+        </SheetBackdrop>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -5148,6 +5999,208 @@ const styles = StyleSheet.create({
   },
 
   termFilterRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  contentHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  contentSummaryBadge: {
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  contentSummaryBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: teacherColors.inkSecondary,
+  },
+  bulkBar: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  bulkBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  bulkBtnLive: {
+    backgroundColor: teacherColors.successSoft,
+    borderColor: teacherColors.successBorder,
+  },
+  bulkBtnDraft: {
+    backgroundColor: teacherColors.warningSoft,
+    borderColor: teacherColors.warningBorder,
+  },
+  bulkBtnSelect: {
+    backgroundColor: teacherColors.primarySoft,
+    borderColor: teacherColors.primaryBorder,
+  },
+  bulkBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  bulkStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  bulkStatusPillSync: {
+    backgroundColor: teacherColors.primarySoft,
+    borderColor: teacherColors.primaryBorder,
+  },
+  bulkStatusPillSuccess: {
+    backgroundColor: teacherColors.successSoft,
+    borderColor: teacherColors.successBorder,
+  },
+  bulkStatusPillWarning: {
+    backgroundColor: teacherColors.warningSoft,
+    borderColor: teacherColors.warningBorder,
+  },
+  bulkStatusPillText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bulkPresetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginBottom: 10,
+  },
+  bulkPresetChip: {
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  bulkPresetChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: teacherColors.primary,
+  },
+  bulkModuleCard: {
+    backgroundColor: teacherColors.surfaceWarm,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 13,
+    padding: 10,
+    marginBottom: 8,
+  },
+  bulkModuleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bulkCheckTap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minWidth: 0,
+  },
+  bulkModuleMeta: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: teacherColors.inkMuted,
+  },
+  bulkModuleTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: teacherColors.ink,
+    marginTop: 1,
+  },
+  bulkModuleSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: teacherColors.inkMuted,
+    marginTop: 1,
+  },
+  bulkItemList: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.borderSubtle,
+    gap: 6,
+  },
+  bulkItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    backgroundColor: teacherColors.surface,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: teacherColors.borderSubtle,
+  },
+  bulkItemTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: teacherColors.ink,
+  },
+  bulkItemSub: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: teacherColors.inkMuted,
+  },
+  bulkModalFooter: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.border,
+  },
+  bulkSelectionCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: teacherColors.inkSecondary,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  bulkModalActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  bulkActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  bulkActionBtnDraft: {
+    backgroundColor: teacherColors.warningSoft,
+    borderColor: teacherColors.warningBorder,
+  },
+  bulkActionBtnLive: {
+    backgroundColor: teacherColors.success,
+    borderColor: teacherColors.success,
+  },
+  bulkActionBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
   termFilterPill: {
     flex: 1,
     paddingVertical: 8,

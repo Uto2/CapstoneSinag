@@ -265,11 +265,11 @@ def generate_drafts(user, plan):
     # Compact 3-part remedial package configuration:
     # 1. Targeted mini-explanation (saved on plan.explanation)
     # 2. Guided Practice: 2 scaffolded step-by-step problems (mode='practice', does not affect BKT)
-    # 3. Fresh Remedial Quiz: 3-4 unseen independent multiple-choice questions (mode='assessment', counts for BKT)
+    # 3. Fresh Remedial Quiz: 5 unseen independent multiple-choice questions (mode='assessment', counts for BKT)
     is_foundational = band in ('not_assessed', 'beginner', 'developing')
     practice_difficulty = 'easy' if is_foundational else 'average'
     followup_difficulty = 'easy' if band in ('not_assessed', 'beginner') else 'average'
-    followup_count = 4 if is_foundational else 3
+    followup_count = 5
 
     avoid = list(exposed_questions(plan))
     for existing_tpl in existing.values():

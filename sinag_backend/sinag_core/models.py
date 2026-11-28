@@ -121,9 +121,9 @@ class PasswordResetOTP(models.Model):
 # ==============================================================================
 
 class Class(models.Model):
-    adaptive_engine_enabled = models.BooleanField(default=False)
+    adaptive_engine_enabled = models.BooleanField(default=True)
     struggle_alerts_enabled = models.BooleanField(default=True)
-    calculator_enabled = models.BooleanField(default=False)
+    calculator_enabled = models.BooleanField(default=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Class_ID')
     teacher = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='classes_taught', limit_choices_to={'role': 'teacher'}, db_column='Class_UserId')
     name = models.CharField(max_length=100, db_column='Class_Name')

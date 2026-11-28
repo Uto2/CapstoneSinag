@@ -133,7 +133,7 @@ class TeacherQuestionBankViewSet(viewsets.GenericViewSet):
                 classroom,
                 skill,
                 tier=request.data.get('tier', 'mixed'),
-                count=request.data.get('count', 6),
+                count=request.data.get('count', 5),
                 micro_skill_id=request.data.get('micro_skill_id'),
                 focus_context=request.data.get('focus_context', ''),
             )

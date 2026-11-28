@@ -3503,7 +3503,7 @@ def provision_starter_modules_for_class(
                 title=spec["module_title"],
                 description=spec["module_description"],
                 order=spec["module_order"],
-                is_published=True,
+                is_published=False,
             )
             new_modules.append(mod)
             summary["modules_created"].append(spec["module_title"])
@@ -3516,7 +3516,7 @@ def provision_starter_modules_for_class(
                 LessonItem(
                     module=mod,
                     type="note",
-                    status="published",
+                    status="draft",
                     title=spec["note_title"],
                     content=note_payload,
                     generation_metadata=note_gen_meta,
@@ -3540,7 +3540,7 @@ def provision_starter_modules_for_class(
                 LessonItem(
                     module=mod,
                     type="activity",
-                    status="published",
+                    status="draft",
                     title=spec["activity_title"],
                     content={},
                     generation_metadata=activity_gen_meta,
@@ -3607,7 +3607,7 @@ def provision_starter_modules_for_class(
                     title=spec["module_title"],
                     description=spec["module_description"],
                     order=spec["module_order"],
-                    is_published=True,
+                    is_published=False,
                 )
             else:
                 if not module.is_published:
@@ -3659,7 +3659,7 @@ def provision_starter_modules_for_class(
                 LessonItem.objects.create(
                     module=module,
                     type="note",
-                    status="published",
+                    status="draft",
                     title=spec["note_title"],
                     content=note_payload,
                     generation_metadata=note_gen_meta,
@@ -3711,7 +3711,7 @@ def provision_starter_modules_for_class(
                 LessonItem.objects.create(
                     module=module,
                     type="activity",
-                    status="published",
+                    status="draft",
                     title=spec["activity_title"],
                     content={},
                     generation_metadata=activity_gen_meta,
@@ -4328,7 +4328,7 @@ def fast_bulk_provision_trimester_bow_modules(*, apply=True):
                 title=spec["module_title"],
                 description=spec["module_description"],
                 order=spec["module_order"],
-                is_published=True,
+                is_published=False,
             )
             new_modules.append(mod)
 
@@ -4347,7 +4347,7 @@ def fast_bulk_provision_trimester_bow_modules(*, apply=True):
                 LessonItem(
                     module=mod,
                     type="note",
-                    status="published",
+                    status="draft",
                     title=spec["note_title"],
                     content=note_payload,
                     generation_metadata=_build_generation_metadata(spec, "note", note_hash),
@@ -4361,7 +4361,7 @@ def fast_bulk_provision_trimester_bow_modules(*, apply=True):
                 LessonItem(
                     module=mod,
                     type="activity",
-                    status="published",
+                    status="draft",
                     title=spec["activity_title"],
                     content={},
                     generation_metadata=_build_generation_metadata(spec, "activity", act_hash),

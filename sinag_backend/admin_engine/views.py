@@ -43,23 +43,15 @@ class IsAppAdmin(permissions.BasePermission):
 
 
 class CanViewSystemHealth(IsAppAdmin):
-    """Keep platform access protected, with an explicit loopback-only dev preview."""
+    """Allow platform superadmins (global scope) and school admins (school-scoped telemetry)."""
     def has_permission(self, request, view):
         if super().has_permission(request, view):
             return True
-        from ipaddress import ip_address
-        from urllib.parse import urlsplit
-        if not (settings.DEBUG and getattr(settings, 'LOCAL_SCHOOL_ADMIN_HEALTH', False)
-                and request.user.is_authenticated and request.user.role == 'admin' and request.user.school_id):
-            return False
-        try:
-            local_peer = ip_address(request.META.get('REMOTE_ADDR', '')).is_loopback
-            hostname = urlsplit('http://' + request.get_host()).hostname
-            local_host = hostname == 'localhost' or ip_address(hostname).is_loopback
-        except (ValueError, TypeError):
-            return False
-        return local_peer and local_host and request.META.get('HTTP_ORIGIN') in {
-            'http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001'}
+        return bool(
+            request.user.is_authenticated
+            and request.user.role == 'admin'
+            and request.user.school_id
+        )
 
 
 def scoped_classes(user):
@@ -1027,23 +1019,28 @@ class SystemHealthView(APIView):
     def get(self, request):
         from api.insights import Period
         from .insights import telemetry_summary
+        is_platform = bool(request.user.is_superuser)
+        access_scope = 'platform_admin' if is_platform else 'school_admin'
+        telemetry_qs = TelemetryLog.objects.all() if is_platform else TelemetryLog.objects.filter(school_id=request.user.school_id)
+        interaction_qs = Interaction.objects.all() if is_platform else Interaction.objects.filter(user__school_id=request.user.school_id)
+
         period = Period(request.query_params, '24H')
-        telemetry = telemetry_summary(TelemetryLog.objects.all(), period)
+        telemetry = telemetry_summary(telemetry_qs, period)
         month = Period({'start': timezone.localdate().replace(day=1).isoformat(), 'end': timezone.localdate().isoformat()})
-        month_telemetry = telemetry_summary(TelemetryLog.objects.all(), month)
+        month_telemetry = telemetry_summary(telemetry_qs, month)
         if request.query_params.get('export') == 'csv':
             from api.insights import csv_response
             return csv_response('sinag-ai-telemetry.csv', ['Date', 'Recorded requests', 'Successful parsed outputs', 'p95 latency ms', 'Recorded tokens', 'Scope', 'Period'],
                 [[row['date'], row['requests'], row['successes'], row['latency_p95_ms'], row['tokens'],
-                  'platform_admin' if request.user.is_superuser else 'local_development', period.label] for row in telemetry['daily']])
+                  access_scope, period.label] for row in telemetry['daily']])
         today = timezone.localdate()
-        total_interactions_today = Interaction.objects.filter(timestamp__date=today).count()
-        total_interactions = Interaction.objects.count()
+        total_interactions_today = interaction_qs.filter(timestamp__date=today).count()
+        total_interactions = interaction_qs.count()
         total_embeddings = DocumentEmbedding.objects.count()
 
         # Aggregate Telemetry Logs
         # Fetch up to 100 recent logs to build a timeseries (e.g. grouped by hour or just a sequence)
-        recent_logs = list(period.filter(TelemetryLog.objects.all(), 'timestamp').order_by('-timestamp')[:100])
+        recent_logs = list(period.filter(telemetry_qs, 'timestamp').order_by('-timestamp')[:100])
         avg_latency = None
         latency_history = []
         throughput_history = []
@@ -1060,10 +1057,20 @@ class SystemHealthView(APIView):
                 latency_history.insert(0, round(chunk_avg_lat))
                 throughput_history.insert(0, chunk_tokens)
 
+        avg_latency_ms = telemetry['latency_average_ms']
+        if avg_latency_ms is None:
+            avg_latency_ms = month_telemetry['latency_average_ms']
+        if avg_latency_ms is None:
+            fallback_latencies = list(
+                telemetry_qs.filter(latency_ms__gte=0).order_by('-timestamp').values_list('latency_ms', flat=True)[:50]
+            )
+            if fallback_latencies:
+                avg_latency_ms = sum(fallback_latencies) / len(fallback_latencies)
+
         return Response({
             "status": "healthy",
             "checked_at": timezone.now().isoformat(),
-            "access_scope": 'platform_admin' if request.user.is_superuser else 'local_development',
+            "access_scope": access_scope,
             "services": {
                 "django": {"status": "online", "detail": "This authenticated backend request succeeded."},
                 "database": {"status": "online", "detail": "Database queries for this request succeeded."},
@@ -1076,7 +1083,7 @@ class SystemHealthView(APIView):
             "total_embeddings": total_embeddings,
             "total_curriculum_chunks": CurriculumDocument.objects.count(),
             
-            "gemini_avg_latency_ms": round(telemetry['latency_average_ms']) if telemetry['latency_average_ms'] is not None else None,
+            "gemini_avg_latency_ms": round(avg_latency_ms) if avg_latency_ms is not None else None,
             "rag_requests_per_min": None,
             "db_cpu_load_pct": None,
             "estimated_api_cost_mtd": month_telemetry['estimated_cost_usd'],

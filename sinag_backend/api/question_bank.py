@@ -322,7 +322,7 @@ def current_student_tier(user, skill):
 
 
 @transaction.atomic
-def record_bank_shortage(user, classroom, skill, *, tier=None, requested_count=3):
+def record_bank_shortage(user, classroom, skill, *, tier=None, requested_count=5):
     """Create or deduplicate an open BankShortageRequest for (classroom, skill, tier)."""
     Class.objects.select_for_update().get(pk=classroom.pk)
     resolved_tier = tier if tier in ('easy', 'medium', 'hard', 'any') else current_student_tier(user, skill)
@@ -345,7 +345,7 @@ def record_bank_shortage(user, classroom, skill, *, tier=None, requested_count=3
         difficulty_tier=resolved_tier,
         status='open',
         waiting_student_ids=[sid],
-        requested_count=max(1, min(int(requested_count or 3), 12)),
+        requested_count=max(1, min(int(requested_count or 5), 12)),
     )
 
 
@@ -392,7 +392,7 @@ def generate_bank_items(
     skill,
     *,
     tier='mixed',
-    count=6,
+    count=5,
     micro_skill_id=None,
     focus_context='',
 ):
@@ -404,7 +404,7 @@ def generate_bank_items(
     if classroom.grade_level != skill.grade_level:
         raise ValidationError('This topic does not match the class grade level.')
     try:
-        total_count = max(1, min(int(count or 6), 12))
+        total_count = max(1, min(int(count or 5), 12))
     except (TypeError, ValueError):
         raise ValidationError('Enter a valid item count between 1 and 12.')
 

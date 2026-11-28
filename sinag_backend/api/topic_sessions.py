@@ -80,6 +80,7 @@ def candidate(user, classroom, skill):
     activity_items = list(
         LessonItem.objects.filter(
             module__class_ref=classroom, module__skill=skill,
+            module__is_published=True,
             type='activity', status='published', quest__isnull=False,
             ai_generated=False,
         ).exclude(quest_id__in=seen).select_related('quest', 'module').order_by('module__order', 'order', 'created_at')

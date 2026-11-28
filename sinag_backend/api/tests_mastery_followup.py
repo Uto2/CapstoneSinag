@@ -264,17 +264,17 @@ class MasteryFollowupTests(APITestCase):
         self.assertEqual(status(attempt)['status'], 'awaiting_teacher')
         self.assertEqual(LessonReviewQueue.objects.count(), 2)
 
-    def test_followup_question_count_scales_with_mastery(self):
+    def test_followup_question_count_is_fixed_at_five(self):
         from .mastery_followup import followup_question_count
         self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
         mastery = UserMastery.objects.create(user=self.student, skill=self.skill, p_l=.25)
         self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
         mastery.p_l = .45; mastery.save()
-        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 4)
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
         mastery.p_l = .70; mastery.save()
-        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 3)
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
         mastery.p_l = .88; mastery.save()
-        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 2)
+        self.assertEqual(followup_question_count(self.student.pk, self.skill.pk), 5)
 
     def test_multi_step_scaffolded_problem_updates_bkt_once_on_final_step(self):
         step2 = ScaffoldedStep.objects.create(problem=self.problem, skill=self.skill, step_order=2, expected_regex='2')

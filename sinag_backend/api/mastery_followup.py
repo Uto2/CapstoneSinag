@@ -260,16 +260,11 @@ def validate_fresh(payload, attempt):
         raise ValidationError('Follow-up must contain distinct, unseen math problems.')
 
 
+FIXED_MASTERY_QUESTION_COUNT = 5
+
+
 def followup_question_count(user_id, skill_id):
-    mastery = UserMastery.objects.filter(user_id=user_id, skill_id=skill_id).only('p_l').first()
-    p_l = mastery.p_l if mastery else 0.0
-    if p_l >= 0.85:
-        return 2
-    if p_l >= 0.60:
-        return 3
-    if p_l >= 0.30:
-        return 4
-    return 5
+    return FIXED_MASTERY_QUESTION_COUNT
 
 
 def generate(job):

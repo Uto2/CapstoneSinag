@@ -17,7 +17,7 @@ import {
   Activity,
   Server,
   Cpu,
-  DollarSign,
+  Sparkles,
   Info,
   LayoutDashboard,
   LineChart as LineChartIcon,
@@ -30,10 +30,10 @@ Chart.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, To
 
 const SERVICES = [
   ['django', 'Django REST API', 'Authenticated backend request verified'],
-  ['database', 'PostgreSQL & pgvector', 'Relational & vector store connection verified'],
+  ['database', 'Supabase PostgreSQL', 'Relational & curriculum vector store verified'],
   ['bkt', 'BKT Mastery Engine', 'Evaluated per student step submission'],
   ['rag', 'MATATAG RAG Pipeline', 'Evaluated during curriculum retrieval'],
-  ['gemini', 'Google Gemini AI', 'Evaluated on hint & draft generation'],
+  ['gemini', 'AI Generation Engine', 'Azure OpenAI primary · Gemini embeddings & fallback'],
 ];
 
 export default function SystemHealthPage() {
@@ -258,15 +258,21 @@ export default function SystemHealthPage() {
           <div className="cards-row cards-row-4">
             <div className="health-card">
               <div className="kpi-label">
-                <span>Gemini Avg Latency</span>
+                <span>AI Avg Response Time</span>
                 <span className="kpi-icon">
                   <Activity size={15} />
                 </span>
               </div>
               <div className="health-metric">
-                {displayMetric(health?.gemini_avg_latency_ms, ' ms')}
+                {state === 'loading'
+                  ? '—'
+                  : typeof health?.gemini_avg_latency_ms === 'number' &&
+                      Number.isFinite(health.gemini_avg_latency_ms) &&
+                      health.gemini_avg_latency_ms >= 0
+                    ? `${health.gemini_avg_latency_ms.toLocaleString()} ms`
+                    : 'No calls yet'}
               </div>
-              <div className="kpi-trend info">Average recorded generation time</div>
+              <div className="kpi-trend info">Average Azure OpenAI / Gemini latency</div>
             </div>
 
             <div className="health-card">
@@ -299,22 +305,28 @@ export default function SystemHealthPage() {
 
             <div className="health-card">
               <div className="kpi-label">
-                <span>Est. API Usage (MTD)</span>
+                <span>AI Requests (MTD)</span>
                 <span
                   className="kpi-icon"
                   style={{ background: 'var(--amber-glow)', color: 'var(--amber)' }}
                 >
-                  <DollarSign size={15} />
+                  <Sparkles size={15} />
                 </span>
               </div>
               <div className="health-metric">
-                {Number.isFinite(health?.estimated_api_cost_mtd)
-                  ? `$${health.estimated_api_cost_mtd.toFixed(2)}`
-                  : state === 'loading'
-                    ? '—'
-                    : 'Not Configured'}
+                {displayMetric(health?.month_telemetry?.request_count)}
               </div>
-              <div className="kpi-trend info">Month-to-date token pricing estimate</div>
+              <div className="kpi-trend info">
+                {(() => {
+                  const mt = health?.month_telemetry;
+                  if (!mt || !mt.request_count) return 'Month-to-date AI generation requests';
+                  const mtdTokens = (mt.daily || []).reduce((sum, d) => sum + (d.tokens || 0), 0);
+                  const rate = mt.success_rate === null ? null : `${(mt.success_rate * 100).toFixed(0)}% ok`;
+                  return [rate, mtdTokens > 0 ? `${mtdTokens.toLocaleString()} tokens` : null]
+                    .filter(Boolean)
+                    .join(' · ') || 'Month-to-date AI generation requests';
+                })()}
+              </div>
             </div>
           </div>
 
@@ -453,15 +465,14 @@ export default function SystemHealthPage() {
             <details className="methodology-details">
               <summary>
                 <Info size={14} style={{ color: 'var(--blue)' }} />
-                <span>Telemetry &amp; Cost Estimation Notes</span>
+                <span>Telemetry Notes</span>
               </summary>
               <div style={{ marginTop: 10, lineHeight: 1.6 }}>
                 <p>{health.telemetry.definition}</p>
                 {health.month_telemetry && (
                   <p style={{ marginTop: 6 }}>
-                    Month-to-date pricing coverage: {health.month_telemetry.priced_request_count}/
-                    {health.month_telemetry.request_count} recorded requests (
-                    {health.month_telemetry.unpriced_request_count} unpriced).
+                    Month-to-date total: {health.month_telemetry.request_count} recorded AI requests (
+                    {health.month_telemetry.success_count} valid outputs).
                   </p>
                 )}
               </div>

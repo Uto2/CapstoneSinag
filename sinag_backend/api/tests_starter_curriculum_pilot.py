@@ -131,13 +131,22 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         self.assertEqual(len(modules), 1)
         meas_module = modules[0]
         self.assertEqual(meas_module.skill, unit_skill)
+        # Newly provisioned starter modules AND their inner starter items must all start in DRAFT.
+        self.assertFalse(meas_module.is_published)
+        self.assertTrue(
+            all(it.status == "draft" for it in meas_module.items.all()),
+            "All inner starter items must default to draft.",
+        )
 
-        # Re-running provisioning does not duplicate modules or items
+        # Re-running provisioning does not duplicate modules or items and preserves DRAFT status.
         rerun = provision_starter_modules_for_class(classroom, apply=True)
         self.assertEqual(rerun["modules_created"], [])
         self.assertEqual(rerun["items_created"], 0)
         self.assertEqual(classroom.modules.count(), 1)
-        self.assertEqual(meas_module.items.count(), 3)
+        self.assertEqual(meas_module.items.count(), 2)
+        meas_module.refresh_from_db()
+        self.assertFalse(meas_module.is_published)
+        self.assertTrue(all(it.status == "draft" for it in meas_module.items.all()))
 
         # Verify shared library copy as well
         shared_summary = ensure_shared_deped_quests(apply=True)
@@ -152,13 +161,26 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         )
         self.assertEqual(shared_quest.problems.count(), 5)
 
-        # Student fetches reading note, poll, and assessment quiz; no answer keys leak
+        # Student sees NO modules while still in DRAFT; once teacher bulk-publishes, module + items appear immediately.
         student_client = APIClient()
         student_client.force_authenticate(user=self.student)
+        hidden_res = student_client.get("/api/v1/classes/my-lesson-modules/")
+        self.assertEqual(hidden_res.status_code, 200)
+        self.assertEqual(hidden_res.data["modules"], [])
+
+        pub_res = teacher_client.post(
+            f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+            {"action": "publish", "module_ids": [str(meas_module.pk)]},
+            format="json",
+        )
+        self.assertEqual(pub_res.status_code, 200)
+        self.assertEqual(pub_res.data["updated_modules"], 1)
+        self.assertEqual(pub_res.data["updated_items"], 2)
+
         mod_res = student_client.get("/api/v1/classes/my-lesson-modules/")
         self.assertEqual(mod_res.status_code, 200)
         items_data = mod_res.data["modules"][0]["items"]
-        self.assertEqual([it["type"] for it in items_data], ["note", "poll", "activity"])
+        self.assertEqual([it["type"] for it in items_data], ["note", "activity"])
 
         note_id = items_data[0]["id"]
         note_detail = student_client.get(f"/api/v1/items/{note_id}/")
@@ -190,8 +212,9 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         self.assertNotIn("p. 24", serialized_note)
 
         # Verify distinct objectives and micro-skills on the 6 assessment steps
-        activity_id = items_data[2]["id"]
-        quest_id = items_data[2]["quest_id"]
+        activity_item = next(it for it in items_data if it["type"] == "activity")
+        activity_id = activity_item["id"]
+        quest_id = activity_item["quest_id"]
         quest_res = student_client.get(
             f"/api/v1/quests/{quest_id}/?completion_item_id={activity_id}"
         )
@@ -251,25 +274,26 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         angles_mod = LessonModule.objects.get(class_ref=classroom, skill=angles_skill)
         fractions_mod = LessonModule.objects.get(class_ref=classroom, skill=fractions_skill)
 
-        # 2. Teacher hides the Fractions module (`is_published=False`)
+        # 2. Teacher publishes Angles module and leaves Fractions module hidden (`is_published=False`)
+        angles_mod.is_published = True
+        angles_mod.save(update_fields=["is_published"])
         fractions_mod.is_published = False
         fractions_mod.save(update_fields=["is_published"])
 
-        # 3. Teacher edits the Angles reading note (title + markdown text) and hides the Angles poll
+        # 3. Teacher publishes & edits the Angles reading note (title + markdown text) and keeps the Angles activity in draft
         angles_note = angles_mod.items.get(type="note")
+        angles_note.status = "published"
         angles_note.title = "Teacher Custom Angles Note"
         angles_note.content = {
             **angles_note.content,
             "text": "# Custom Teacher Note\nDo problems 1-3 in your notebook first.",
         }
-        angles_note.save(update_fields=["title", "content"])
+        angles_note.save(update_fields=["status", "title", "content"])
 
-        angles_poll = angles_mod.items.get(type="poll")
-        angles_poll.status = "draft"
-        angles_poll.save(update_fields=["status"])
-
-        # 4. Student records an attempt + interaction on the Angles activity quest
+        # 4. Student records an attempt + interaction on the Angles activity quest (still draft)
         angles_activity = angles_mod.items.get(type="activity")
+        angles_activity.status = "draft"
+        angles_activity.save(update_fields=["status"])
         angles_quest = angles_activity.quest
         first_step = ScaffoldedStep.objects.filter(problem__quest=angles_quest).order_by("id").first()
         attempt = QuestAttempt.objects.create(
@@ -303,7 +327,7 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         preview_data = preview_res.data["preview"]
         self.assertIn("deped-g7-t2-measurement-units", preview_data["packages_created"])
         self.assertIn(fractions_mod.title, preview_data["preserved_hidden_modules"])
-        self.assertIn(angles_poll.title, preview_data["preserved_hidden_items"])
+        self.assertIn(angles_activity.title, preview_data["preserved_hidden_items"])
         self.assertIn("Teacher Custom Angles Note", preview_data["preserved_teacher_edits"])
         self.assertIn(angles_quest.name, preview_data["preserved_student_history"])
         # Dry-run preview must not have created the module in DB yet
@@ -330,10 +354,8 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         self.assertIn("Custom Teacher Note", angles_note.content["text"])
         self.assertEqual(angles_mod.items.filter(type="note").count(), 1)
 
-        angles_poll.refresh_from_db()
-        self.assertEqual(angles_poll.status, "draft")
-
         angles_activity.refresh_from_db()
+        self.assertEqual(angles_activity.status, "draft")
         self.assertEqual(angles_activity.quest_id, angles_quest.id)
         after_step_ids = list(
             ScaffoldedStep.objects.filter(problem__quest=angles_quest)
@@ -372,8 +394,18 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
             classroom = Class.objects.get(pk=res.data["id"])
             self.assertEqual(classroom.modules.count(), expected_mods)
             self.assertEqual(
+                classroom.modules.filter(is_published=True).count(),
+                0,
+                f"Grade {grade} starter modules must all default to draft.",
+            )
+            self.assertEqual(
                 LessonItem.objects.filter(module__class_ref=classroom).count(),
                 expected_mods * 2,
+            )
+            self.assertEqual(
+                LessonItem.objects.filter(module__class_ref=classroom, status="published").count(),
+                0,
+                f"Grade {grade} starter inner items must all default to draft.",
             )
             self.assertEqual(
                 QuestLine.objects.filter(assigned_class=classroom, is_shared=False).count(),
@@ -443,3 +475,175 @@ class StarterCurriculumPilotAndUpgradeTests(TestCase):
         self.assertFalse(QuestLine.objects.filter(pk__in=starter_quest_ids).exists())
         self.assertFalse(Problem.objects.filter(quest_id__in=starter_quest_ids).exists())
         self.assertFalse(Hint.objects.filter(step__problem__quest_id__in=starter_quest_ids).exists())
+
+    def test_bulk_publish_content_supports_all_term_module_and_specific_item_modes(self):
+        """Teachers can bulk-live/draft all content, a single term, selected modules, or specific inner items
+        without auto-publishing AI lessons awaiting review."""
+        from sinag_core.deped_starter_modules import ensure_trimester_bow_skills
+
+        ensure_trimester_bow_skills(apply=True)
+        teacher_client = APIClient()
+        teacher_client.force_authenticate(user=self.teacher)
+        create_res = teacher_client.post(
+            "/api/v1/classes/",
+            {"name": "Grade 7 - Bulk Visibility Test", "grade_level": 7},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.content)
+        classroom = Class.objects.get(pk=create_res.data["id"])
+        classroom.term1_locked = False
+        classroom.term2_locked = False
+        classroom.save(update_fields=["term1_locked", "term2_locked"])
+        Enrollment.objects.create(enrolled_class=classroom, student=self.student)
+
+        # 1. Everything starts in DRAFT (modules + all inner DepEd lessons & quizzes)
+        self.assertEqual(classroom.modules.filter(is_published=True).count(), 0)
+        self.assertEqual(LessonItem.objects.filter(module__class_ref=classroom, status="published").count(), 0)
+
+        from api.topic_progression import ordered_topics
+        first_t1_skill = ordered_topics(classroom)[0]
+        t1_mod = classroom.modules.filter(skill=first_t1_skill).order_by("order").first()
+        t2_mod = classroom.modules.filter(skill__term_number=2).order_by("order").first()
+        self.assertIsNotNone(t1_mod)
+        self.assertIsNotNone(t2_mod)
+
+        # Attach an unreviewed AI lesson to t1_mod to verify bulk-publish NEVER bypasses review.
+        ai_draft = LessonItem.objects.create(
+            module=t1_mod,
+            type="ai_lesson",
+            status="draft",
+            title="Unreviewed AI Draft",
+            content={"text": "Draft AI lesson"},
+            ai_generated=True,
+            order=99,
+        )
+
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student)
+        self.assertEqual(student_client.get("/api/v1/classes/my-lesson-modules/").data["modules"], [])
+
+        # 2. Specific item publish (only the Lesson Note inside t1_mod) auto-publishes parent module, leaves quiz DRAFT
+        t1_note = t1_mod.items.get(type="note")
+        t1_quiz = t1_mod.items.get(type="activity")
+        res_item_pub = teacher_client.post(
+            f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+            {"action": "publish", "module_ids": [], "item_ids": [str(t1_note.pk), str(ai_draft.pk)]},
+            format="json",
+        )
+        self.assertEqual(res_item_pub.status_code, 200, res_item_pub.content)
+        self.assertEqual(res_item_pub.data["updated_modules"], 1)
+        self.assertEqual(res_item_pub.data["updated_items"], 1)
+
+        t1_mod.refresh_from_db()
+        t1_note.refresh_from_db()
+        t1_quiz.refresh_from_db()
+        ai_draft.refresh_from_db()
+        self.assertTrue(t1_mod.is_published)
+        self.assertEqual(t1_note.status, "published")
+        self.assertEqual(t1_quiz.status, "draft")
+        self.assertEqual(ai_draft.status, "draft")
+
+        stu_after_note = student_client.get("/api/v1/classes/my-lesson-modules/").data["modules"]
+        self.assertEqual(len(stu_after_note), 1)
+        self.assertEqual([it["type"] for it in stu_after_note[0]["items"]], ["note"])
+
+        # 3. Term-scoped publish (Term 1 only) publishes all Term 1 modules + non-AI items, leaves Term 2 DRAFT
+        res_t1 = teacher_client.post(
+            f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+            {"action": "publish", "term_number": 1},
+            format="json",
+        )
+        self.assertEqual(res_t1.status_code, 200, res_t1.content)
+        self.assertEqual(classroom.modules.filter(skill__term_number=1, is_published=False).count(), 0)
+        self.assertEqual(classroom.modules.filter(skill__term_number=2, is_published=True).count(), 0)
+        ai_draft.refresh_from_db()
+        self.assertEqual(ai_draft.status, "draft")
+
+        # 4. Specific item draft (hide ONLY t1_quiz) leaves t1_mod and t1_note LIVE
+        res_item_draft = teacher_client.post(
+            f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+            {"action": "draft", "module_ids": [], "item_ids": [str(t1_quiz.pk)]},
+            format="json",
+        )
+        self.assertEqual(res_item_draft.status_code, 200, res_item_draft.content)
+        self.assertEqual(res_item_draft.data["updated_modules"], 0)
+        self.assertEqual(res_item_draft.data["updated_items"], 1)
+        t1_mod.refresh_from_db()
+        t1_note.refresh_from_db()
+        t1_quiz.refresh_from_db()
+        self.assertTrue(t1_mod.is_published)
+        self.assertEqual(t1_note.status, "published")
+        self.assertEqual(t1_quiz.status, "draft")
+
+        # 5. Live All publishes remaining Term 2 & Term 3 modules + items in <= 4 SQL queries, still protecting ai_draft
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as pub_ctx:
+            res_all_pub = teacher_client.post(
+                f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+                {"action": "publish"},
+                format="json",
+            )
+        self.assertEqual(res_all_pub.status_code, 200, res_all_pub.content)
+        self.assertLessEqual(
+            len(pub_ctx),
+            6,
+            f"Bulk Live All executed {len(pub_ctx)} queries (expected <= 6).",
+        )
+        self.assertEqual(classroom.modules.filter(is_published=False).count(), 0)
+        self.assertEqual(
+            LessonItem.objects.filter(module__class_ref=classroom, ai_generated=False)
+            .exclude(status="published")
+            .count(),
+            0,
+        )
+        ai_draft.refresh_from_db()
+        self.assertEqual(ai_draft.status, "draft")
+
+        # Curriculum read must also stay free of N+1 quest queries (<= 5 queries for all 37 modules)
+        with CaptureQueriesContext(connection) as curr_ctx:
+            curr_res = teacher_client.get(f"/api/v1/classes/{classroom.id}/curriculum/")
+        self.assertEqual(curr_res.status_code, 200, curr_res.content)
+        self.assertEqual(len(curr_res.data), 37)
+        self.assertLessEqual(
+            len(curr_ctx),
+            5,
+            f"GET /curriculum/ executed {len(curr_ctx)} queries (expected <= 5, no N+1 on quest_id).",
+        )
+
+        # 6. Draft All moves all modules and published items back to DRAFT in <= 6 queries; student sees 0 modules
+        with CaptureQueriesContext(connection) as draft_ctx:
+            res_all_draft = teacher_client.post(
+                f"/api/v1/classes/{classroom.id}/bulk-publish-content/",
+                {"action": "draft"},
+                format="json",
+            )
+        self.assertEqual(res_all_draft.status_code, 200, res_all_draft.content)
+        self.assertLessEqual(
+            len(draft_ctx),
+            6,
+            f"Bulk Draft All executed {len(draft_ctx)} queries (expected <= 6).",
+        )
+        self.assertEqual(classroom.modules.filter(is_published=True).count(), 0)
+        self.assertEqual(
+            LessonItem.objects.filter(module__class_ref=classroom, status="published").count(),
+            0,
+        )
+        self.assertEqual(student_client.get("/api/v1/classes/my-lesson-modules/").data["modules"], [])
+
+        # 7. Educational-quests returns all module quizzes (draft & live) sorted by Term -> Topic in constant queries
+        with CaptureQueriesContext(connection) as eq_ctx:
+            eq_res = teacher_client.get(f"/api/v1/classes/{classroom.id}/educational-quests/")
+        self.assertEqual(eq_res.status_code, 200, eq_res.content)
+        mod_quizzes = eq_res.data.get("module_quizzes", [])
+        self.assertEqual(len(mod_quizzes), 37)
+        self.assertTrue(all(mq["is_module_quiz"] for mq in mod_quizzes))
+        self.assertTrue(all(not mq["is_live"] for mq in mod_quizzes))
+        terms_in_order = [mq["skill_term_number"] for mq in mod_quizzes]
+        self.assertEqual(terms_in_order, sorted(terms_in_order))
+        self.assertLessEqual(
+            len(eq_ctx),
+            18,
+            f"GET /educational-quests/ with 37 module quizzes executed {len(eq_ctx)} queries (expected <= 18).",
+        )

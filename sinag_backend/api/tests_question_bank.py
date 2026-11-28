@@ -337,6 +337,7 @@ class QuestionBankEndToEndTests(APITestCase):
 
         self.assertEqual(BankShortageRequest.objects.filter(status='open').count(), 1)
         shortage = BankShortageRequest.objects.get(status='open')
+        self.assertEqual(shortage.requested_count, 5)
         self.assertEqual(set(shortage.waiting_student_ids), {str(self.student.pk), str(self.student_b.pk)})
 
         # Teacher sees the single deduplicated shortage in Review summary and approves 12 fresh Easy items -> shortage auto-resolves!

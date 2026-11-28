@@ -111,7 +111,7 @@ export default function TeacherQuestionBankPanel({
   const [showGenModal, setShowGenModal] = useState(false);
   const [genSkillId, setGenSkillId] = useState('');
   const [genTier, setGenTier] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed');
-  const [genCount, setGenCount] = useState<number>(6);
+  const [genCount, setGenCount] = useState<number>(5);
   const [genFocus, setGenFocus] = useState('');
 
   const loadClasses = useCallback(async () => {
@@ -395,14 +395,14 @@ export default function TeacherQuestionBankPanel({
                       class_id: sh.class_id,
                       skill_id: sh.skill_id,
                       tier: sh.difficulty_tier === 'any' ? 'mixed' : sh.difficulty_tier,
-                      count: Math.max(3, sh.requested_count || 3),
+                      count: Math.max(5, sh.requested_count || 5),
                     })
                   }
                   style={[styles.refillBtn, busy && { opacity: 0.6 }]}
                 >
                   <MaterialIcons name="auto-awesome" size={15} color="#FFF" />
                   <Text style={styles.refillBtnText}>
-                    Generate {Math.max(3, sh.requested_count || 3)} {tierLabel} Bank Items
+                    Generate {Math.max(5, sh.requested_count || 5)} {tierLabel} Bank Items
                   </Text>
                 </Pressable>
               </View>
@@ -666,7 +666,7 @@ export default function TeacherQuestionBankPanel({
 
               <Text style={styles.fieldLabel}>How Many Individual Items</Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
-                {[3, 6, 9].map((n) => (
+                {[3, 5, 6, 9].map((n) => (
                   <Pressable
                     key={n}
                     onPress={() => setGenCount(n)}

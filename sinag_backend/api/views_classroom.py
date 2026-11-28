@@ -324,6 +324,94 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         classroom.save(update_fields=[field])
         return Response(ClassSerializer(classroom).data)
 
+    @action(detail=True, methods=['post'], url_path='bulk-publish-content')
+    def bulk_publish_content(self, request, pk=None):
+        """Publish (LIVE) or unpublish (DRAFT) modules and their inner items in bulk.
+
+        Accepts:
+        - action: 'publish' | 'draft'
+        - module_ids (optional list[UUID]): limit to specific modules
+        - item_ids (optional list[UUID]): limit inner item updates to specific items
+          (when publishing specific items, their parent modules are also set LIVE so
+          students can access them; when drafting specific items only, parent modules
+          remain untouched unless also listed in module_ids)
+        - term_number (optional 1|2|3): limit to modules in a specific term when
+          neither module_ids nor item_ids is provided
+        Never auto-publishes AI items awaiting or rejected from teacher review.
+        """
+        classroom = self._teacher_class(request, pk)
+        action = str(request.data.get('action') or '').strip().lower()
+        if action not in ('publish', 'draft'):
+            return Response({'error': "action must be 'publish' or 'draft'."}, status=status.HTTP_400_BAD_REQUEST)
+
+        target_pub = (action == 'publish')
+        has_module_ids = 'module_ids' in request.data and request.data.get('module_ids') is not None
+        has_item_ids = 'item_ids' in request.data and request.data.get('item_ids') is not None
+        term_number = request.data.get('term_number')
+
+        with transaction.atomic():
+            if has_item_ids:
+                raw_mod_ids = request.data.get('module_ids') if isinstance(request.data.get('module_ids'), list) else []
+                raw_item_ids = request.data.get('item_ids') if isinstance(request.data.get('item_ids'), list) else []
+
+                valid_mod_ids = set(
+                    LessonModule.objects.filter(class_ref=classroom, pk__in=raw_mod_ids)
+                    .values_list('pk', flat=True)
+                )
+                items_qs = LessonItem.objects.filter(module__class_ref=classroom, pk__in=raw_item_ids)
+
+                if target_pub:
+                    publishable_items_qs = (
+                        items_qs.exclude(type='ai_lesson').exclude(ai_generated=True)
+                    )
+                    parent_mod_ids = set(publishable_items_qs.values_list('module_id', flat=True))
+                    valid_mod_ids.update(parent_mod_ids)
+                    updated_modules = (
+                        LessonModule.objects.filter(pk__in=valid_mod_ids, is_published=False)
+                        .update(is_published=True)
+                        if valid_mod_ids
+                        else 0
+                    )
+                    updated_items = publishable_items_qs.filter(status='draft').update(status='published')
+                else:
+                    updated_modules = (
+                        LessonModule.objects.filter(pk__in=valid_mod_ids, is_published=True)
+                        .update(is_published=False)
+                        if valid_mod_ids
+                        else 0
+                    )
+                    updated_items = items_qs.filter(status='published').update(status='draft')
+            else:
+                modules_qs = LessonModule.objects.filter(class_ref=classroom)
+                items_qs = LessonItem.objects.filter(module__class_ref=classroom)
+                if has_module_ids:
+                    raw_mod_ids = request.data.get('module_ids') if isinstance(request.data.get('module_ids'), list) else []
+                    if not raw_mod_ids:
+                        return Response({'action': action, 'updated_modules': 0, 'updated_items': 0})
+                    modules_qs = modules_qs.filter(pk__in=raw_mod_ids)
+                    items_qs = items_qs.filter(module_id__in=raw_mod_ids)
+                elif term_number in (1, 2, 3, '1', '2', '3'):
+                    term_int = int(term_number)
+                    modules_qs = modules_qs.filter(skill__term_number=term_int)
+                    items_qs = items_qs.filter(module__skill__term_number=term_int)
+
+                updated_modules = modules_qs.filter(is_published=(not target_pub)).update(is_published=target_pub)
+                if target_pub:
+                    updated_items = (
+                        items_qs.filter(status='draft')
+                        .exclude(type='ai_lesson')
+                        .exclude(ai_generated=True)
+                        .update(status='published')
+                    )
+                else:
+                    updated_items = items_qs.filter(status='published').update(status='draft')
+
+        return Response({
+            'action': action,
+            'updated_modules': updated_modules,
+            'updated_items': updated_items,
+        })
+
     @action(detail=True, methods=['get'], url_path='educational-quests')
     def educational_quests(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
@@ -525,17 +613,27 @@ class ClassroomViewSet(viewsets.ModelViewSet):
 
         from .serializers import HomeworkSummarySerializer
         from .mastery import teacher_generated_quest_ids
+        from sinag_core.models import Problem
+
         assigned_ids = {q.pk for q in assigned}
-        # Also include any previously published module AI quizzes so they show up in the Teacher Quizzes tab.
-        module_ai_quest_ids = set(
+        # Fetch ALL module quizzes (DepEd starter + teacher AI, both draft & live) for the Quizzes tab,
+        # excluding targeted remedial quests so remedials stay segregated.
+        module_activity_items = list(
             LessonItem.objects.filter(
                 module__class_ref=classroom,
                 type='activity',
-                status='published',
-                ai_generated=True,
                 quest__isnull=False,
-            ).values_list('quest_id', flat=True)
-        ) - excluded_from_homework
+            )
+            .exclude(quest_id__in=excluded_from_homework)
+            .select_related('module', 'module__skill', 'quest', 'quest__skill')
+            .order_by('module__order', 'order', 'created_at')
+        )
+        module_activity_quest_ids = list({it.quest_id for it in module_activity_items})
+        module_ai_quest_ids = {
+            it.quest_id
+            for it in module_activity_items
+            if it.status == 'published' and it.ai_generated
+        }
         extra_ids = module_ai_quest_ids - assigned_ids
         extra_module_quizzes = (
             list(
@@ -548,8 +646,19 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             else []
         )
         all_candidates = assigned + available + extra_module_quizzes
-        candidate_ids = [q.pk for q in all_candidates]
+        candidate_ids = list({q.pk for q in all_candidates} | set(module_activity_quest_ids))
         teacher_ai_ids = teacher_generated_quest_ids(candidate_ids)
+
+        module_problem_counts = (
+            dict(
+                Problem.objects.filter(quest_id__in=module_activity_quest_ids)
+                .values('quest_id')
+                .annotate(c=Count('id'))
+                .values_list('quest_id', 'c')
+            )
+            if module_activity_quest_ids
+            else {}
+        )
 
         # Bulk-preload assignments and student progress in 2 queries instead of N+1 per quest/student.
         assignments_by_quest = {}
@@ -567,7 +676,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 assignments_by_quest.setdefault(asgn.quest_id, asgn)
 
         progress_by_quest = {}
-        progress_quest_ids = [q.pk for q in (assigned + extra_module_quizzes)]
+        progress_quest_ids = list({q.pk for q in (assigned + extra_module_quizzes)} | set(module_activity_quest_ids))
         if progress_quest_ids:
             for prog in QuestProgress.objects.filter(
                 class_ref=classroom,
@@ -595,6 +704,64 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         for q, row in zip(extra_module_quizzes, extra_data):
             row['is_teacher_quiz'] = q.pk in teacher_ai_ids
 
+        module_quizzes = []
+        for item in module_activity_items:
+            quest = item.quest
+            skill = item.module.skill or quest.skill
+            bow = get_skill_curriculum_placement(
+                skill.deped_code,
+                grade_level=skill.grade_level,
+                term_number=skill.term_number,
+                domain=skill.domain or '',
+            )
+            is_tq = bool(item.ai_generated or quest.pk in teacher_ai_ids)
+            is_live = bool(item.module.is_published and item.status == 'published')
+            prog_rows = [
+                {
+                    'id': str(p.pk),
+                    'student': str(p.student_id),
+                    'student_name': (f"{p.student.first_name} {p.student.last_name}".strip() or p.student.username),
+                    'student_username': p.student.username,
+                    'status': p.status,
+                    'completed_at': p.completed_at.isoformat() if p.completed_at else None,
+                }
+                for p in progress_by_quest.get(quest.pk, [])
+            ]
+            quiz_title = item.title or quest.name
+            module_quizzes.append({
+                '_sort': (
+                    skill_curriculum_sort_key(skill),
+                    item.module.order,
+                    item.order,
+                    quiz_title.lower(),
+                ),
+                'id': str(quest.pk),
+                'item_id': str(item.pk),
+                'module_id': str(item.module_id),
+                'module_title': item.module.title,
+                'module_is_published': bool(item.module.is_published),
+                'item_status': item.status,
+                'is_live': is_live,
+                'name': quiz_title,
+                'skill': str(skill.pk),
+                'skill_name': skill.name,
+                'skill_display_name': bow.get('display_name') or skill.name,
+                'skill_term_number': skill.term_number,
+                'skill_deped_code': skill.deped_code or '',
+                'skill_week_label': bow.get('week_label') or '',
+                'skill_week_start': bow.get('week_start'),
+                'source_kind': 'teacher_ai' if is_tq else 'deped_starter',
+                'is_teacher_quiz': is_tq,
+                'is_module_quiz': True,
+                'is_assigned': False,
+                'due_date': None,
+                'problem_count': module_problem_counts.get(quest.pk, 0),
+                'progress': prog_rows,
+            })
+        module_quizzes.sort(key=lambda row: row['_sort'])
+        for row in module_quizzes:
+            row.pop('_sort', None)
+
         teacher_quizzes_assigned = [
             {**row, 'is_assigned': True}
             for row in (assigned_data + extra_data)
@@ -609,6 +776,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
             'assigned': assigned_data,
             'remedials': remedials_payload,
             'available': available_data,
+            'module_quizzes': module_quizzes,
             'teacher_quizzes': {
                 'assigned': teacher_quizzes_assigned,
                 'ready': teacher_quizzes_ready,

@@ -83,7 +83,7 @@ const PILLAR_DATA = [
       {
         title: 'Rewards and customization',
         detail:
-          'A reward system and cosmetic shop let students customize their experience and encourage continued engagement.',
+          'An XP reward system and cosmetic shop let students personalize their experience and stay motivated.',
       },
     ],
   },
@@ -145,7 +145,7 @@ const PILLAR_DATA = [
       {
         title: 'Strict Multi-School Tenant Isolation',
         detail:
-          'Every API query in sinag_admin is scoped to your school_id—your student records, classes, and analytics are never visible to other schools.',
+          'Every query in the School Admin portal is strictly scoped to your school—your student records, classes, and analytics are never visible to other schools.',
       },
       {
         title: 'School-Wide Mastery Pivot Matrix',
@@ -181,7 +181,7 @@ const ONBOARDING_JOURNEY = [
     bullets: [
       'Prevents duplicate school codes across the platform',
       'Captures official representative role (Principal, Math Dept. Head, ICT Coordinator)',
-      'Immediately enters the SINAG Onboarding Verification Queue',
+      'Routes applications directly to the SINAG verification queue',
     ],
   },
   {
@@ -194,7 +194,7 @@ const ONBOARDING_JOURNEY = [
     bullets: [
       'Verifies DepEd School ID against regional school directories',
       'Confirms institutional email ownership before provisioning',
-      'One-click approval by SINAG App Admin staff',
+      'Fast review and approval by SINAG platform administrators',
     ],
   },
   {
@@ -205,7 +205,7 @@ const ONBOARDING_JOURNEY = [
     popupDesc:
       'Upon approval, SINAG generates a 256-bit random token, stores only its SHA-256 hash in PostgreSQL, and emails a 48-hour single-use setup link to the school administrator.',
     bullets: [
-      'Raw token is never stored in plaintext in the database',
+      'The raw token is never stored in plaintext in the database',
       'Re-issuing an invitation automatically expires any earlier unused link',
       'Single-use atomic transaction prevents replay attacks',
     ],
@@ -216,10 +216,10 @@ const ONBOARDING_JOURNEY = [
     short: 'Set up staff and student access.',
     popupTitle: 'Step 4: Dedicated School Workspace Activation',
     popupDesc:
-      'Clicking the activation link lets the School Admin confirm their school code, set a private password, and immediately enter the SINAG School Admin Studio (sinag_admin) with an active JWT session.',
+      'Clicking the activation link lets the School Admin confirm their school code, set a private password, and immediately enter the SINAG School Admin Portal in a secure, signed-in session.',
     bullets: [
       'Instant access to Bulk 12-Digit Student LRN CSV Import',
-      'Automated educator credential generation & email delivery',
+      'Fast teacher account setup with first-login password protection',
       'Full school-scoped mastery analytics and question bank access',
     ],
   },
@@ -333,6 +333,17 @@ function App() {
   const [challengeReset, setChallengeReset] = useState(0);
   const [selectedAppModal, setSelectedAppModal] = useState(null);
   const [selectedSchoolModal, setSelectedSchoolModal] = useState(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [adminProfile, setAdminProfile] = useState({
+    first_name: '',
+    last_name: '',
+    username: '',
+    email: '',
+    profile_bio: '',
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSuccess, setProfileSuccess] = useState('');
 
   // MATATAG Grade 7-10 Explorer state
 
@@ -350,6 +361,7 @@ function App() {
     contact_last_name: '',
     division: '',
     contact_role: 'School Principal / Head',
+    custom_contact_role: '',
     email: '',
   });
   const [applySuccess, setApplySuccess] = useState('');
@@ -709,13 +721,22 @@ function App() {
       setApplyError('Select a region and schools division.');
       return;
     }
+    const resolvedRole =
+      applyForm.contact_role === 'Other'
+        ? (applyForm.custom_contact_role || '').trim()
+        : applyForm.contact_role;
+    if (!resolvedRole) {
+      setApplyError('Please specify the representative designation.');
+      return;
+    }
     setBusy(true);
     setApplyError('');
     setApplySuccess('');
     try {
+      const { custom_contact_role, ...restForm } = applyForm;
       const data = await apiFetch('/api/v1/admin/invitations/applications/', {
         method: 'POST',
-        body: JSON.stringify(applyForm),
+        body: JSON.stringify({ ...restForm, contact_role: resolvedRole }),
       });
       setApplySuccess(
         data.message ||
@@ -726,9 +747,10 @@ function App() {
         school_code: '',
         region: '',
         contact_first_name: '',
-    contact_last_name: '',
-    division: '',
+        contact_last_name: '',
+        division: '',
         contact_role: 'School Principal / Head',
+        custom_contact_role: '',
         email: '',
       });
     } catch (err) {
@@ -1002,7 +1024,7 @@ function App() {
                   setApplyModalOpen(true);
                 }}
               >
-                <Send size={15} /> Apply your school
+                <Send size={15} /> Register your school
               </button>
               <button
                 type="button"
@@ -1058,7 +1080,7 @@ function App() {
                       setApplyModalOpen(true);
                     }}
                   >
-                    <Send size={15} /> Apply your school
+                    <Send size={15} /> Register your school
                   </button>
                 </div>
               </motion.nav>
@@ -1092,14 +1114,14 @@ function App() {
                     setApplyModalOpen(true);
                   }}
                 >
-                  <Send size={16} /> Apply your school
+                  <Send size={16} /> Register your school
                 </motion.button>
                 <a
                   href={ANDROID_APK_URL}
                   download="SINAG-Mobile-v1.0.0.apk"
                   className="btn secondary hero-apk-link"
                 >
-                  <Download size={16} /> Download Android App (.apk)
+                  <Download size={16} /> Download Android app (.apk)
                 </a>
               </div>
 
@@ -1163,7 +1185,7 @@ function App() {
                       </h3>
                       <p className="pillar-desc">
                         {pillar.id === 'student-app' && 'Practice one skill at a time as mastery grows.'}
-                        {pillar.id === 'teacher-studio' && 'Use mastery insights to help learners who need it.'}
+                        {pillar.id === 'teacher-studio' && 'Use mastery insights to support learners who need help.'}
                         {pillar.id === 'school-studio' && 'Organize access and see progress across classes.'}
                       </p>
                     </div>
@@ -1216,7 +1238,7 @@ function App() {
                   setApplyModalOpen(true);
                 }}
               >
-                <Send size={16} /> Apply your school
+                <Send size={16} /> Register your school
               </button>
             </div>
             <div className="school-cta-steps" aria-label="School onboarding steps">
@@ -1354,7 +1376,7 @@ function App() {
                           setApplyModalOpen(true);
                         }}
                       >
-                        <Send size={15} /> Apply your school
+                        <Send size={15} /> Register your school
                       </button>
                   </div>
                 </motion.div>
@@ -1420,7 +1442,7 @@ function App() {
                       className="secondary"
                       onClick={() => setActiveJourneyModal(null)}
                     >
-                      Got It
+                      Got it
                     </button>
                     <button
                       type="button"
@@ -1429,14 +1451,14 @@ function App() {
                         setApplyModalOpen(true);
                       }}
                     >
-                      Start Step 01 Now
+                      Register your school
                     </button>
                   </div>
                 </motion.div>
               </motion.div>
             )}
 
-            {/* MODAL D: APPLY YOUR SCHOOL TO SINAG POP-UP MODAL */}
+            {/* MODAL D: REGISTER YOUR SCHOOL POP-UP MODAL */}
             {applyModalOpen && (
               <motion.div
                 className="modal-backdrop"
@@ -1459,7 +1481,7 @@ function App() {
                         <img src={sinagLogo} alt="" />
                       </span>
                       <div>
-                        <h3>Apply your school</h3>
+                        <h3>Register your school</h3>
                         <p className="card-subtitle">
                           Submit your school details for verification and setup.
                         </p>
@@ -1486,7 +1508,7 @@ function App() {
                         style={{ marginBottom: 10 }}
                       />
                       <h4 style={{ fontSize: 19, margin: '0 0 8px' }}>
-                        School Onboarding Application Submitted!
+                        Application submitted!
                       </h4>
                       <p
                         style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}
@@ -1536,11 +1558,24 @@ function App() {
                           <div className="school-field school-field-wide designation-dropdown">
                             <label className="school-field-label" htmlFor="apply-designation">Designation</label>
                             <LocationDropdown id="apply-designation" name="contact_role" value={applyForm.contact_role}
-                              options={['School Principal / Head', 'Math Department Head', 'School ICT Coordinator', 'Division / District Representative']}
-                              onChange={(value) => setApplyForm({ ...applyForm, contact_role: value })} />
+                              options={['School Principal / Head', 'Math Department Head', 'School ICT Coordinator', 'Division / District Representative', 'Other']}
+                              onChange={(value) => setApplyForm({ ...applyForm, contact_role: value, ...(value !== 'Other' ? { custom_contact_role: '' } : {}) })} />
                           </div>
+                          {applyForm.contact_role === 'Other' && (
+                            <div className="school-field school-field-wide">
+                              <label className="school-field-label" htmlFor="apply-custom-designation">Specify designation</label>
+                              <input
+                                id="apply-custom-designation"
+                                required
+                                maxLength={80}
+                                placeholder="e.g. School Registrar, Academic Coordinator"
+                                value={applyForm.custom_contact_role}
+                                onChange={(event) => setApplyForm({ ...applyForm, custom_contact_role: event.target.value })}
+                              />
+                            </div>
+                          )}
                           <div className="school-field school-field-wide">
-                            <label className="school-field-label" htmlFor="apply-email">DepEd email</label>
+                            <label className="school-field-label" htmlFor="apply-email">Official school email</label>
                             <input id="apply-email" required type="email" autoComplete="email" placeholder="principal@school.edu.ph"
                               value={applyForm.email} onChange={(event) => setApplyForm({ ...applyForm, email: event.target.value })} />
                           </div>
@@ -1599,7 +1634,7 @@ function App() {
                         </h3>
                         <p className="card-subtitle">
                           {loginModalMode === 'signin'
-                            ? 'Your workspace opens automatically.'
+                            ? 'Sign in with your School Admin or App Admin account.'
                             : forgotStep === 1
                               ? 'We will send a 6-digit code to your admin email.'
                               : forgotStep === 2
@@ -1914,7 +1949,33 @@ function App() {
               <span className="nav-count-badge">{counts.schools}</span>
             </a>
           </nav>
-          <div className="admin-sidebar-user"><span className="operator-dot" />{session?.claims?.username || 'appadmin'}</div>
+          <button
+            type="button"
+            className="admin-sidebar-user"
+            style={{ background: 'transparent', border: 0, width: '100%', justifyContent: 'flex-start', cursor: 'pointer', boxShadow: 'none' }}
+            onClick={() => {
+              setProfileError('');
+              setProfileSuccess('');
+              setProfileModalOpen(true);
+              apiFetch('/api/v1/auth/profile/')
+                .then((p) => {
+                  if (p) {
+                    setAdminProfile({
+                      first_name: p.first_name || '',
+                      last_name: p.last_name || '',
+                      username: p.username || '',
+                      email: p.email || '',
+                      profile_bio: p.profile_bio || '',
+                    });
+                  }
+                })
+                .catch(() => {});
+            }}
+            title="Edit your App Admin profile"
+          >
+            <span className="operator-dot" />
+            {(`${adminProfile.first_name || ''} ${adminProfile.last_name || ''}`.trim()) || adminProfile.username || session?.claims?.username || 'appadmin'}
+          </button>
         </aside>
         <header className="topbar">
           <div className="admin-topbar-mobile-left">
@@ -1932,6 +1993,30 @@ function App() {
             </a>
           </div>
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setProfileError('');
+                setProfileSuccess('');
+                setProfileModalOpen(true);
+                apiFetch('/api/v1/auth/profile/')
+                  .then((p) => {
+                    if (p) {
+                      setAdminProfile({
+                        first_name: p.first_name || '',
+                        last_name: p.last_name || '',
+                        username: p.username || '',
+                        email: p.email || '',
+                        profile_bio: p.profile_bio || '',
+                      });
+                    }
+                  })
+                  .catch(() => {});
+              }}
+            >
+              <Users size={14} /> <span>Edit Profile</span>
+            </button>
             <button
               type="button"
               className="secondary admin-topbar-theme"
@@ -2694,6 +2779,136 @@ function App() {
                     Done
                   </button>
                 </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* MODAL 3: APP ADMIN EDIT PROFILE */}
+        <AnimatePresence>
+          {profileModalOpen && (
+            <motion.div
+              className="modal-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !profileSaving && setProfileModalOpen(false)}
+            >
+              <motion.div
+                className="modal-dialog"
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxWidth: 480 }}
+              >
+                <div className="modal-header">
+                  <div>
+                    <h2 style={{ margin: 0 }}>Edit Profile</h2>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
+                      Update your App Administrator name and account details
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="modal-close"
+                    disabled={profileSaving}
+                    onClick={() => setProfileModalOpen(false)}
+                    aria-label="Close edit profile modal"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {profileError && <p className="error" style={{ marginTop: 10 }}>{profileError}</p>}
+                {profileSuccess && <p className="success" style={{ marginTop: 10 }}>{profileSuccess}</p>}
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setProfileSaving(true);
+                    setProfileError('');
+                    setProfileSuccess('');
+                    try {
+                      const updated = await apiFetch('/api/v1/auth/profile/', {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                          first_name: adminProfile.first_name.trim(),
+                          last_name: adminProfile.last_name.trim(),
+                          username: adminProfile.username.trim(),
+                          profile_bio: adminProfile.profile_bio.trim(),
+                        }),
+                      });
+                      setAdminProfile((prev) => ({
+                        ...prev,
+                        first_name: updated.first_name || '',
+                        last_name: updated.last_name || '',
+                        username: updated.username || prev.username,
+                        email: updated.email || prev.email,
+                        profile_bio: updated.profile_bio || '',
+                      }));
+                      setProfileSuccess('Profile updated successfully.');
+                    } catch (err) {
+                      setProfileError(err?.message || 'Could not update profile.');
+                    } finally {
+                      setProfileSaving(false);
+                    }
+                  }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}
+                >
+                  <label>
+                    First Name
+                    <input
+                      value={adminProfile.first_name}
+                      onChange={(e) => setAdminProfile((p) => ({ ...p, first_name: e.target.value }))}
+                      placeholder="e.g. Cydel"
+                      maxLength={150}
+                    />
+                  </label>
+                  <label>
+                    Last Name
+                    <input
+                      value={adminProfile.last_name}
+                      onChange={(e) => setAdminProfile((p) => ({ ...p, last_name: e.target.value }))}
+                      placeholder="e.g. Judilla"
+                      maxLength={150}
+                    />
+                  </label>
+                  <label>
+                    Username
+                    <input
+                      value={adminProfile.username}
+                      onChange={(e) => setAdminProfile((p) => ({ ...p, username: e.target.value }))}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Email (read-only)
+                    <input value={adminProfile.email} readOnly style={{ opacity: 0.7 }} />
+                  </label>
+                  <label>
+                    Role / Bio (optional)
+                    <input
+                      value={adminProfile.profile_bio}
+                      onChange={(e) => setAdminProfile((p) => ({ ...p, profile_bio: e.target.value }))}
+                      placeholder="e.g. SINAG Platform Administrator"
+                      maxLength={200}
+                    />
+                  </label>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={profileSaving}
+                      onClick={() => setProfileModalOpen(false)}
+                    >
+                      Close
+                    </button>
+                    <button type="submit" disabled={profileSaving}>
+                      {profileSaving ? 'Saving...' : 'Save Profile'}
+                    </button>
+                  </div>
+                </form>
               </motion.div>
             </motion.div>
           )}

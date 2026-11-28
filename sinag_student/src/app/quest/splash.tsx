@@ -15,7 +15,6 @@ import { useAuth } from '../../context/AuthContext';
 import { matchesSession, sessionScope } from '../../lib/sessionScope';
 import { loadQuestDetail, savedQuest } from '../../lib/offlineLearning';
 import { cachedCoreGrant } from '../../lib/content/coreOffline';
-import OfflineDownloadButton from '../../components/OfflineDownloadButton';
 import {
   AppHeader,
   Card,
@@ -279,8 +278,6 @@ export default function QuizSplashScreen() {
             ))}
           </View>
         )}
-
-        {!completedRun && <OfflineDownloadButton quest={{ questId, assignmentId, completionItemId }} />}
       </ScrollView>
 
       {/* Sticky Bottom Start / Results Bar */}

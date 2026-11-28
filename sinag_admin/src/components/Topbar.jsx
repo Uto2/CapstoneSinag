@@ -371,7 +371,19 @@ export default function Topbar({ onToggleSidebar }) {
   });
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const username = localStorage.getItem('sinag_admin_username') || 'School Admin';
+  const [username, setUsername] = useState(
+    () => localStorage.getItem('sinag_admin_display_name') || localStorage.getItem('sinag_admin_username') || 'School Admin'
+  );
+
+  useEffect(() => {
+    const syncName = () => {
+      setUsername(
+        localStorage.getItem('sinag_admin_display_name') || localStorage.getItem('sinag_admin_username') || 'School Admin'
+      );
+    };
+    window.addEventListener('sinag-profile-updated', syncName);
+    return () => window.removeEventListener('sinag-profile-updated', syncName);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {

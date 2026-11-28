@@ -687,7 +687,7 @@ class OptionAOneTakeRemediationTests(APITestCase):
         self.assertEqual(prac_kwargs['question_format'], 'scaffolded')
         self.assertIn('Carry over addition', prac_kwargs['focus_context'])
         self.assertEqual(foll_kwargs['purpose'], 'followup')
-        self.assertEqual(foll_kwargs['question_count'], 4)
+        self.assertEqual(foll_kwargs['question_count'], 5)
         self.assertEqual(foll_kwargs['question_format'], 'multiple_choice')
         self.assertIn('Add 18 + 7 step by step.', foll_kwargs['avoid_problems'])
 

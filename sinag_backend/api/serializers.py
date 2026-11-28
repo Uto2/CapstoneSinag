@@ -110,7 +110,7 @@ from sinag_core.models import (
 )
 
 class LessonItemSerializer(serializers.ModelSerializer):
-    quest_id = serializers.UUIDField(source='quest.id', read_only=True, allow_null=True)
+    quest_id = serializers.UUIDField(read_only=True, allow_null=True)
     is_completed = serializers.SerializerMethodField()
     availability = serializers.SerializerMethodField()
 
@@ -226,8 +226,8 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SinagUser
-        fields = ['id', 'username', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
-        read_only_fields = ['id', 'role', 'school_code', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'school_code', 'avatar_id', 'profile_bio', 'profile_banner', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
+        read_only_fields = ['id', 'email', 'role', 'school_code', 'login_streak', 'current_xp', 'lifetime_xp', 'lifetime_xp_is_estimate', 'unlimited_xp', 'level']
 
     def validate_username(self, value):
         value = value.strip()

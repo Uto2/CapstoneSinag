@@ -19,13 +19,18 @@ import api, { logoutAdminSession, redirectToLanding } from '../api';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const username = localStorage.getItem('sinag_admin_username') || 'School Admin';
+  const [username, setUsername] = useState(
+    localStorage.getItem('sinag_admin_username') || 'School Admin'
+  );
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [profileBio, setProfileBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('general');
   const [schoolInfo, setSchoolInfo] = useState(null);
 
   const [email, setEmail] = useState(
-    localStorage.getItem('sinag_admin_email') || `${username}@sinag.edu.ph`
+    localStorage.getItem('sinag_admin_email') || ''
   );
   const [darkMode, setDarkMode] = useState(() => {
     try {
@@ -41,6 +46,18 @@ export default function SettingsPage() {
   );
 
   useEffect(() => {
+    api
+      .get('/api/v1/auth/profile/')
+      .then((res) => {
+        const p = res.data || {};
+        if (p.username) setUsername(p.username);
+        setFirstName(p.first_name || '');
+        setLastName(p.last_name || '');
+        setProfileBio(p.profile_bio || '');
+        if (p.email) setEmail(p.email);
+      })
+      .catch(() => {});
+
     api
       .get('/api/v1/admin/schools/')
       .then((res) => {
@@ -70,19 +87,41 @@ export default function SettingsPage() {
     document.documentElement.dataset.theme = nextTheme;
   }
 
-  function handleSave(e) {
+  async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
-    setTimeout(() => {
+    try {
+      const payload = {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        username: username.trim(),
+        profile_bio: profileBio.trim(),
+      };
+      const res = await api.patch('/api/v1/auth/profile/', payload);
+      const updated = res.data || payload;
       const nextTheme = darkMode ? 'dark' : 'light';
-      localStorage.setItem('sinag_admin_email', email);
+      const displayName = `${updated.first_name || ''} ${updated.last_name || ''}`.trim() || updated.username || 'School Admin';
+      if (updated.username) localStorage.setItem('sinag_admin_username', updated.username);
+      localStorage.setItem('sinag_admin_display_name', displayName);
+      if (updated.email || email) localStorage.setItem('sinag_admin_email', updated.email || email);
       localStorage.setItem('sinag_admin_dark_mode', String(darkMode));
       localStorage.setItem('sinag_appadmin_theme', nextTheme);
       localStorage.setItem('sinag_admin_alerts', String(alerts));
       document.documentElement.dataset.theme = nextTheme;
+      window.dispatchEvent(new Event('sinag-profile-updated'));
+      toast.success('Profile and portal preferences saved');
+    } catch (err) {
+      const data = err?.response?.data;
+      const msg =
+        (typeof data === 'string' && data) ||
+        data?.detail ||
+        data?.error ||
+        (data?.username && (Array.isArray(data.username) ? data.username[0] : data.username)) ||
+        'Could not save profile changes.';
+      toast.error(msg);
+    } finally {
       setSaving(false);
-      toast.success('Portal preferences saved');
-    }, 300);
+    }
   }
 
   async function handleSignOut() {
@@ -194,23 +233,58 @@ export default function SettingsPage() {
 
                 <div className="form-row">
                   <div className="form-group">
+                    <label className="form-label">First Name</label>
+                    <input
+                      className="form-input"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder="e.g. Maria"
+                      maxLength={150}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Last Name</label>
+                    <input
+                      className="form-input"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      placeholder="e.g. Santos"
+                      maxLength={150}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
                     <label className="form-label">Administrator Username</label>
                     <input
                       className="form-input mono"
                       value={username}
-                      disabled
-                      style={{ opacity: 0.7, cursor: 'not-allowed' }}
+                      onChange={(e) => setUsername(e.target.value)}
+                      required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Notification Email</label>
+                    <label className="form-label">Account Email</label>
                     <input
                       className="form-input"
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      disabled
+                      style={{ opacity: 0.7, cursor: 'not-allowed' }}
                     />
                   </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Role / Short Bio (Optional)</label>
+                  <input
+                    className="form-input"
+                    value={profileBio}
+                    onChange={(e) => setProfileBio(e.target.value)}
+                    placeholder="e.g. School Principal / Mathematics Department Head"
+                    maxLength={200}
+                  />
                 </div>
 
                 <div

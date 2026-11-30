@@ -22,10 +22,12 @@ import { sessionScope, matchesSession } from '../../lib/sessionScope';
 
 export default function QuizScreen() {
   const router = useRouter();
-  const { questId, completionItemId, assignmentId, topicSessionId, practice } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string; topicSessionId?: string; practice?: string }>();
+  const { questId, completionItemId, assignmentId, topicSessionId, practice, skillId } = useLocalSearchParams<{ questId: string; completionItemId?: string; assignmentId?: string; topicSessionId?: string; practice?: string; skillId?: string }>();
   const practiceReplay = practice === '1';
   
   const [questions, setQuestions] = useState<any[]>([]);
+  const [remedialExplanation, setRemedialExplanation] = useState('');
+  const [showRemedialIntro, setShowRemedialIntro] = useState(false);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,6 +40,11 @@ export default function QuizScreen() {
   const eventIds = useRef<string[]>([]);
   const pendingAnswer = useRef<{ key: string; payload: any } | null>(null);
   const pendingHint = useRef<{ stepId: string; eventId: string } | null>(null);
+  const bgPipelineRef = useRef<Promise<void>>(Promise.resolve());
+  const bgFailedTopicsRef = useRef<string[]>([]);
+  const bgFatalErrorRef = useRef<string | null>(null);
+  const bgHasPendingRef = useRef(false);
+  const submittedStepIdsRef = useRef<Set<string>>(new Set());
   const [isPractice, setIsPractice] = useState(false);
   const [hintId, setHintId] = useState<string | null>(null);
 
@@ -102,23 +109,6 @@ export default function QuizScreen() {
         if (matchesSession(scope.owner,scope.epoch)) router.replace({pathname:'/quest/adaptive',params:{questId,completionItemId,assignmentId,topicSessionId}} as any);
         return;
       }
-      if (!practiceReplay && !topicSessionId) {
-        try {
-          const historyRes = await api.get(`/quests/${questId}/attempts/`, {
-            params: { assignment_id: assignmentId, completion_item_id: completionItemId },
-          });
-          const existingCompleted = (historyRes.data?.attempts || []).find(
-            (r: any) => Boolean(r.completed_at) || r.state === 'finalized'
-          );
-          if (existingCompleted && matchesSession(scope.owner, scope.epoch)) {
-            router.replace({
-              pathname: '/quest/analytics',
-              params: { questId, attemptId: existingCompleted.attempt_id },
-            } as any);
-            return;
-          }
-        } catch {}
-      }
       const loaded = await loadQuestRun(api, { questId, assignmentId, completionItemId, practice: practiceReplay });
       if (!matchesSession(scope.owner, scope.epoch)) return;
       if (loaded.run?.adaptive || loaded.data?.adaptive_pack) { router.replace({ pathname: '/quest/adaptive', params: { questId, completionItemId, assignmentId, topicSessionId, ...(practiceReplay ? { practice: '1' } : {}) } } as any); return; }
@@ -131,7 +121,15 @@ export default function QuizScreen() {
         if (run.data.state === 'awaiting_validation' || run.data.state === 'submitted') throw new Error('This run is awaiting server validation. Ask your teacher to review it.');
         setAttemptId(run.data.attempt_id);
         eventIds.current = run.data.event_ids || [];
+        bgPipelineRef.current = Promise.resolve();
+        bgFailedTopicsRef.current = [...(run.data.failed_topics || [])];
+        bgFatalErrorRef.current = null;
+        bgHasPendingRef.current = false;
+        submittedStepIdsRef.current = new Set(run.data.submitted_step_ids || []);
         setIsPractice(loaded.run.mode === 'practice');
+        const expl = String(run.data.remedial_explanation || '').trim();
+        setRemedialExplanation(expl);
+        setShowRemedialIntro(Boolean(expl) && (run.data.submitted_step_ids || []).length === 0);
 
         setFailedTopics(run.data.failed_topics || []);
         setPendingValidation(false);
@@ -186,6 +184,22 @@ export default function QuizScreen() {
       }
     } catch (error: any) {
       if (!matchesSession(scope.owner, scope.epoch)) return;
+      const errData = error?.response?.data;
+      const errCode = Array.isArray(errData?.code) ? errData.code[0] : errData?.code;
+      const errAttemptId = Array.isArray(errData?.attempt_id) ? errData.attempt_id[0] : errData?.attempt_id;
+      if (errCode === 'already_completed' && errAttemptId) {
+        router.replace({
+          pathname: '/quest/victory',
+          params: {
+            questId,
+            attemptId: String(errAttemptId),
+            ...(completionItemId ? { completionItemId } : {}),
+            ...(assignmentId ? { assignmentId } : {}),
+            ...(skillId ? { skillId } : {}),
+          },
+        } as any);
+        return;
+      }
       const pendingRoute = pendingActivityRoute(error);
       if (pendingRoute) { router.replace(pendingRoute as any); return; }
       setQuestions([]);
@@ -209,16 +223,87 @@ export default function QuizScreen() {
   // Review & Master: Track failed topics silently
   const [failedTopics, setFailedTopics] = useState<string[]>([]);
 
-  // Auto-scroll to bottom when new step activates
+  // Auto-scroll to bottom when advancing scaffolded steps within the same question,
+  // and scroll back to top when switching to the next question.
   useEffect(() => {
-    setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    if (activeStepIdx > 0) {
+      const t = setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 80);
+      return () => clearTimeout(t);
+    }
   }, [activeStepIdx]);
+
+  useEffect(() => {
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  }, [currentIdx]);
 
   const handleNextStep = async () => {
     const answer = activeStep?.step_type === 'multiple_choice' ? chipAnswer : textAnswer.trim();
     if (!answer || submitting.current || pendingValidation) return;
+    const isFinalStep = currentIdx === questions.length - 1 && activeStepIdx === steps.length - 1;
+
+    // Optimistic zero-loading transition for non-final assessment steps:
+    // Assessment mode always advances immediately, so we show the next question
+    // instantly while durably queueing & submitting the answer in FIFO order.
+    if (!isPractice && !isFinalStep) {
+      if (!activeStep?.id || !attemptId) return;
+      if (submittedStepIdsRef.current.has(activeStep.id)) return;
+      submittedStepIdsRef.current.add(activeStep.id);
+
+      const stepId = activeStep.id;
+      const stepAnswer = answer;
+      const usedHint = !!hint;
+      const stepHintId = hintId;
+      const stepAttemptId = attemptId;
+      const stepContentVersion = contentVersion.current;
+      const topicName = currentQuestion?.topic || 'Current Topic';
+      const scope = sessionScope();
+
+      setInlineToast(null);
+      setSavedStepAnswers(prev => ({ ...prev, [stepId]: stepAnswer }));
+      advanceStep(failedTopics);
+
+      bgPipelineRef.current = bgPipelineRef.current.then(async () => {
+        if (!scope.owner || !matchesSession(scope.owner, scope.epoch)) return;
+        if (bgFatalErrorRef.current) return;
+        try {
+          const event = await reserveQuestEvent(
+            { questId, completionItemId, assignmentId },
+            eventIds.current,
+            stepContentVersion,
+          );
+          const payload = {
+            step_id: stepId,
+            answer: stepAnswer,
+            used_hint: usedHint,
+            hint_id: stepHintId,
+            completion_item_id: completionItemId,
+            attempt_id: stepAttemptId,
+            ...event,
+          };
+          const res = await submitSavedAnswer(api, payload);
+          const result = submissionResult(res.data);
+          if (result === 'pending') {
+            bgHasPendingRef.current = true;
+          } else if (result === 'incorrect') {
+            const returnedTopic = res.data.struggle_topic || topicName;
+            if (returnedTopic && !bgFailedTopicsRef.current.includes(returnedTopic)) {
+              bgFailedTopicsRef.current = [...bgFailedTopicsRef.current, returnedTopic];
+            }
+          }
+        } catch (error: any) {
+          if (error?.response && error.response.status >= 400 && error.response.status < 500) {
+            if (error.response.data?.code === 'answer_already_submitted') return;
+            bgFatalErrorRef.current = apiErrorMessage(error, 'A previous answer could not be validated.');
+          } else {
+            bgHasPendingRef.current = true;
+          }
+        }
+      });
+      return;
+    }
+
     submitting.current = true;
     setIsSubmitting(true);
     setInlineToast(null);
@@ -229,6 +314,20 @@ export default function QuizScreen() {
     
     try {
       if (!activeStep?.id || !attemptId) throw new Error('Missing activity run or step');
+      // Wait for any earlier background answers to settle before submitting the final step
+      if (!isPractice) {
+        await bgPipelineRef.current;
+        if (bgFatalErrorRef.current) {
+          const fatal = bgFatalErrorRef.current;
+          bgFatalErrorRef.current = null;
+          throw new Error(fatal);
+        }
+        const scope = sessionScope();
+        if (bgHasPendingRef.current && scope.owner) {
+          await syncQueue(api, scope.owner);
+          bgHasPendingRef.current = false;
+        }
+      }
       const key = JSON.stringify([attemptId, activeStep.id, answer, hintId]);
       if (pendingAnswer.current && pendingAnswer.current.key !== key) {
         throw new Error('Retry the previous answer before changing it, or reopen after synchronization.');
@@ -257,19 +356,20 @@ export default function QuizScreen() {
       returnedTopic = res.data.struggle_topic || currentQuestion.topic || 'Current Topic';
     } catch (error: any) {
       if (error.response && error.response.status < 500) pendingAnswer.current = null;
-      showFeedback('Answer not graded', apiErrorMessage(error, 'Your answer could not be validated. Please try again when connected.'));
+      showFeedback('Answer not graded', apiErrorMessage(error, error?.message || 'Your answer could not be validated. Please try again when connected.'));
       return;
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
     }
 
+    const mergedFailedTopics = [...new Set([...failedTopics, ...bgFailedTopicsRef.current])];
     if (!isCorrect) {
-      let updatedFailedTopics = failedTopics;
-      if (returnedTopic && !failedTopics.includes(returnedTopic)) {
-        updatedFailedTopics = [...failedTopics, returnedTopic];
-        setFailedTopics(updatedFailedTopics);
+      let updatedFailedTopics = mergedFailedTopics;
+      if (returnedTopic && !updatedFailedTopics.includes(returnedTopic)) {
+        updatedFailedTopics = [...updatedFailedTopics, returnedTopic];
       }
+      setFailedTopics(updatedFailedTopics);
       
       const action = feedbackAction(isPractice ? 'practice' : 'assessment', false, feedbackAnswer);
       if (!action.advance) {
@@ -281,14 +381,15 @@ export default function QuizScreen() {
       }
       // Assessment mode: advance immediately without a blocking popup modal!
       if (activeStep?.id) setSavedStepAnswers(prev => ({ ...prev, [activeStep.id]: answer }));
-      showInlineToast('recorded', 'Response recorded · Full answer breakdown available at the end of the quiz.', 2200);
       advanceStep(updatedFailedTopics);
       return;
     }
 
     if (activeStep?.id) setSavedStepAnswers(prev => ({ ...prev, [activeStep.id]: answer }));
-    showInlineToast('correct', isPractice ? 'Correct! Moving to next step.' : 'Response recorded · Moving to next step.', 1800);
-    advanceStep(failedTopics);
+    if (isPractice) {
+      showInlineToast('correct', 'Correct! Moving to next step.', 1800);
+    }
+    advanceStep(mergedFailedTopics);
   };
 
   const advanceStep = (currentFailedTopics: string[]) => {
@@ -311,7 +412,13 @@ export default function QuizScreen() {
         if (topicSessionId) { router.replace({ pathname: '/quest/topic', params: { sessionId: topicSessionId, completed: '1' } } as any); return; }
         router.replace({
           pathname: '/quest/victory',
-          params: { questId, completionItemId, attemptId, failedTopics: currentFailedTopics.join(',') }
+          params: {
+            questId,
+            completionItemId,
+            attemptId,
+            ...(skillId ? { skillId } : {}),
+            failedTopics: currentFailedTopics.join(','),
+          },
         } as any);
       }
     }
@@ -414,6 +521,37 @@ export default function QuizScreen() {
   const questionText = latexToReadable(currentQuestion?.text || "");
   const currentAnswer = activeStep?.step_type === 'multiple_choice' ? chipAnswer : textAnswer;
 
+  if (showRemedialIntro && remedialExplanation) {
+    return (
+      <StudentScreen className="flex-1 bg-light-card/95 p-5">
+        <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+          <View className="bg-light-card rounded-2xl p-6 border border-light-border shadow-sm">
+            <View className="flex-row items-center mb-3">
+              <MaterialIcons name="auto-fix-high" size={22} color="#7A304A" />
+              <Text className="text-lg font-extrabold text-light-heading ml-2">
+                Quick Concept Review
+              </Text>
+            </View>
+            <Text className="text-xs font-bold text-light-muted mb-3">
+              Review this teacher-approved note before starting your 5-item remedial.
+            </Text>
+            <Text className="text-base leading-6 text-light-heading mb-6">
+              {remedialExplanation}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setShowRemedialIntro(false)}
+              className="bg-light-primary rounded-xl p-4"
+            >
+              <Text className="text-white text-center font-extrabold text-base">
+                Start Remedial Questions
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </StudentScreen>
+    );
+  }
+
 
   return (
     <StudentScreen className="flex-1 bg-light-card/95">
@@ -443,7 +581,7 @@ export default function QuizScreen() {
         </View>
         <View className="flex-row flex-wrap justify-between gap-2">
           <Text className="text-xs font-bold text-light-muted tracking-widest uppercase">
-            Question {currentIdx + 1}
+            Question {currentIdx + 1}{questions.length > 0 ? ` of ${questions.length}` : ''}
           </Text>
           {steps.length > 1 && <Text className="text-xs font-bold text-light-primary tracking-widest uppercase">
             Step {activeStepIdx + 1} of {steps.length}
@@ -664,12 +802,22 @@ export default function QuizScreen() {
           {isSubmitting ? (
             <>
               <ActivityIndicator size="small" color="#ffffff" />
-              <Text className="font-bold text-base ml-2 text-white">Saving Answer...</Text>
+              <Text className="font-bold text-base ml-2 text-white">
+                {isPractice ? 'Checking Answer...' : 'Submitting Quiz...'}
+              </Text>
             </>
           ) : (
             <>
               <Text className={`font-bold text-base mr-2 ${currentAnswer.trim() && !pendingValidation ? 'text-white' : 'text-light-muted'}`}>
-                {pendingValidation ? 'Syncing saved answer...' : isPractice ? 'Check Answer' : (currentIdx === questions.length - 1 && activeStepIdx === steps.length - 1) ? 'Submit answer' : 'Submit answer'}
+                {pendingValidation
+                  ? 'Syncing saved answer...'
+                  : isPractice
+                  ? 'Check Answer'
+                  : activeStepIdx < steps.length - 1
+                  ? 'Next Step'
+                  : currentIdx < questions.length - 1
+                  ? 'Next Question'
+                  : 'Submit Quiz'}
               </Text>
               {currentAnswer.trim() && !pendingValidation ? <MaterialIcons name="arrow-forward" size={22} color="white" /> : null}
             </>

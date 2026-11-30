@@ -23,9 +23,13 @@ class ModuleAvailabilityContext:
         records = list(UserMastery.objects.filter(user=user))
         self.mastery_scores = {str(m.skill_id): float(m.p_l) for m in records}
         self.mastered = {str(m.skill_id) for m in records if mastery_state(m)['is_mastered']}
-        from .topic_progression import ordered_topics, previous_topics
+        from .topic_progression import ordered_topics, previous_topics, bulk_topic_quiz_progress, ensure_persistent_unlocks
         self.topics = ordered_topics(classroom)
         self.previous_topics = previous_topics(self.topics)
+        self.topic_quiz_progress = bulk_topic_quiz_progress(user, classroom, self.topics)
+        self.unlocked_topics = ensure_persistent_unlocks(
+            user, classroom, topics=self.topics, progress_map=self.topic_quiz_progress
+        )
         from .mastery import teacher_generated_quest_ids
         activity_quest_ids = [
             item.quest_id
@@ -85,8 +89,13 @@ def result(code=None, detail=None, next_action=None):
     return {'available': code is None, 'code': code, 'detail': detail, 'next_action': next_action}
 
 
-def class_status(user, classroom):
-    if user.role != 'student' or not Enrollment.objects.filter(student=user, enrolled_class=classroom).exists():
+def class_status(user, classroom, *, enrollment=None):
+    enrolled_ok = (
+        enrollment is not None
+        and enrollment.student_id == user.pk
+        and enrollment.enrolled_class_id == classroom.pk
+    )
+    if user.role != 'student' or (not enrolled_ok and not Enrollment.objects.filter(student=user, enrolled_class=classroom).exists()):
         return result('not_enrolled', 'You are not enrolled in this class.', 'Join the class or contact your teacher.')
     if user.school_id and user.school_id != classroom.teacher.school_id:
         return result('school_mismatch', 'This class belongs to another school.', 'Contact your school administrator.')
@@ -131,32 +140,67 @@ def prerequisite_status(user, classroom, skill, context=None):
 
 
 def topic_sequence_status(user, classroom, skill, context=None):
-    from .topic_progression import ordered_topics, previous_topics
+    if context is None and getattr(user, 'role', None) == 'student':
+        from sinag_core.models import StudentTopicUnlock
+        if StudentTopicUnlock.objects.filter(student=user, class_ref=classroom, skill=skill).exists():
+            return result()
+    from .topic_progression import (
+        ordered_topics,
+        previous_topics,
+        bulk_topic_quiz_progress,
+        ensure_persistent_unlocks,
+    )
     topics = context.topics if context else ordered_topics(classroom)
-    mastered_skills = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(
-        mastered_filter(), user=user).values_list('skill_id', flat=True)}
-    if context:
-        target_ids = context.topic_targets
-    else:
-        target_ids = {str(pk) for pk in Skill.objects.filter(grade_level=classroom.grade_level,
-            modules__class_ref=classroom, modules__is_published=True,
-            modules__items__type='activity', modules__items__status='published',
-            modules__items__quest__isnull=False).values_list('pk', flat=True).distinct()}
-    earlier_terms = {str(topic.pk) for topic in topics
-        if topic.term_number < skill.term_number and str(topic.pk) in target_ids}
-    if earlier_terms - mastered_skills:
-        return result('previous_term_not_mastered',
-                      f'Master every quiz topic in Term {skill.term_number - 1} before starting Term {skill.term_number}.',
-                      'Return to the earlier term and reach 100% Mastery Progress in every quiz topic.')
+    if not topics:
+        return result()
+    progress_map = context.topic_quiz_progress if context else bulk_topic_quiz_progress(user, classroom, topics)
+    unlocked = (
+        context.unlocked_topics
+        if context
+        else ensure_persistent_unlocks(user, classroom, topics=topics, progress_map=progress_map)
+    )
+    if str(skill.pk) in unlocked:
+        return result()
+
+    # Check earlier terms first
+    earlier_incomplete = next(
+        (
+            topic
+            for topic in topics
+            if topic.term_number < skill.term_number
+            and not progress_map.get(str(topic.pk), {}).get('completes_progression')
+        ),
+        None,
+    )
+    if earlier_incomplete is not None:
+        prev_prog = progress_map.get(str(earlier_incomplete.pk), {})
+        if prev_prog.get('assigned_count', 0) == 0 and not prev_prog.get('is_skipped'):
+            return result(
+                'previous_term_incomplete',
+                f'Waiting for quizzes to be assigned in {earlier_incomplete.name}.',
+                'Ask your teacher to assign quizzes or skip that topic.',
+            )
+        return result(
+            'previous_term_incomplete',
+            f'Complete all quizzes in {earlier_incomplete.name} to unlock.',
+            f'Complete every assigned quiz in Term {earlier_incomplete.term_number}.',
+        )
+
     previous = (context.previous_topics if context else previous_topics(topics)).get(str(skill.pk))
     if previous is None:
         return result()
-    mastered = str(previous.pk) in mastered_skills
-    if not mastered:
-        return result('previous_topic_not_mastered',
-                      f'Reach 100% Mastery Progress in {previous.name} before starting this topic.',
-                      'Complete independent assessments in the previous topic until the system confirms it as mastered.')
-    return result()
+    prev_prog = progress_map.get(str(previous.pk), {})
+    if prev_prog.get('assigned_count', 0) == 0 and not prev_prog.get('is_skipped'):
+        return result(
+            'previous_topic_empty',
+            f'Waiting for quizzes to be assigned in {previous.name}.',
+            'Ask your teacher to assign quizzes or skip that topic.',
+        )
+    return result(
+        'previous_topic_incomplete',
+        f'Complete all quizzes in {previous.name} to unlock.',
+        'Complete all assigned quizzes in the previous topic to unlock this one.',
+    )
 
 
 def module_prerequisite_valid(module):
@@ -177,6 +221,8 @@ def apply_override(user, statuses, *, module=None, assignment=None, context=None
         return next(state for state in blocked if state['code'] not in OVERRIDABLE_GATES)
     if context and module:
         overrides = context.overrides.get(module.pk, [])
+    elif context and assignment and hasattr(context, 'assignment_overrides'):
+        overrides = context.assignment_overrides.get(assignment.pk, [])
     else:
         overrides = LearningAccessOverride.objects.filter(student=user, revoked_at__isnull=True, expires_at__gt=timezone.now())
         overrides = overrides.filter(module=module) if module else overrides.filter(assignment=assignment) if assignment else overrides.none()
@@ -210,12 +256,17 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
     if module and not module.is_published:
         return result('unpublished', 'This module is not published.', 'Wait for your teacher to publish it.')
     if assignment and not assignment.is_active:
-        return result('not_assigned', 'This homework is no longer assigned.', 'Return to your class library.')
+        return result('not_assigned', 'This quiz is no longer assigned.', 'Return to your class library.')
+    if assignment and getattr(assignment.quest, 'content_origin', None) == 'teacher_quiz' and getattr(assignment.quest, 'quiz_status', 'published') != 'published':
+        return result('unpublished', 'This quiz is not published.', 'Wait for your teacher to publish it.')
     if assignment and assignment.target_student_id and assignment.target_student_id != user.pk:
         return result('targeted_assignment', 'This practice is assigned to another student.', 'Return to your own assignments.')
     if assignment:
-        from .remediation import assignment_plan
-        plan, purpose = assignment_plan(assignment)
+        if context and hasattr(context, 'assignment_plans'):
+            plan, purpose = context.assignment_plans.get(assignment.pk, (None, None))
+        else:
+            from .remediation import assignment_plan
+            plan, purpose = assignment_plan(assignment)
         if plan and (not plan.released_at or plan.source_attempt.student_id != user.pk):
             return result('unreleased_remediation', 'This remediation has not been released to you.', 'Wait for teacher approval.')
         if plan:
@@ -252,17 +303,7 @@ def module_status(user, module, context=None):
 
 
 def item_status(user, item, context=None, *, review_checked=False):
-    if item.type in ('ai_lesson', 'note'):
-        status = learning_status(
-            user,
-            item.module.class_ref,
-            item.module.skill,
-            module=item.module,
-            context=context,
-            reading_only=True,
-        )
-    else:
-        status = module_status(user, item.module, context)
+    status = module_status(user, item.module, context)
     if not status['available']:
         return status
     if item.type == 'poll':
@@ -285,6 +326,10 @@ def item_status(user, item, context=None, *, review_checked=False):
 
 def quest_review_status(quest):
     from sinag_core.models import LessonTemplate
+    if getattr(quest, 'content_origin', None) == 'teacher_quiz':
+        if getattr(quest, 'quiz_status', 'published') != 'published':
+            return result('unpublished', 'This quiz is still a draft.', 'Wait for your teacher to publish it.')
+        return result()
     template = LessonTemplate.objects.filter(published_quest=quest).first()
     if not template and quest.content_origin not in ('core_pool', 'question_bank') and quest.problems.filter(is_generated=True).exists():
         return result('unreviewed', 'Awaiting teacher approval.', 'Return when your teacher approves the question.')

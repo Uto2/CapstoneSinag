@@ -545,7 +545,7 @@ class GenerateQuizItemView(APIView):
         if target_module and classroom and target_module.class_ref_id != classroom.pk:
             raise ValidationError('Selected module does not belong to the target class.')
 
-        gen_kwargs = {'grade_level': skill.grade_level, 'domain': skill.domain}
+        gen_kwargs = {'grade_level': skill.grade_level, 'domain': skill.domain, 'question_count': 5}
         if 'question_count' in request.data and request.data.get('question_count') is not None:
             raw_count = request.data.get('question_count')
             if isinstance(raw_count, bool) or isinstance(raw_count, float):
@@ -570,6 +570,8 @@ class GenerateQuizItemView(APIView):
             gen_kwargs['question_count'] = parsed_count
         if request.data.get('question_format'):
             gen_kwargs['question_format'] = serializers.ChoiceField(choices=['mixed', 'multiple_choice', 'scaffolded']).run_validation(request.data.get('question_format'))
+        else:
+            gen_kwargs['question_format'] = 'multiple_choice'
         if request.data.get('difficulty'):
             gen_kwargs['difficulty'] = serializers.ChoiceField(choices=['easy', 'average', 'challenging']).run_validation(request.data.get('difficulty'))
         if request.data.get('focus_context'):
@@ -584,7 +586,7 @@ class GenerateQuizItemView(APIView):
                 **generation_metadata(quiz_payload, skill),
                 'revision_history': [],
                 'requested_question_count': gen_kwargs.get('question_count', 1),
-                'requested_question_format': gen_kwargs.get('question_format', 'mixed'),
+                'requested_question_format': gen_kwargs.get('question_format', 'multiple_choice'),
                 'requested_difficulty': gen_kwargs.get('difficulty', 'average'),
             }
             if target_module:

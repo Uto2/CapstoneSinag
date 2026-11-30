@@ -31,39 +31,72 @@ type ReviewStep = {
   step_id: string;
   problem_text: string;
   instruction: string;
+  explanation?: string;
   student_answer?: string | null;
   expected_answer: string | null;
   is_correct: boolean | null;
   used_hint: boolean | null;
 };
 
+type ReviewMeta = {
+  content_origin?: string;
+  passing_score_percent?: number;
+  passed?: boolean | null;
+  score_percent?: number | null;
+};
+
+const reviewCache = new Map<string, { steps: ReviewStep[]; meta: ReviewMeta }>();
+
 export default function VictoryScreen() {
   const router = useRouter();
-  const { questId, completionItemId, attemptId } = useLocalSearchParams<{
+  const { questId, completionItemId, attemptId, skillId } = useLocalSearchParams<{
     questId: string;
     completionItemId?: string;
     attemptId?: string;
+    skillId?: string;
   }>();
 
   const { report, error, queueError, queued, loading, reload } = useAttemptReport(questId, attemptId);
   const questConfirmed = report?.state === 'finalized';
-  const followup = report?.mastery_followup;
 
-  const [reviewSteps, setReviewSteps] = useState<ReviewStep[]>([]);
-  const [reviewLoading, setReviewLoading] = useState(false);
+  const cachedReview = attemptId ? reviewCache.get(attemptId) : undefined;
+  const [reviewSteps, setReviewSteps] = useState<ReviewStep[]>(() => cachedReview?.steps ?? []);
+  const [reviewMeta, setReviewMeta] = useState<ReviewMeta | null>(() => cachedReview?.meta ?? null);
+  const [reviewLoading, setReviewLoading] = useState(() => !cachedReview);
   const [showAllSteps, setShowAllSteps] = useState(true);
-  const [reviewExpanded, setReviewExpanded] = useState(false);
+  const [reviewExpanded, setReviewExpanded] = useState(true);
 
+  // Fetch question-by-question review in parallel immediately (do not wait serially on /results/)
   useEffect(() => {
-    if (!questConfirmed || !questId || !attemptId) return;
+    if (!questId || !attemptId) {
+      setReviewLoading(false);
+      return;
+    }
+    const existing = reviewCache.get(attemptId);
+    if (existing) {
+      setReviewSteps(existing.steps);
+      setReviewMeta(existing.meta);
+      setReviewLoading(false);
+      return;
+    }
     let cancelled = false;
     setReviewLoading(true);
     api
       .get(`/quests/${questId}/review/`, { params: { attempt_id: attemptId } })
       .then((res) => {
-        if (!cancelled && Array.isArray(res.data?.steps)) {
-          setReviewSteps(res.data.steps);
+        if (cancelled) return;
+        const steps = Array.isArray(res.data?.steps) ? (res.data.steps as ReviewStep[]) : [];
+        const meta: ReviewMeta = {
+          content_origin: res.data?.content_origin,
+          passing_score_percent: res.data?.passing_score_percent,
+          passed: res.data?.passed,
+          score_percent: res.data?.score_percent,
+        };
+        if (steps.length > 0) {
+          reviewCache.set(attemptId, { steps, meta });
         }
+        setReviewSteps(steps);
+        setReviewMeta(meta);
       })
       .catch(() => {})
       .finally(() => {
@@ -72,10 +105,8 @@ export default function VictoryScreen() {
     return () => {
       cancelled = true;
     };
-  }, [questConfirmed, questId, attemptId]);
+  }, [questId, attemptId, questConfirmed]);
 
-  const moduleCompleted = report?.rewards.module_complete === true;
-  const moduleReward = report?.rewards.module_xp ?? null;
   const skill = report?.skills[0];
 
   const correctCount = report?.first_response_accuracy.correct ?? 0;
@@ -105,6 +136,7 @@ export default function VictoryScreen() {
 
   return (
     <Screen>
+      <AppHeader title="Quiz Results" onBack={() => router.back()} />
       {questConfirmed && report?.adaptive && <AdaptiveCelebration result={report.adaptive} />}
 
       {/* Top Header Card */}
@@ -122,7 +154,7 @@ export default function VictoryScreen() {
               : report?.is_homework
               ? 'Homework Submitted'
               : report?.mode === 'practice'
-              ? 'Practice Complete'
+              ? 'Quiz Complete'
               : scorePct === 100
               ? 'Perfect score'
               : (scorePct ?? 0) >= 70
@@ -132,7 +164,7 @@ export default function VictoryScreen() {
         </View>
 
         <Text style={styles.questTitle}>
-          {report?.quest_name || (questConfirmed ? 'Quest Summary' : 'Recording Progress')}
+          {report?.quest_name || (questConfirmed ? 'Quiz Summary' : 'Loading Results...')}
         </Text>
         {skill?.skill_name ? (
           <Text style={styles.skillSubtitle}>{skill.skill_name}</Text>
@@ -152,48 +184,13 @@ export default function VictoryScreen() {
         </Card>
       )}
 
-      {questConfirmed && followup && (
+      {/* Failed Teacher Quiz Remedial Status Notice */}
+      {questConfirmed && reviewMeta?.content_origin === 'teacher_quiz' && reviewMeta.passed === false && (
         <Card style={styles.syncNoticeCard}>
           <Feather name="book-open" size={18} color={colors.brand} />
           <Text style={styles.syncNoticeText}>
-            {followup.status === 'ready'
-              ? 'Your next question is ready.'
-              : followup.status === 'completed'
-              ? 'Progress saved.'
-              : followup.status === 'awaiting_teacher'
-              ? 'Awaiting teacher approval.'
-              : followup.status === 'rejected'
-              ? 'Waiting for your teacher.'
-              : ['queued', 'running'].includes(followup.status)
-              ? 'Preparing your next question.'
-              : 'Ask your teacher to continue.'}
+            Score below passing ({reviewMeta.passing_score_percent ?? 70}%). Preparing your remedial — check the Quizzes tab for teacher approval.
           </Text>
-          {followup.status === 'ready' && followup.quest_id && followup.assignment_id ? (
-            <TouchableOpacity onPress={() => router.push({ pathname: '/quest/quiz', params: {
-              questId: followup.quest_id!, assignmentId: followup.assignment_id!,
-            } })} style={styles.refreshBtn}>
-              <Text style={styles.refreshBtnText}>Continue topic</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => void reload()} style={styles.refreshBtn}>
-              <Text style={styles.refreshBtnText}>Refresh</Text>
-            </TouchableOpacity>
-          )}
-        </Card>
-      )}
-
-      {/* Module Complete Banner */}
-      {moduleCompleted && (
-        <Card style={styles.moduleCompleteCard}>
-          <Feather name="award" size={24} color={colors.success} />
-          <View style={styles.moduleCompleteCopy}>
-            <Text style={styles.moduleCompleteTitle}>Module complete</Text>
-            <Text style={styles.moduleCompleteSub}>
-              {moduleReward && moduleReward > 0
-                ? `+${moduleReward} bonus XP`
-                : 'All activities finished.'}
-            </Text>
-          </View>
         </Card>
       )}
 
@@ -281,10 +278,10 @@ export default function VictoryScreen() {
               {pres.strength === 'mastered'
                 ? 'Topic mastered'
                 : pres.strength === 'strong'
-                ? 'Keep practicing to reach mastery.'
+                ? 'Keep going to reach mastery.'
                 : pres.strength === 'learning'
                 ? 'Review, then try another question.'
-                : 'Practice to build your skills.'}
+                : 'Keep answering to build your skills.'}
             </Text>
             {deltaPct !== null && deltaPct > 0 && (
               <Text style={styles.explanationSub}>
@@ -311,6 +308,11 @@ export default function VictoryScreen() {
       )}
 
       {/* Step Review Section */}
+      {reviewLoading && reviewSteps.length === 0 && (
+        <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+          <ActivityIndicator size="small" color={colors.brand} />
+        </View>
+      )}
       {reviewSteps.length > 0 && (
         <View style={styles.sectionWrap}>
           <View style={styles.reviewHeaderRow}>
@@ -376,6 +378,11 @@ export default function VictoryScreen() {
                         </Text>
                       </Text>
                     )}
+                    {!!st.explanation && (
+                      <Text style={[styles.reviewAnswerLabel, { marginTop: 4, color: colors.ink }]}>
+                        Explanation: {latexToReadable(st.explanation)}
+                      </Text>
+                    )}
                   </View>
                 </Card>
               ))}
@@ -385,26 +392,23 @@ export default function VictoryScreen() {
 
       {/* Primary Bottom Actions */}
       <View style={styles.actionsBox}>
-        {questConfirmed && report?.next_activity && report.next_activity.route !== '/(tabs)/learn' && (
-          <ChunkyButton title="Continue learning" variant="brand" size="lg" fullWidth
-            onPress={() => {
-              const next = report.next_activity!;
-              router.push({ pathname: next.route, params: {
-                ...(next.module_id ? { moduleId: next.module_id } : {}),
-                ...(next.quest_id ? { questId: next.quest_id } : {}),
-                ...(next.assignment_id ? { assignmentId: next.assignment_id } : {}),
-                ...(next.attempt_id ? { attemptId: next.attempt_id } : {}),
-                ...(next.skill_id ? { skillId: next.skill_id } : {}),
-              } } as any);
-            }} style={{ marginBottom: space.sm }} />
-        )}
         <ChunkyButton
-          title="Back to Learn"
+          title="Back to Quizzes"
+          variant="brand"
+          size="lg"
+          fullWidth
+          onPress={() =>
+            router.replace({ pathname: '/(tabs)/library', params: { tab: 'quizzes' } } as any)
+          }
+          style={{ marginBottom: space.sm }}
+        />
+        <ChunkyButton
+          title="Back to Islands"
           variant="primary"
           size="lg"
           icon="arrow-left"
           fullWidth
-          onPress={() => router.replace('/(tabs)/learn')}
+          onPress={() => router.replace('/(tabs)/skill-tree')}
         />
         <ChunkyButton
           title="Return to Home"

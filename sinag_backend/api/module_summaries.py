@@ -5,6 +5,9 @@ MASTERY_SEQUENCE_CODES = {
     'previous_topic_not_mastered',
     'previous_term_not_mastered',
     'prerequisite_not_mastered',
+    'previous_topic_incomplete',
+    'previous_topic_empty',
+    'previous_term_incomplete',
 }
 
 
@@ -19,7 +22,7 @@ def module_summary(module, completed, availability, *, excluded_quest_ids=None):
     ordered_items = sorted(items, key=lambda row: (row.order, row.created_at))
     completed_count = sum(item.pk in completed for item in items)
     locked = not availability['available']
-    reading_unlocked = locked and availability.get('code') in MASTERY_SEQUENCE_CODES
+    reading_unlocked = False
     return {
         'id': str(module.pk), 'title': module.title, 'description': module.description,
         'order': module.order, 'skill_id': str(module.skill_id), 'skill_name': module.skill.name, 'term_number': module.skill.term_number,

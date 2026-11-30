@@ -116,3 +116,14 @@ class RemediationViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['post'])
     def release(self, request, pk=None):
         return Response(plan_data(release_plan(request.user, self.checked_plan()), request.user))
+
+    @action(detail=True, methods=['post'], url_path='retry-generation')
+    def retry_generation(self, request, pk=None):
+        from .quiz_remediation import retry_failed_generation
+        plan = self.checked_plan()
+        plan, job = retry_failed_generation(request.user, plan)
+        return Response({
+            **plan_data(plan, request.user),
+            'job_id': str(job.pk),
+            'job_status': job.status,
+        })

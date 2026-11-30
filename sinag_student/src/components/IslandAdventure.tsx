@@ -13,16 +13,23 @@ type Topic = {
   id: string; name: string; display_name?: string; term_number: number;
   week_label?: string; week_start?: number | null; islandIndex: number;
   stars: number; mastery_p: number | null; mastery_status?: MasteryStatus;
+  is_mastered?: boolean;
   is_locked: boolean; completedModules: number; totalModules: number;
+  teacher_quiz_completed?: number;
+  teacher_quiz_total?: number;
+  teacher_quiz_progress_pct?: number;
+  has_assigned_quizzes?: boolean;
+  has_in_progress_adaptive?: boolean;
+  is_skipped?: boolean;
+  empty_message?: string;
+  availability?: { available?: boolean; code?: string | null; detail?: string | null; next_action?: string | null };
   modules: { is_locked: boolean; is_complete: boolean; completed_items: number }[];
 };
 
-export function adventureAction(topic: Topic): 'LOCKED' | 'REPLAY' | 'IMPROVE' | 'CONTINUE' | 'PLAY' {
-  if (topic.is_locked || (topic.modules.length > 0 && topic.modules.every(m => m.is_locked))) return 'LOCKED';
-  if (topic.totalModules > 0 && topic.completedModules === topic.totalModules) {
-    return masteryPresentation(topic.mastery_p, topic.mastery_status).mastered ? 'REPLAY' : 'IMPROVE';
-  }
-  if (topic.completedModules > 0 || topic.modules.some(m => m.completed_items > 0)) return 'CONTINUE';
+export function adventureAction(topic: Topic): 'LOCKED' | 'MASTERED' | 'RESUME' | 'PLAY' {
+  if (topic.is_locked) return 'LOCKED';
+  if (topic.is_mastered || topic.stars === 3) return 'MASTERED';
+  if (topic.has_in_progress_adaptive) return 'RESUME';
   return 'PLAY';
 }
 
@@ -48,7 +55,7 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
   const index = Math.max(0, topics.findIndex(t => t.id === selectedId));
   const topic = topics[index];
   const topicAction = topic ? adventureAction(topic) : null;
-  const topicActionLabel = topicAction === 'IMPROVE' ? 'CONTINUE' : topicAction;
+  const topicActionLabel = topicAction;
   const chapter = topics.filter(t => t.term_number === topic?.term_number);
   const chapterIndex = chapter.findIndex(t => t.id === topic?.id);
   const progressStart = Math.max(0, Math.min(chapterIndex - 2, chapter.length - 5));
@@ -129,29 +136,45 @@ export default function IslandAdventure<T extends Topic>({ topics, grade, xp = 0
           <Pressable accessibilityRole="button" accessibilityLabel="Next island" disabled={index === topics.length - 1} accessibilityState={{ disabled: index === topics.length - 1 }} onPress={() => navigate(1)} style={[s.arrow, { right: 0 }, index === topics.length - 1 && s.disabled]}><MaterialIcons name="chevron-right" size={32} color="#FFF4DB" /></Pressable>
         </View>
         <View onLayout={event => setCardHeight(event.nativeEvent.layout.height)} style={s.topicCard} accessibilityLiveRegion="polite">
-          <View style={s.masteryRing} accessibilityLabel={`${masteryPresentation(topic.mastery_p, topic.mastery_status).label} mastery progress`}>
-            <Text style={s.masteryValue}>{masteryPresentation(topic.mastery_p, topic.mastery_status).percent === null ? '--' : `${masteryPresentation(topic.mastery_p, topic.mastery_status).percent}%`}</Text>
-            <Text style={s.masteryLabel}>progress</Text>
+          <View style={[s.masteryRing, topic.is_locked && s.lockedRing]} accessibilityLabel={topic.is_locked ? 'Topic locked' : `${topic.teacher_quiz_progress_pct ?? 0}% quiz progress`}>
+            {topic.is_locked ? (
+              <MaterialIcons name="lock" size={24} color="#79546D" />
+            ) : (
+              <>
+                <Text style={s.masteryValue}>{(topic.teacher_quiz_total ?? 0) > 0 ? `${topic.teacher_quiz_progress_pct ?? 0}%` : '--'}</Text>
+                <Text style={s.masteryLabel}>quizzes</Text>
+              </>
+            )}
           </View>
           <View style={s.cardHeading}>
             <Text numberOfLines={2} style={[s.topicTitle, s.cardTitle]}>{topicTitle(topic.display_name || topic.name)}</Text>
-            <View style={s.cardStats}>
-              <View style={s.stars} accessibilityLabel={`${topic.stars} of 3 stars`}>
-                {[1, 2, 3].map(n => <MaterialIcons key={n} name={topic.stars >= n ? 'star' : 'star-border'} size={18} color={topic.stars >= n ? '#EBA51A' : '#BFA77C'} />)}
+            {topic.is_locked ? (
+              <Text numberOfLines={2} style={s.lockedNote}>
+                {topic.availability?.detail || 'Complete all quizzes in the previous topic to unlock.'}
+              </Text>
+            ) : (topic.teacher_quiz_total ?? 0) > 0 ? (
+              <View style={s.quizProgressWrap}>
+                <Text style={s.metric}>
+                  {topic.teacher_quiz_completed ?? 0} of {topic.teacher_quiz_total} quizzes completed
+                </Text>
+                <View style={s.quizBarTrack}>
+                  <View style={[s.quizBarFill, { width: `${Math.min(100, Math.max(0, topic.teacher_quiz_progress_pct ?? 0))}%` }]} />
+                </View>
               </View>
-              <Text style={s.metric}><MaterialIcons name="menu-book" size={12} /> {topic.completedModules}/{topic.totalModules} lessons</Text>
-            </View>
+            ) : (
+              <Text style={s.metric}>{topic.empty_message || 'No quizzes assigned yet'}</Text>
+            )}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="View lessons and requirements" onPress={() => onDetails(topic)} style={s.cardArrow}><MaterialIcons name="chevron-right" size={28} color="#FFF4DB" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="View topic details" onPress={() => onDetails(topic)} style={s.cardArrow}><MaterialIcons name="chevron-right" size={28} color="#FFF4DB" /></Pressable>
         </View>
       </> : <View style={s.empty}><MaterialIcons name="explore" size={64} color="#793750" /><Text style={s.topicTitle}>New adventures ahead</Text><Text style={s.chapterMeta}>No topics in this term yet. Choose another term in settings.</Text></View>}
     </ScrollView>
     <View style={s.footer}>
-      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${topicActionLabel}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || topicAction === 'LOCKED' }} disabled={!topic || topicAction === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || topicAction === 'LOCKED') && s.playLocked, pressed && { transform: [{ translateY: 3 }] }]}>
-        <LinearGradient colors={topic && topicAction !== 'LOCKED' ? ['#FFF48A', '#FFD143', '#F7A423'] : ['#E6DCD0', '#C3B4C5']} style={s.playFace}>
-          <View style={s.buttonShine} />
-          <MaterialIcons name={!topic || topicAction === 'LOCKED' ? 'lock' : topicAction === 'REPLAY' ? 'replay' : 'play-arrow'} size={30} color="#713345" />
-          <Text style={s.playText}>{topicActionLabel ?? 'PLAY'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={topic ? `${topicActionLabel}: ${topicTitle(topic.display_name || topic.name)}` : 'No topic available'} accessibilityState={{ disabled: !topic || topicAction === 'LOCKED' }} disabled={!topic || topicAction === 'LOCKED'} onPress={() => topic && onPlay(topic)} style={({ pressed }) => [s.playBorder, (!topic || topicAction === 'LOCKED') && s.playLocked, topicAction === 'MASTERED' && s.playMastered, pressed && { transform: [{ translateY: 3 }] }]}>
+        <LinearGradient colors={!topic || topicAction === 'LOCKED' ? ['#E6DCD0', '#C3B4C5'] : topicAction === 'MASTERED' ? ['#BBF7D0', '#4ADE80', '#16A34A'] : ['#FFF48A', '#FFD143', '#F7A423']} style={[s.playFace, topicAction === 'MASTERED' && s.playFaceMastered]}>
+          <View style={[s.buttonShine, topicAction === 'MASTERED' && s.buttonShineMastered]} />
+          <MaterialIcons name={!topic || topicAction === 'LOCKED' ? 'lock' : topicAction === 'MASTERED' ? 'emoji-events' : 'play-arrow'} size={28} color={topicAction === 'MASTERED' ? '#064E3B' : '#713345'} />
+          <Text style={[s.playText, topicAction === 'MASTERED' && s.playTextMastered]}>{topicActionLabel ?? 'PLAY'}</Text>
         </LinearGradient>
       </Pressable>
     </View>
@@ -204,6 +227,11 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.3 },
   topicCard: { width: '100%', maxWidth: 480, minHeight: 104, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFAEB', borderRadius: 22, borderWidth: 2, borderColor: '#ECC777', paddingHorizontal: 14, paddingVertical: 12 },
   masteryRing: { width: 68, height: 68, borderRadius: 34, borderWidth: 5, borderColor: '#873B58', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFDF4' },
+  lockedRing: { borderColor: '#B5A8B8', backgroundColor: '#F3EFE6' },
+  lockedNote: { color: '#79546D', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  quizProgressWrap: { marginTop: 6, gap: 4 },
+  quizBarTrack: { height: 7, borderRadius: 4, backgroundColor: '#EFE4CE', overflow: 'hidden' },
+  quizBarFill: { height: '100%', borderRadius: 4, backgroundColor: '#873B58' },
   masteryValue: { color: '#713345', fontSize: 17, fontWeight: '900', lineHeight: 18 },
   masteryLabel: { color: '#965D69', fontSize: 8, fontWeight: '800' },
   cardHeading: { flex: 1, minWidth: 0, justifyContent: 'center' },
@@ -221,9 +249,13 @@ const s = StyleSheet.create({
   hint: { color: '#526F75', fontSize: 10, textAlign: 'center', marginBottom: 8 },
   playBorder: { width: '100%', maxWidth: 420, borderRadius: 22, borderWidth: 4, borderBottomWidth: 8, borderColor: '#744D8D', backgroundColor: '#744D8D', shadowColor: '#4B305C', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.28, shadowRadius: 0, elevation: 5 },
   playLocked: { borderColor: '#907F95' },
+  playMastered: { borderColor: '#166534', backgroundColor: '#166534', shadowColor: '#064E3B' },
   playFace: { minHeight: 50, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 2, borderColor: '#FFDF75' },
+  playFaceMastered: { borderColor: '#86EFAC' },
   playText: { fontSize: 28, color: '#713345', fontWeight: '900', letterSpacing: 1, textShadowColor: '#FFF8C9', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  playTextMastered: { color: '#064E3B', textShadowColor: '#DCFCE7' },
   buttonShine: { position: 'absolute', top: 6, left: 10, height: 6, width: 22, borderRadius: 5, backgroundColor: '#FFF9C5' },
+  buttonShineMastered: { backgroundColor: '#DCFCE7' },
   error: { color: '#7A304A', backgroundColor: '#FFF4DB', padding: 10, borderRadius: 10, fontSize: 12 },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalBackdrop: { flex: 1, backgroundColor: '#302A2A66', justifyContent: 'flex-end' },

@@ -16,7 +16,7 @@ from .rewards import post_reward
 
 def quest_snapshot(quest):
     rows = list(ScaffoldedStep.objects.filter(problem__quest=quest).order_by('pk').values(
-        'id', 'problem_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
+        'id', 'problem_id', 'problem__text', 'problem__explanation', 'problem__diagram_type', 'problem__diagram_data',
         'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex', 'expected_display', 'xp_reward', 'assessment_metadata','answer_spec','problem__visual_widget_config'))
     if quest.delivery_mode == 'adaptive':
         extra = {str(r['id']): r for r in ScaffoldedStep.objects.filter(problem__quest=quest).values('id','presentation','micro_skill_id','micro_skill__is_active','micro_skill__skill_id','problem__difficulty_tier','problem__family_id')}
@@ -24,6 +24,8 @@ def quest_snapshot(quest):
             r = extra[str(row['id'])]
             row.update(presentation=r['presentation'], micro_skill_id=str(r['micro_skill_id']) if r['micro_skill_id'] else None, micro_active=r['micro_skill__is_active'], micro_parent_id=str(r['micro_skill__skill_id']), difficulty_tier=r['problem__difficulty_tier'], family_id=r['problem__family_id'])
     for row in rows:
+        if not row.get('problem__explanation'):
+            row.pop('problem__explanation', None)
         config=row.pop('problem__visual_widget_config')
         if row['step_type']=='widget' and not config:
             raise ValidationError('Widget steps require a validated visual configuration.')
@@ -55,7 +57,7 @@ def bulk_quest_snapshots(quests):
         return {}
     quest_ids = list(unique.keys())
     raw_rows = list(ScaffoldedStep.objects.filter(problem__quest_id__in=quest_ids).order_by('pk').values(
-        'id', 'problem_id', 'problem__quest_id', 'problem__text', 'problem__diagram_type', 'problem__diagram_data',
+        'id', 'problem_id', 'problem__quest_id', 'problem__text', 'problem__explanation', 'problem__diagram_type', 'problem__diagram_data',
         'problem__diagram_alt_text', 'skill_id', 'step_order', 'instruction', 'step_type', 'options', 'expected_regex',
         'expected_display', 'xp_reward', 'assessment_metadata', 'answer_spec', 'problem__visual_widget_config',
     ))
@@ -87,6 +89,8 @@ def bulk_quest_snapshots(quests):
                 difficulty_tier=r['problem__difficulty_tier'],
                 family_id=r['problem__family_id'],
             )
+        if not row.get('problem__explanation'):
+            row.pop('problem__explanation', None)
         config = row.pop('problem__visual_widget_config')
         if row['step_type'] == 'widget' and not config:
             raise ValidationError('Widget steps require a validated visual configuration.')
@@ -205,12 +209,25 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
     from django.shortcuts import get_object_or_404
     from rest_framework import serializers
     attempt_id = serializers.UUIDField().run_validation(attempt_id)
-    attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt_id, student=user, quest=quest)
+    attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module', 'assignment__class_ref__teacher', 'class_ref__teacher'), pk=attempt_id, student=user, quest=quest)
     if lock:
         Class.objects.select_for_update().get(pk=attempt.class_ref_id)
         SinagUser.objects.select_for_update().get(pk=user.pk)
-        attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module'), pk=attempt.pk, student=user, quest=quest)
-    classroom = require_quest_access(user, quest, attempt.item_id, attempt.assignment_id)
+        attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest__skill', 'item__module', 'assignment__class_ref__teacher', 'class_ref__teacher'), pk=attempt.pk, student=user, quest=quest)
+    # Allow students to view results of a finalized attempt on a withdrawn assignment
+    if (
+        attempt.state == 'finalized'
+        and attempt.completed_at
+        and attempt.assignment_id
+        and attempt.assignment
+        and not attempt.assignment.is_active
+        and attempt.assignment.withdrawn_at is not None
+    ):
+        from .access import require_class_access
+        classroom = attempt.class_ref
+        require_class_access(user, classroom)
+    else:
+        classroom = require_quest_access(user, quest, attempt.item_id, attempt.assignment_id)
     if quest.content_origin == 'core_pool':
         from .core_releases import system_verified
         if not system_verified(attempt.core_pool_release): raise PermissionDenied('Core Pool release is unavailable.')
@@ -221,23 +238,45 @@ def readable_attempt(user, quest, attempt_id, *, lock=False):
 
 
 def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=False, practice=False):
-    classroom = require_quest_access(user, quest, item_id, assignment_id)
-    if practice and (not item_id or assignment_id or not LessonItemProgress.objects.filter(student=user, item_id=item_id, item__quest=quest).exists()):
-        raise ValidationError('Practice replay is available only after completing this curriculum quiz.')
-    if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
-        raise PermissionDenied('Adaptive learning is disabled for this class.')
-    if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).filter(Q(target_student=user) | Q(target_student__isnull=True)).count() > 1:
-        raise ValidationError('Select the class assignment to start this quest.')
-    # A quest shared between activities must have an explicit item context.
-    if not item_id and quest.lesson_items.exists():
-        raise ValidationError('Select the activity to start this quest.')
+    from uuid import UUID
+    prelock_class_id = None
+    if assignment_id:
+        try:
+            prelock_class_id = QuestAssignment.objects.filter(pk=UUID(str(assignment_id))).values_list('class_ref_id', flat=True).first()
+        except (ValueError, TypeError, AttributeError):
+            prelock_class_id = None
+    elif item_id:
+        try:
+            from sinag_core.models import LessonItem
+            prelock_class_id = LessonItem.objects.filter(pk=UUID(str(item_id))).values_list('module__class_ref_id', flat=True).first()
+        except (ValueError, TypeError, AttributeError):
+            prelock_class_id = None
+    elif quest.content_origin == 'question_bank' and quest.assigned_class_id:
+        prelock_class_id = quest.assigned_class_id
+    else:
+        prelock_class_id = (
+            Enrollment.objects.filter(student=user)
+            .order_by('-enrolled_at')
+            .values_list('enrolled_class_id', flat=True)
+            .first()
+        )
+    if prelock_class_id is None:
+        classroom = require_quest_access(user, quest, item_id, assignment_id)
+        prelock_class_id = classroom.pk
     with transaction.atomic():
-        Class.objects.select_for_update().get(pk=classroom.pk)
+        Class.objects.select_for_update().get(pk=prelock_class_id)
         SinagUser.objects.select_for_update().get(pk=user.pk)
         quest.refresh_from_db()
-        current_class = require_quest_access(user, quest, item_id, assignment_id)
-        if current_class.pk != classroom.pk:
-            raise PermissionDenied('The assignment changed. Reload your class library.')
+        classroom = require_quest_access(user, quest, item_id, assignment_id)
+        if classroom.pk != prelock_class_id:
+            Class.objects.select_for_update().get(pk=classroom.pk)
+        if quest.delivery_mode == 'adaptive' and not classroom.adaptive_engine_enabled:
+            raise PermissionDenied('Adaptive learning is disabled for this class.')
+        if not item_id and not assignment_id and quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).filter(Q(target_student=user) | Q(target_student__isnull=True)).count() > 1:
+            raise ValidationError('Select the class assignment to start this quest.')
+        # A quest shared between activities must have an explicit item context.
+        if not item_id and quest.lesson_items.exists():
+            raise ValidationError('Select the activity to start this quest.')
         is_bank_quest = quest.content_origin == 'question_bank'
         enrollment = Enrollment.objects.get(student=user, enrolled_class=classroom)
         assignments = QuestAssignment.objects.filter(quest=quest, class_ref=classroom, is_active=True).filter(
@@ -245,18 +284,51 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
         assignment = assignments.filter(pk=assignment_id).first() if assignment_id else assignments.order_by('target_student_id').first()
         from .remediation import assignment_plan, bind_run, validate_followup_payload
         plan, purpose = assignment_plan(assignment)
+
+        # Single-completion enforcement (no retakes on Teacher Quizzes, Remedials, or predefined DepEd Extra Practice quizzes)
+        if assignment is not None:
+            completed_assign = QuestAttempt.objects.filter(
+                student=user, assignment=assignment, state='finalized',
+            ).order_by('-completed_at', '-pk').first()
+            if completed_assign:
+                raise ValidationError({
+                    'code': 'already_completed',
+                    'detail': 'You have already completed this quiz. Open View Results to review your answers.',
+                    'attempt_id': str(completed_assign.pk),
+                })
+        if item_id is not None and not is_bank_quest:
+            completed_item = QuestAttempt.objects.filter(
+                student=user, item_id=item_id, mode='assessment', state='finalized',
+            ).order_by('-completed_at', '-pk').first()
+            if completed_item:
+                raise ValidationError({
+                    'code': 'already_completed',
+                    'detail': 'You have already completed this practice quiz. Open View Results to review your answers.',
+                    'attempt_id': str(completed_item.pk),
+                })
+        if practice and (not item_id or assignment_id or not LessonItemProgress.objects.filter(student=user, item_id=item_id, item__quest=quest).exists()):
+            raise ValidationError('Practice replay is available only after completing this curriculum quiz.')
+
         if plan:
             recorded = getattr(plan, f'{purpose}_attempt')
             if recorded and recorded.completed_at:
-                return readable_attempt(user, quest, recorded.pk)
+                raise ValidationError({
+                    'code': 'already_completed',
+                    'detail': 'You have already completed this remedial. Open View Results to review your answers.',
+                    'attempt_id': str(recorded.pk),
+                })
             if purpose == 'followup' and not recorded:
                 for problem in quest.problems.all():
                     validate_followup_payload(plan, {'problem_text': problem.text}, purpose)
-        attempt = QuestAttempt.objects.filter(
+        attempt_filters = dict(
             student=user, quest=quest, class_ref=classroom, item_id=item_id,
-            completed_at__isnull=True, state__in=['in_progress', 'submitted', 'awaiting_validation'], started_at__gte=enrollment.enrolled_at,
+            completed_at__isnull=True, state__in=['in_progress', 'submitted', 'awaiting_validation'],
+            started_at__gte=enrollment.enrolled_at,
             mode='practice' if practice else 'assessment',
-        ).order_by('-started_at').first()
+        )
+        if assignment is not None:
+            attempt_filters['assignment'] = assignment
+        attempt = QuestAttempt.objects.filter(**attempt_filters).order_by('-started_at').first()
         if is_bank_quest:
             if attempt:
                 from bkt_engine.runtime import refresh_revocations
@@ -278,24 +350,6 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
             if attempt and attempt.content_version and attempt.content_version != version:
                 raise ValidationError('The activity content changed during this run.')
         if not attempt:
-            from .mastery import is_teacher_generated_quiz
-            is_non_bkt_quiz = bool(
-                (not item_id and assignment and assignment.target_student_id is None)
-                or is_teacher_generated_quiz(quest)
-            )
-            if not is_non_bkt_quiz:
-                from .mastery_followup import pending_activity, pending_required_remedial_any_skill
-                pending = (
-                    pending_activity(user, classroom, quest.skill)
-                    or pending_required_remedial_any_skill(user, classroom)
-                )
-                pending_mismatch = pending and (not pending.get('assignment_id') or pending['assignment_id'] != (str(assignment.pk) if assignment else None))
-                if pending_mismatch and (pending.get('support_kind') == 'remedial' or not topic_entry):
-                    raise PermissionDenied({'code': 'pending_remediation',
-                        'detail': ('Remedial required — awaiting teacher approval. You can still read lessons while waiting.'
-                            if pending.get('route') == '/quest/remedial-sandbox'
-                            else 'Complete your remedial practice and follow-up quiz to unlock new quizzes. Lessons remain open.'),
-                        'pending_activity': pending})
             if is_bank_quest:
                 from .question_bank import bank_snapshot_for_student, record_bank_shortage
                 snapshot = bank_snapshot_for_student(user, classroom, quest.skill)
@@ -309,9 +363,9 @@ def start_attempt(user, quest, item_id=None, assignment_id=None, *, topic_entry=
                 assignment=assignment, content_snapshot=json.loads(json.dumps(snapshot, default=str)),
                 content_version=version, mode='practice' if practice else 'assessment',
                 evidence_policy_version=classroom.mastery_evidence_policy,
+                expires_at=None,
             )
-            attempt.expires_at = None
-            attempt.save(update_fields=['expires_at'])
+            attempt._just_created = True
             if quest.delivery_mode == 'adaptive':
                 from bkt_engine.runtime import initialize
                 initialize(user, attempt, classroom)
@@ -419,8 +473,30 @@ def complete_item_locked(user, item, poll_choice=None, *, attempt=None):
 
 def finalize_attempt(user, attempt):
     from .mastery_followup import enqueue as enqueue_followup, status as followup_status
+    from .quiz_remediation import attempt_score_breakdown, compute_remedial_display_state
+    from sinag_core.models import RemediationPlan
     if attempt.state == 'finalized':
-        return {'quest_complete': True, 'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()), 'xp_awarded': 0, 'attempt_id': str(attempt.pk), 'mastery_followup': followup_status(attempt)}
+        correct, total, ratio, score_percent = attempt_score_breakdown(attempt)
+        passing_pct = int(getattr(attempt.quest, 'passing_score_percent', 70) or 70)
+        passed = (score_percent >= passing_pct) if score_percent is not None else None
+        existing_plan = RemediationPlan.objects.filter(source_attempt=attempt, skill=attempt.quest.skill, micro_skill__isnull=True).first()
+        remedial_disp = compute_remedial_display_state(existing_plan) if (existing_plan and existing_plan.origin == 'quiz_failure') else None
+        return {
+            'quest_complete': True,
+            'module_complete': bool(attempt.item_id and ModuleCompletion.objects.filter(student=user, module_id=attempt.item.module_id).exists()),
+            'xp_awarded': 0,
+            'attempt_id': str(attempt.pk),
+            'score_correct': correct,
+            'score_total': total,
+            'score_percent': score_percent,
+            'passing_score_percent': passing_pct,
+            'assessment_score': round(float(ratio), 4) if ratio is not None else None,
+            'assessment_passed': passed,
+            'remediation_triggered': bool(existing_plan),
+            'remediation_plan_id': str(existing_plan.pk) if existing_plan else None,
+            'remedial_status': remedial_disp['status'] if remedial_disp else None,
+            'mastery_followup': followup_status(attempt),
+        }
     if attempt.state == 'cancelled':
         raise PermissionDenied('This quest run has been cancelled.')
     if attempt.adaptive_state and not attempt.terminal_reason and attempt_deadline(attempt) and timezone.now() >= attempt_deadline(attempt):
@@ -458,7 +534,7 @@ def finalize_attempt(user, attempt):
                 from .question_bank import unseen_bank_items, record_bank_shortage
                 if not unseen_bank_items(user, attempt.class_ref, attempt.quest.skill, limit=1):
                     record_bank_shortage(user, attempt.class_ref, attempt.quest.skill)
-    else:
+    elif attempt.quest.content_origin not in ('teacher_quiz', 'remediation'):
         enqueue_followup(attempt)
     if attempt.class_ref.struggle_alerts_enabled and attempt.adaptive_state.get('struggle_event_ids'):
         from .ai_jobs import enqueue_events
@@ -468,6 +544,9 @@ def finalize_attempt(user, attempt):
             student=user, quest=attempt.quest, class_ref=attempt.class_ref,
             defaults={'status': 'completed', 'completed_at': attempt.completed_at},
         )
+    # Persist any newly earned topic unlocks (never revoked once earned)
+    from .topic_progression import ensure_persistent_unlocks
+    ensure_persistent_unlocks(user, attempt.class_ref)
     result = {'module_complete': False, 'xp_awarded': 0}
     if attempt.item_id:
         require_item_access(user, attempt.item)

@@ -36,12 +36,17 @@ def _mc(instruction, options, correct_option, hints, *, micro_skill_code=None, o
 
 
 def _txt(instruction, exact_answer, hints, *, micro_skill_code=None, objective_code=None):
-    norm = normalize_answer(exact_answer)
+    from api.mc_converter import generate_mc_options
+
+    options, norm, escaped_regex = generate_mc_options(
+        exact_answer,
+        seed_key=f"{instruction}|{exact_answer}",
+    )
     step = {
         "instruction": instruction,
-        "step_type": "text_input",
-        "options": None,
-        "expected_regex": re.escape(norm),
+        "step_type": "multiple_choice",
+        "options": options,
+        "expected_regex": escaped_regex,
         "expected_display": norm,
         "xp_reward": 15,
         "hints": list(hints),

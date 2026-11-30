@@ -17,7 +17,6 @@ import api from '../../lib/api';
 import MarkdownRenderer from '../../components/MarkdownRenderer';
 import { latexToReadable } from '../../lib/latexToReadable';
 import { loadLesson } from '../../lib/offlineLearning';
-import OfflineDownloadButton from '../../components/OfflineDownloadButton';
 import { matchesSession, sessionScope } from '../../lib/sessionScope';
 import { apiErrorMessage } from '../../lib/availability';
 import {
@@ -184,15 +183,14 @@ export default function LessonScreen() {
           />
         )}
 
-        <View style={styles.topActionsRow}>
-          <OfflineDownloadButton itemId={itemId} />
-          {item.type === 'ai_lesson' && (
+        {item.type === 'ai_lesson' && (
+          <View style={styles.topActionsRow}>
             <View style={styles.aiBadge}>
               <MaterialIcons name="auto-awesome" size={15} color={colors.brand} />
               <Text style={styles.aiBadgeText}>AI LESSON</Text>
             </View>
-          )}
-        </View>
+          </View>
+        )}
 
         {/* Lesson Markdown Card */}
         <Card style={styles.markdownCard}>

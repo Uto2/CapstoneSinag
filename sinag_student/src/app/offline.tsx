@@ -87,12 +87,12 @@ export default function OfflineLearningScreen() {
   const open = (row: LearningDownload) => {
     if (row.kind === 'lesson') {
       router.push({ pathname: '/quest/lesson', params: { itemId: row.lesson.id } } as any);
-    } else {
-      router.push({ pathname: '/quest/splash', params: row.context } as any);
     }
   };
 
-  const visibleDownloads = downloads.filter((row) => row.owner === user?.user_id);
+  const visibleDownloads = downloads.filter(
+    (row) => row.owner === user?.user_id && row.kind === 'lesson',
+  );
   const visibleQueue = loadedOwner === user?.user_id ? queue : { syncing: false, entries: [] };
 
   return (
@@ -149,15 +149,15 @@ export default function OfflineLearningScreen() {
       {/* Downloads List Section */}
       <View style={styles.sectionWrap}>
         <Text style={styles.sectionTitle}>
-          Downloaded Lessons & Quests ({visibleDownloads.length}/3)
+          Downloaded Lessons ({visibleDownloads.length}/3)
         </Text>
 
         {!visibleDownloads.length && !loading && (
           <Card style={styles.emptyCard}>
             <Feather name="cloud" size={32} color={colors.muted} />
-            <Text style={styles.emptyCardText}>No activities downloaded yet.</Text>
+            <Text style={styles.emptyCardText}>No lessons downloaded yet.</Text>
             <Text style={styles.emptyCardSub}>
-              Tap the download button on any lesson or quest while online to save it here.
+              Tap the download button on any lesson while online to save it here.
             </Text>
           </Card>
         )}
@@ -196,7 +196,7 @@ export default function OfflineLearningScreen() {
 
               <View style={styles.downloadActionsRow}>
                 <ChunkyButton
-                  title={`Open ${row.kind === 'quest' ? 'Quest' : 'Lesson'}`}
+                  title="Open Lesson"
                   variant="primary"
                   size="sm"
                   icon="play"

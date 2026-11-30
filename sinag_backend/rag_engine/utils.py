@@ -653,15 +653,15 @@ def _sanitize_quiz_payload(raw_obj, max_problems=None):
 
 
 def generate_quiz_item(skill_name, *, grade_level=None, domain='', purpose='practice',
-                       avoid_problems=None, evidence='', question_count=1,
-                       question_format='mixed', difficulty='average', focus_context='', deped_code=''):
+                       avoid_problems=None, evidence='', question_count=5,
+                       question_format='multiple_choice', difficulty='average', focus_context='', deped_code=''):
     from rest_framework.exceptions import ValidationError as DRFValidationError
     from verification_engine.publication import MAX_FIXED_QUIZ_PROBLEMS, normalized_payload
     try:
-        count = max(1, min(int(question_count or 1), MAX_FIXED_QUIZ_PROBLEMS))
+        count = max(1, min(int(question_count or 5), MAX_FIXED_QUIZ_PROBLEMS))
     except (TypeError, ValueError):
-        count = 1
-    fmt = question_format if question_format in ('mixed', 'multiple_choice', 'scaffolded') else 'mixed'
+        count = 5
+    fmt = question_format if question_format in ('mixed', 'multiple_choice', 'scaffolded') else 'multiple_choice'
     diff = difficulty if difficulty in ('easy', 'average', 'challenging') else 'average'
     context = _context(skill_name, grade_level, domain, extra_query=focus_context, deped_code=deped_code)
 
@@ -812,22 +812,31 @@ Do not include skill IDs, regexes, HTML or external images.'''
         result = _generate('generate_quiz_item', retry_prompt, context, parse, json_output=True)
 
     issues = _compliance_issues(result)
-    if issues:
+    for _retry_idx in range(2):
+        if not issues:
+            break
         correction_block = '\n'.join(f'- {msg}' for msg in issues)
         retry_prompt = (
             f'{base_prompt}\n\n'
-            f'CRITICAL CORRECTION — YOUR PREVIOUS DRAFT FAILED THESE MANDATORY TEACHER SELECTIONS:\n'
+            f'CRITICAL CORRECTION — YOUR PREVIOUS DRAFT FAILED THESE MANDATORY REQUIREMENTS:\n'
             f'{correction_block}\n'
+            f'You MUST return EXACTLY {count} distinct problems. '
             f'Keep every answer_plain short and compact (at most 6 spaces total). '
-            f'Regenerate the complete JSON quiz now so EVERY single requirement above is 100% satisfied.'
+            f'Regenerate the complete valid JSON quiz now so EVERY single requirement above is 100% satisfied.'
         )
         try:
             retry_result = _generate('generate_quiz_item', retry_prompt, context, parse, json_output=True)
             retry_issues = _compliance_issues(retry_result)
             if len(retry_issues) <= len(issues):
                 result = retry_result
+                issues = retry_issues
         except Exception:
-            logger.warning('Quiz format/count compliance retry failed for skill=%s; returning validated draft', skill_name)
+            logger.warning('Quiz format/count compliance retry failed for skill=%s', skill_name)
+    final_probs = result.get('problems') if isinstance(result.get('problems'), list) else [result]
+    if len(final_probs) != count:
+        raise DRFValidationError(
+            f'AI returned {len(final_probs)} question(s) instead of the exact {count} requested. Please try again.'
+        )
     return result
 
 

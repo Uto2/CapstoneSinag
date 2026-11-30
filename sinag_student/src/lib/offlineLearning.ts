@@ -10,6 +10,7 @@ import {
   saveCoreCheckpoint,
 } from './content/coreOffline';
 import { resolveSource } from './content/sourceResolver';
+import { consumePreloadedAdaptivePack, consumePreloadedStart } from './questPreload';
 
 export type QuestContext = { questId: string; completionItemId?: string; assignmentId?: string; practice?: boolean };
 export type LearningDownload = {
@@ -189,39 +190,75 @@ export async function loadQuestDetail(api: any, context: QuestContext) {
 }
 export async function loadQuestRun(api: any, context: QuestContext) {
   const scope = requireOwner();
+  const preloaded = !context.practice ? consumePreloadedStart(context.questId) : null;
+  if (preloaded && Array.isArray(preloaded.problems)) {
+    return {
+      data: {
+        id: context.questId,
+        name: preloaded.name,
+        delivery_mode: preloaded.delivery_mode || 'fixed',
+        content_version: preloaded.content_version,
+        problems: preloaded.problems,
+      },
+      run: preloaded,
+      offline: false,
+    };
+  }
   let data: any, response: any;
   try {
-    const [detailOutcome, startOutcome] = await Promise.allSettled([
-      Promise.resolve().then(() => api.get(`/quests/${context.questId}/`, { params: { assignment_id: context.assignmentId, completion_item_id: context.completionItemId }, timeout: 12000 })),
-      Promise.resolve().then(() => api.post(`/quests/${context.questId}/start/`, { completion_item_id: context.completionItemId, assignment_id: context.assignmentId, practice: Boolean(context.practice) }, { timeout: 12000 })),
-    ]);
-    if (detailOutcome.status === 'rejected') throw detailOutcome.reason;
-    if (startOutcome.status === 'rejected') throw startOutcome.reason;
-    data = detailOutcome.value.data;
-    response = startOutcome.value;
+    response = await api.post(
+      `/quests/${context.questId}/start/`,
+      { completion_item_id: context.completionItemId, assignment_id: context.assignmentId, practice: Boolean(context.practice) },
+      { timeout: 12000 },
+    );
+    if (response.data?.adaptive) {
+      data = {
+        id: context.questId,
+        name: response.data.name,
+        delivery_mode: response.data.delivery_mode || 'adaptive',
+        content_version: response.data.content_version,
+      };
+    } else if (Array.isArray(response.data?.problems)) {
+      data = {
+        id: context.questId,
+        name: response.data.name,
+        delivery_mode: response.data.delivery_mode || 'fixed',
+        content_version: response.data.content_version,
+        problems: response.data.problems,
+      };
+    } else {
+      const detail = await api.get(`/quests/${context.questId}/`, {
+        params: { assignment_id: context.assignmentId, completion_item_id: context.completionItemId },
+        timeout: 12000,
+      });
+      data = detail.data;
+      if (data.content_version !== response.data.content_version) {
+        await invalidateContext(context).catch(() => undefined);
+        throw new Error('Activity version could not be verified. Refresh online.');
+      }
+    }
   } catch (error) {
     check(scope);
-    if (context.practice || !recoverableConnectionError(error)) { await invalidateContext(context); throw error; }
+    if (context.practice || !recoverableConnectionError(error)) {
+      await invalidateContext(context).catch(() => undefined);
+      throw error;
+    }
     const row = await savedQuest(context); check(scope);
     const run = { ...row.run, event_ids: [...row.run.event_ids], server_now: new Date().toISOString(),
       expires_at: row.run.local_deadline === null ? null : new Date(row.run.local_deadline).toISOString() };
     return { data: row.quest, run, offline: true };
   }
   check(scope);
-  if (data.content_version !== response.data.content_version) {
-    await invalidateContext(context);
-    throw new Error('Activity version could not be verified. Refresh online.');
-  }
-  if (Array.isArray(response.data.problems)) {
-    data = { ...data, problems: response.data.problems };
-  }
-  // Local storage or malformed-run errors remain visible instead of silently
-  // loading an older run as though the connection had failed.
-  const rows = await learningDownloads();
-  const previous = rows.find(row => sameContext(row, context));
-  if (previous && previous.quest.content_version === data.content_version) {
-    await put({ ...previous, invalidReason: undefined, validUntil: Date.now() + LEASE_MS, run: preparedRun(response.data) }, scope);
-  } else if (previous) await invalidateContext(context);
+  // Sync local download metadata in the background so Question 1 renders immediately.
+  void learningDownloads().then(async rows => {
+    if (!matchesSession(scope.owner, scope.epoch)) return;
+    const previous = rows.find(row => sameContext(row, context));
+    if (previous && previous.quest.content_version === data.content_version) {
+      await put({ ...previous, invalidReason: undefined, validUntil: Date.now() + LEASE_MS, run: preparedRun(response.data) }, scope);
+    } else if (previous) {
+      await invalidateContext(context);
+    }
+  }).catch(() => undefined);
   return { data, run: response.data, offline: false };
 }
 export async function loadLesson(api: any, itemId: string) {
@@ -268,6 +305,26 @@ export async function invalidateOfflineRun(owner: string, attemptId: string, rea
 // Adaptive packs share the existing per-owner quota, lease and serialized writes.
 export async function loadAdaptiveRun(api: any, context: QuestContext) {
   const scopeForSource = requireOwner();
+  const preloadedAdaptive = !context.practice ? consumePreloadedAdaptivePack(context.questId) : null;
+  if (preloadedAdaptive) {
+    const run = preparedRun(preloadedAdaptive.run);
+    const pack = preloadedAdaptive.pack;
+    const { validatePack } = await import('./adaptive/adaptivePack');
+    validatePack(pack, scopeForSource.owner, run.attempt_id, run.content_version);
+    const row: LearningDownload = {
+      key: questKey(context),
+      owner: scopeForSource.owner,
+      kind: 'quest',
+      title: 'Adaptive activity',
+      savedAt: Date.now(),
+      validUntil: Date.now() + LEASE_MS,
+      context,
+      quest: { content_version: run.content_version, adaptive_pack: pack },
+      run,
+    };
+    void put(row, scopeForSource).catch(() => undefined);
+    return { pack, run, offline: false };
+  }
   const grant = context.practice ? null : await cachedCoreGrant(context);
   const saved = (await learningDownloads()).find(row => sameContext(row,context) && !row.invalidReason && row.validUntil>Date.now() && row.quest?.adaptive_pack);
   const origin = saved?.quest?.adaptive_pack?.content_origin;

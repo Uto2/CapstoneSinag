@@ -21,8 +21,8 @@ class TeacherWritesStudentReads(permissions.BasePermission):
         )
 
 
-def require_class_access(user, classroom):
-    require_status(class_status(user, classroom))
+def require_class_access(user, classroom, *, enrollment=None):
+    require_status(class_status(user, classroom, enrollment=enrollment))
 
 
 def require_module_access(user, module):

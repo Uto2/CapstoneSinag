@@ -915,6 +915,15 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         skill_id = drf_serializers.UUIDField().run_validation(raw_skill)
         return Response(heatmap_cell_detail(classroom, student_id, skill_id))
 
+    @action(detail=True, methods=['get'], url_path='topic-monitoring')
+    def topic_monitoring(self, request, pk=None):
+        from rest_framework import serializers as drf_serializers
+        from .insights import topic_monitoring as build_topic_monitoring
+        classroom = self._teacher_class(request, pk)
+        raw_skill = request.query_params.get('skill_id')
+        skill_id = drf_serializers.UUIDField().run_validation(raw_skill) if raw_skill else None
+        return Response(build_topic_monitoring(classroom, skill_id=skill_id))
+
     @action(detail=True, methods=['post'], url_path='assign-quest')
     @transaction.atomic
     def assign_quest(self, request, pk=None):
@@ -960,12 +969,16 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     def unassign_quest(self, request, pk=None, quest_id=None):
         classroom = self._teacher_class(request, pk)
         classroom = Class.objects.select_for_update().get(pk=classroom.pk)
-        from sinag_core.models import QuestAssignment, QuestAttempt, QuestProgress
+        from sinag_core.models import QuestAssignment, QuestAttempt, QuestProgress, Enrollment
         assignments = QuestAssignment.objects.select_for_update().filter(quest_id=quest_id, class_ref=classroom, is_active=True)
         get_object_or_404(QuestLine.objects.filter(assignments__in=assignments).distinct(), pk=quest_id)
-        assignments.update(is_active=False)
-        QuestProgress.objects.filter(quest_id=quest_id, class_ref=classroom).delete()
-        QuestAttempt.objects.filter(quest_id=quest_id, class_ref=classroom, completed_at__isnull=True).update(state='cancelled')
+        assignments.update(is_active=False, withdrawn_at=timezone.now())
+        # Preserve all finalized attempts & completed QuestProgress records; cancel only unfinished runs.
+        QuestProgress.objects.filter(quest_id=quest_id, class_ref=classroom).exclude(status='completed').delete()
+        QuestAttempt.objects.filter(quest_id=quest_id, class_ref=classroom, completed_at__isnull=True).exclude(state='finalized').update(state='cancelled')
+        from .topic_progression import ensure_persistent_unlocks
+        for enrollment in Enrollment.objects.filter(enrolled_class=classroom).select_related('student'):
+            ensure_persistent_unlocks(enrollment.student, classroom)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -1095,7 +1108,7 @@ class MyClassModulesView(APIView):
         summary_only = request.query_params.get('summary') == '1'
         enrollment = (
             Enrollment.objects.filter(student=request.user)
-            .select_related('enrolled_class')
+            .select_related('enrolled_class__teacher')
             .order_by('-enrolled_at')
             .first()
         )
@@ -1104,7 +1117,7 @@ class MyClassModulesView(APIView):
 
         classroom = enrollment.enrolled_class
         from .access import require_class_access
-        require_class_access(request.user, classroom)
+        require_class_access(request.user, classroom, enrollment=enrollment)
         from django.db.models import Count, Prefetch
         from .availability import ModuleAvailabilityContext, result as avail_result
         all_class_modules = list(
@@ -1119,29 +1132,134 @@ class MyClassModulesView(APIView):
         availability_context = ModuleAvailabilityContext(
             request.user, classroom, all_class_modules, completed_item_ids, scope=avail_result()
         )
-        modules = (
+        modules = list(
             QuestLine.objects.filter(skill__grade_level=classroom.grade_level)
             .filter(assignments__target_student__isnull=True,
                     assignments__class_ref=classroom, assignments__is_active=True)
             .select_related('skill', 'assigned_class')
             .annotate(problem_count=Count('problems', distinct=True))
             .order_by('skill__term_number', 'name').distinct()
+            .prefetch_related(*([] if summary_only else ['problems__steps__hints']))
         )
-        if not summary_only:
-            modules = modules.prefetch_related('problems__steps__hints')
+        quest_ids = [q.pk for q in modules]
+        from .availability import learning_status
+        from .access import require_status
+        from django.utils import timezone as dj_timezone
+        from sinag_core.models import (
+            LearningAccessOverride, LessonTemplate, Problem, QuestAssignment,
+            QuestAttempt, QuestProgress, RemediationPlan,
+        )
+
+        assignments_by_quest = {}
+        if quest_ids:
+            for a in QuestAssignment.objects.filter(
+                quest_id__in=quest_ids, class_ref=classroom, is_active=True, target_student__isnull=True
+            ).select_related('class_ref__teacher'):
+                assignments_by_quest.setdefault(a.quest_id, a)
+
+        assignment_ids = [a.pk for a in assignments_by_quest.values()]
+        availability_context.assignment_overrides = {}
+        if assignment_ids:
+            for grant in LearningAccessOverride.objects.filter(
+                student=request.user,
+                assignment_id__in=assignment_ids,
+                revoked_at__isnull=True,
+                expires_at__gt=dj_timezone.now(),
+            ).order_by('-created_at'):
+                availability_context.assignment_overrides.setdefault(grant.assignment_id, []).append(grant)
+
+        # Class-wide assignments (target_student__isnull=True) never belong to per-student RemediationPlans.
+        availability_context.assignment_plans = {}
+
+        if quest_ids:
+            non_tq_ids = [
+                q.pk for q in modules
+                if q.content_origin not in ('teacher_quiz', 'core_pool', 'question_bank')
+            ]
+            reviewed_template_quests = (
+                set(
+                    LessonTemplate.objects.filter(published_quest_id__in=non_tq_ids)
+                    .values_list('published_quest_id', flat=True)
+                )
+                if non_tq_ids
+                else set()
+            )
+            unreviewed_candidates = [qid for qid in non_tq_ids if qid not in reviewed_template_quests]
+            generated_problem_quests = (
+                set(
+                    Problem.objects.filter(quest_id__in=unreviewed_candidates, is_generated=True)
+                    .values_list('quest_id', flat=True)
+                )
+                if unreviewed_candidates
+                else set()
+            )
+            for q in modules:
+                if q.content_origin == 'teacher_quiz':
+                    availability_context.quest_reviews[q.pk] = (
+                        avail_result()
+                        if getattr(q, 'quiz_status', 'published') == 'published'
+                        else avail_result('unpublished', 'This quiz is still a draft.', 'Wait for your teacher to publish it.')
+                    )
+                elif q.pk in generated_problem_quests:
+                    availability_context.quest_reviews[q.pk] = avail_result(
+                        'unreviewed', 'Awaiting teacher approval.', 'Return when your teacher approves the question.'
+                    )
+                else:
+                    availability_context.quest_reviews[q.pk] = avail_result()
+
+        all_linked_quest_ids = set()
+        class_activity_items_by_quest = {}
+        if quest_ids:
+            for it in LessonItem.objects.filter(quest_id__in=quest_ids).select_related(
+                'module__class_ref__teacher', 'module__skill', 'module__prerequisite'
+            ).only(
+                'id', 'quest_id', 'type', 'status', 'ai_generated', 'reviewed_at', 'reviewed_by_id',
+                'module__id', 'module__class_ref_id', 'module__is_published', 'module__unlock_at',
+                'module__prerequisite_id', 'module__skill_id',
+                'module__class_ref__id', 'module__class_ref__teacher_id', 'module__class_ref__grade_level',
+                'module__class_ref__term1_locked', 'module__class_ref__term2_locked', 'module__class_ref__term3_locked',
+                'module__class_ref__teacher__id', 'module__class_ref__teacher__school_id',
+                'module__skill__id', 'module__skill__grade_level', 'module__skill__term_number', 'module__skill__name',
+                'module__prerequisite__id', 'module__prerequisite__is_published', 'module__prerequisite__class_ref_id',
+            ):
+                all_linked_quest_ids.add(it.quest_id)
+                if it.type == 'activity' and it.module.class_ref_id == classroom.pk:
+                    class_activity_items_by_quest.setdefault(it.quest_id, []).append(it)
+
         accessible = []
         contexts = {}
         statuses = {}
         for quest in modules:
             try:
-                assignment = quest.assignments.filter(
-                    class_ref=classroom, is_active=True, target_student__isnull=True
-                ).first()
-                require_quest_access(request.user, quest, assignment_id=assignment.pk, context=availability_context)
+                assignment = assignments_by_quest.get(quest.pk)
+                if assignment is None:
+                    raise PermissionDenied('This quest has not been assigned to your class.')
+                require_status(availability_context.quest_reviews[quest.pk])
+                if quest.content_origin == 'question_bank':
+                    if not quest.assigned_class_id:
+                        raise PermissionDenied('This question bank is not linked to a class.')
+                    assign_ctx = availability_context if quest.assigned_class_id == classroom.pk else None
+                    require_status(learning_status(request.user, quest.assigned_class, quest.skill, context=assign_ctx))
+                elif quest.pk in all_linked_quest_ids:
+                    denied = []
+                    matched_item = None
+                    for item in class_activity_items_by_quest.get(quest.pk, []):
+                        try:
+                            require_item_access(request.user, item, context=availability_context, review_checked=True)
+                            matched_item = item
+                            break
+                        except PermissionDenied as error:
+                            denied.append(error)
+                    if matched_item is None:
+                        raise (denied[0] if denied else PermissionDenied('No released activity is available to you for this quest.'))
+                else:
+                    require_status(learning_status(request.user, classroom, quest.skill, assignment=assignment, context=availability_context))
                 contexts[quest.pk] = None
-                for item in quest.lesson_items.filter(type='activity', module__class_ref=classroom, status='published').select_related('module__class_ref__teacher', 'module__skill', 'module__prerequisite'):
+                for item in class_activity_items_by_quest.get(quest.pk, []):
+                    if item.status != 'published':
+                        continue
                     try:
-                        require_item_access(request.user, item, context=availability_context)
+                        require_item_access(request.user, item, context=availability_context, review_checked=True)
                         contexts[quest.pk] = str(item.pk)
                         break
                     except PermissionDenied:
@@ -1155,7 +1273,6 @@ class MyClassModulesView(APIView):
                     statuses[quest.pk] = {'available': False, **error.detail}
         from .serializers import HomeworkSummarySerializer
         from .mastery import teacher_generated_quest_ids
-        from sinag_core.models import QuestAttempt, QuestProgress
 
         # Also surface any teacher-generated AI quizzes previously published into a class module
         # so they live cleanly in the student's non-BKT "Quizzes" tab (never the Skill Tree).
@@ -1172,11 +1289,24 @@ class MyClassModulesView(APIView):
         candidate_ids = [q.pk for q in accessible] + [it.quest_id for it in module_ai_items]
         teacher_ai_ids = teacher_generated_quest_ids(candidate_ids)
 
+        progress_by_quest = {}
+        if candidate_ids:
+            for row in QuestProgress.objects.filter(
+                student=request.user, class_ref=classroom, quest_id__in=candidate_ids
+            ).select_related('student', 'quest', 'class_ref'):
+                progress_by_quest.setdefault(row.quest_id, []).append(row)
+
         serializer_type = HomeworkSummarySerializer if summary_only else QuestLineSerializer
         serialized = serializer_type(
             accessible,
             many=True,
-            context={'request': request, 'classroom': classroom, 'class_wide_only': True},
+            context={
+                'request': request,
+                'classroom': classroom,
+                'class_wide_only': True,
+                'assignments_by_quest': assignments_by_quest,
+                'progress_by_quest': progress_by_quest,
+            },
         ).data
         teacher_quizzes = []
         seen_quiz_ids = set()
@@ -1185,6 +1315,7 @@ class MyClassModulesView(APIView):
             payload['completion_item_id'] = contexts[quest.pk]
             payload['availability'] = statuses[quest.pk]
             payload['is_teacher_quiz'] = is_tq
+            payload['is_module_quiz'] = bool(contexts[quest.pk] and not payload.get('due_date') and not is_tq)
             if not summary_only and not statuses[quest.pk]['available']:
                 payload['problems'] = []
             if is_tq:
@@ -1219,7 +1350,13 @@ class MyClassModulesView(APIView):
             extra_serialized = HomeworkSummarySerializer(
                 extra_qs,
                 many=True,
-                context={'request': request, 'classroom': classroom, 'class_wide_only': True},
+                context={
+                    'request': request,
+                    'classroom': classroom,
+                    'class_wide_only': True,
+                    'assignments_by_quest': assignments_by_quest,
+                    'progress_by_quest': progress_by_quest,
+                },
             ).data
             for quest, payload in zip(extra_qs, extra_serialized):
                 item = extra_item_by_quest[quest.pk]

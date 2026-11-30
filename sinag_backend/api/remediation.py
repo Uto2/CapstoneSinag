@@ -93,6 +93,19 @@ def create_plan(user, attempt_id, skill_id):
     evidence = skill_evidence(attempt, skill_id)
     if not evidence['weak']:
         raise ValidationError('No confirmed weak-skill evidence exists in this assessment for this skill.')
+    existing_active = (
+        RemediationPlan.objects.filter(
+            source_attempt__student=attempt.student,
+            skill_id=skill_id,
+            micro_skill=None,
+        )
+        .exclude(origin='quiz_failure')
+        .filter(Q(followup_attempt__isnull=True) | Q(followup_attempt__completed_at__isnull=True))
+        .order_by('-created_at')
+        .first()
+    )
+    if existing_active:
+        return existing_active
     plan, _ = RemediationPlan.objects.get_or_create(source_attempt=attempt, skill_id=skill_id, micro_skill=None)
     return plan
 
@@ -164,6 +177,13 @@ def plan_data(plan, user):
     meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
     reason = remedial_reason_info(plan)
     weak_kcs = weak_knowledge_components(plan.source_attempt.student, plan.skill)
+    quiz_remedial_display = None
+    if plan.origin == 'quiz_failure':
+        from .quiz_remediation import compute_remedial_display_state
+        quiz_remedial_display = compute_remedial_display_state(
+            plan, student_mastery=student_mastery, weak_kcs=weak_kcs,
+        )
+    hide_unreleased = (user.role != 'teacher' and not plan.released_at and plan.origin in ('struggle_event', 'quiz_failure'))
     data = {'origin':plan.origin,'micro_skill_name':plan.micro_skill.name if plan.micro_skill_id else None,'micro_skill_id':str(plan.micro_skill_id) if plan.micro_skill_id else None, 'id': str(plan.pk), 'source_attempt_id': str(plan.source_attempt_id),
         'class_id': str(plan.source_attempt.class_ref_id),
         'class_name': plan.source_attempt.class_ref.name,
@@ -172,9 +192,16 @@ def plan_data(plan, user):
         'student_lrn': plan.source_attempt.student.student_id_number or '',
         'student_username': plan.source_attempt.student.username,
         'student_name': plan.source_attempt.student.get_full_name() or plan.source_attempt.student.username,
+        'parent_quiz_id': str(plan.source_attempt.quest_id),
+        'parent_quiz_name': meta.get('parent_quiz_name') or plan.source_attempt.quest.name,
+        'score_correct': meta.get('score_correct'),
+        'score_total': meta.get('score_total'),
+        'score_percent': meta.get('score_percent'),
+        'passing_score_percent': meta.get('passing_score_percent'),
+        'remedial_display': quiz_remedial_display,
         'created_at': plan.created_at.isoformat() if plan.created_at else None,
-        'skill_id': str(plan.skill_id), 'skill_name': plan.skill.name, 'explanation': plan.explanation if user.role == 'teacher' or plan.released_at or plan.origin != 'struggle_event' else '',
-        'generation_metadata': plan.generation_metadata, 'released_at': plan.released_at,
+        'skill_id': str(plan.skill_id), 'skill_name': plan.skill.name, 'explanation': '' if hide_unreleased else plan.explanation,
+        'generation_metadata': plan.generation_metadata if user.role == 'teacher' or plan.released_at else {}, 'released_at': plan.released_at,
         'requested_by_student': reason['requested_by_student'],
         'remedial_reason_label': reason['remedial_reason_label'],
         'remedial_trigger': reason['trigger'],
@@ -188,12 +215,14 @@ def plan_data(plan, user):
         'assessment_score': meta.get('assessment_score'),
         'weak_kcs': weak_kcs,
         'state': (
+            quiz_remedial_display['status'] if quiz_remedial_display else
             'followup_complete' if followup and followup.completed_at else
             'followup_ready' if (practice and practice.completed_at) or (plan.released_at and not plan.practice_assignment_id and plan.followup_assignment_id) else
             'practice_ready' if plan.released_at else
             'awaiting_teacher'
         ),
-        'practice': assignment_data(plan.practice_assignment), 'followup': assignment_data(plan.followup_assignment),
+        'practice': None if hide_unreleased else assignment_data(plan.practice_assignment),
+        'followup': None if hide_unreleased else assignment_data(plan.followup_assignment),
         'practice_attempt_state':practice.state if practice else None,'followup_attempt_state':followup.state if followup else None,
         'practice_attempt_id': str(practice.pk) if practice else None, 'followup_attempt_id': str(followup.pk) if followup else None,
         'baseline_independent': before, 'followup_independent': after,
@@ -262,14 +291,13 @@ def generate_drafts(user, plan):
     )
     band_note = f"Student mastery band: {m_state['mastery_band_label']} ({m_state['remediation_focus']})."
 
-    # Compact 3-part remedial package configuration:
+    # Standardized 5-question multiple-choice remedial configuration (never random length):
     # 1. Targeted mini-explanation (saved on plan.explanation)
-    # 2. Guided Practice: 2 scaffolded step-by-step problems (mode='practice', does not affect BKT)
-    # 3. Fresh Remedial Quiz: 5 unseen independent multiple-choice questions (mode='assessment', counts for BKT)
+    # 2. Remedial Check & Follow-Up: exactly 5 unseen multiple-choice questions each
     is_foundational = band in ('not_assessed', 'beginner', 'developing')
     practice_difficulty = 'easy' if is_foundational else 'average'
     followup_difficulty = 'easy' if band in ('not_assessed', 'beginner') else 'average'
-    followup_count = 5
+    remedial_count = 5
 
     avoid = list(exposed_questions(plan))
     for existing_tpl in existing.values():
@@ -284,8 +312,8 @@ def generate_drafts(user, plan):
     for purpose in missing:
         if purpose == 'practice':
             focus = (
-                f"Generate 2 short guided scaffolded remedial practice problems. {weak_kc_note} {band_note} "
-                "Break each problem into 2–3 clear sequential steps with simple numbers so the student builds confidence."
+                f"Generate exactly {remedial_count} clear, unseen multiple-choice remedial questions. {weak_kc_note} {band_note} "
+                "Use clear numbers and helpful step-by-step hints so the student builds confidence."
             )
             raw = generate_quiz_item(
                 plan.skill.name,
@@ -293,8 +321,8 @@ def generate_drafts(user, plan):
                 domain=plan.skill.domain,
                 deped_code=plan.skill.deped_code or '',
                 purpose='practice',
-                question_count=2,
-                question_format='scaffolded',
+                question_count=remedial_count,
+                question_format='multiple_choice',
                 difficulty=practice_difficulty,
                 focus_context=focus,
                 avoid_problems=avoid,
@@ -302,8 +330,8 @@ def generate_drafts(user, plan):
             )
         else:
             focus = (
-                f"Generate {followup_count} fresh, unseen independent remedial assessment questions. {weak_kc_note} {band_note} "
-                "Every question must be completely new (never repeating prior quiz or practice problems) and test the targeted skill cleanly."
+                f"Generate exactly {remedial_count} fresh, unseen independent multiple-choice remedial assessment questions. {weak_kc_note} {band_note} "
+                "Every question must be completely new (never repeating prior quiz problems) and test the targeted skill cleanly."
             )
             raw = generate_quiz_item(
                 plan.skill.name,
@@ -311,7 +339,7 @@ def generate_drafts(user, plan):
                 domain=plan.skill.domain,
                 deped_code=plan.skill.deped_code or '',
                 purpose='followup',
-                question_count=followup_count,
+                question_count=remedial_count,
                 question_format='multiple_choice',
                 difficulty=followup_difficulty,
                 focus_context=focus,
@@ -319,6 +347,9 @@ def generate_drafts(user, plan):
                 evidence=combined_evidence,
             )
         payload = normalized_payload(raw, plan.skill)
+        probs = payload.get('problems') or [payload]
+        if len(probs) != remedial_count:
+            raise ValidationError(f'Remedial draft must contain exactly {remedial_count} questions (got {len(probs)}).')
         new_texts = payload_problem_texts(payload)
         avoid_keys = {question_key(text) for text in avoid if text}
         if purpose == 'followup' and any(question_key(text) in avoid_keys for text in new_texts):
@@ -401,6 +432,12 @@ def release_plan(user, plan):
     if plan.released_at:
         return plan
     templates = current_templates(plan)
+    if plan.origin == 'quiz_failure':
+        followup_tpl = templates.get('followup')
+        if not followup_tpl or followup_tpl.created_by_id != user.pk or not followup_tpl.approved_at or not followup_tpl.published_quest_id or not followup_tpl.queue_items.filter(status='approved').exists():
+            raise ValidationError('Approve the 5-item remedial draft before release.')
+        from .quiz_remediation import release_quiz_failure_plan
+        return release_quiz_failure_plan(user, plan, followup_tpl)
     for purpose, template in templates.items():
         if not template or template.created_by_id != user.pk or not template.approved_at or not template.published_quest_id or not template.queue_items.filter(status='approved').exists():
             raise ValidationError('Approve both practice and follow-up drafts before release.')

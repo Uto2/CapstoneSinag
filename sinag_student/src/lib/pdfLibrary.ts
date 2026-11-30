@@ -67,12 +67,21 @@ export type LibraryModule = {
   attribution: ModuleAttribution;
   pdf: ModulePdfInfo;
   reading_progress: ModuleReadingProgress;
+  is_locked?: boolean;
+  lock_reason?: string | null;
+  availability?: {
+    available: boolean;
+    code?: string | null;
+    detail?: string | null;
+    next_action?: string | null;
+  };
 };
 
 export type LibraryTermSummary = {
   term_number: number;
   label: string;
   module_count: number;
+  is_locked?: boolean;
 };
 
 export type StudentModuleLibraryResponse = {
@@ -85,6 +94,86 @@ export type StudentModuleLibraryResponse = {
   read_modules: number;
   pdf_available_modules: number;
   modules: LibraryModule[];
+};
+
+export type LibraryQuizRemedial = {
+  id: string;
+  status:
+    | 'preparing'
+    | 'generation_failed'
+    | 'awaiting_teacher'
+    | 'ready'
+    | 'in_progress'
+    | 'completed'
+    | 'optional'
+    | 'recommended_practice';
+  item_count: number;
+  explanation_available: boolean;
+  explanation?: string;
+  assignment_id: string | null;
+  quest_id: string | null;
+  attempt_id: string | null;
+  score_correct: number | null;
+  score_total: number | null;
+  score_percent: number | null;
+  recommended_skill_name: string | null;
+  can_retry: boolean;
+};
+
+export type LibraryQuizItem = {
+  kind: 'teacher_quiz' | 'predefined';
+  id: string;
+  quest_id: string;
+  assignment_id: string | null;
+  module_id: string | null;
+  name: string;
+  problem_count: number;
+  passing_score_percent: number | null;
+  withdrawn: boolean;
+  status: 'not_started' | 'in_progress' | 'completed';
+  attempt_id: string | null;
+  score_correct: number | null;
+  score_total: number | null;
+  score_percent: number | null;
+  passed: boolean | null;
+  remedial: LibraryQuizRemedial | null;
+};
+
+export type LibraryQuizTopic = {
+  skill_id: string;
+  deped_code: string;
+  topic_name: string;
+  display_name: string;
+  term_number: number;
+  term_label: string;
+  week_label: string;
+  week_start: number | null;
+  domain: string;
+  is_locked: boolean;
+  lock_reason: string | null;
+  availability?: {
+    available: boolean;
+    code?: string | null;
+    detail?: string | null;
+    next_action?: string | null;
+  };
+  quizzes: LibraryQuizItem[];
+};
+
+export type LibraryQuizTermSummary = {
+  term_number: number;
+  label: string;
+  quiz_count: number;
+  is_locked?: boolean;
+};
+
+export type StudentQuizzesLibraryResponse = {
+  class_id: string;
+  class_name: string;
+  grade_level: number;
+  terms: LibraryQuizTermSummary[];
+  total_quizzes: number;
+  topics: LibraryQuizTopic[];
 };
 
 const WEB_PDF_CACHE_NAME = 'sinag-pdf-materials-v1';

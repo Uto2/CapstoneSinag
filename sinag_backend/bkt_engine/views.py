@@ -92,10 +92,8 @@ class SubmitInteractionView(APIView):
             return Response({'error': str(error)}, status=400)
         prior_interactions = list(Interaction.objects.filter(user=user, step=step).values('attempt_id', 'is_correct'))
         seen_step = bool(prior_interactions)
-        from api.mastery import is_teacher_generated_quiz
         exclusion = (
-            'practice' if attempt.mode == 'practice'
-            else 'teacher_quiz' if is_teacher_generated_quiz(attempt.quest)
+            'practice' if (attempt.mode == 'practice' and attempt.quest.content_origin != 'remediation')
             else 'homework' if is_homework_attempt(attempt)
             else 'hinted' if ever_hinted
             else 'previously_seen' if seen_step
@@ -172,9 +170,11 @@ class SubmitInteractionView(APIView):
             interaction.mastery_parameters.update(p_g=effective_p_g, baseline_p_g=mastery.p_g,
                 model_version=BKT_MODEL_VERSION)
             mastery = process_student_interaction(mastery, bkt_correct, effective_p_g=effective_p_g)
-            if step.micro_skill_id:
+            from api.question_bank import ensure_default_micro_skill
+            resolved_micro_id = step.micro_skill_id or ensure_default_micro_skill(skill).pk
+            if resolved_micro_id:
                 micro, _ = UserMicroSkillMastery.objects.get_or_create(
-                    user=user, micro_skill_id=step.micro_skill_id,
+                    user=user, micro_skill_id=resolved_micro_id,
                 )
                 micro_before = micro.p_l
                 micro_after = update_bkt_probability(
@@ -197,9 +197,9 @@ class SubmitInteractionView(APIView):
                     'after': mastery.p_l,
                 }])[-6:]
                 micro.save(update_fields=['p_l', 'observations', 'consecutive_errors', 'recent', 'updated_at'])
-                interaction.micro_skill_id = step.micro_skill_id
+                interaction.micro_skill_id = resolved_micro_id
                 interaction.mastery_parameters.update(
-                    micro_skill_id=str(step.micro_skill_id),
+                    micro_skill_id=str(resolved_micro_id),
                     micro_before=micro_before,
                     micro_after=micro_after,
                 )
@@ -225,10 +225,11 @@ class SubmitInteractionView(APIView):
             just_mastered = True
 
         completion = finalize_attempt(user, attempt) if attempt else {'quest_complete': False, 'module_complete': False, 'xp_awarded': 0}
-        if mastery is not None:
-            mastery.refresh_from_db()
-        else:
-            mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+        if completion.get('quest_complete'):
+            if mastery is not None:
+                mastery.refresh_from_db()
+            else:
+                mastery = UserMastery.objects.filter(user=user, skill=skill).first()
         m_state = mastery_state(mastery)
         needs_remedial = bool(completion.get('remediation_triggered', False))
         request.user.current_xp = user.current_xp

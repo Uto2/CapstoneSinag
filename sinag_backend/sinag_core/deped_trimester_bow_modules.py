@@ -35,13 +35,18 @@ def _mc(instruction, options, correct_option, hints, *, micro_skill_code=None):
 
 
 def _txt(instruction, exact_answer, hints, *, micro_skill_code=None):
-    """Build a verified numeric/fraction text-input ScaffoldedStep spec."""
-    norm = normalize_answer(exact_answer)
+    """Build a verified 4-choice multiple-choice ScaffoldedStep spec."""
+    from api.mc_converter import generate_mc_options
+
+    options, norm, escaped_regex = generate_mc_options(
+        exact_answer,
+        seed_key=f"{instruction}|{exact_answer}",
+    )
     step = {
         "instruction": instruction,
-        "step_type": "text_input",
-        "options": None,
-        "expected_regex": re.escape(norm),
+        "step_type": "multiple_choice",
+        "options": options,
+        "expected_regex": escaped_regex,
         "expected_display": norm,
         "xp_reward": 15,
         "hints": list(hints),
@@ -142,7 +147,7 @@ TRIMESTER_BOW_TOPIC_BLUEPRINTS = [
         "term_number": 1,
         "module_order": 30,
         "module_num": 3,
-        "quiz_title": "Convex & Regular Polygons Quiz",
+        "quiz_title": "Polygons (5, 6, 8, and 10 Sides) Quiz",
         "authorship_type": "deped_original",
         "source_title": "CO_Q3_Mathematics 7_Module 4: Polygons",
         "original_quarter": "Quarter 3",

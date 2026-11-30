@@ -113,6 +113,11 @@ type RemedialDraftEntry = {
 type RemedialPlanReview = {
   id: string;
   origin?: string;
+  parent_quiz_name?: string;
+  score_correct?: number | null;
+  score_total?: number | null;
+  score_percent?: number | null;
+  passing_score_percent?: number | null;
   class_id: string;
   class_name?: string;
   grade_level?: number;
@@ -1316,7 +1321,12 @@ export default function TeacherReviewQueue({
     targetPurpose?: 'practice' | 'followup',
   ) => {
     if (remedialBusy) return;
-    const purposes: ('practice' | 'followup')[] = targetPurpose ? [targetPurpose] : ['practice', 'followup'];
+    const isQuizFailure = plan.origin === 'quiz_failure';
+    const purposes: ('practice' | 'followup')[] = targetPurpose
+      ? [targetPurpose]
+      : isQuizFailure
+        ? ['followup']
+        : ['practice', 'followup'];
     const queueIdsToReject = purposes
       .map((p) => ({ purpose: p, draft: plan.drafts?.[p], status: plan.draft_status?.[p] }))
       .filter((row) => row.draft?.queue_id && (row.status === 'pending' || row.status === 'in_review'))
@@ -1330,8 +1340,14 @@ export default function TeacherReviewQueue({
       for (const qid of queueIdsToReject) {
         await api.post(`/teacher/review-queue/${qid}/reject/`);
       }
-      await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
-      setNotice(`Rejected old ${label} and generated a fresh replacement for your review.`);
+      if (!isQuizFailure) {
+        await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
+      }
+      setNotice(
+        isQuizFailure
+          ? 'Rejected remedial draft — fresh 5-item replacement has been queued.'
+          : `Rejected old ${label} and generated a fresh replacement for your review.`,
+      );
       await loadQueue(true);
     } catch (error: any) {
       setNotice('');
@@ -1347,15 +1363,19 @@ export default function TeacherReviewQueue({
     setRemedialBusy(true);
     setErrorText('');
     setNotice('Approving & releasing remedial to student…');
+    const isQuizFailure = plan.origin === 'quiz_failure';
+    const purposes: ('practice' | 'followup')[] = isQuizFailure ? ['followup'] : ['practice', 'followup'];
     try {
-      for (const purpose of ['practice', 'followup'] as const) {
+      for (const purpose of purposes) {
         const draft = plan.drafts?.[purpose];
         const st = plan.draft_status?.[purpose];
         if (draft?.queue_id && (st === 'pending' || st === 'in_review')) {
           await api.post(`/teacher/review-queue/${draft.queue_id}/approve/`, undefined, { timeout: 60000 });
         }
       }
-      await api.post(`/remediations/${plan.id}/release/`);
+      if (!isQuizFailure) {
+        await api.post(`/remediations/${plan.id}/release/`);
+      }
       setReviewSelection(null);
       setNotice(`Remedial approved and released to ${formatStudentLrn(plan.student_lrn, plan.student_name, plan.student_username)}.`);
       await loadQueue(true);
@@ -1371,18 +1391,23 @@ export default function TeacherReviewQueue({
   const renderRemedialDetail = (plan: RemedialPlanReview) => {
     const studentTag = formatStudentLrn(plan.student_lrn, plan.student_name, plan.student_username);
     const isReleased = Boolean(plan.released_at);
+    const isQuizFailure = plan.origin === 'quiz_failure';
     const pracDraft = plan.drafts?.practice;
     const follDraft = plan.drafts?.followup;
     const pracStatus = plan.draft_status?.practice;
     const follStatus = plan.draft_status?.followup;
-    const needsDrafts = !pracDraft || pracStatus === 'rejected' || !follDraft || follStatus === 'rejected';
-    const canApproveAndRelease =
-      !isReleased &&
-      Boolean(pracDraft) &&
-      Boolean(follDraft) &&
-      pracStatus !== 'rejected' &&
-      follStatus !== 'rejected';
+    const needsDrafts = isQuizFailure
+      ? !follDraft || follStatus === 'rejected'
+      : !pracDraft || pracStatus === 'rejected' || !follDraft || follStatus === 'rejected';
+    const canApproveAndRelease = isQuizFailure
+      ? !isReleased && Boolean(follDraft) && follStatus !== 'rejected'
+      : !isReleased &&
+        Boolean(pracDraft) &&
+        Boolean(follDraft) &&
+        pracStatus !== 'rejected' &&
+        follStatus !== 'rejected';
     const weakKcs = (plan.weak_kcs || []).filter((kc) => kc.needs_support).slice(0, 3);
+    const purposesToRender: ('practice' | 'followup')[] = isQuizFailure ? ['followup'] : ['practice', 'followup'];
 
     return (
       <View style={styles.card}>
@@ -1397,13 +1422,19 @@ export default function TeacherReviewQueue({
           />
           <View style={{ flex: 1 }}>
             <Text style={[styles.remedialBannerEyebrow, { color: isReleased ? teacherColors.success : '#991B1B' }]}>
-              {isReleased ? 'REMEDIAL RELEASED TO STUDENT' : 'REMEDIAL REQUIRED · AWAITING TEACHER APPROVAL'}
+              {isReleased
+                ? 'REMEDIAL RELEASED TO STUDENT'
+                : isQuizFailure
+                  ? '5-ITEM QUIZ REMEDIAL · AWAITING TEACHER APPROVAL'
+                  : 'REMEDIAL REQUIRED · AWAITING TEACHER APPROVAL'}
             </Text>
             <Text style={[styles.remedialBannerMain, { color: isReleased ? '#14532D' : '#7F1D1D' }]}>
               {studentTag} {isReleased ? 'has been assigned this remedial.' : 'is awaiting teacher approval.'}
             </Text>
             <Text style={[styles.remedialBannerSub, { color: isReleased ? '#166534' : '#991B1B' }]}>
-              {plan.remedial_reason_label || 'Remedial required — 3 consecutive failures'}
+              {isQuizFailure && plan.parent_quiz_name
+                ? `${plan.parent_quiz_name}${plan.score_correct != null && plan.score_total != null ? ` · Scored ${plan.score_correct}/${plan.score_total} (${Math.round(plan.score_percent ?? 0)}%)` : ''}`
+                : plan.remedial_reason_label || 'Remedial required'}
               {plan.class_name ? ` · ${plan.class_name}` : ''}
               {plan.grade_level ? ` (Grade ${plan.grade_level})` : ''}
             </Text>
@@ -1414,9 +1445,7 @@ export default function TeacherReviewQueue({
           <Text style={styles.questName}>{plan.skill_name}</Text>
           <Text style={styles.metaLine}>
             {plan.mastery_band_label ? `Current Band: ${plan.mastery_band_label}` : 'Targeted Remediation'}
-            {typeof plan.consecutive_failures === 'number' && plan.consecutive_failures > 0
-              ? ` · ${plan.consecutive_failures} consecutive failed quizzes`
-              : ''}
+            {isQuizFailure && plan.parent_quiz_name ? ` · Parent Quiz: ${plan.parent_quiz_name}` : ''}
           </Text>
 
           {weakKcs.length > 0 && (
@@ -1429,7 +1458,7 @@ export default function TeacherReviewQueue({
             </View>
           )}
 
-          {!isReleased && needsDrafts && (
+          {!isReleased && !isQuizFailure && needsDrafts && (
             <Pressable
               accessibilityRole="button"
               disabled={remedialBusy}
@@ -1450,13 +1479,15 @@ export default function TeacherReviewQueue({
           {/* Part 1: Targeted Mini-Lesson */}
           {plan.explanation ? (
             <View style={styles.remedialPartBox}>
-              <Text style={styles.remedialPartLabel}>1. TARGETED MINI-LESSON RECAP</Text>
+              <Text style={styles.remedialPartLabel}>
+                {isQuizFailure ? '1. REVIEW EXPLANATION (SHOWN BEFORE QUESTION 1)' : '1. TARGETED MINI-LESSON RECAP'}
+              </Text>
               <TeacherMarkdownPreview content={plan.explanation} />
             </View>
           ) : null}
 
-          {/* Parts 2 & 3: Guided Practice + Fresh Remedial Quiz */}
-          {(['practice', 'followup'] as const).map((purpose, partIdx) => {
+          {/* Parts 2 & 3 (or single-stage 5-item remedial for quiz_failure) */}
+          {purposesToRender.map((purpose, partIdx) => {
             const draft = plan.drafts?.[purpose];
             const st = plan.draft_status?.[purpose];
             const probs = draft ? extractProblems(draft.payload) : [];
@@ -1465,7 +1496,11 @@ export default function TeacherReviewQueue({
               <View key={purpose} style={styles.remedialPartBox}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
                   <Text style={styles.remedialPartLabel}>
-                    {partIdx === 0 ? '2. GUIDED PRACTICE (NO BKT PENALTY)' : '3. FRESH REMEDIAL QUIZ (COUNTS FOR BKT)'}
+                    {isQuizFailure
+                      ? '2. 5-ITEM REMEDIAL QUIZ (COUNTS FOR BKT)'
+                      : partIdx === 0
+                        ? '2. GUIDED PRACTICE (NO BKT PENALTY)'
+                        : '3. FRESH REMEDIAL QUIZ (COUNTS FOR BKT)'}
                   </Text>
                   <Text style={styles.remedialPartStatus}>
                     {st ? st.replace(/_/g, ' ').toUpperCase() : 'NOT DRAFTED'}
@@ -1730,7 +1765,7 @@ export default function TeacherReviewQueue({
         >
           <MaterialIcons name="warning-amber" size={18} color="#B91C1C" />
           <Text style={styles.remedialAlertStripText}>
-            {pendingCounts.remedials} {pendingCounts.remedials === 1 ? 'student is' : 'students are'} awaiting remedial approval (3 consecutive failures) — Tap to review
+            {pendingCounts.remedials} {pendingCounts.remedials === 1 ? 'remedial is' : 'remedials are'} awaiting teacher approval — Tap to review
           </Text>
           <MaterialIcons name="chevron-right" size={18} color="#B91C1C" />
         </Pressable>

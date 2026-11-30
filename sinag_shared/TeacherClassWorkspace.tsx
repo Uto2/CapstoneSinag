@@ -12,6 +12,7 @@ import { AI_REQUEST_TIMEOUT_MS, formatCreatedAt, formatRelativeAge, type Teacher
 import TeacherTieredPool from './TeacherTieredPool';
 import { ChoiceSheetHostModal, CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
 import TeacherInsights from './TeacherInsights';
+import { TeacherQuizManagerPanel } from './TeacherQuizStudioModal';
 import TeacherMarkdownPreview, { formatTeacherError } from './TeacherMarkdownPreview';
 import { workspaceTab, type WorkspaceTab } from './teacherWorkspace';
 import { useReadRefresh } from './useReadRefresh';
@@ -156,7 +157,7 @@ export default function TeacherClassWorkspace({
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [quizTargetModule, setQuizTargetModule] = useState<{ id: string; title: string } | null>(null);
   const [quizQuestionCountInput, setQuizQuestionCountInput] = useState<string>('5');
-  const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('mixed');
+  const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('multiple_choice');
   const [quizDifficulty, setQuizDifficulty] = useState<'easy' | 'average' | 'challenging'>('average');
   const [quizFocus, setQuizFocus] = useState('');
   const [tieredDraft,setTieredDraft]=useState(false);
@@ -3322,10 +3323,24 @@ export default function TeacherClassWorkspace({
             <View style={{ flex: 1 }}>
               <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Quizzes</Text>
               <Text style={styles.hwSectionSub}>
-                Module &amp; teacher quizzes · Organized by term and topic
+                Teacher Quizzes, Extra Practice &amp; Topic Progression
               </Text>
             </View>
           </View>
+
+          {classroom ? (
+            <TeacherQuizManagerPanel
+              api={api}
+              classroom={classroom}
+              skills={classSkills.map((sk: any) => ({
+                id: String(sk.id),
+                name: sk.name,
+                display_name: sk.display_name || sk.name,
+                term_number: Number(sk.term_number || 1),
+                grade_level: Number(sk.grade_level || classroom.grade_level),
+              }))}
+            />
+          ) : null}
 
           {pendingReviewCount > 0 && reviewQueueRoute ? (
             <Pressable

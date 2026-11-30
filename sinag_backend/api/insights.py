@@ -402,3 +402,249 @@ def class_csv(data):
                 skill['first_accuracy']['correct'], skill['first_accuracy']['denominator'], student['homeworks_completed'], student['total_assigned'],
                 student['last_activity_at'], student['last_received_at'], student['engagement']['status'], skill['difficulty']])
     return csv_response('sinag-class-insights.csv', headers, rows)
+
+
+def topic_monitoring(classroom, skill_id=None):
+    """Per-class / per-topic monitoring separating Quiz Progress, Quiz Scores, Remedials, and BKT Mastery."""
+    from django.shortcuts import get_object_or_404
+    from sinag_core.models import AIDraftJob, ClassTopicSetting
+    from .mastery import mastery_state, weak_knowledge_components
+    from .quiz_remediation import (
+        KIND as QUIZ_REM_KIND,
+        attempt_score_breakdown,
+        compute_remedial_display_state,
+    )
+
+    students, skills, skill_bow_map = _class_roster_and_skills(classroom)
+    skip_map = {
+        str(s_id): skip
+        for s_id, skip in ClassTopicSetting.objects.filter(
+            class_ref=classroom, skill__in=skills
+        ).values_list('skill_id', 'skip_in_progression')
+    }
+    quiz_counts = defaultdict(int)
+    for sid in QuestAssignment.objects.filter(
+        class_ref=classroom,
+        target_student__isnull=True,
+        is_active=True,
+        quest__content_origin='teacher_quiz',
+        quest__quiz_status='published',
+    ).values_list('quest__skill_id', flat=True):
+        quiz_counts[str(sid)] += 1
+
+    topics_summary = [
+        {
+            'id': str(sk.pk),
+            'name': sk.name,
+            'display_name': skill_bow_map[sk.pk]['display_name'] or sk.name,
+            'term_number': sk.term_number,
+            'assigned_quiz_count': quiz_counts.get(str(sk.pk), 0),
+            'skip_in_progression': bool(skip_map.get(str(sk.pk), False)),
+        }
+        for sk in skills
+    ]
+
+    selected_skill = None
+    if skill_id:
+        selected_skill = get_object_or_404(Skill, pk=skill_id, grade_level=classroom.grade_level)
+    elif skills:
+        # Prefer first topic with assigned quizzes, else first topic
+        selected_skill = next((sk for sk in skills if quiz_counts.get(str(sk.pk), 0) > 0), skills[0])
+
+    if not selected_skill:
+        return {
+            'class_id': str(classroom.pk),
+            'class_name': classroom.name,
+            'grade_level': classroom.grade_level,
+            'mastery_threshold': MASTERY_THRESHOLD,
+            'topics': topics_summary,
+            'selected_skill': None,
+            'students': [],
+        }
+
+    assignments = list(
+        QuestAssignment.objects.filter(
+            class_ref=classroom,
+            target_student__isnull=True,
+            is_active=True,
+            quest__content_origin='teacher_quiz',
+            quest__quiz_status='published',
+            quest__skill=selected_skill,
+        )
+        .select_related('quest')
+        .prefetch_related('quest__problems')
+        .order_by('assigned_at', 'pk')
+    )
+    assignment_ids = [a.pk for a in assignments]
+    masteries = {
+        row.user_id: row
+        for row in UserMastery.objects.filter(user__in=students, skill=selected_skill)
+    }
+
+    attempts_by_student_assign = {}
+    finalized_attempt_ids = []
+    if assignment_ids and students:
+        for att in QuestAttempt.objects.filter(
+            class_ref=classroom,
+            student__in=students,
+            assignment_id__in=assignment_ids,
+        ).exclude(state='cancelled').order_by('-started_at', '-pk'):
+            key = (att.student_id, att.assignment_id)
+            prev = attempts_by_student_assign.get(key)
+            if prev is None or (prev.state != 'finalized' and att.state == 'finalized'):
+                attempts_by_student_assign[key] = att
+        finalized_attempt_ids = [
+            att.pk for att in attempts_by_student_assign.values() if att.state == 'finalized'
+        ]
+
+    plans_by_attempt = {}
+    jobs_by_attempt = {}
+    if finalized_attempt_ids:
+        for plan in RemediationPlan.objects.filter(
+            source_attempt_id__in=finalized_attempt_ids,
+            skill=selected_skill,
+            origin='quiz_failure',
+            micro_skill__isnull=True,
+        ).select_related('source_attempt__student', 'skill', 'followup_assignment__quest', 'followup_attempt'):
+            plans_by_attempt[plan.source_attempt_id] = plan
+        for job in AIDraftJob.objects.filter(
+            source_attempt_id__in=finalized_attempt_ids,
+            kind=QUIZ_REM_KIND,
+        ):
+            jobs_by_attempt[job.source_attempt_id] = job
+
+    student_rows = []
+    assigned_total = len(assignments)
+    for student in students:
+        m_rec = masteries.get(student.pk)
+        m_state = mastery_state(m_rec)
+        weak_kcs = weak_knowledge_components(student, selected_skill)
+        struggling = [
+            {
+                'micro_skill_id': kc['micro_skill_id'],
+                'name': kc['name'],
+                'p_l': kc['p_l'],
+                'mastery_band_label': kc['mastery_band_label'],
+            }
+            for kc in weak_kcs
+            if kc.get('needs_support')
+        ]
+        quiz_rows = []
+        completed_count = 0
+        for a in assignments:
+            att = attempts_by_student_assign.get((student.pk, a.pk))
+            passing_pct = int(getattr(a.quest, 'passing_score_percent', 70) or 70)
+            if att and att.state == 'finalized' and att.completed_at:
+                completed_count += 1
+                correct, total, _, pct = attempt_score_breakdown(att)
+                passed = (pct >= passing_pct) if pct is not None else None
+                plan = plans_by_attempt.get(att.pk)
+                rem_disp = (
+                    compute_remedial_display_state(
+                        plan,
+                        student_mastery=m_rec,
+                        weak_kcs=weak_kcs,
+                        job=jobs_by_attempt.get(att.pk),
+                    )
+                    if plan
+                    else None
+                )
+                quiz_rows.append({
+                    'quest_id': str(a.quest_id),
+                    'assignment_id': str(a.pk),
+                    'name': a.quest.name,
+                    'status': 'completed',
+                    'attempt_id': str(att.pk),
+                    'score_correct': correct,
+                    'score_total': total,
+                    'score_percent': pct,
+                    'passing_score_percent': passing_pct,
+                    'passed': passed,
+                    'remedial_status': rem_disp['status'] if rem_disp else 'none',
+                    'remedial_plan_id': str(plan.pk) if plan else None,
+                })
+            elif att and not att.completed_at:
+                quiz_rows.append({
+                    'quest_id': str(a.quest_id),
+                    'assignment_id': str(a.pk),
+                    'name': a.quest.name,
+                    'status': 'in_progress',
+                    'attempt_id': str(att.pk),
+                    'score_correct': None,
+                    'score_total': None,
+                    'score_percent': None,
+                    'passing_score_percent': passing_pct,
+                    'passed': None,
+                    'remedial_status': 'none',
+                    'remedial_plan_id': None,
+                })
+            else:
+                quiz_rows.append({
+                    'quest_id': str(a.quest_id),
+                    'assignment_id': str(a.pk),
+                    'name': a.quest.name,
+                    'status': 'not_started',
+                    'attempt_id': None,
+                    'score_correct': None,
+                    'score_total': None,
+                    'score_percent': None,
+                    'passing_score_percent': passing_pct,
+                    'passed': None,
+                    'remedial_status': 'none',
+                    'remedial_plan_id': None,
+                })
+
+        progress_pct = round(completed_count / assigned_total * 100) if assigned_total > 0 else 0
+        mastery_pct = round(float(m_state['p_l']) * 100) if m_state['p_l'] is not None else None
+        student_rows.append({
+            'student_id': str(student.pk),
+            'first_name': student.first_name,
+            'last_name': student.last_name,
+            'username': student.username,
+            'student_name': student.get_full_name() or student.username,
+            'student_lrn': student.student_id_number or '',
+            'quiz_completed_count': completed_count,
+            'quiz_assigned_count': assigned_total,
+            'quiz_progress_pct': progress_pct,
+            'quizzes': quiz_rows,
+            'topic_mastery_p_l': round(float(m_state['p_l']), 4) if m_state['p_l'] is not None else None,
+            'topic_mastery_pct': mastery_pct,
+            'mastery_band': m_state['mastery_band'],
+            'mastery_band_label': m_state['mastery_band_label'],
+            'is_mastered': m_state['is_mastered'],
+            'struggling_skills': struggling,
+            'full_progress_low_mastery': bool(assigned_total > 0 and completed_count >= assigned_total and not m_state['is_mastered']),
+        })
+
+    sel_bow = skill_bow_map.get(selected_skill.pk) or get_skill_curriculum_placement(
+        selected_skill.deped_code,
+        grade_level=selected_skill.grade_level,
+        term_number=selected_skill.term_number,
+        domain=selected_skill.domain or '',
+    )
+    return {
+        'class_id': str(classroom.pk),
+        'class_name': classroom.name,
+        'grade_level': classroom.grade_level,
+        'mastery_threshold': MASTERY_THRESHOLD,
+        'topics': topics_summary,
+        'selected_skill': {
+            'id': str(selected_skill.pk),
+            'name': selected_skill.name,
+            'display_name': sel_bow['display_name'] or selected_skill.name,
+            'term_number': selected_skill.term_number,
+            'skip_in_progression': bool(skip_map.get(str(selected_skill.pk), False)),
+            'assigned_quizzes': [
+                {
+                    'id': str(a.quest_id),
+                    'assignment_id': str(a.pk),
+                    'name': a.quest.name,
+                    'passing_score_percent': int(getattr(a.quest, 'passing_score_percent', 70) or 70),
+                    'problem_count': a.quest.problems.count(),
+                    'version_number': int(getattr(a.quest, 'version_number', 1) or 1),
+                }
+                for a in assignments
+            ],
+        },
+        'students': student_rows,
+    }

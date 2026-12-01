@@ -16,7 +16,12 @@ class TelemetryContextMiddleware:
 
 
 def usage_fields(response=None, model_name=''):
-    request = _request.get(); user = getattr(request, 'user', None)
+    request = _request.get()
+    user = (
+        getattr(request, '_sinag_auth_user', None)
+        or getattr(request, '_force_auth_user', None)
+        or getattr(request, 'user', None)
+    )
     fields = {'school_id': user.school_id if user and user.is_authenticated else None, 'model_name': model_name}
     usage = getattr(response, 'usage_metadata', None)
     # Include thought/output tokens in costs only when the SDK explicitly reports

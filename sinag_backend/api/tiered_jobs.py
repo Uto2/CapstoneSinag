@@ -17,7 +17,7 @@ def job_status(job):
         'The previous attempt failed. Waiting for the next worker retry.' if job.status=='queued' and job.attempts else
         'Waiting for the AI worker.' if job.status=='queued' else
         'Drafting failed. No content was published. Check provider configuration and create a new request.' if job.status=='failed' else '')
-    provider_messages={'ProviderModelUnavailable':'The configured AI model is unavailable. Ask an administrator to select an available model.', 'ProviderQuotaError':'The AI provider quota is unavailable. Retry after the provider quota resets.', 'ProviderTemporaryError':'The AI provider is temporarily unavailable. No draft has been published.', 'ProviderTimeoutError':'The AI provider timed out before completing the draft. No draft has been published.', 'ProviderRequestRejected':'The AI provider rejected the draft request. Ask an administrator to check the generation schema.'}
+    provider_messages={'ProviderModelUnavailable':'The configured AI model is unavailable. Ask an administrator to select an available model.', 'ProviderQuotaError':'The AI provider quota is unavailable. Retry after the provider quota resets.', 'ProviderTemporaryError':'The AI provider is temporarily unavailable. No draft has been published.', 'ProviderTimeoutError':'The AI provider timed out before completing the draft. No draft has been published.', 'ProviderRequestRejected':'The AI provider rejected the draft request. Ask an administrator to check the generation schema.', 'SubscriptionLimitError':'Your school monthly AI generation quota has been reached or the subscription expired. Ask your School Admin to upgrade or renew the plan.'}
     if job.status in ['queued','failed'] and job.last_error in provider_messages:message=provider_messages[job.last_error]
     return {'job_id':str(job.pk),'status':job.status,'display_status':'needs_attention' if blocked else 'retrying' if job.status=='queued' and job.attempts else job.status,
         'attempts':job.attempts,'queue_id':job.payload.get('queue_id'),'warnings':job.payload.get('warnings',[]),
@@ -58,6 +58,8 @@ class TieredPoolJobsView(APIView):
         if visual not in ['none','auto',*visual_modes(skill)]:raise ValidationError('Choose a visual mode mapped to this topic.')
         if not whitelist(skill):raise ValidationError('Add active micro-skills to this topic before drafting a pool.')
         request_id=str(serializers.UUIDField().run_validation(request.data.get('request_id')))
+        from admin_engine.subscriptions import assert_ai_quota_available
+        assert_ai_quota_available(request.user.school_id)
         payload={'class_id':str(classroom.pk),'skill_id':str(skill.pk),'module_id':str(module.pk) if module else None,'per_tier':n,'visual_mode':visual,'focus_context':focus,'request_id':request_id}
         job=AIDraftJob.objects.filter(requested_by=request.user,kind='tiered_pool',payload__request_id=request_id).first()
         if job:
@@ -87,6 +89,8 @@ class TieredPoolJobDetailView(APIView):
 
 def generate(job):
     classroom,skill,module=context(job.requested_by,job.payload)
+    from admin_engine.subscriptions import assert_ai_quota_available
+    assert_ai_quota_available(job.requested_by.school_id)
     from rag_engine.utils import generate_tiered_pool
     avoid=exposed(classroom)
     return generate_tiered_pool(skill,per_tier=job.payload['per_tier'],visual_mode=job.payload['visual_mode'],focus_context=job.payload['focus_context'],avoid=avoid)

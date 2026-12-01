@@ -98,6 +98,9 @@ class RemediationViewSet(viewsets.GenericViewSet):
         except (PermissionDenied, ValidationError):
             raise
         except Exception as error:
+            from admin_engine.subscriptions import SubscriptionLimitError
+            if isinstance(error, SubscriptionLimitError):
+                raise
             from rag_engine.utils import NoCurriculumContextError
             return Response({'error': str(error) if isinstance(error, NoCurriculumContextError) else
                 'AI drafting failed. No partial draft pair was saved. Retry or select approved practice.'},

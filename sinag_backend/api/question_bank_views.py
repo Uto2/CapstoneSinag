@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from admin_engine.subscriptions import SubscriptionLimitError
 from sinag_core.models import BankShortageRequest, Class, QuestionBankItem, Skill
 from .question_bank import (
     approve_bank_item,
@@ -137,7 +138,7 @@ class TeacherQuestionBankViewSet(viewsets.GenericViewSet):
                 micro_skill_id=request.data.get('micro_skill_id'),
                 focus_context=request.data.get('focus_context', ''),
             )
-        except (PermissionDenied, ValidationError):
+        except (PermissionDenied, ValidationError, SubscriptionLimitError):
             raise
         except Exception as error:
             from rag_engine.utils import NoCurriculumContextError
@@ -174,7 +175,7 @@ class TeacherQuestionBankViewSet(viewsets.GenericViewSet):
         regenerate = bool(request.data.get('regenerate'))
         try:
             item, replacement = reject_bank_item(request.user, item_uuid, regenerate=regenerate)
-        except (PermissionDenied, ValidationError):
+        except (PermissionDenied, ValidationError, SubscriptionLimitError):
             raise
         except Exception as error:
             from rag_engine.utils import NoCurriculumContextError

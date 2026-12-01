@@ -215,8 +215,18 @@ class AcceptAdminInvitationView(APIView):
                     return Response({'error': 'Invitation is invalid, expired, or already used. Contact your App Admin for a new invitation.'}, status=400)
                 if request.data.get('preview') is True:
                     from django.contrib.auth.password_validation import password_validators_help_texts
-                    return Response({'school': invitation.school_name, 'email': invitation.email,
-                        'password_requirements': password_validators_help_texts(), **invitation.approved_details}, headers={'Cache-Control': 'no-store'})
+                    from .subscriptions import PAYMENT_METHODS, SUBSCRIPTION_PLANS
+                    app = invitation.application
+                    return Response({
+                        'school': invitation.school_name,
+                        'email': invitation.email,
+                        'contact_name': app.contact_name if app else '',
+                        'contact_role': app.contact_role if app else '',
+                        'password_requirements': password_validators_help_texts(),
+                        'plans': SUBSCRIPTION_PLANS,
+                        'payment_methods': PAYMENT_METHODS,
+                        **invitation.approved_details,
+                    }, headers={'Cache-Control': 'no-store'})
                 code = str(request.data.get('school_code', '')).strip().upper()
                 region = str(request.data.get('region', '')).strip()
                 division = str(request.data.get('division', '')).strip()
@@ -239,6 +249,30 @@ class AcceptAdminInvitationView(APIView):
                     raise ValueError('An account already uses the invited email.')
                 if School.objects.filter(school_code__iexact=code).exists():
                     raise ValueError('That school code is already registered.')
+
+                from sinag_core.models import BillingInvoice, SchoolSubscription
+                from .subscriptions import (
+                    activate_or_change_subscription,
+                    dispatch_invoice_email_async,
+                    get_plan_spec,
+                    school_usage_snapshot,
+                    serialize_invoice,
+                    serialize_subscription,
+                )
+                plan_tier = str(request.data.get('plan_tier') or SchoolSubscription.TIER_STARTER).strip().lower()
+                get_plan_spec(plan_tier)
+                app = invitation.application
+                billing_contact_name = str(
+                    request.data.get('billing_contact_name') or (app.contact_name if app else '') or invitation.school_name
+                ).strip()[:150]
+                billing_email = str(request.data.get('billing_email') or invitation.email).strip().lower()
+                validate_email(billing_email)
+                default_address = ', '.join(part for part in (division, region) if part)
+                billing_address = str(request.data.get('billing_address') or default_address).strip()[:255]
+                billing_tin = str(request.data.get('billing_tin') or '').strip()[:64]
+                payment_method = str(request.data.get('payment_method') or 'pilot_waiver').strip().lower()
+                payment_reference = str(request.data.get('payment_reference') or '').strip()[:80]
+
                 school = School.objects.create(name=invitation.school_name, school_code=code, region=region, division=division)
                 user = SinagUser(username='admin-' + secrets.token_hex(12), email=invitation.email,
                     school=school, role='admin',
@@ -247,6 +281,18 @@ class AcceptAdminInvitationView(APIView):
                 validate_password(password, user=user)
                 user.set_password(password)
                 user.save()
+                sub, invoice = activate_or_change_subscription(
+                    school,
+                    plan_tier=plan_tier,
+                    initiated_by=user,
+                    transaction_type=BillingInvoice.TX_ONBOARDING,
+                    billing_contact_name=billing_contact_name,
+                    billing_email=billing_email,
+                    billing_address=billing_address,
+                    billing_tin=billing_tin,
+                    payment_method=payment_method,
+                    payment_reference=payment_reference,
+                )
                 invitation.used_at = timezone.now()
                 invitation.school = school
                 invitation.save(update_fields=['used_at', 'school'])
@@ -258,7 +304,22 @@ class AcceptAdminInvitationView(APIView):
             return Response({'error': ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc)}, status=400)
         except IntegrityError:
             return Response({'error': 'An account with these details already exists.'}, status=400)
-        return Response({'message': 'School Admin account created.', 'access': access, 'refresh': refresh}, status=201)
+        receipt_sent, receipt_note = dispatch_invoice_email_async(invoice)
+        initial_usage = {
+            'active_students': 0,
+            'active_teachers': 0,
+            'active_classes': 0,
+            'ai_requests_mtd': 0,
+        }
+        return Response({
+            'message': 'School Admin account created.',
+            'access': access,
+            'refresh': refresh,
+            'subscription': serialize_subscription(sub, usage=initial_usage),
+            'invoice': serialize_invoice(invoice),
+            'receipt_email_sent': receipt_sent,
+            'receipt_email_note': receipt_note,
+        }, status=201)
 
 
 

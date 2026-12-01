@@ -21,10 +21,19 @@ from rest_framework import status, permissions
 from sinag_core.models import (
     SinagUser, School, Skill, QuestLine, Problem,
     ScaffoldedStep, Hint, CurriculumDocument, DocumentEmbedding,
-    UserMastery, Interaction, Enrollment, Class, TelemetryLog, AdminInvitation
+    UserMastery, Interaction, Enrollment, Class, TelemetryLog, AdminInvitation,
+    SchoolSubscription, BillingInvoice,
 )
 from rag_engine.utils import get_embedding
 from .pagination import wants_pagination, paginate_queryset, paginate_sequence, paginated_envelope
+from .subscriptions import (
+    PLAN_BY_ID,
+    SubscriptionLimitError,
+    assert_class_capacity,
+    assert_student_seat_capacity,
+    assert_subscription_writable,
+    effective_subscription_status,
+)
 
 
 # ==============================================================================
@@ -208,7 +217,7 @@ def validate_account(data):
     return dict(role=role, first_name=first, last_name=last, email=email, lrn=lrn)
 
 
-def create_account(data, request):
+def create_account(data, request, *, send_email=True):
     teacher_id, username = generate_teacher_identity() if data['role'] == 'teacher' else (None, f"LRN-{data['lrn']}")
     password = generate_temporary_password(data['last_name']) if teacher_id else f"sinag@{data['lrn'][-4:]}"
     user = SinagUser.objects.create_user(
@@ -219,25 +228,70 @@ def create_account(data, request):
         is_first_login=True, account_status=SinagUser.STATUS_PENDING, is_active=True,
         assigned_grade_levels=request.data.get('assigned_grades', []) if teacher_id else [],
     )
-    delivered = email_credentials(user, password) if teacher_id else False
-    result = dict(data, username=username, full_name=user.get_full_name(), school=user.school.name,
-                  credentials_delivered=delivered)
+    delivered = email_credentials(user, password) if (teacher_id and send_email) else False
+    result = dict(
+        data,
+        username=username,
+        teacher_id_number=teacher_id,
+        full_name=user.get_full_name(),
+        school=user.school.name,
+        credentials_delivered=delivered,
+    )
     if not teacher_id:
         result['temporary_password'] = password
-    return result
+    return (result, user, password) if not send_email else result
+
+
+def _dispatch_teacher_welcome_emails(batch):
+    """Send welcome emails for bulk-provisioned teachers without blocking HTTP on live SMTP."""
+    if not batch:
+        return
+    if settings.EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend':
+        for user_id, pwd in batch:
+            user = SinagUser.objects.select_related('school').filter(pk=user_id).first()
+            if user:
+                try:
+                    email_credentials(user, pwd)
+                except Exception:
+                    pass
+        return
+
+    import threading
+    from django.db import close_old_connections
+
+    def _worker():
+        try:
+            for user_id, pwd in batch:
+                user = SinagUser.objects.select_related('school').filter(pk=user_id).first()
+                if user:
+                    try:
+                        email_credentials(user, pwd)
+                    except Exception:
+                        pass
+        finally:
+            close_old_connections()
+
+    threading.Thread(target=_worker, name='sinag-bulk-teacher-email', daemon=True).start()
 
 
 class CreateUserView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        if not admin_school(request):
+        school = admin_school(request)
+        if not school:
             return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
         try:
             with transaction.atomic():
-                School.objects.select_for_update().get(pk=admin_school(request).pk)
+                School.objects.select_for_update().get(pk=school.pk)
                 data = validate_account(request.data)
+                if data['role'] == 'student':
+                    assert_student_seat_capacity(school, adding=1)
+                else:
+                    assert_subscription_writable(school)
                 result = create_account(data, request)
+        except SubscriptionLimitError:
+            raise
         except ValueError as exc:
             return Response({'error': str(exc)}, status=400)
         except IntegrityError:
@@ -255,33 +309,51 @@ class BulkCreateUserView(APIView):
         from .roster import roster_template
         if not admin_school(request):
             return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
-        response = HttpResponse(roster_template(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = 'attachment; filename="sinag_student_template.xlsx"'
+        role = str(request.query_params.get('role') or 'student').strip().lower()
+        if role not in ('student', 'teacher'):
+            return Response({'error': 'Role must be student or teacher.'}, status=400)
+        filename = 'sinag_teacher_template.xlsx' if role == 'teacher' else 'sinag_student_template.xlsx'
+        response = HttpResponse(
+            roster_template(role=role),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
 
     def post(self, request):
         school = admin_school(request)
         uploaded = request.FILES.get('file')
+        role = str(request.data.get('role') or 'student').strip().lower()
+        if role not in ('student', 'teacher'):
+            return Response({'error': 'Role must be student or teacher.'}, status=400)
         if not school:
             return Response({'error': 'Your admin account must be assigned to a school.'}, status=403)
         if not uploaded or uploaded.size > 2 * 1024 * 1024:
             return Response({'error': 'Upload an Excel or CSV file no larger than 2 MB.'}, status=400)
+        is_teacher = role == 'teacher'
+        max_rows = 500 if is_teacher else 1000
+        entity = 'teachers' if is_teacher else 'students'
         try:
             from .roster import read_roster
-            rows = read_roster(uploaded)
-            if not rows or len(rows) > 1000:
-                raise ValueError('The file must contain between 1 and 1000 students.')
+            rows = read_roster(uploaded, role=role)
+            if not rows or len(rows) > max_rows:
+                raise ValueError(f'The file must contain between 1 and {max_rows} {entity}.')
+            email_batch = []
             with transaction.atomic():
                 School.objects.select_for_update().get(pk=school.pk)
                 preview, errors, seen_lrns, seen_emails = [], [], set(), set()
                 for number, row in enumerate(rows, 2):
                     try:
                         if None in row or any(value is None for value in row.values()):
-                            raise ValueError('Every row must have exactly four columns.')
-                        data = validate_account(row)
-                        if data['lrn'] in seen_lrns or data['email'] in seen_emails:
-                            raise ValueError('Duplicate LRN or email within this file.')
-                        seen_lrns.add(data['lrn'])
+                            col_word = 'three' if is_teacher else 'four'
+                            raise ValueError(f'Every row must have exactly {col_word} columns.')
+                        data = validate_account({**row, 'role': role})
+                        if (not is_teacher and data['lrn'] in seen_lrns) or data['email'] in seen_emails:
+                            raise ValueError(
+                                'Duplicate email within this file.' if is_teacher else 'Duplicate LRN or email within this file.'
+                            )
+                        if not is_teacher:
+                            seen_lrns.add(data['lrn'])
                         seen_emails.add(data['email'])
                         preview.append(dict(data, row=number))
                     except ValueError as exc:
@@ -289,10 +361,34 @@ class BulkCreateUserView(APIView):
                 if errors:
                     return Response({'error': 'Fix the listed rows before creating accounts.', 'errors': errors}, status=400)
                 if request.data.get('preview') == 'true':
-                    return Response({'students': preview, 'count': len(preview)})
-                created = [create_account(data, request) for data in preview]
-            return Response({'created_users': created, 'message': f'Created {len(created)} student accounts.'},
-                            status=201, headers={'Cache-Control': 'no-store'})
+                    return Response({'students': preview, 'users': preview, 'role': role, 'count': len(preview)})
+                if is_teacher:
+                    assert_subscription_writable(school)
+                    created = []
+                    smtp_ready = (
+                        settings.EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend'
+                        or bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)
+                    )
+                    for data in preview:
+                        res, user_obj, temp_pwd = create_account(data, request, send_email=False)
+                        res['credentials_delivered'] = smtp_ready
+                        created.append(res)
+                        if smtp_ready:
+                            email_batch.append((user_obj.pk, temp_pwd))
+                else:
+                    assert_student_seat_capacity(school, adding=len(preview))
+                    created = [create_account(data, request) for data in preview]
+            if email_batch:
+                _dispatch_teacher_welcome_emails(email_batch)
+            return Response(
+                {
+                    'created_users': created,
+                    'role': role,
+                    'message': f'Created {len(created)} {role} account{"s" if len(created) != 1 else ""}.',
+                },
+                status=201,
+                headers={'Cache-Control': 'no-store'},
+            )
         except (ValueError, UnicodeDecodeError, csv.Error) as exc:
             return Response({'error': str(exc)}, status=400)
         except IntegrityError:
@@ -408,9 +504,19 @@ class UserArchiveView(APIView):
             allowed_statuses.append(SinagUser.STATUS_PENDING)
         if requested_status not in allowed_statuses:
             return Response({"error": "Invalid status transition."}, status=status.HTTP_400_BAD_REQUEST)
-        user.account_status = requested_status
-        user.is_active = requested_status in [SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING]
-        user.save(update_fields=['account_status', 'is_active'])
+        with transaction.atomic():
+            School.objects.select_for_update().get(pk=school.pk)
+            user = get_object_or_404(SinagUser.objects.select_for_update(), id=user_id, school=school)
+            seated_statuses = {SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING}
+            if (
+                user.role == 'student'
+                and user.account_status not in seated_statuses
+                and requested_status in seated_statuses
+            ):
+                assert_student_seat_capacity(school, adding=1)
+            user.account_status = requested_status
+            user.is_active = requested_status in seated_statuses
+            user.save(update_fields=['account_status', 'is_active'])
         return Response({"message": f"User status changed to {requested_status}.", "account_status": requested_status})
 
 
@@ -922,12 +1028,62 @@ class SchoolListView(APIView):
 
         school_ids = [s.id for s in page_schools]
         emails_by_school = {}
+        subs_by_school = {}
+        ai_mtd_by_school = {}
+        seated_students_by_school = {}
+        invoices_by_school = {}
         if school_ids:
             for sid, email in SinagUser.objects.filter(
                 school_id__in=school_ids, role='admin', is_active=True
             ).values_list('school_id', 'email'):
                 if email:
                     emails_by_school.setdefault(sid, []).append(email)
+            for sub in SchoolSubscription.objects.filter(school_id__in=school_ids):
+                subs_by_school[sub.school_id] = sub
+            month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            for row in TelemetryLog.objects.filter(
+                school_id__in=school_ids, is_success=True, timestamp__gte=month_start
+            ).values('school_id').annotate(c=Count('id')):
+                ai_mtd_by_school[row['school_id']] = row['c']
+            for row in SinagUser.objects.filter(
+                school_id__in=school_ids,
+                role=SinagUser.ROLE_STUDENT,
+                account_status__in=[SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING],
+            ).values('school_id').annotate(c=Count('id')):
+                seated_students_by_school[row['school_id']] = row['c']
+            for row in BillingInvoice.objects.filter(school_id__in=school_ids).values('school_id').annotate(c=Count('id')):
+                invoices_by_school[row['school_id']] = row['c']
+
+        def _sub_summary(school_obj):
+            sub = subs_by_school.get(school_obj.id)
+            if not sub:
+                starter = PLAN_BY_ID[SchoolSubscription.TIER_STARTER]
+                return {
+                    'plan_tier': starter['id'],
+                    'plan_display': f"{starter['tier_label']} · {starter['name']}",
+                    'status': SchoolSubscription.STATUS_ACTIVE,
+                    'max_students': starter['max_students'],
+                    'monthly_ai_limit': starter['monthly_ai_limit'],
+                    'max_classes': starter['max_classes'],
+                    'active_students': seated_students_by_school.get(school_obj.id, 0),
+                    'ai_requests_mtd': ai_mtd_by_school.get(school_obj.id, 0),
+                    'valid_until': None,
+                    'invoice_count': invoices_by_school.get(school_obj.id, 0),
+                }
+            plan = PLAN_BY_ID.get(sub.plan_tier, PLAN_BY_ID[SchoolSubscription.TIER_STARTER])
+            return {
+                'plan_tier': sub.plan_tier,
+                'plan_display': f"{plan['tier_label']} · {plan['name']}",
+                'status': effective_subscription_status(sub),
+                'raw_status': sub.status,
+                'max_students': sub.max_students,
+                'monthly_ai_limit': sub.monthly_ai_limit,
+                'max_classes': sub.max_classes,
+                'active_students': seated_students_by_school.get(school_obj.id, 0),
+                'ai_requests_mtd': ai_mtd_by_school.get(school_obj.id, 0),
+                'valid_until': sub.valid_until.isoformat() if sub.valid_until else None,
+                'invoice_count': invoices_by_school.get(school_obj.id, 0),
+            }
 
         data = [
             {
@@ -935,6 +1091,7 @@ class SchoolListView(APIView):
                 "name": s.name,
                 "school_code": s.school_code,
                 "region": s.region,
+                "division": s.division,
                 "created_at": s.created_at.isoformat() if s.created_at else None,
                 "admin_count": s.admin_count,
                 "invitation_accepted": bool(s.admin_count > 0 and s.has_accepted_invite),
@@ -942,6 +1099,7 @@ class SchoolListView(APIView):
                 "teacher_count": s.teacher_count,
                 "student_count": s.student_count,
                 "class_count": s.class_count,
+                "subscription": _sub_summary(s),
             }
             for s in page_schools
         ]
@@ -1138,16 +1296,19 @@ class ClassListView(APIView):
             return Response({"error": "name, grade_level, and teacher_id are required"}, status=status.HTTP_400_BAD_REQUEST)
         
         teacher = get_object_or_404(scoped_people(request.user), id=teacher_id, role='teacher')
-        
+
         import random, string
-        invite_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
-        
-        new_class = Class.objects.create(
-            name=name,
-            grade_level=grade_level,
-            teacher=teacher,
-            invite_code=invite_code
-        )
+        with transaction.atomic():
+            if teacher.school_id:
+                School.objects.select_for_update().get(pk=teacher.school_id)
+                assert_class_capacity(teacher.school, adding=1)
+            invite_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            new_class = Class.objects.create(
+                name=name,
+                grade_level=grade_level,
+                teacher=teacher,
+                invite_code=invite_code
+            )
         return Response({"message": "Class created", "id": str(new_class.id)}, status=status.HTTP_201_CREATED)
 
 
@@ -1240,6 +1401,8 @@ class UserDetailUpdateView(APIView):
         if not school:
             return Response({"error": "Your admin account must be assigned to a school."}, status=status.HTTP_403_FORBIDDEN)
         user = get_object_or_404(SinagUser, id=user_id, school=school)
+        seated_statuses = {SinagUser.STATUS_ACTIVE, SinagUser.STATUS_PENDING}
+        was_seated_student = user.role == 'student' and user.account_status in seated_statuses
         user.first_name = request.data.get('first_name', user.first_name)
         user.last_name = request.data.get('last_name', user.last_name)
         requested_role = request.data.get('role', user.role)
@@ -1286,8 +1449,13 @@ class UserDetailUpdateView(APIView):
             user.is_first_login = True
             user.account_status = SinagUser.STATUS_PENDING
             user.is_active = True
-            
-        user.save()
+
+        will_be_seated_student = user.role == 'student' and user.account_status in seated_statuses
+        with transaction.atomic():
+            if will_be_seated_student and not was_seated_student:
+                School.objects.select_for_update().get(pk=school.pk)
+                assert_student_seat_capacity(school, adding=1)
+            user.save()
         return Response({"message": "User updated successfully"})
 
 

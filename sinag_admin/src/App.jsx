@@ -7,6 +7,7 @@ import { ViewUserPage, EditUserPage, ArchiveUserPage } from './pages/crud/UserCr
 import { ViewProblemPage, EditProblemPage, DeleteProblemPage } from './pages/crud/ProblemCrudPages';
 import { clearAdminSession, hasAdminSession, redirectToLanding } from './api';
 import PageErrorBoundary from './components/PageErrorBoundary';
+import favicon64 from './assets/favicon-64.png';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ManageUsersPage = lazy(() => import('./pages/ManageUsersPage'));
@@ -15,6 +16,7 @@ const CurriculumPage = lazy(() => import('./pages/CurriculumPage'));
 const SkillsManagerPage = lazy(() => import('./pages/SkillsManagerPage'));
 const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const BillingPage = lazy(() => import('./pages/BillingPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 function ExternalRedirectToLanding() {
@@ -41,6 +43,17 @@ function PrivateRoute({ children }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    let icon = document.querySelector("link[rel='icon']");
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
+    }
+    icon.type = 'image/png';
+    icon.href = favicon64;
+  }, []);
+
   return (
     <BrowserRouter basename="/school">
       <Toaster position="top-right" toastOptions={{ style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--border)' } }} />
@@ -58,6 +71,7 @@ export default function App() {
           <Route path="/skills" element={<PrivateRoute><SkillsManagerPage /></PrivateRoute>} />
           <Route path="/health" element={<PrivateRoute><SystemHealthPage /></PrivateRoute>} />
           <Route path="/analytics" element={<PrivateRoute><AnalyticsPage /></PrivateRoute>} />
+          <Route path="/billing" element={<PrivateRoute><BillingPage /></PrivateRoute>} />
           <Route path="/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />
 
           {/* User CRUD Routes */}

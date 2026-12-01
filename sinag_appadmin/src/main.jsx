@@ -333,6 +333,20 @@ function App() {
   const [challengeReset, setChallengeReset] = useState(0);
   const [selectedAppModal, setSelectedAppModal] = useState(null);
   const [selectedSchoolModal, setSelectedSchoolModal] = useState(null);
+  const [schoolBillingDetail, setSchoolBillingDetail] = useState(null);
+  const [schoolBillingLoading, setSchoolBillingLoading] = useState(false);
+  const [subEditForm, setSubEditForm] = useState({
+    plan_tier: 'starter',
+    status: 'active',
+    max_students: '',
+    max_classes: '',
+    monthly_ai_limit: '',
+    valid_days: '365',
+    payment_reference: '',
+  });
+  const [subSaving, setSubSaving] = useState(false);
+  const [subError, setSubError] = useState('');
+  const [subSuccess, setSubSuccess] = useState('');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [adminProfile, setAdminProfile] = useState({
     first_name: '',
@@ -714,6 +728,42 @@ function App() {
       });
     return () => { cancelled = true; };
   }, [token, activeAdminSection, schoolPage, schoolPageSize, debouncedSchoolSearch, schoolSort, refreshTick]);
+
+  // Load live subscription & invoice history when inspecting a school tenant
+  useEffect(() => {
+    if (!token || !selectedSchoolModal?.id) {
+      setSchoolBillingDetail(null);
+      setSubError('');
+      setSubSuccess('');
+      return;
+    }
+    let cancelled = false;
+    setSchoolBillingLoading(true);
+    setSubError('');
+    setSubSuccess('');
+    apiFetch(`/api/v1/admin/billing/schools/${selectedSchoolModal.id}/`)
+      .then((data) => {
+        if (cancelled) return;
+        setSchoolBillingDetail(data);
+        const s = data.subscription || {};
+        setSubEditForm({
+          plan_tier: s.plan_tier || 'starter',
+          status: s.raw_status === 'suspended' ? 'suspended' : 'active',
+          max_students: s.max_students != null ? String(s.max_students) : '',
+          max_classes: s.max_classes != null ? String(s.max_classes) : '',
+          monthly_ai_limit: s.monthly_ai_limit != null ? String(s.monthly_ai_limit) : '',
+          valid_days: '365',
+          payment_reference: '',
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) setSubError(err?.message || 'Unable to load school subscription details.');
+      })
+      .finally(() => {
+        if (!cancelled) setSchoolBillingLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [token, selectedSchoolModal?.id]);
 
   async function handleSchoolApplicationSubmit(event) {
     event.preventDefault();
@@ -2512,6 +2562,7 @@ function App() {
                   <thead>
                     <tr>
                       <th>School</th>
+                      <th>Subscription Tier</th>
                       <th>Region</th>
                       <th>Admins</th>
                       <th>Teachers</th>
@@ -2522,11 +2573,11 @@ function App() {
                   <tbody>
                     {schoolLoading && schools.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="empty-state">Loading onboarded schools...</td>
+                        <td colSpan={7} className="empty-state">Loading onboarded schools...</td>
                       </tr>
                     ) : schools.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="empty-state">
+                        <td colSpan={7} className="empty-state">
                           {schoolSearch ? 'No onboarded schools match your search.' : 'No schools onboarded yet.'}
                         </td>
                       </tr>
@@ -2540,6 +2591,27 @@ function App() {
                           <td data-label="School" className="mobile-primary-cell">
                             <strong style={{ color: 'var(--text)' }}>{s.name}</strong>
                             <div className="mono" style={{ color: 'var(--accent)' }}>DepEd ID: {s.school_code}</div>
+                          </td>
+                          <td data-label="Subscription Tier">
+                            <div style={{ fontWeight: 600, fontSize: 12.5 }}>
+                              {s.subscription?.plan_display || 'Tier 1 · Starter Pilot'}
+                            </div>
+                            <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              <span
+                                className={`badge ${
+                                  s.subscription?.status === 'active'
+                                    ? 'badge-success'
+                                    : s.subscription?.status === 'grace'
+                                    ? 'badge-warning'
+                                    : 'badge-danger'
+                                }`}
+                                style={{ fontSize: 10, padding: '1px 6px', marginRight: 6 }}
+                              >
+                                {(s.subscription?.status || 'active').toUpperCase()}
+                              </span>
+                              {s.subscription?.active_students ?? s.student_count ?? 0}/{s.subscription?.max_students ?? 150} seats ·{' '}
+                              {s.subscription?.ai_requests_mtd ?? 0}/{s.subscription?.monthly_ai_limit ?? 150} AI
+                            </div>
                           </td>
                           <td data-label="Region">{s.region}</td>
                           <td data-label="Admins">{s.admin_count ?? 0}</td>
@@ -2751,10 +2823,219 @@ function App() {
                     <h4>Workspace Provisioning</h4>
                     <p>
                       Teachers: <strong>{selectedSchoolModal.teacher_count ?? 0}</strong> ·
-                      Students: <strong>{selectedSchoolModal.student_count ?? 0}</strong> · Classes:{' '}
-                      <strong>{selectedSchoolModal.class_count ?? 0}</strong>
+                      Students: <strong>{schoolBillingDetail?.usage?.active_students ?? selectedSchoolModal.student_count ?? 0}</strong> · Classes:{' '}
+                      <strong>{schoolBillingDetail?.usage?.active_classes ?? selectedSchoolModal.class_count ?? 0}</strong>
                     </p>
                   </div>
+                </div>
+
+                {/* SUBSCRIPTION & ENFORCED QUOTAS MANAGEMENT */}
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: 16,
+                    borderRadius: 12,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-elevated, rgba(148, 163, 184, 0.08))',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: 13.5 }}>Institutional Subscription &amp; Quota Controls</h4>
+                      <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
+                        All tiers are ₱0.00 (Pilot Evaluation). Quota adjustments enforce immediately on this school.
+                      </p>
+                    </div>
+                    {schoolBillingDetail?.subscription && (
+                      <span
+                        className={`badge ${
+                          schoolBillingDetail.subscription.status === 'active'
+                            ? 'badge-success'
+                            : schoolBillingDetail.subscription.status === 'grace'
+                            ? 'badge-warning'
+                            : 'badge-danger'
+                        } mono`}
+                      >
+                        {schoolBillingDetail.subscription.plan_display} · {schoolBillingDetail.subscription.status.toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+
+                  {schoolBillingLoading ? (
+                    <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
+                      Loading subscription &amp; receipt history...
+                    </p>
+                  ) : (
+                    <>
+                      {schoolBillingDetail?.subscription && (
+                        <div className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 10, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                          <span>
+                            Seats: <strong>{schoolBillingDetail.usage?.active_students ?? 0} / {schoolBillingDetail.subscription.max_students}</strong>
+                          </span>
+                          <span>
+                            Classes: <strong>{schoolBillingDetail.usage?.active_classes ?? 0} / {schoolBillingDetail.subscription.max_classes ?? '∞'}</strong>
+                          </span>
+                          <span>
+                            AI MTD: <strong>{schoolBillingDetail.usage?.ai_requests_mtd ?? 0} / {schoolBillingDetail.subscription.monthly_ai_limit}</strong>
+                          </span>
+                          <span>
+                            Valid Until: <strong>{formatDate(schoolBillingDetail.subscription.valid_until)}</strong>
+                          </span>
+                        </div>
+                      )}
+
+                      {subError && <p className="error" style={{ marginTop: 10 }}>{subError}</p>}
+                      {subSuccess && <p className="success" style={{ marginTop: 10 }}>{subSuccess}</p>}
+
+                      <form
+                        style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setSubSaving(true);
+                          setSubError('');
+                          setSubSuccess('');
+                          try {
+                            const payload = {
+                              plan_tier: subEditForm.plan_tier,
+                              status: subEditForm.status,
+                              valid_days: Number(subEditForm.valid_days || 365),
+                              payment_reference: subEditForm.payment_reference.trim() || 'PLATFORM-ADMIN-GRANT',
+                            };
+                            if (subEditForm.max_students !== '') payload.max_students = Number(subEditForm.max_students);
+                            if (subEditForm.monthly_ai_limit !== '') payload.monthly_ai_limit = Number(subEditForm.monthly_ai_limit);
+                            payload.max_classes = subEditForm.max_classes === '' ? null : Number(subEditForm.max_classes);
+                            const res = await apiFetch(`/api/v1/admin/billing/schools/${selectedSchoolModal.id}/`, {
+                              method: 'PATCH',
+                              body: JSON.stringify(payload),
+                            });
+                            setSubSuccess(
+                              `${res.message || 'Subscription updated.'} Receipt ${res.invoice?.receipt_number || ''} issued.`
+                            );
+                            const fresh = await apiFetch(`/api/v1/admin/billing/schools/${selectedSchoolModal.id}/`);
+                            setSchoolBillingDetail(fresh);
+                            setRefreshTick((t) => t + 1);
+                          } catch (err) {
+                            setSubError(err?.message || 'Unable to update subscription.');
+                          } finally {
+                            setSubSaving(false);
+                          }
+                        }}
+                      >
+                        <label style={{ fontSize: 12 }}>
+                          Subscription Tier
+                          <select
+                            value={subEditForm.plan_tier}
+                            onChange={(e) => {
+                              const nextTier = e.target.value;
+                              const spec = (schoolBillingDetail?.plans || []).find((p) => p.id === nextTier);
+                              setSubEditForm((prev) => ({
+                                ...prev,
+                                plan_tier: nextTier,
+                                max_students: spec ? String(spec.max_students) : prev.max_students,
+                                max_classes: spec ? (spec.max_classes == null ? '' : String(spec.max_classes)) : prev.max_classes,
+                                monthly_ai_limit: spec ? String(spec.monthly_ai_limit) : prev.monthly_ai_limit,
+                              }));
+                            }}
+                          >
+                            <option value="starter">Tier 1 · Starter Pilot (150 seats)</option>
+                            <option value="standard">Tier 2 · Standard School (600 seats)</option>
+                            <option value="division">Tier 3 · Campus / Division (2,000 seats)</option>
+                          </select>
+                        </label>
+                        <label style={{ fontSize: 12 }}>
+                          Status
+                          <select
+                            value={subEditForm.status}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, status: e.target.value }))}
+                          >
+                            <option value="active">Active</option>
+                            <option value="suspended">Suspended (Read-only)</option>
+                          </select>
+                        </label>
+                        <label style={{ fontSize: 12 }}>
+                          Max Students
+                          <input
+                            type="number"
+                            min={1}
+                            value={subEditForm.max_students}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, max_students: e.target.value }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: 12 }}>
+                          Max Classes (blank = ∞)
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="Unlimited"
+                            value={subEditForm.max_classes}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, max_classes: e.target.value }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: 12 }}>
+                          Monthly AI Limit
+                          <input
+                            type="number"
+                            min={0}
+                            value={subEditForm.monthly_ai_limit}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, monthly_ai_limit: e.target.value }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: 12 }}>
+                          Valid Days
+                          <input
+                            type="number"
+                            min={1}
+                            max={1825}
+                            value={subEditForm.valid_days}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, valid_days: e.target.value }))}
+                          />
+                        </label>
+                        <label style={{ fontSize: 12, gridColumn: '1 / -1' }}>
+                          Grant / Override Reference Note
+                          <input
+                            type="text"
+                            placeholder="e.g. PILOT-EXPANSION or DEFENSE-DEMO"
+                            value={subEditForm.payment_reference}
+                            onChange={(e) => setSubEditForm((prev) => ({ ...prev, payment_reference: e.target.value }))}
+                          />
+                        </label>
+                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
+                          <button type="submit" disabled={subSaving}>
+                            {subSaving ? 'Saving Subscription...' : 'Save Subscription & Issue Grant Receipt'}
+                          </button>
+                        </div>
+                      </form>
+
+                      {schoolBillingDetail?.invoices?.length > 0 && (
+                        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                          <h4 style={{ margin: '0 0 8px', fontSize: 12.5 }}>Recent Official Receipts ({schoolBillingDetail.invoices.length})</h4>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+                            {schoolBillingDetail.invoices.slice(0, 6).map((inv) => (
+                              <div
+                                key={inv.id}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  gap: 10,
+                                  fontSize: 12,
+                                  padding: '6px 10px',
+                                  borderRadius: 8,
+                                  border: '1px solid var(--border)',
+                                }}
+                              >
+                                <div>
+                                  <strong className="mono">{inv.receipt_number}</strong> · {inv.plan_name} ({inv.transaction_type_label})
+                                </div>
+                                <div className="mono" style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+                                  ₱{inv.total_php} · {formatDate(inv.issued_at)}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <div

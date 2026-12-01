@@ -10,6 +10,7 @@ import {
   Activity,
   LogOut,
   BookOpen,
+  CreditCard,
   Settings,
   Sparkles,
   X,
@@ -37,6 +38,7 @@ const NAV_GROUPS = [
   {
     label: 'Administration',
     items: [
+      { to: '/billing', icon: <CreditCard size={17} />, label: 'Subscription & Billing' },
       { to: '/health', icon: <Activity size={17} />, label: 'System Status' },
       { to: '/settings', icon: <Settings size={17} />, label: 'Settings' },
     ],

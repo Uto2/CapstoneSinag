@@ -137,6 +137,11 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         from sinag_core.deped_starter_modules import provision_starter_modules_for_class
+        from sinag_core.models import School
+        from admin_engine.subscriptions import assert_class_capacity
+        if self.request.user.school_id:
+            school = School.objects.select_for_update().get(pk=self.request.user.school_id)
+            assert_class_capacity(school, adding=1)
         code = generate_invite_code()
         while Class.objects.filter(invite_code=code).exists():
             code = generate_invite_code()

@@ -1002,6 +1002,113 @@ class AdminInvitation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class SchoolSubscription(models.Model):
+    TIER_STARTER = 'starter'
+    TIER_STANDARD = 'standard'
+    TIER_DIVISION = 'division'
+    TIER_CHOICES = [
+        (TIER_STARTER, 'Tier 1 · Starter Pilot'),
+        (TIER_STANDARD, 'Tier 2 · Standard School'),
+        (TIER_DIVISION, 'Tier 3 · Campus / Division'),
+    ]
+
+    STATUS_ACTIVE = 'active'
+    STATUS_GRACE = 'grace'
+    STATUS_EXPIRED = 'expired'
+    STATUS_SUSPENDED = 'suspended'
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, 'Active'),
+        (STATUS_GRACE, 'Grace Period'),
+        (STATUS_EXPIRED, 'Expired (Read-Only)'),
+        (STATUS_SUSPENDED, 'Suspended'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.OneToOneField(School, on_delete=models.CASCADE, related_name='subscription')
+    plan_tier = models.CharField(max_length=24, choices=TIER_CHOICES, default=TIER_STARTER)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
+    max_students = models.PositiveIntegerField(default=150)
+    monthly_ai_limit = models.PositiveIntegerField(default=150)
+    max_classes = models.PositiveIntegerField(null=True, blank=True, default=10)
+    billing_contact_name = models.CharField(max_length=150, blank=True, default='')
+    billing_email = models.EmailField(blank=True, default='')
+    billing_address = models.CharField(max_length=255, blank=True, default='')
+    billing_tin = models.CharField(max_length=64, blank=True, default='')
+    payment_method = models.CharField(max_length=40, default='pilot_waiver')
+    started_at = models.DateTimeField(default=timezone.now)
+    valid_until = models.DateTimeField()
+    grace_days = models.PositiveSmallIntegerField(default=30)
+    updated_by = models.ForeignKey(
+        SinagUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_subscriptions'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'SCHOOL_SUBSCRIPTIONS'
+
+    def __str__(self):
+        return f"{self.school.name} — {self.get_plan_tier_display()} ({self.status})"
+
+
+class BillingInvoice(models.Model):
+    TX_ONBOARDING = 'onboarding'
+    TX_UPGRADE = 'upgrade'
+    TX_RENEWAL = 'renewal'
+    TX_ADMIN_GRANT = 'admin_grant'
+    TX_CHOICES = [
+        (TX_ONBOARDING, 'Initial Onboarding'),
+        (TX_UPGRADE, 'Plan Change / Upgrade'),
+        (TX_RENEWAL, 'Annual Renewal'),
+        (TX_ADMIN_GRANT, 'Platform Admin Allocation'),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    invoice_number = models.CharField(max_length=40, unique=True)
+    receipt_number = models.CharField(max_length=40, unique=True)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='billing_invoices')
+    subscription = models.ForeignKey(SchoolSubscription, on_delete=models.CASCADE, related_name='invoices')
+    initiated_by = models.ForeignKey(
+        SinagUser, null=True, blank=True, on_delete=models.SET_NULL, related_name='billing_invoices'
+    )
+    transaction_type = models.CharField(max_length=24, choices=TX_CHOICES, default=TX_ONBOARDING)
+    plan_tier = models.CharField(max_length=24)
+    plan_name = models.CharField(max_length=80)
+    billing_cycle_label = models.CharField(max_length=80, default='1 School Year (12 Months)')
+    period_start = models.DateTimeField()
+    period_end = models.DateTimeField()
+    max_students = models.PositiveIntegerField()
+    monthly_ai_limit = models.PositiveIntegerField()
+    max_classes = models.PositiveIntegerField(null=True, blank=True)
+    currency = models.CharField(max_length=8, default='PHP')
+    subtotal_php = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    discount_php = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total_php = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    pricing_note = models.CharField(
+        max_length=160, default='Pilot Evaluation Waiver (Commercial Pricing TBD)'
+    )
+    payment_method = models.CharField(max_length=40, default='pilot_waiver')
+    payment_reference = models.CharField(max_length=80, blank=True, default='')
+    status = models.CharField(max_length=24, default='paid')
+    billing_contact_name = models.CharField(max_length=150, blank=True, default='')
+    billing_email = models.EmailField(blank=True, default='')
+    billing_address = models.CharField(max_length=255, blank=True, default='')
+    billing_tin = models.CharField(max_length=64, blank=True, default='')
+    email_sent = models.BooleanField(default=False)
+    email_sent_at = models.DateTimeField(null=True, blank=True)
+    issued_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'BILLING_INVOICES'
+        ordering = ['-issued_at']
+        indexes = [
+            models.Index(fields=['school', '-issued_at'], name='idx_invoice_school_issued'),
+        ]
+
+    def __str__(self):
+        return f"{self.invoice_number} — {self.school.name} ({self.plan_name})"
+
+
 MICRO_SKILL_CODE_PATTERN = r'^g(7|8|9|10)_t[1-3]_[a-z0-9]+(_[a-z0-9]+)+$'
 
 

@@ -19,6 +19,7 @@ from .utils import (
     NoCurriculumContextError,
 )
 from api.access import authorized_step
+from admin_engine.subscriptions import SubscriptionLimitError
 
 
 class RetrievalPreviewView(APIView):
@@ -42,6 +43,7 @@ class RetrievalPreviewView(APIView):
                     skill.grade_level,
                     skill.domain or '',
                     deped_code=skill.deped_code or '',
+                    check_quota=False,
                 )
             except NoCurriculumContextError as error:
                 return Response({'error': str(error)}, status=409)
@@ -127,6 +129,8 @@ class GenerateLessonView(APIView):
                     plan.save(update_fields=['explanation', 'generation_metadata'])
                 lesson_content = plan.explanation
             return Response({"topic": topic, "lesson": lesson_content, 'plan_id': str(plan.pk), 'advisory': True}, status=status.HTTP_200_OK)
+        except SubscriptionLimitError:
+            raise
         except NoCurriculumContextError as e:
             return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
         except Exception:
@@ -200,7 +204,7 @@ class GenerateModuleLessonDraftView(APIView):
 
             from api.serializers import LessonItemSerializer
             return Response(LessonItemSerializer(item, context={'request': request}).data, status=status.HTTP_201_CREATED)
-        except ValidationError:
+        except (ValidationError, SubscriptionLimitError):
             raise
         except NoCurriculumContextError as error:
             return Response({'error': str(error)}, status=409)
@@ -345,7 +349,7 @@ class RefineModuleLessonDraftView(APIView):
                 'cloned_from_published': should_clone,
                 'change_summary': change_summary,
             }, status=status.HTTP_201_CREATED if should_clone else status.HTTP_200_OK)
-        except ValidationError:
+        except (ValidationError, SubscriptionLimitError):
             raise
         except NoCurriculumContextError as error:
             return Response({'error': str(error)}, status=409)
@@ -475,6 +479,8 @@ class GenerateHintView(APIView):
                     step_order=step.step_order, skill_name=step.skill.name, grade_level=step.skill.grade_level, domain=step.skill.domain)
                 bounded_text(hint_text, 1500)
                 hint_meta = generation_metadata(hint_text, step.skill)
+            except SubscriptionLimitError:
+                raise
             except NoCurriculumContextError as e:
                 return Response({'error': str(e)}, status=409)
             except Exception:
@@ -631,7 +637,7 @@ class GenerateQuizItemView(APIView):
                 "queue_item": LessonReviewQueueSerializer(queue_item, context={'request': request}).data,
             }, status=status.HTTP_201_CREATED)
 
-        except ValidationError:
+        except (ValidationError, SubscriptionLimitError):
             raise
         except NoCurriculumContextError as e:
             return Response({"error": str(e)}, status=status.HTTP_409_CONFLICT)
@@ -751,7 +757,7 @@ class RefineQuizDraftView(APIView):
                 'payload': new_payload,
                 'change_summary': change_summary,
             }, status=status.HTTP_200_OK)
-        except ValidationError:
+        except (ValidationError, SubscriptionLimitError):
             raise
         except NoCurriculumContextError as error:
             return Response({'error': str(error)}, status=409)
@@ -842,5 +848,7 @@ class AIEvaluateAnswerView(APIView):
                 skill_name=step.skill.name
             )
             return Response({'feedback': evaluation, 'authoritative_grade': False}, status=status.HTTP_200_OK)
+        except SubscriptionLimitError:
+            raise
         except Exception:
             return Response({'error': 'AI advisory feedback is unavailable. The server grade has not changed.'}, status=503)

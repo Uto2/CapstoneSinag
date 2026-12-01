@@ -1,0 +1,13 @@
+SINAG · Subscription Receipt ({{ invoice.receipt_number }})
+
+Amount Paid:     PHP {{ invoice.total_php }} (Paid)
+Plan:            {{ invoice.plan_name }} ({{ invoice.billing_cycle_label }})
+School:          {{ invoice.school_name }} (ID: {{ invoice.school_code }})
+Payment Method:  {{ invoice.payment_method_label }}
+Plan Limits:     {{ invoice.max_students }} students · {% if invoice.max_classes %}{{ invoice.max_classes }} classes{% else %}Unlimited classes{% endif %} · {{ invoice.monthly_ai_limit }} AI/mo
+Coverage:        {{ period_start_date }} – {{ period_end_date }}
+Issued:          {{ issued_date }}
+Reference:       {{ invoice.payment_reference }}
+
+{% if portal_url %}View billing & receipts: {{ portal_url }}/billing
+{% endif %}

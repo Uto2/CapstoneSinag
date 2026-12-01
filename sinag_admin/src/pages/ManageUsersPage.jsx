@@ -239,7 +239,7 @@ export default function ManageUsersPage() {
             className={`segmented-tab${tab === 'bulk' ? ' active' : ''}`}
             onClick={() => setTab('bulk')}
           >
-            <Upload size={15} /> Bulk CSV Import
+            <Upload size={15} /> Bulk Import
           </button>
         </div>
       </div>
@@ -630,7 +630,7 @@ export default function ManageUsersPage() {
         </div>
       )}
 
-      {tab === 'bulk' && <StudentImport onCreated={loadUsers} />}
+      {tab === 'bulk' && <StudentImport onCreated={loadUsers} schoolName={adminSchool} />}
     </Layout>
   );
 }

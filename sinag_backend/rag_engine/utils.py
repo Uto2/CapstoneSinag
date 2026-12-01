@@ -441,6 +441,8 @@ def _azure_openai_generate(endpoint, prompt, *, json_output=False, response_sche
 
 def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output=False, response_schema=None):
     from api.telemetry import usage_fields
+    from admin_engine.subscriptions import assert_ai_quota_available
+    assert_ai_quota_available(usage_fields(model_name='').get('school_id'))
     started = time.monotonic()
     use_azure = _azure_openai_configured()
     use_openrouter = (not use_azure) and bool((os.getenv('OPENROUTER_API_KEY') or '').strip())
@@ -491,7 +493,11 @@ def _generate(endpoint, prompt, context=None, parse=bounded_text, *, json_output
     return GeneratedQuiz(value, metadata) if isinstance(value, dict) else GeneratedText(value, metadata)
 
 
-def _context(skill_name, grade_level, domain, *, extra_query='', deped_code=''):
+def _context(skill_name, grade_level, domain, *, extra_query='', deped_code='', check_quota=True):
+    if check_quota:
+        from api.telemetry import usage_fields
+        from admin_engine.subscriptions import assert_ai_quota_available
+        assert_ai_quota_available(usage_fields(model_name='').get('school_id'))
     base = str(skill_name or '').strip()
     parts = [str(deped_code or '').strip(), base, str(extra_query or '').strip()[:300]]
     enriched = ' '.join(part for part in parts if part).strip()[:800]

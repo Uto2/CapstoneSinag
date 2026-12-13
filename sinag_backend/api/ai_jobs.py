@@ -20,7 +20,7 @@ def enqueue_ready():
 def lease_job(kind=None):
     now=timezone.now()
     AIDraftJob.objects.filter(status='running',attempts__gte=3,locked_until__lte=now).update(status='failed',last_error='LeaseExpired',locked_until=None)
-    jobs=AIDraftJob.objects.select_for_update(skip_locked=True).filter(kind__in=['struggle_remediation','tiered_pool','mastery_followup'],attempts__lt=3).filter(Q(status='queued',run_after__lte=now)|Q(status='running',locked_until__lte=now)).order_by('run_after','pk')
+    jobs=AIDraftJob.objects.select_for_update(skip_locked=True).filter(kind__in=['struggle_remediation','tiered_pool','mastery_followup','quiz_remediation'],attempts__lt=3).filter(Q(status='queued',run_after__lte=now)|Q(status='running',locked_until__lte=now)).order_by('run_after','pk')
     if kind:jobs=jobs.filter(kind=kind)
     job=jobs.first()
     if not job:return None
@@ -65,6 +65,11 @@ def process_one(kind=None):
     token=job.locked_until
     started=time.monotonic()
     try:
+        if job.kind=='quiz_remediation':
+            from .quiz_remediation import generate, store
+            generated=generate(job)
+            store(job,generated,token)
+            return True
         if job.kind=='mastery_followup':
             from .mastery_followup import generate, store, reuse_approved
             if reuse_approved(job, token):

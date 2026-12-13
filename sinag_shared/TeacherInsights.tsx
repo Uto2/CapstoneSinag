@@ -1,5 +1,6 @@
 import {classifyLearnerTier} from './learnerPriority';
 import TeacherStruggleAlerts from './TeacherStruggleAlerts';
+import TeacherTopicMonitoringPanel from './TeacherTopicMonitoringPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -198,6 +199,7 @@ export default function TeacherInsights({ api, classId, viewerId, openPlans }: P
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <TeacherTopicMonitoringPanel api={api} classId={classId} />
       <TeacherStruggleAlerts api={api} viewerId={viewerId} classId={classId} reteachOnly />
       {/* Top Analytics Header Card */}
       <View style={styles.headerCard}>

@@ -192,8 +192,16 @@ export default function HomeDashboardScreen() {
             .catch(() => null);
       const hwPromise = user?.has_class === false
         ? Promise.resolve(null)
-        : readGet<{ modules: Homework[] }>('/classes/my-modules/?summary=1', { force })
-            .then((res) => { if (isCurrent()) setHomework(res.data?.modules || []); return res; })
+        : readGet<{ modules: (Homework & { is_teacher_quiz?: boolean; is_module_quiz?: boolean })[] }>('/classes/my-modules/?summary=1', { force })
+            .then((res) => {
+              if (isCurrent()) {
+                const items = (res.data?.modules || []).filter(
+                  (m) => !m.is_teacher_quiz && !m.is_module_quiz && !(m.completion_item_id && !m.due_date),
+                );
+                setHomework(items);
+              }
+              return res;
+            })
             .catch(() => null);
       const remPromise = user?.has_class === false
         ? Promise.resolve(null)
@@ -247,7 +255,7 @@ export default function HomeDashboardScreen() {
 
   useReadRefresh(
     useCallback(() => {
-      void loadData(true, false);
+      void loadData(false, false);
     }, [loadData]),
   );
 
@@ -471,10 +479,10 @@ export default function HomeDashboardScreen() {
                   <View style={styles.heroModuleTextBox}>
                     <Text numberOfLines={1} style={[styles.heroEyebrow, { color: '#7E22CE' }]}>
                       {!activePlan.practice
-                        ? 'TEACHER-APPROVED CHECK READY'
+                        ? 'TEACHER-APPROVED REMEDIAL READY'
                         : useFollowup
-                          ? 'STEP 2 · FOLLOW-UP CHECK READY'
-                          : 'STEP 1 · REMEDIAL PRACTICE READY'}
+                          ? 'REMEDIAL QUIZ READY'
+                          : 'REMEDIAL QUIZ READY'}
                     </Text>
                     <Text numberOfLines={2} style={styles.heroModuleTitle}>
                       {activeAssignment?.name || activePlan.skill_name}
@@ -492,8 +500,8 @@ export default function HomeDashboardScreen() {
                 title={
                   canLaunchDirectly
                     ? purpose === 'followup'
-                      ? (isResuming ? 'Resume Follow-up Check' : 'Start Follow-up Check')
-                      : (isResuming ? 'Resume Remedial Practice' : 'Start Remedial Practice')
+                      ? (isResuming ? 'Resume Remedial Quiz' : 'Start Remedial Quiz')
+                      : (isResuming ? 'Resume Remedial Quiz' : 'Start Remedial Quiz')
                     : 'Open Topic'
                 }
                 variant="primary"

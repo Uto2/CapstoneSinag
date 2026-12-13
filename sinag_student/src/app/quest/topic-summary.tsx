@@ -113,7 +113,7 @@ export default function TopicSummary() {
         <Text>Your answer: {latexToReadable(row.answer || '—')}</Text>
         {row.expected && <Text>Correct answer: {latexToReadable(row.expected)}</Text>}
       </Card>)}
-      {!report.mastered && <ChunkyButton title={nextReady ? 'Start approved quiz' : 'Continue topic'} onPress={() => router.replace({ pathname: '/quest/topic', params: { skillId: report.skill_id } } as any)} />}
+      {!report.mastered && <ChunkyButton title={nextReady ? 'Start approved quiz' : 'Continue adaptive questions'} onPress={() => router.replace({ pathname: '/quest/play', params: { skillId: report.skill_id } } as any)} />}
       <ChunkyButton title={report.mastered ? 'Next topic' : 'Back to topics'} onPress={() => router.replace('/(tabs)/skill-tree')} />
     </>}
   </Screen>;

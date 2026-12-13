@@ -1,7 +1,7 @@
 import re
 import uuid
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator, MaxValueValidator
+from django.core.validators import RegexValidator, MinValueValidator, MaxValueValidator
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
@@ -305,10 +305,40 @@ class QuestLine(models.Model):
         default="teacher",
         choices=[
             ("teacher", "Teacher"),
+            ("teacher_quiz", "Teacher quiz"),
             ("core_pool", "Core pool"),
             ("remediation", "Remediation"),
             ("question_bank", "Question bank"),
         ],
+    )
+    quiz_status = models.CharField(
+        max_length=16,
+        default='published',
+        db_default='published',
+        choices=[
+            ('draft', 'Draft'),
+            ('published', 'Published'),
+            ('archived', 'Archived'),
+        ],
+    )
+    passing_score_percent = models.PositiveSmallIntegerField(
+        default=70,
+        db_default=70,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    version_number = models.PositiveSmallIntegerField(default=1, db_default=1)
+    supersedes = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='revisions',
+    )
+    source_mode = models.CharField(
+        max_length=16,
+        default='manual',
+        db_default='manual',
+        choices=[('manual', 'Manual'), ('ai', 'AI Draft')],
     )
     delivery_mode = models.CharField(max_length=10, default='fixed', choices=[('fixed', 'Fixed'), ('adaptive', 'Adaptive')])
     adaptive_config = models.JSONField(default=dict, blank=True)
@@ -361,6 +391,7 @@ class QuestAssignment(models.Model):
     mode = models.CharField(max_length=20, choices=[('assessment', 'Assessment'), ('practice', 'Practice')], default='assessment')
     time_limit_seconds = models.PositiveIntegerField(default=900)
     assigned_at = models.DateTimeField(auto_now_add=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -440,6 +471,67 @@ class QuestAttempt(models.Model):
     submitted_at = models.DateTimeField(null=True, blank=True)
     evidence_policy_version = models.CharField(max_length=40, default='independent-first-v2')
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'assignment'],
+                condition=models.Q(assignment__isnull=False, state='finalized'),
+                name='unique_finalized_student_assignment_attempt',
+            ),
+            models.UniqueConstraint(
+                fields=['student', 'item'],
+                condition=models.Q(item__isnull=False, mode='assessment', state='finalized'),
+                name='unique_finalized_student_item_assessment',
+            ),
+        ]
+
+
+class StudentTopicUnlock(models.Model):
+    """Persisted topic unlock so earned unlocks are never revoked."""
+    REASON_CHOICES = [
+        ('initial', 'Initial'),
+        ('quizzes_completed', 'Quizzes completed'),
+        ('teacher_skipped', 'Teacher skipped'),
+        ('override', 'Override'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(SinagUser, on_delete=models.CASCADE, related_name='topic_unlocks')
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='student_topic_unlocks')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='student_unlocks')
+    unlocked_at = models.DateTimeField(auto_now_add=True)
+    unlock_reason = models.CharField(max_length=24, choices=REASON_CHOICES, default='quizzes_completed')
+
+    class Meta:
+        db_table = 'STUDENT_TOPIC_UNLOCKS'
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'class_ref', 'skill'], name='unique_student_class_skill_unlock'),
+        ]
+        indexes = [
+            models.Index(fields=['student', 'class_ref'], name='stu_unlock_cls_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.student.username} unlocked {self.skill.name} ({self.unlock_reason})"
+
+
+class ClassTopicSetting(models.Model):
+    """Per-class topic progression settings (e.g. skip empty topic in progression)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    class_ref = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='topic_settings')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='class_topic_settings')
+    skip_in_progression = models.BooleanField(default=False)
+    updated_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='updated_topic_settings')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'CLASS_TOPIC_SETTINGS'
+        constraints = [
+            models.UniqueConstraint(fields=['class_ref', 'skill'], name='unique_class_topic_setting'),
+        ]
+
+    def __str__(self):
+        return f"{self.class_ref.name} - {self.skill.name} (skip={self.skip_in_progression})"
+
 
 class ModuleCompletion(models.Model):
     """Durable, once-per-student/module completion reward claim."""
@@ -506,6 +598,7 @@ class Problem(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_column='Problem_ID')
     quest = models.ForeignKey(QuestLine, on_delete=models.CASCADE, related_name='problems', db_column='Problem_QuesId')
     text = models.TextField(db_column='Problem_Text')
+    explanation = models.TextField(blank=True, default='', db_default='')
     is_generated = models.BooleanField(default=False, help_text="True if generated by AI, False if human-authored", db_column='Problem_IsGenerated')
     
     # Diagram Enhancements
@@ -720,7 +813,7 @@ class LessonTemplate(models.Model):
 
 class RemediationPlan(models.Model):
     micro_skill = models.ForeignKey('MicroSkill', on_delete=models.PROTECT, null=True, blank=True)
-    origin = models.CharField(max_length=24, default='assessment_review', choices=[('assessment_review', 'Assessment review'), ('struggle_event', 'Struggle event')])
+    origin = models.CharField(max_length=24, default='assessment_review', choices=[('assessment_review', 'Assessment review'), ('struggle_event', 'Struggle event'), ('quiz_failure', 'Quiz failure')])
     """A recorded gap, teacher-approved practice and the first follow-up run."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     source_attempt = models.ForeignKey(QuestAttempt, on_delete=models.CASCADE, related_name='remediations')
@@ -1196,7 +1289,7 @@ class TopicSession(models.Model):
 
 class AIDraftJob(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    kind = models.CharField(max_length=32, choices=[('struggle_remediation','Struggle remediation'),('tiered_pool','Tiered pool'),('mastery_followup','Mastery follow-up')])
+    kind = models.CharField(max_length=32, choices=[('struggle_remediation','Struggle remediation'),('tiered_pool','Tiered pool'),('mastery_followup','Mastery follow-up'),('quiz_remediation','Quiz remediation')])
     source_attempt = models.ForeignKey(QuestAttempt, on_delete=models.CASCADE, null=True, blank=True, related_name='ai_draft_jobs')
     struggle_event = models.ForeignKey(StruggleEvent, on_delete=models.SET_NULL, null=True, blank=True)
     requested_by = models.ForeignKey(SinagUser, on_delete=models.SET_NULL, null=True, blank=True)

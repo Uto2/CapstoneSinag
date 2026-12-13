@@ -100,13 +100,18 @@ def _text_step(
     micro_skill_code=None,
     assessment_metadata=None,
 ):
-    """Build a verified numeric/fraction text-input ScaffoldedStep spec."""
-    normalized = normalize_answer(exact_answer)
+    """Build a verified 4-choice multiple-choice ScaffoldedStep spec for numeric/fraction answers."""
+    from api.mc_converter import generate_mc_options
+
+    options, normalized, escaped_regex = generate_mc_options(
+        exact_answer,
+        seed_key=f"{instruction}|{exact_answer}",
+    )
     step = {
         "instruction": instruction,
-        "step_type": "text_input",
-        "options": None,
-        "expected_regex": re.escape(normalized),
+        "step_type": "multiple_choice",
+        "options": options,
+        "expected_regex": escaped_regex,
         "expected_display": normalized,
         "xp_reward": xp_reward,
         "hints": list(hints),

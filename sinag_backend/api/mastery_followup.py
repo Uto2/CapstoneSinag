@@ -137,7 +137,7 @@ def pending_activity(user, classroom, skill):
     from sinag_core.models import RemediationPlan
     unreleased_remedial = None
     for plan in RemediationPlan.objects.filter(source_attempt__student=user,
-            source_attempt__class_ref=classroom, skill=skill).select_related(
+            source_attempt__class_ref=classroom, skill=skill).exclude(origin='quiz_failure').select_related(
                 'source_attempt', 'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt').order_by('created_at'):
         if plan.followup_attempt_id and plan.followup_attempt.completed_at:
             continue
@@ -178,7 +178,7 @@ def pending_required_remedial_any_skill(user, classroom):
     for plan in RemediationPlan.objects.filter(
         source_attempt__student=user,
         source_attempt__class_ref=classroom,
-    ).select_related(
+    ).exclude(origin='quiz_failure').select_related(
         'source_attempt', 'practice_assignment', 'followup_assignment', 'practice_attempt', 'followup_attempt',
     ).order_by('created_at'):
         if plan.followup_attempt_id and plan.followup_attempt.completed_at:

@@ -116,8 +116,7 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
     teacher_quiz_run = is_teacher_generated_quiz(attempt.quest)
     homework_run = is_homework_attempt(attempt)
     exclusion = (
-        'practice' if attempt.mode == 'practice'
-        else 'teacher_quiz' if teacher_quiz_run
+        'practice' if (attempt.mode == 'practice' and attempt.quest.content_origin != 'remediation')
         else 'homework' if homework_run
         else 'scaffolded_assessment' if assisted
         else 'previously_seen' if ever_seen

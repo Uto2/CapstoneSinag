@@ -230,6 +230,8 @@ def publication_result(template):
     activity_item_id = meta.get('published_activity_item_id')
     if meta.get('mastery_followup'):
         message = 'Approved follow-up assessment is now assigned to the source student. Their BKT mastery carries forward.'
+    elif template.remediation_id and template.remediation.origin == 'quiz_failure':
+        message = 'Approved 5-item remedial has been released to the student.'
     elif template.remediation_id:
         message = 'Approved remediation draft is retained in your private library. Release its plan after both drafts are approved.'
     elif activity_item_id:
@@ -271,6 +273,9 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         if (template.generation_metadata or {}).get('mastery_followup'):
             from api.mastery_followup import retry_rejected
             retry_rejected(template)
+        if template.remediation_id and template.remediation.origin == 'quiz_failure':
+            from api.quiz_remediation import requeue_rejected_quiz_remediation
+            requeue_rejected_quiz_remediation(template)
         return {'status': 'rejected', 'message': 'Draft retained in Rejected history. No learning content was published.'}
     tiered=bool((template.generation_metadata or {}).get('tiered_pool'))
     if tiered:
@@ -400,6 +405,9 @@ def review_draft(user, queue_id, decision, edited_payload=None):
         configure_struggle_quest(template,user)
     queue.status = 'approved'; queue.reviewed_by = user
     queue.save(update_fields=['status', 'reviewed_by'])
+    if template.remediation_id and template.remediation.origin == 'quiz_failure':
+        from api.quiz_remediation import release_quiz_failure_plan
+        release_quiz_failure_plan(user, template.remediation, template)
     if followup_attempt:
         from api.mastery_followup import release
         release(template, followup_attempt, user)
@@ -438,13 +446,19 @@ def edit_draft(user, queue_id, payload):
     if (template.generation_metadata or {}).get('tiered_pool') and payload.get('schema')!='sinag://ai/tiered-pool/v1':raise ValidationError('Preserve adaptive pool metadata when editing.')
     normalized = normalized_payload(payload, template.skill)
     if template.remediation_id:
-        if template.remediation.origin != 'struggle_event' and normalized.get('problems') and len(normalized['problems']) != 1:
-            raise ValidationError('Targeted remediation drafts must contain exactly one problem.')
+        if template.remediation.origin != 'struggle_event' and normalized.get('problems') and not (1 <= len(normalized['problems']) <= 6):
+            raise ValidationError('Targeted remediation drafts must contain between 1 and 6 problems.')
         from api.remediation import validate_followup_payload
         validate_followup_payload(template.remediation, normalized, template.purpose)
         if template.remediation.origin == 'struggle_event':
             from api.remediation import validate_struggle_payload
             validate_struggle_payload(template.remediation,normalized,template.purpose)
+        if template.remediation.origin == 'quiz_failure':
+            edited_expl = str(payload.get('explanation') or payload.get('concept_refresher') or '').strip()
+            if edited_expl:
+                normalized['explanation'] = edited_expl
+                template.remediation.explanation = edited_expl
+                template.remediation.save(update_fields=['explanation'])
     template.content_payload = normalized
     if (template.generation_metadata or {}).get('tiered_pool'):
         from api.tiered_pools import fingerprint

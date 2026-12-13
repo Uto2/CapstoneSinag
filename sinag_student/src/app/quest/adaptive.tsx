@@ -199,7 +199,31 @@ export default function AdaptiveQuest() {
           } as any);
           return;
         }
-        await load();
+        const serverAdaptive = response.data?.adaptive;
+        const nextStepId = serverAdaptive?.next_step_id;
+        if (nextStepId && pack.steps.some((s) => s.id === nextStepId)) {
+          let nextPack: AdaptivePack;
+          try {
+            nextPack = advancePack(pack, step.id, Boolean(response.data.is_correct));
+          } catch {
+            nextPack = JSON.parse(JSON.stringify(pack));
+          }
+          nextPack.state = {
+            ...nextPack.state,
+            tier: serverAdaptive.tier ?? nextPack.state.tier,
+            tier_path: serverAdaptive.tier_path ?? nextPack.state.tier_path,
+            next_step_id: nextStepId,
+            terminal_reason: serverAdaptive.terminal_reason ?? nextPack.state.terminal_reason,
+            micro_scores: serverAdaptive.micro_skill_probabilities ?? nextPack.state.micro_scores,
+          };
+          if (Array.isArray(serverAdaptive.served_step_ids)) {
+            nextPack.served_step_ids = serverAdaptive.served_step_ids;
+          }
+          setPack(nextPack);
+          void saveAdaptiveCheckpoint(context, nextPack).catch(() => undefined);
+        } else {
+          await load();
+        }
       }
     } catch (e: any) {
       if (valid()) {

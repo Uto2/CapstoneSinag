@@ -16,14 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import StudentScreen from '../../components/StudentScreen';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { readGet } from '../../lib/api';
+import api, { readGet } from '../../lib/api';
 import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
 import IslandAdventure, { adventureAction } from '../../components/IslandAdventure';
 import { masteryPresentation, MasteryStatus } from '../../lib/masteryPresentation';
-import { canOpenAssignment, RemediationPlan, remediationRoute } from '../../lib/remediation';
+import { LibraryQuizItem, StudentQuizzesLibraryResponse } from '../../lib/pdfLibrary';
 
 type LessonModule = {
   id: string;
@@ -92,6 +92,13 @@ type SkillNodeData = {
   mastery_p: number | null;
   mastery_status?: MasteryStatus;
   is_mastered: boolean;
+  teacher_quiz_completed?: number;
+  teacher_quiz_total?: number;
+  teacher_quiz_progress_pct?: number;
+  has_assigned_quizzes?: boolean;
+  has_in_progress_adaptive?: boolean;
+  is_skipped?: boolean;
+  empty_message?: string;
   is_locked: boolean;
   lock_reason: string | null;
   availability?: Availability;
@@ -116,7 +123,6 @@ type EnrichedSkillNode = SkillNodeData & {
   stars: 0 | 1 | 2 | 3;
   prereqNames: string[];
   parentGroupName: string | null;
-  remediations: RemediationPlan[];
 };
 
 const MASTERY_GOAL = 0.95;
@@ -135,14 +141,13 @@ export default function SkillTreeScreen() {
   const router = useRouter();
   const [selectedTerm, setSelectedTerm] = useState<number | null>(null);
   const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
+  const [openMiniLessons, setOpenMiniLessons] = useState<Record<string, boolean>>({});
+  const [retryingRemedialId, setRetryingRemedialId] = useState<string | null>(null);
   const [library, setLibrary] = useState<ModuleLibrary | null>(
     () => studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/')?.data ?? null,
   );
-  const [remediations, setRemediations] = useState<RemediationPlan[]>(
-    () => {
-      const cached = studentReads.peek<RemediationPlan[]>('/remediations/')?.data;
-      return Array.isArray(cached) ? cached : [];
-    },
+  const [quizzesLibrary, setQuizzesLibrary] = useState<StudentQuizzesLibraryResponse | null>(
+    () => studentReads.peek<StudentQuizzesLibraryResponse>('/library/quizzes/')?.data ?? null,
   );
   const [loading, setLoading] = useState(() => !studentReads.peek('/classes/my-lesson-modules/'));
   const [error, setError] = useState('');
@@ -154,8 +159,8 @@ export default function SkillTreeScreen() {
     const request = ++sequence.current;
     const cached = studentReads.peek<ModuleLibrary>('/classes/my-lesson-modules/');
     if (cached) setLibrary(cached.data);
-    const cachedRems = studentReads.peek<RemediationPlan[]>('/remediations/')?.data;
-    if (Array.isArray(cachedRems)) setRemediations(cachedRems);
+    const cachedQuizzes = studentReads.peek<StudentQuizzesLibraryResponse>('/library/quizzes/');
+    if (cachedQuizzes) setQuizzesLibrary(cachedQuizzes.data);
     setLoading(!cached);
     setError('');
     void readGet<PlayerProfile>('/auth/profile/', { force })
@@ -163,9 +168,9 @@ export default function SkillTreeScreen() {
         if (request === sequence.current) setPlayerXp(data.current_xp ?? 0);
       })
       .catch(() => undefined);
-    void readGet<RemediationPlan[]>('/remediations/', { force })
+    void readGet<StudentQuizzesLibraryResponse>('/library/quizzes/', { force })
       .then(({ data }) => {
-        if (request === sequence.current && Array.isArray(data)) setRemediations(data);
+        if (request === sequence.current) setQuizzesLibrary(data);
       })
       .catch(() => undefined);
     try {
@@ -182,34 +187,27 @@ export default function SkillTreeScreen() {
     }
   }, []);
 
+  const handleRetryRemedial = useCallback(async (remedialId: string) => {
+    setRetryingRemedialId(remedialId);
+    try {
+      await api.post(`/remediations/${remedialId}/retry-generation/`);
+      const { data } = await readGet<StudentQuizzesLibraryResponse>('/library/quizzes/', { force: true });
+      setQuizzesLibrary(data);
+    } catch {
+      // Non-fatal: student can retry again
+    } finally {
+      setRetryingRemedialId(null);
+    }
+  }, []);
+
   useReadRefresh(
     useCallback(() => {
-      void load(true);
+      void load(false);
       return () => {
         sequence.current += 1;
       };
     }, [load]),
   );
-
-  const remediationsBySkill = useMemo(() => {
-    const rank = (state: string) =>
-      state === 'practice_ready' || state === 'followup_ready'
-        ? 0
-        : state === 'awaiting_teacher'
-          ? 1
-          : 2;
-    const map = new Map<string, RemediationPlan[]>();
-    for (const plan of remediations) {
-      if (!plan?.skill_id) continue;
-      const list = map.get(plan.skill_id) ?? [];
-      list.push(plan);
-      map.set(plan.skill_id, list);
-    }
-    for (const list of map.values()) {
-      list.sort((a, b) => rank(a.state) - rank(b.state));
-    }
-    return map;
-  }, [remediations]);
 
   // Build enriched skill tree nodes (supporting both `library.skills` and module-derived fallback)
   const enrichedSkills = useMemo<EnrichedSkillNode[]>(() => {
@@ -299,10 +297,9 @@ export default function SkillTreeScreen() {
         stars,
         prereqNames,
         parentGroupName,
-        remediations: remediationsBySkill.get(sk.id) ?? [],
       };
     });
-  }, [library, remediationsBySkill]);
+  }, [library]);
 
   const activeSkill = useMemo(
     () => (activeSkillId ? enrichedSkills.find((s) => s.id === activeSkillId) ?? null : null),
@@ -346,49 +343,10 @@ export default function SkillTreeScreen() {
     router.push({ pathname: '/curriculum/module/[moduleId]', params: { moduleId: module.id } } as any);
   };
 
-  const openRemediationStep = (plan: RemediationPlan, purpose: 'practice' | 'followup') => {
-    const activeAssignment = purpose === 'followup' ? plan.followup : plan.practice;
-    const activeAttemptId = purpose === 'followup' ? plan.followup_attempt_id : plan.practice_attempt_id;
-    const activeAttemptState = purpose === 'followup' ? plan.followup_attempt_state : plan.practice_attempt_state;
-    if (activeAttemptId && activeAttemptState === 'finalized' && activeAssignment) {
-      router.push({
-        pathname: '/quest/victory',
-        params: {
-          questId: activeAssignment.quest_id,
-          assignmentId: activeAssignment.id,
-          attemptId: activeAttemptId,
-        },
-      } as any);
-      return;
-    }
-    if (canOpenAssignment(activeAssignment) && activeAssignment) {
-      const targetRoute = remediationRoute(plan, purpose);
-      router.push({
-        pathname: targetRoute,
-        params: {
-          questId: activeAssignment.quest_id,
-          assignmentId: activeAssignment.id,
-          ...(targetRoute === '/quest/victory' && activeAttemptId ? { attemptId: activeAttemptId } : {}),
-        },
-      } as any);
-    } else {
-      router.push({ pathname: '/quest/topic', params: { skillId: plan.skill_id } } as any);
-    }
-  };
-
   const playTopic = (topic: EnrichedSkillNode) => {
     const action = adventureAction(topic);
     if (action === 'LOCKED') { setActiveSkillId(topic.id); return; }
-    if (action === 'IMPROVE') {
-      router.push({ pathname: '/quest/topic', params: { skillId: topic.id } } as any);
-      return;
-    }
-    const lessons = [...topic.modules].sort((a, b) => a.order - b.order);
-    const current = action === 'REPLAY'
-      ? lessons.find(m => !m.is_locked && m.items?.some(item => item.quest_id))
-      : lessons.find(m => !m.is_locked && !m.is_complete) ?? lessons.find(m => !m.is_locked);
-    if (!current) { setActiveSkillId(topic.id); return; }
-    openModuleContent(current, action === 'REPLAY', topic.id);
+    router.push({ pathname: '/quest/play', params: { skillId: topic.id } } as any);
   };
 
   useJourneyReady('student.skill-tree', !loading && !!library && !error);
@@ -416,7 +374,7 @@ export default function SkillTreeScreen() {
           terms={library?.terms}
           selectedTerm={selectedTerm}
           onTerm={setSelectedTerm}
-          onDetails={(topic) => setActiveSkillId(topic.id)}
+          onDetails={(topic) => { setActiveSkillId(topic.id); }}
           onPlay={playTopic}
           error={error}
         />
@@ -573,197 +531,299 @@ export default function SkillTreeScreen() {
                     </View>
                   )}
 
-                  {!activeSkill.is_locked && activeSkill.remediations.length > 0 && (() => {
-                    type RemedialRow = {
-                      key: string;
-                      plan: RemediationPlan;
-                      purpose: 'practice' | 'followup' | 'pending';
-                      title: string;
-                      badgeLabel: string;
-                      statusLabel: string;
-                      completed: boolean;
-                      pending: boolean;
-                      locked: boolean;
-                      priority: number;
-                    };
-                    const rows: RemedialRow[] = [];
-                    for (const plan of activeSkill.remediations) {
-                      if (plan.state === 'awaiting_teacher') {
-                        rows.push({
-                          key: `${plan.id}:pending`,
-                          plan,
-                          purpose: 'pending',
-                          title: `Remedial Check: ${topicTitle(activeSkill.display_name || activeSkill.name)}`,
-                          badgeLabel: 'REMEDIAL',
-                          statusLabel: 'Awaiting teacher approval',
-                          completed: false,
-                          pending: true,
-                          locked: false,
-                          priority: 1,
-                        });
-                        continue;
-                      }
-                      if (plan.practice) {
-                        const completed = plan.practice_attempt_state === 'finalized';
-                        const inProgress = Boolean(plan.practice_attempt_id && !completed);
-                        const locked = !completed && !canOpenAssignment(plan.practice);
-                        rows.push({
-                          key: `${plan.id}:practice`,
-                          plan,
-                          purpose: 'practice',
-                          title: plan.practice.name || 'Remedial Practice',
-                          badgeLabel: 'REMEDIAL PRACTICE',
-                          statusLabel: completed ? 'Completed' : inProgress ? 'In progress' : locked ? 'Locked' : 'Ready',
-                          completed,
-                          pending: false,
-                          locked,
-                          priority: completed ? 2 : 0,
-                        });
-                      }
-                      if (plan.followup) {
-                        const completed = plan.followup_attempt_state === 'finalized' || plan.state === 'followup_complete';
-                        const inProgress = Boolean(plan.followup_attempt_id && !completed);
-                        const locked = !completed && !canOpenAssignment(plan.followup);
-                        rows.push({
-                          key: `${plan.id}:followup`,
-                          plan,
-                          purpose: 'followup',
-                          title: plan.followup.name || 'Remedial Quiz',
-                          badgeLabel: plan.practice ? 'REMEDIAL FOLLOW-UP' : 'REMEDIAL',
-                          statusLabel: completed
-                            ? 'Completed'
-                            : inProgress
-                              ? 'In progress'
-                              : locked
-                                ? (plan.practice ? 'Finish practice first' : 'Locked')
-                                : 'Ready',
-                          completed,
-                          pending: false,
-                          locked,
-                          priority: completed ? 2 : locked ? 1 : 0,
-                        });
-                      }
-                    }
-                    rows.sort((a, b) => a.priority - b.priority);
-                    if (rows.length === 0) return null;
-                    const activeRecap = activeSkill.remediations.find(
-                      (p) => Boolean(p.released_at) && Boolean(p.explanation?.trim()) && p.state !== 'followup_complete',
-                    )?.explanation?.trim();
+                  {(() => {
+                    const topicQuizzes =
+                      quizzesLibrary?.topics.find((t) => t.skill_id === activeSkill.id)?.quizzes ?? [];
+                    const teacherQuizzes = topicQuizzes.filter((q) => q.kind === 'teacher_quiz');
                     return (
-                      <View style={styles.moduleFolderGroup}>
-                        <Text style={styles.sectionHeader}>REMEDIAL ({rows.length})</Text>
-                        {activeRecap ? (
-                          <View style={styles.remedialRecapCard}>
-                            <View style={styles.remedialRecapHeader}>
-                              <MaterialIcons name="menu-book" size={16} color="#6B21A8" />
-                              <Text style={styles.remedialRecapLabel}>TARGETED MINI-LESSON</Text>
-                            </View>
-                            <Text style={styles.remedialRecapBody}>{activeRecap}</Text>
+                      <View style={styles.teacherQuizSection}>
+                        <Text style={styles.sectionHeader}>
+                          TEACHER QUIZZES ({teacherQuizzes.length})
+                        </Text>
+                        {teacherQuizzes.length === 0 ? (
+                          <View style={styles.teacherQuizEmpty}>
+                            <Text style={styles.teacherQuizEmptyText}>
+                              No teacher quizzes assigned yet for this topic.
+                            </Text>
                           </View>
-                        ) : null}
-                        {rows.map((row) => (
-                          <TouchableOpacity
-                            key={row.key}
-                            accessibilityRole="button"
-                            accessibilityState={{ disabled: row.locked }}
-                            disabled={row.locked}
-                            activeOpacity={0.85}
-                            onPress={() => {
-                              if (row.locked) return;
-                              setActiveSkillId(null);
-                              if (row.purpose === 'pending') {
-                                router.push({ pathname: '/quest/topic', params: { skillId: activeSkill.id } } as any);
-                              } else {
-                                openRemediationStep(row.plan, row.purpose);
-                              }
-                            }}
-                            style={[
-                              styles.sheetModuleCard,
-                              row.pending
-                                ? styles.remedialSheetCardPending
-                                : row.completed
-                                  ? styles.sheetModuleComplete
-                                  : row.locked
-                                    ? styles.sheetModuleLocked
-                                    : styles.remedialSheetCard,
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.sheetModuleIcon,
-                                row.locked
-                                  ? { backgroundColor: '#E7E2DA' }
-                                  : row.completed
-                                    ? { backgroundColor: '#DCFCE7' }
-                                    : row.pending
-                                      ? { backgroundColor: '#FEF3C7' }
-                                      : { backgroundColor: '#F3E8FF' },
-                              ]}
-                            >
-                              <MaterialIcons
-                                name={
-                                  row.locked
-                                    ? 'lock'
-                                    : row.completed
-                                      ? 'check-circle'
-                                      : row.pending
-                                        ? 'hourglass-top'
-                                        : 'auto-awesome'
-                                }
-                                size={22}
-                                color={
-                                  row.locked
-                                    ? '#78716C'
-                                    : row.completed
-                                      ? '#15803D'
-                                      : row.pending
-                                        ? '#B45309'
-                                        : '#7E22CE'
-                                }
-                              />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[styles.sheetModuleTitle, row.locked && styles.sheetModuleTitleLocked]}
-                                numberOfLines={2}
-                              >
-                                {row.title}
-                              </Text>
-                              <View style={styles.itemMetaRow}>
+                        ) : (
+                          teacherQuizzes.map((quiz: LibraryQuizItem) => {
+                            const locked = Boolean(activeSkill.is_locked);
+                            const rem = quiz.remedial;
+                            const remExplanation = (rem?.explanation || '').trim();
+                            const remMiniOpen = Boolean(rem && openMiniLessons[rem.id]);
+                            const remActionable = Boolean(
+                              rem &&
+                                ['ready', 'in_progress', 'optional', 'recommended_practice'].includes(rem.status) &&
+                                rem.quest_id &&
+                                rem.assignment_id,
+                            );
+                            return (
+                              <View key={quiz.assignment_id || quiz.id} style={styles.tqGroup}>
                                 <View
                                   style={[
-                                    styles.itemTypePill,
-                                    row.pending
-                                      ? styles.itemTypePillPending
-                                      : styles.itemTypePillRemedial,
+                                    styles.sheetModuleCard,
+                                    { marginBottom: 0 },
+                                    !locked && quiz.status === 'completed' && styles.sheetModuleComplete,
+                                    locked && styles.sheetModuleLocked,
                                   ]}
                                 >
-                                  <Text
-                                    style={[
-                                      styles.itemTypePillText,
-                                      row.pending
-                                        ? { color: '#92400E' }
-                                        : { color: '#6B21A8' },
-                                    ]}
-                                  >
-                                    {row.badgeLabel}
-                                  </Text>
+                                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                                    <View style={styles.itemMetaRow}>
+                                      <View style={styles.tqBadge}>
+                                        <Text style={styles.tqBadgeText}>TEACHER QUIZ</Text>
+                                      </View>
+                                      {quiz.withdrawn ? (
+                                        <View style={styles.tqWithdrawnBadge}>
+                                          <Text style={styles.tqWithdrawnText}>Withdrawn</Text>
+                                        </View>
+                                      ) : null}
+                                    </View>
+                                    <Text
+                                      style={[
+                                        styles.sheetModuleTitle,
+                                        locked && styles.sheetModuleTitleLocked,
+                                      ]}
+                                      numberOfLines={2}
+                                    >
+                                      {quiz.name}
+                                    </Text>
+                                    <Text style={styles.sheetModuleMeta}>
+                                      {quiz.problem_count}{' '}
+                                      {quiz.problem_count === 1 ? 'item' : 'items'}
+                                      {quiz.passing_score_percent != null
+                                        ? ` · Pass: ${quiz.passing_score_percent}%`
+                                        : ''}
+                                    </Text>
+                                    {quiz.status === 'completed' ? (
+                                      <View
+                                        style={[
+                                          styles.tqResultPill,
+                                          quiz.passed === false
+                                            ? styles.tqResultFail
+                                            : styles.tqResultPass,
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.tqResultText,
+                                            quiz.passed === false
+                                              ? styles.tqResultFailText
+                                              : styles.tqResultPassText,
+                                          ]}
+                                        >
+                                          Completed · {quiz.score_correct ?? 0}/
+                                          {quiz.score_total ?? quiz.problem_count}
+                                          {quiz.passed === true
+                                            ? ' · Passed'
+                                            : quiz.passed === false
+                                              ? ' · Failed'
+                                              : ''}
+                                        </Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+
+                                  {locked ? (
+                                    <View style={styles.tqActionLocked}>
+                                      <MaterialIcons name="lock" size={14} color="#78716C" />
+                                      <Text style={styles.tqActionLockedText}>Locked</Text>
+                                    </View>
+                                  ) : quiz.status === 'completed' && quiz.attempt_id ? (
+                                    <TouchableOpacity
+                                      style={styles.tqActionSecondary}
+                                      onPress={() => {
+                                        setActiveSkillId(null);
+                                        router.push({
+                                          pathname: '/quest/victory',
+                                          params: {
+                                            questId: quiz.quest_id,
+                                            attemptId: quiz.attempt_id!,
+                                            skillId: activeSkill.id,
+                                            ...(quiz.assignment_id
+                                              ? { assignmentId: quiz.assignment_id }
+                                              : {}),
+                                          },
+                                        } as any);
+                                      }}
+                                    >
+                                      <Text style={styles.tqActionSecondaryText}>View Results</Text>
+                                    </TouchableOpacity>
+                                  ) : !quiz.withdrawn ? (
+                                    <TouchableOpacity
+                                      style={[
+                                        styles.tqActionPrimary,
+                                        quiz.status === 'in_progress' && styles.tqActionResume,
+                                      ]}
+                                      onPress={() => {
+                                        setActiveSkillId(null);
+                                        router.push({
+                                          pathname: '/quest/quiz',
+                                          params: {
+                                            questId: quiz.quest_id,
+                                            skillId: activeSkill.id,
+                                            ...(quiz.assignment_id
+                                              ? { assignmentId: quiz.assignment_id }
+                                              : {}),
+                                          },
+                                        } as any);
+                                      }}
+                                    >
+                                      <Text style={styles.tqActionPrimaryText}>
+                                        {quiz.status === 'in_progress' ? 'Resume Quiz' : 'Start Quiz'}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  ) : null}
                                 </View>
-                                <Text
-                                  style={[styles.sheetModuleMeta, row.locked && styles.sheetModuleMetaLocked]}
-                                  numberOfLines={1}
-                                >
-                                  · {row.statusLabel}
-                                </Text>
+
+                                {rem ? (
+                                  <View style={styles.tqRemedialWrap}>
+                                    <View style={styles.tqRemedialCard}>
+                                      <View style={styles.tqRemedialHeader}>
+                                        <MaterialIcons name="auto-fix-high" size={15} color="#6B21A8" />
+                                        <Text style={styles.tqRemedialTitle}>Remedial Quiz</Text>
+                                      </View>
+
+                                      {rem.status === 'preparing' ? (
+                                        <View style={styles.tqRemedialRow}>
+                                          <ActivityIndicator size="small" color="#6B21A8" />
+                                          <Text style={styles.tqRemedialStatus}>
+                                            Preparing your remedial…
+                                          </Text>
+                                        </View>
+                                      ) : rem.status === 'generation_failed' ? (
+                                        <View style={styles.tqRemedialRow}>
+                                          <Text style={[styles.tqRemedialStatus, { color: '#B91C1C' }]}>
+                                            Could not prepare remedial
+                                          </Text>
+                                          {rem.can_retry ? (
+                                            <TouchableOpacity
+                                              style={styles.tqActionSecondary}
+                                              disabled={retryingRemedialId === rem.id}
+                                              onPress={() => void handleRetryRemedial(rem.id)}
+                                            >
+                                              <Text style={styles.tqActionSecondaryText}>
+                                                {retryingRemedialId === rem.id ? 'Retrying…' : 'Retry'}
+                                              </Text>
+                                            </TouchableOpacity>
+                                          ) : null}
+                                        </View>
+                                      ) : rem.status === 'awaiting_teacher' ? (
+                                        <Text style={styles.tqRemedialStatus}>
+                                          Remedial awaiting teacher approval
+                                        </Text>
+                                      ) : rem.status === 'completed' ? (
+                                        <View style={styles.tqRemedialRow}>
+                                          <Text style={[styles.tqRemedialStatus, { color: '#15803D' }]}>
+                                            Remedial Completed · {rem.score_correct ?? 0}/
+                                            {rem.score_total ?? rem.item_count}
+                                          </Text>
+                                          {rem.quest_id && rem.attempt_id ? (
+                                            <TouchableOpacity
+                                              style={styles.tqActionSecondary}
+                                              onPress={() => {
+                                                setActiveSkillId(null);
+                                                router.push({
+                                                  pathname: '/quest/victory',
+                                                  params: {
+                                                    questId: rem.quest_id!,
+                                                    attemptId: rem.attempt_id!,
+                                                    skillId: activeSkill.id,
+                                                    ...(rem.assignment_id
+                                                      ? { assignmentId: rem.assignment_id }
+                                                      : {}),
+                                                  },
+                                                } as any);
+                                              }}
+                                            >
+                                              <Text style={styles.tqActionSecondaryText}>
+                                                View Results
+                                              </Text>
+                                            </TouchableOpacity>
+                                          ) : null}
+                                        </View>
+                                      ) : (
+                                        <>
+                                          {remExplanation.length > 0 ? (
+                                            <View style={styles.tqMiniLessonBox}>
+                                              <TouchableOpacity
+                                                accessibilityRole="button"
+                                                accessibilityState={{ expanded: remMiniOpen }}
+                                                onPress={() =>
+                                                  setOpenMiniLessons((prev) => ({
+                                                    ...prev,
+                                                    [rem.id]: !prev[rem.id],
+                                                  }))
+                                                }
+                                                style={styles.tqMiniLessonHeader}
+                                              >
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+                                                  <MaterialIcons name="menu-book" size={14} color="#6B21A8" />
+                                                  <Text style={styles.tqMiniLessonTitle}>
+                                                    TARGETED MINI-LESSON
+                                                  </Text>
+                                                </View>
+                                                <Text style={styles.tqMiniLessonToggle}>
+                                                  {remMiniOpen ? 'Hide' : 'Open'}
+                                                </Text>
+                                                <MaterialIcons
+                                                  name={
+                                                    remMiniOpen
+                                                      ? 'keyboard-arrow-up'
+                                                      : 'keyboard-arrow-down'
+                                                  }
+                                                  size={18}
+                                                  color="#6B21A8"
+                                                />
+                                              </TouchableOpacity>
+                                              {remMiniOpen ? (
+                                                <Text style={styles.tqMiniLessonBody}>
+                                                  {remExplanation}
+                                                </Text>
+                                              ) : null}
+                                            </View>
+                                          ) : null}
+                                          <View style={styles.tqRemedialRow}>
+                                            <Text style={styles.tqRemedialStatus}>
+                                              {rem.item_count} items ·{' '}
+                                              {rem.status === 'in_progress'
+                                                ? 'In progress'
+                                                : rem.status === 'optional'
+                                                  ? 'Optional review'
+                                                  : 'Ready'}
+                                            </Text>
+                                            {remActionable && !locked ? (
+                                              <TouchableOpacity
+                                                style={styles.tqRemedialBtn}
+                                                onPress={() => {
+                                                  setActiveSkillId(null);
+                                                  router.push({
+                                                    pathname: '/quest/quiz',
+                                                    params: {
+                                                      questId: rem.quest_id!,
+                                                      assignmentId: rem.assignment_id!,
+                                                      skillId: activeSkill.id,
+                                                    },
+                                                  } as any);
+                                                }}
+                                              >
+                                                <Text style={styles.tqRemedialBtnText}>
+                                                  {rem.status === 'in_progress'
+                                                    ? 'Resume Remedial'
+                                                    : 'Start Remedial'}
+                                                </Text>
+                                              </TouchableOpacity>
+                                            ) : null}
+                                          </View>
+                                        </>
+                                      )}
+                                    </View>
+                                  </View>
+                                ) : null}
                               </View>
-                            </View>
-                            <MaterialIcons
-                              name={row.locked ? 'lock-outline' : 'chevron-right'}
-                              size={row.locked ? 20 : 22}
-                              color={row.locked ? '#8A817A' : row.pending ? '#B45309' : '#7E22CE'}
-                            />
-                          </TouchableOpacity>
-                        ))}
+                            );
+                          })
+                        )}
                       </View>
                     );
                   })()}
@@ -798,7 +858,7 @@ export default function SkillTreeScreen() {
 
                     const totalItems = moduleGroups.reduce((sum, g) => sum + g.entries.length, 0);
                     return <>
-                      <Text style={styles.sectionHeader}>LESSON & PRACTICE ({totalItems})</Text>
+                      <Text style={styles.sectionHeader}>LESSONS & MODULE QUIZZES ({totalItems})</Text>
                       {moduleGroups.length === 0 ? (
                         <View style={styles.noModulesBox}>
                           <MaterialIcons name="hourglass-empty" size={28} color="#D97706" />
@@ -815,7 +875,7 @@ export default function SkillTreeScreen() {
                             const isQuiz = item.type === 'activity';
                             const isAiLesson = item.type === 'ai_lesson';
                             const disabled = locked || (isQuiz && !item.quest_id);
-                            const typeLabel = isQuiz ? 'QUIZ' : isAiLesson ? 'AI LESSON' : 'LESSON NOTE';
+                            const typeLabel = isQuiz ? 'MODULE QUIZ' : isAiLesson ? 'AI LESSON' : 'LESSON NOTE';
                             const statusLabel = locked ? 'Locked' : item.is_completed ? 'Completed' : 'Ready';
                             return (
                               <TouchableOpacity
@@ -834,11 +894,31 @@ export default function SkillTreeScreen() {
                                   if (disabled) return;
                                   setActiveSkillId(null);
                                   if (isQuiz && item.quest_id) {
+                                    const matchingPredef = (
+                                      quizzesLibrary?.topics.find((t) => t.skill_id === activeSkill.id)
+                                        ?.quizzes ?? []
+                                    ).find((q) => q.kind === 'predefined' && q.id === item.id);
+                                    if (
+                                      matchingPredef?.status === 'completed' &&
+                                      matchingPredef.attempt_id
+                                    ) {
+                                      router.push({
+                                        pathname: '/quest/victory',
+                                        params: {
+                                          questId: item.quest_id,
+                                          attemptId: matchingPredef.attempt_id,
+                                          completionItemId: item.id,
+                                          skillId: activeSkill.id,
+                                        },
+                                      } as any);
+                                      return;
+                                    }
                                     router.push({
                                       pathname: '/quest/quiz',
                                       params: {
                                         questId: item.quest_id,
                                         completionItemId: item.id,
+                                        skillId: activeSkill.id,
                                       },
                                     } as any);
                                   } else {
@@ -1175,5 +1255,178 @@ const styles = StyleSheet.create({
     color: '#542E43',
     fontSize: 13,
     fontWeight: '800',
+  },
+  teacherQuizSection: {
+    marginBottom: 12,
+    gap: 8,
+  },
+  teacherQuizEmpty: {
+    backgroundColor: '#FFF9EE',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EAD7B7',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  teacherQuizEmptyText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#785A46',
+  },
+  tqGroup: {
+    gap: 6,
+  },
+  tqBadge: {
+    backgroundColor: '#F3E8FF',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tqBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+    color: '#6B21A8',
+  },
+  tqWithdrawnBadge: {
+    backgroundColor: '#E7E2DA',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tqWithdrawnText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#78716C',
+  },
+  tqResultPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    marginTop: 2,
+  },
+  tqResultPass: { backgroundColor: '#DCFCE7' },
+  tqResultFail: { backgroundColor: '#FEE2E2' },
+  tqResultText: { fontSize: 11, fontWeight: '800' },
+  tqResultPassText: { color: '#15803D' },
+  tqResultFailText: { color: '#B91C1C' },
+  tqActionPrimary: {
+    backgroundColor: '#7A304A',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  tqActionResume: {
+    backgroundColor: '#B45309',
+  },
+  tqActionPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  tqActionSecondary: {
+    backgroundColor: '#FFE9CF',
+    borderWidth: 1,
+    borderColor: '#E9BC58',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  tqActionSecondaryText: {
+    color: '#7A304A',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  tqActionLocked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ECE7DF',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  tqActionLockedText: {
+    color: '#78716C',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  tqRemedialWrap: {
+    paddingLeft: 12,
+  },
+  tqRemedialCard: {
+    backgroundColor: '#FAF5FF',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#DDD6FE',
+    borderLeftWidth: 4,
+    borderLeftColor: '#7E22CE',
+    padding: 10,
+    gap: 7,
+  },
+  tqRemedialHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  tqRemedialTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#581C87',
+  },
+  tqRemedialRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  tqRemedialStatus: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#6B21A8',
+    flexShrink: 1,
+  },
+  tqRemedialBtn: {
+    backgroundColor: '#7E22CE',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  tqRemedialBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  tqMiniLessonBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  tqMiniLessonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  tqMiniLessonTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+    color: '#6B21A8',
+  },
+  tqMiniLessonToggle: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#7E22CE',
+  },
+  tqMiniLessonBody: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#3B0764',
   },
 });

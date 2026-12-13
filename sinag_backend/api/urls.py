@@ -3,8 +3,9 @@ from rest_framework.routers import DefaultRouter
 from . import views
 from .remediation_views import RemediationViewSet
 from .question_bank_views import TeacherQuestionBankViewSet
+from .teacher_quiz_views import TeacherQuizViewSet, ClassTopicProgressionView
 from .recommendations import MyRecommendationsView
-from .topic_sessions import TopicEntryView, TopicSessionView
+from .topic_sessions import TopicEntryView, TopicSessionView, TopicDetailView
 from .documents import DocumentView, OpenDocumentView
 from .views_library import (
     OpenLibraryPdfView,
@@ -12,6 +13,7 @@ from .views_library import (
     StudentLibraryPdfLinkView,
     StudentLibraryReadingProgressView,
     StudentLibraryPollsView,
+    StudentLibraryQuizzesView,
     StudentModuleLibraryView,
 )
 
@@ -29,6 +31,7 @@ router.register(r'modules', views.LessonModuleViewSet, basename='modules')
 router.register(r'items', views.LessonItemViewSet, basename='items')
 router.register(r'teacher/review-queue', views.TeacherReviewQueueViewSet, basename='review-queue')
 router.register(r'teacher/question-bank', TeacherQuestionBankViewSet, basename='question-bank')
+router.register(r'teacher/quizzes', TeacherQuizViewSet, basename='teacher-quizzes')
 
 from .offline_attempts import OfflineAttemptView
 from .core_pool_views import CorePoolStatusView, CorePoolPatchView, CorePoolGrantsView
@@ -37,6 +40,7 @@ from .struggle_views import StruggleEventsView, StruggleActionView
 
 urlpatterns = [
     path('library/modules/', StudentModuleLibraryView.as_view(), name='student-library-modules'),
+    path('library/quizzes/', StudentLibraryQuizzesView.as_view(), name='student-library-quizzes'),
     path('library/polls/', StudentLibraryPollsView.as_view(), name='student-library-polls'),
     path('library/modules/<str:identifier>/', StudentLibraryModuleDetailView.as_view(), name='student-library-module-detail'),
     path('library/modules/<str:identifier>/pdf-link/', StudentLibraryPdfLinkView.as_view(), name='student-library-pdf-link'),
@@ -45,6 +49,8 @@ urlpatterns = [
     path('items/<uuid:item_id>/document/', DocumentView.as_view()),
     path('documents/open/', OpenDocumentView.as_view()),
     path('topics/<uuid:skill_id>/entry/', TopicEntryView.as_view()),
+    path('topics/<uuid:skill_id>/detail/', TopicDetailView.as_view(), name='topic-detail'),
+    path('classes/<uuid:class_id>/topics/<uuid:skill_id>/progression/', ClassTopicProgressionView.as_view(), name='class-topic-progression'),
     path('topic-sessions/<uuid:session_id>/', TopicSessionView.as_view()),
     path('teacher/tiered-pools/',views.TieredPoolJobsView.as_view()),
     path('teacher/tiered-pools/<uuid:pk>/',views.TieredPoolJobDetailView.as_view()),

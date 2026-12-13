@@ -177,38 +177,27 @@ def is_teacher_generated_quiz(quest):
 
 
 def is_homework_attempt(attempt):
-    """Return True for standalone class Homework OR teacher-generated AI quizzes.
-
-    Neither standalone Homework nor teacher-generated quizzes belong to the Skill Tree
-    BKT mastery path — they can never increase or decrease BKT mastery or trigger remediation.
+    """All answered quizzes (Teacher Quizzes, Remedials, DepEd Quizzes, Question Bank)
+    are BKT mastery-eligible (returns False).
     """
-    if not attempt:
-        return False
-    quest = getattr(attempt, 'quest', None)
-    if quest is not None and getattr(quest, 'content_origin', None) == 'question_bank':
-        return False
-    if quest is not None and is_teacher_generated_quiz(quest):
-        return True
-    if attempt.item_id or not attempt.assignment_id:
-        return False
-    assignment = getattr(attempt, 'assignment', None)
-    return bool(assignment and assignment.target_student_id is None)
+    return False
 
 
 def evaluate_assessment_remediation(user, attempt):
-    """Evaluate Option A remedial trigger strictly on a finalized topic assessment.
+    """Evaluate remedial trigger on a finalized assessment.
 
-    Pass rule: is_mastered OR assessment_score >= ASSESSMENT_PASS_SCORE (default 70%).
-      -> Resets UserMastery.consecutive_failures to 0.
-    Fail rule: not is_mastered AND assessment_score < ASSESSMENT_PASS_SCORE.
-      -> Increments UserMastery.consecutive_failures.
-      -> Triggers remediation when consecutive_failures >= REMEDIATION_FAILURE_THRESHOLD
-         (default 1 for SINAG's one-take quiz flow).
+    - Teacher Quiz (`content_origin='teacher_quiz'`): triggers a 1-to-1 per-quiz 5-item remedial
+      whenever score_percent < quest.passing_score_percent.
+    - Remedial (`content_origin='remediation'`): snapshots post-remediation BKT mastery on the
+      linked plan; no automatic remedial chain in v1.
+    - Extra Practice (DepEd starters `teacher` / `question_bank`): updates BKT mastery only;
+      never triggers remedials.
     """
-    from sinag_core.models import RemediationPlan, UserMastery
+    from sinag_core.models import UserMastery
     from .remediation import assignment_plan
 
-    skill = attempt.quest.skill
+    quest = attempt.quest
+    skill = quest.skill
     mastery = UserMastery.objects.filter(user=user, skill=skill).first()
     m_state = mastery_state(mastery)
     default_result = {
@@ -225,22 +214,13 @@ def evaluate_assessment_remediation(user, attempt):
     if attempt.mode != 'assessment' or attempt.state != 'finalized' or not attempt.completed_at or is_homework_attempt(attempt):
         return default_result
 
+    if quest.content_origin == 'teacher_quiz':
+        from .quiz_remediation import trigger_quiz_failure_remediation
+        return trigger_quiz_failure_remediation(user, attempt)
+
     score = compute_attempt_assessment_score(attempt)
     if score is None:
         return default_result
-
-    # A partial pool_exhausted adaptive bank run (< min_items) is a bank shortage,
-    # not a student failure — never penalize consecutive_failures or trigger remediation.
-    if attempt.quest.content_origin == 'question_bank' and attempt.terminal_reason == 'pool_exhausted':
-        state = attempt.adaptive_state or {}
-        min_required = int((state.get('config') or {}).get('min_items', 4))
-        served = int(state.get('served_direct', 0))
-        if not m_state['is_mastered'] and served < min_required:
-            return {
-                **default_result,
-                'assessment_passed': None,
-                'assessment_score': round(float(score), 4),
-            }
 
     linked_plan, linked_purpose = assignment_plan(attempt.assignment) if attempt.assignment_id else (None, None)
     if linked_plan and linked_purpose == 'practice':
@@ -248,8 +228,6 @@ def evaluate_assessment_remediation(user, attempt):
 
     passed = bool(m_state['is_mastered'] or score >= ASSESSMENT_PASS_SCORE)
 
-    # If this attempt is the follow-up assessment of an existing RemediationPlan,
-    # snapshot the post-remediation BKT mastery estimate onto the plan.
     if linked_plan and linked_purpose == 'followup':
         meta = dict(linked_plan.generation_metadata or {})
         meta['mastery_after_p_l'] = round(float(mastery.p_l), 4) if mastery else None
@@ -259,86 +237,27 @@ def evaluate_assessment_remediation(user, attempt):
         meta['followup_passed'] = passed
         linked_plan.generation_metadata = meta
         linked_plan.save(update_fields=['generation_metadata'])
-
-    if passed:
-        if mastery and mastery.consecutive_failures != 0:
+        if passed and mastery and mastery.consecutive_failures != 0:
             mastery.consecutive_failures = 0
             mastery.save(update_fields=['consecutive_failures'])
-        m_state = mastery_state(mastery)
         return {
             **default_result,
             'remediation_triggered': False,
-            'assessment_passed': True,
+            'assessment_passed': passed,
             'assessment_score': round(float(score), 4),
-            'consecutive_failures': 0,
             'mastery_band': m_state['mastery_band'],
             'mastery_band_label': m_state['mastery_band_label'],
         }
 
-    # Failed assessment: score < ASSESSMENT_PASS_SCORE and not mastered
-    if mastery is None:
-        mastery, _ = UserMastery.objects.get_or_create(user=user, skill=skill)
-    if linked_plan and linked_purpose == 'followup':
-        # Completing remediation unlocks other quizzes; start a fresh failure counter at 1
-        # so the learner is not immediately re-locked by the prior 3-failure streak.
-        mastery.consecutive_failures = 1
-    else:
-        mastery.consecutive_failures = int(mastery.consecutive_failures or 0) + 1
-    mastery.save(update_fields=['consecutive_failures'])
-    m_state = mastery_state(mastery)
-    triggered = mastery.consecutive_failures >= REMEDIATION_FAILURE_THRESHOLD
-
-    plan_id = None
-    has_struggle_pipeline = bool((attempt.adaptive_state or {}).get('struggle_event_ids'))
-    if triggered and not has_struggle_pipeline:
-        existing_pending = RemediationPlan.objects.filter(
-            source_attempt__student=user,
-            source_attempt__class_ref_id=attempt.class_ref_id,
-            skill=skill,
-            released_at__isnull=True,
-        ).order_by('-created_at').first()
-        if existing_pending:
-            plan_id = str(existing_pending.pk)
-        else:
-            weak_kcs = weak_knowledge_components(user, skill)
-            reason_label = (
-                f'Remedial required — {REMEDIATION_FAILURE_THRESHOLD} consecutive failures'
-                if REMEDIATION_FAILURE_THRESHOLD > 1
-                else 'Remedial required — assessment below passing score'
-            )
-            plan_meta = {
-                'trigger': 'three_consecutive_failures' if REMEDIATION_FAILURE_THRESHOLD >= 3 else 'assessment_below_pass_score',
-                'remedial_reason_label': reason_label,
-                'requested_by_student': False,
-                'assessment_score': round(float(score), 4),
-                'pass_threshold': ASSESSMENT_PASS_SCORE,
-                'failure_threshold': REMEDIATION_FAILURE_THRESHOLD,
-                'consecutive_failures': mastery.consecutive_failures,
-                'mastery_before_p_l': round(float(mastery.p_l), 4),
-                'mastery_before_band': m_state['mastery_band'],
-                'mastery_before_band_label': m_state['mastery_band_label'],
-                'weak_kcs': weak_kcs,
-            }
-            if linked_plan and linked_purpose == 'followup':
-                plan_meta['prior_remediation_plan_id'] = str(linked_plan.pk)
-            plan, _ = RemediationPlan.objects.get_or_create(
-                source_attempt=attempt,
-                skill=skill,
-                micro_skill=None,
-                defaults={
-                    'origin': 'assessment_review',
-                    'generation_metadata': plan_meta,
-                },
-            )
-            plan_id = str(plan.pk)
-
+    # Extra Practice (DepEd starter quizzes & Question Bank) never triggers remedials
+    if passed and mastery and mastery.consecutive_failures != 0:
+        mastery.consecutive_failures = 0
+        mastery.save(update_fields=['consecutive_failures'])
     return {
         **default_result,
-        'remediation_triggered': triggered,
-        'assessment_passed': False,
+        'remediation_triggered': False,
+        'assessment_passed': passed,
         'assessment_score': round(float(score), 4),
-        'consecutive_failures': mastery.consecutive_failures,
         'mastery_band': m_state['mastery_band'],
         'mastery_band_label': m_state['mastery_band_label'],
-        'remediation_plan_id': plan_id,
     }

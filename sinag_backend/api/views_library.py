@@ -49,8 +49,15 @@ from sinag_core.models import (
     LessonModule,
     LessonReadingProgress,
     SinagUser,
+    Skill,
 )
-from .access import require_class_access
+from .access import require_class_access, require_status
+from .availability import (
+    ModuleAvailabilityContext,
+    learning_status,
+    module_status,
+    result as avail_result,
+)
 
 PDF_TOKEN_SALT = "sinag-library-pdf-material"
 PDF_TOKEN_MAX_AGE = 3600  # 1 hour reading/download lease
@@ -83,32 +90,118 @@ def _resolve_student_enrollment(user):
     )
     if not enrollment:
         return None
-    require_class_access(user, enrollment.enrolled_class)
+    require_class_access(user, enrollment.enrolled_class, enrollment=enrollment)
     return enrollment
 
 
 def _class_module_map(classroom):
-    """Map inventory package_id -> (LessonModule, is_published) for a class in 2 queries."""
-    modules = list(
-        LessonModule.objects.filter(class_ref=classroom)
-        .select_related("skill")
-        .prefetch_related("items")
-    )
+    """Map inventory package_id -> LessonModule for a class in 2 lightweight queries."""
+    from django.db.models.fields.json import KeyTextTransform
+
+    modules = {
+        mod.pk: mod
+        for mod in LessonModule.objects.filter(class_ref=classroom).select_related(
+            "skill", "prerequisite", "class_ref__teacher"
+        )
+    }
+    if not modules:
+        return {}, {}
     by_package = {}
     by_module_id = {}
-    for mod in modules:
-        pkg_id = None
-        for item in mod.items.all():
-            meta = item.generation_metadata or {}
-            content = item.content or {}
-            candidate = meta.get("starter_package_id") or content.get("package_id")
-            if candidate:
-                pkg_id = str(candidate)
-                break
-        if pkg_id:
+    for mod_id, meta_pkg, content_pkg in (
+        LessonItem.objects.filter(module_id__in=modules.keys())
+        .annotate(
+            meta_pkg=KeyTextTransform("starter_package_id", "generation_metadata"),
+            content_pkg=KeyTextTransform("package_id", "content"),
+        )
+        .values_list("module_id", "meta_pkg", "content_pkg")
+    ):
+        if str(mod_id) in by_module_id:
+            continue
+        candidate = meta_pkg or content_pkg
+        if candidate:
+            pkg_id = str(candidate)
+            mod = modules[mod_id]
             by_package[pkg_id] = mod
             by_module_id[str(mod.pk)] = (pkg_id, mod)
     return by_package, by_module_id
+
+
+def _library_availability_context(user, classroom, *, include_package_map=True, include_quests=False):
+    """Build bulk ModuleAvailabilityContext and optional package_id -> LessonModule map."""
+    from django.db.models import Prefetch
+    from django.db.models.fields.json import KeyTextTransform
+
+    item_qs = LessonItem.objects.only(
+        "id", "module_id", "status", "type", "ai_generated", "quest_id",
+        *(("title", "order", "created_at", "quest__id", "quest__name", "quest__content_origin") if include_quests else ()),
+    )
+    if include_quests:
+        item_qs = item_qs.select_related("quest")
+
+    all_modules = list(
+        LessonModule.objects.filter(class_ref=classroom)
+        .select_related("skill", "prerequisite", "class_ref__teacher")
+        .prefetch_related(Prefetch("items", queryset=item_qs))
+    )
+    completed_item_ids = set(
+        LessonItemProgress.objects.filter(
+            student=user, item__module__class_ref=classroom
+        ).values_list("item_id", flat=True)
+    )
+    context = ModuleAvailabilityContext(
+        user, classroom, all_modules, completed_item_ids, scope=avail_result()
+    )
+    mod_by_id = {m.pk: m for m in all_modules}
+    by_package = {}
+    if include_package_map and mod_by_id:
+        seen_mods = set()
+        for mod_id, meta_pkg, content_pkg in (
+            LessonItem.objects.filter(module_id__in=mod_by_id.keys())
+            .annotate(
+                meta_pkg=KeyTextTransform("starter_package_id", "generation_metadata"),
+                content_pkg=KeyTextTransform("package_id", "content"),
+            )
+            .values_list("module_id", "meta_pkg", "content_pkg")
+        ):
+            if mod_id in seen_mods:
+                continue
+            candidate = meta_pkg or content_pkg
+            if candidate:
+                seen_mods.add(mod_id)
+                by_package[str(candidate)] = mod_by_id[mod_id]
+    skills_by_code = {
+        (sk.deped_code or "").strip().upper(): sk
+        for sk in context.topics
+        if sk.deped_code
+    }
+    return context, by_package, skills_by_code
+
+
+def _library_entry_availability(user, classroom, entry, mod, *, context=None, skills_by_code=None):
+    """Enforce teacher term/module locks and topic progression locks for a library module."""
+    if mod is not None and mod.class_ref_id == classroom.pk:
+        mod.class_ref = classroom
+        return module_status(user, mod, context)
+    term_num = entry.get("sinag_term")
+    if term_num in (1, 2, 3) and getattr(classroom, f"term{term_num}_locked", False):
+        return avail_result(
+            "term_locked",
+            "Your teacher has not released this term.",
+            "Wait for the term release or ask your teacher for access.",
+        )
+    code = (entry.get("deped_code") or "").strip().upper()
+    skill = None
+    if code:
+        if skills_by_code is not None:
+            skill = skills_by_code.get(code)
+        else:
+            skill = Skill.objects.filter(
+                grade_level=classroom.grade_level, deped_code__iexact=code
+            ).first()
+    if skill is not None:
+        return learning_status(user, classroom, skill, context=context)
+    return avail_result()
 
 
 def _serialize_reading_progress(record, pdf_info):
@@ -189,7 +282,9 @@ def _resolve_identifier(identifier, classroom):
     return None, None
 
 
-def _enrich_entry(entry, mod, reading_record, *, request=None, user=None, include_pdf_urls=False):
+def _enrich_entry(entry, mod, reading_record, *, availability=None, request=None, user=None, include_pdf_urls=False):
+    avail = availability if availability is not None else avail_result()
+    locked = not avail.get("available", True)
     payload = {
         "package_id": entry["package_id"],
         "module_id": str(mod.pk) if mod else None,
@@ -213,8 +308,11 @@ def _enrich_entry(entry, mod, reading_record, *, request=None, user=None, includ
         "attribution": dict(entry["attribution"]),
         "pdf": dict(entry["pdf"]),
         "reading_progress": _serialize_reading_progress(reading_record, entry["pdf"]),
+        "is_locked": locked,
+        "lock_reason": avail.get("code"),
+        "availability": avail,
     }
-    if include_pdf_urls and request is not None and user is not None:
+    if include_pdf_urls and not locked and request is not None and user is not None:
         view_url, download_url = _signed_pdf_urls(request, user, entry)
         payload["pdf"]["view_url"] = view_url
         payload["pdf"]["download_url"] = download_url
@@ -251,7 +349,9 @@ class StudentModuleLibraryView(APIView):
             term_number=term_filter,
             published_only=True,
         )
-        by_package, _ = _class_module_map(classroom)
+        availability_context, by_package, skills_by_code = _library_availability_context(
+            request.user, classroom
+        )
 
         progress_map = {
             row.package_id: row
@@ -268,12 +368,21 @@ class StudentModuleLibraryView(APIView):
             # Respect explicit teacher unpublish if a class module exists for this inventory entry.
             if mod is not None and not mod.is_published:
                 continue
+            avail = _library_entry_availability(
+                request.user,
+                classroom,
+                entry,
+                mod,
+                context=availability_context,
+                skills_by_code=skills_by_code,
+            )
             term_counts[entry["sinag_term"]] = term_counts.get(entry["sinag_term"], 0) + 1
             modules_payload.append(
                 _enrich_entry(
                     entry,
                     mod,
                     progress_map.get(entry["package_id"]),
+                    availability=avail,
                 )
             )
 
@@ -301,6 +410,15 @@ class StudentModuleLibraryView(APIView):
                         "term_number": t,
                         "label": TERM_LABELS[t],
                         "module_count": term_counts.get(t, 0),
+                        "is_locked": bool(getattr(classroom, f"term{t}_locked", False))
+                        or any(
+                            not availability_context.topic_quiz_progress.get(str(topic.pk), {}).get(
+                                "completes_progression"
+                            )
+                            and str(topic.pk) not in availability_context.unlocked_topics
+                            for topic in availability_context.topics
+                            if topic.term_number < t
+                        ),
                     }
                     for t in (1, 2, 3)
                 ],
@@ -308,6 +426,434 @@ class StudentModuleLibraryView(APIView):
                 "read_modules": read_count,
                 "pdf_available_modules": pdf_available_count,
                 "modules": modules_payload,
+            }
+        )
+
+
+def _bulk_attempt_scores(user_id, finalized_attempts):
+    """Compute (correct, total, ratio, score_percent) for many finalized attempts in 1 SQL query."""
+    from sinag_core.models import Interaction
+
+    if not finalized_attempts:
+        return {}
+    by_attempt_id = {att.pk: att for att in finalized_attempts}
+    first_by_attempt_step = {}
+    rows = (
+        Interaction.objects.filter(
+            attempt_id__in=by_attempt_id.keys(),
+            user_id=user_id,
+        )
+        .exclude(evidence_exclusion_reason="revoked_content")
+        .order_by("attempt_id", "submission_index", "timestamp", "pk")
+        .values_list("attempt_id", "step_id", "is_correct")
+    )
+    for aid, sid, is_correct in rows:
+        sid_str = str(sid)
+        step_map = first_by_attempt_step.setdefault(aid, {})
+        if sid_str not in step_map:
+            step_map[sid_str] = bool(is_correct)
+
+    scores = {}
+    for aid, att in by_attempt_id.items():
+        valid_steps = {str(s) for s in (att.step_ids or [])}
+        step_to_problem = {
+            str(row["id"]): str(row.get("problem_id") or row["id"])
+            for row in (att.content_snapshot or [])
+            if isinstance(row, dict) and row.get("id")
+        }
+        raw_steps = first_by_attempt_step.get(aid) or {}
+        problem_outcomes = {}
+        for sid_str, is_correct in raw_steps.items():
+            if valid_steps and sid_str not in valid_steps:
+                continue
+            pid = step_to_problem.get(sid_str, sid_str)
+            problem_outcomes[pid] = problem_outcomes.get(pid, True) and is_correct
+        total = len(problem_outcomes)
+        if not total:
+            scores[aid] = (0, 0, None, None)
+            continue
+        correct = sum(1 for ok in problem_outcomes.values() if ok)
+        ratio = correct / total
+        scores[aid] = (correct, total, ratio, round(ratio * 100.0, 1))
+    return scores
+
+
+class StudentLibraryQuizzesView(APIView):
+    """GET /api/v1/library/quizzes/
+
+    Returns all Teacher-Made Quizzes (with nested per-quiz remedials) and
+    Predefined DepEd Quizzes grouped under their curriculum Term -> Topic card,
+    with full topic/term/teacher lock enforcement in bounded bulk SQL queries.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.db.models import Count
+        from sinag_core.curriculum_sequence import get_skill_curriculum_placement
+        from sinag_core.models import (
+            AIDraftJob,
+            LessonReviewQueue,
+            Problem,
+            QuestAssignment,
+            QuestAttempt,
+            RemediationPlan,
+            UserMastery,
+        )
+        from .quiz_remediation import (
+            KIND as QUIZ_REM_KIND,
+            compute_remedial_display_state,
+        )
+
+        enrollment = _resolve_student_enrollment(request.user)
+        if not enrollment:
+            return Response(
+                {"error": "You are not enrolled in any class."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        classroom = enrollment.enrolled_class
+        user = request.user
+        availability_context, _, _ = _library_availability_context(
+            user, classroom, include_package_map=False, include_quests=True
+        )
+        topics = list(availability_context.topics)
+        skill_ids = [t.pk for t in topics]
+        skill_id_set = set(skill_ids)
+
+        # 1. Fetch Teacher Quizzes (active class-wide + withdrawn quizzes the student finalized)
+        tq_assignments = list(
+            QuestAssignment.objects.filter(
+                class_ref=classroom,
+                target_student__isnull=True,
+                quest__content_origin="teacher_quiz",
+                quest__quiz_status="published",
+                quest__skill_id__in=skill_ids,
+            )
+            .select_related("quest")
+            .order_by("assigned_at", "pk")
+        ) if skill_ids else []
+
+        # 2. Reuse prefetched Predefined DepEd Quizzes from published class modules (0 extra SQL queries)
+        excluded_tq = availability_context.excluded_teacher_quest_ids
+        predefined_items = []
+        published_mods = sorted(
+            (
+                m
+                for m in availability_context.modules.values()
+                if m.is_published and m.skill_id in skill_id_set
+            ),
+            key=lambda m: (m.order, str(m.pk)),
+        )
+        for mod in published_mods:
+            for item in sorted(mod.items.all(), key=lambda i: (i.order, i.created_at)):
+                if (
+                    item.status == "published"
+                    and item.type == "activity"
+                    and not item.ai_generated
+                    and item.quest_id
+                    and item.quest_id not in excluded_tq
+                    and item.quest
+                    and item.quest.content_origin != "teacher_quiz"
+                ):
+                    item._cached_skill_id = mod.skill_id
+                    predefined_items.append(item)
+
+        # 3. Bulk problem counts for all quizzes in 1 query
+        all_quest_ids = {a.quest_id for a in tq_assignments} | {
+            item.quest_id for item in predefined_items if item.quest_id
+        }
+        problem_counts = (
+            dict(
+                Problem.objects.filter(quest_id__in=all_quest_ids)
+                .values_list("quest_id")
+                .annotate(c=Count("id"))
+            )
+            if all_quest_ids
+            else {}
+        )
+
+        # 4. Bulk student attempts for teacher quizzes & predefined items
+        tq_assignment_ids = [a.pk for a in tq_assignments]
+        tq_attempts = (
+            list(
+                QuestAttempt.objects.filter(
+                    student=user,
+                    class_ref=classroom,
+                    assignment_id__in=tq_assignment_ids,
+                )
+                .exclude(state="cancelled")
+                .order_by("-started_at", "-pk")
+            )
+            if tq_assignment_ids
+            else []
+        )
+        tq_attempt_by_assignment = {}
+        for att in tq_attempts:
+            prev = tq_attempt_by_assignment.get(att.assignment_id)
+            if prev is None or (prev.state != "finalized" and att.state == "finalized"):
+                tq_attempt_by_assignment[att.assignment_id] = att
+
+        predef_item_ids = [item.pk for item in predefined_items]
+        predef_attempts = (
+            list(
+                QuestAttempt.objects.filter(
+                    student=user,
+                    class_ref=classroom,
+                    item_id__in=predef_item_ids,
+                    mode="assessment",
+                )
+                .exclude(state="cancelled")
+                .order_by("-started_at", "-pk")
+            )
+            if predef_item_ids
+            else []
+        )
+        predef_attempt_by_item = {}
+        for att in predef_attempts:
+            prev = predef_attempt_by_item.get(att.item_id)
+            if prev is None or (prev.state != "finalized" and att.state == "finalized"):
+                predef_attempt_by_item[att.item_id] = att
+
+        # 5. Bulk per-quiz remedials for finalized teacher quiz attempts
+        finalized_tq_attempts = [
+            att
+            for att in tq_attempt_by_assignment.values()
+            if att.state == "finalized" and att.completed_at
+        ]
+        finalized_tq_ids = [att.pk for att in finalized_tq_attempts]
+
+        plans = (
+            list(
+                RemediationPlan.objects.filter(
+                    source_attempt_id__in=finalized_tq_ids,
+                    origin="quiz_failure",
+                    micro_skill__isnull=True,
+                ).select_related(
+                    "source_attempt__student",
+                    "skill",
+                    "followup_assignment__quest",
+                    "followup_attempt",
+                )
+            )
+            if finalized_tq_ids
+            else []
+        )
+
+        # Collect all finalized attempts (teacher quizzes, predefined quizzes, completed remedials)
+        all_finalized_attempts = list(finalized_tq_attempts)
+        all_finalized_attempts.extend(
+            att
+            for att in predef_attempt_by_item.values()
+            if att.state == "finalized" and att.completed_at
+        )
+        for plan in plans:
+            if (
+                plan.followup_attempt
+                and plan.followup_attempt.state == "finalized"
+                and plan.followup_attempt.completed_at
+            ):
+                all_finalized_attempts.append(plan.followup_attempt)
+        score_map = _bulk_attempt_scores(user.pk, all_finalized_attempts)
+
+        remedials_by_source_attempt = {}
+        if plans:
+            jobs_by_attempt = {
+                j.source_attempt_id: j
+                for j in AIDraftJob.objects.filter(
+                    source_attempt_id__in=finalized_tq_ids,
+                    kind=QUIZ_REM_KIND,
+                )
+            }
+            plan_ids = [p.pk for p in plans]
+            queue_status_by_plan = {}
+            for rem_id, q_status in (
+                LessonReviewQueue.objects.filter(
+                    template__remediation_id__in=plan_ids,
+                    template__purpose="followup",
+                )
+                .order_by("-created_at", "-pk")
+                .values_list("template__remediation_id", "status")
+            ):
+                if rem_id not in queue_status_by_plan:
+                    queue_status_by_plan[rem_id] = q_status
+
+            mastery_by_skill = {
+                m.skill_id: m
+                for m in UserMastery.objects.filter(
+                    user=user, skill_id__in={p.skill_id for p in plans}
+                )
+            }
+            for plan in plans:
+                display = compute_remedial_display_state(
+                    plan,
+                    student_mastery=mastery_by_skill.get(plan.skill_id),
+                    job=jobs_by_attempt.get(plan.source_attempt_id),
+                    latest_queue_status=queue_status_by_plan.get(plan.pk, ""),
+                )
+                if (
+                    display
+                    and display.get("status") == "completed"
+                    and plan.followup_attempt_id in score_map
+                ):
+                    rc, rt, _, rpct = score_map[plan.followup_attempt_id]
+                    display["score_correct"] = rc
+                    display["score_total"] = rt
+                    display["score_percent"] = rpct
+                remedials_by_source_attempt[plan.source_attempt_id] = display
+
+        # 6. Group quizzes under their curriculum topic
+        tq_by_skill = {}
+        for assignment in tq_assignments:
+            tq_by_skill.setdefault(assignment.quest.skill_id, []).append(assignment)
+
+        predef_by_skill = {}
+        for item in predefined_items:
+            predef_by_skill.setdefault(item._cached_skill_id, []).append(item)
+
+        term_quiz_counts = {1: 0, 2: 0, 3: 0}
+        topics_payload = []
+        for topic in topics:
+            avail = learning_status(user, classroom, topic, context=availability_context)
+            is_locked = not avail.get("available", True)
+            bow = get_skill_curriculum_placement(
+                topic.deped_code,
+                grade_level=topic.grade_level,
+                term_number=topic.term_number,
+                domain=topic.domain or "",
+            )
+
+            quizzes = []
+            # Teacher-made quizzes first (contribute to progression & have per-quiz remedials)
+            for assignment in tq_by_skill.get(topic.pk, []):
+                att = tq_attempt_by_assignment.get(assignment.pk)
+                is_withdrawn = not assignment.is_active
+                if is_withdrawn and not (att and att.state == "finalized" and att.completed_at):
+                    continue
+                quest = assignment.quest
+                passing_pct = int(getattr(quest, "passing_score_percent", 70) or 70)
+                if att and att.state == "finalized" and att.completed_at:
+                    status_str = "completed"
+                    correct, total, _, score_pct = score_map.get(att.pk, (0, 0, None, None))
+                    passed = (score_pct >= passing_pct) if score_pct is not None else None
+                    remedial_obj = remedials_by_source_attempt.get(att.pk)
+                elif att and not att.completed_at:
+                    status_str = "in_progress"
+                    correct = total = score_pct = passed = None
+                    remedial_obj = None
+                else:
+                    status_str = "not_started"
+                    correct = total = score_pct = passed = None
+                    remedial_obj = None
+
+                quizzes.append(
+                    {
+                        "kind": "teacher_quiz",
+                        "id": str(quest.pk),
+                        "quest_id": str(quest.pk),
+                        "assignment_id": str(assignment.pk),
+                        "module_id": None,
+                        "name": quest.name,
+                        "problem_count": int(problem_counts.get(quest.pk, 0)),
+                        "passing_score_percent": passing_pct,
+                        "withdrawn": is_withdrawn,
+                        "status": status_str,
+                        "attempt_id": str(att.pk) if att else None,
+                        "score_correct": correct,
+                        "score_total": total,
+                        "score_percent": score_pct,
+                        "passed": passed,
+                        "remedial": remedial_obj,
+                    }
+                )
+
+            # Predefined DepEd quizzes underneath the same topic
+            for item in predef_by_skill.get(topic.pk, []):
+                quest = item.quest
+                att = predef_attempt_by_item.get(item.pk)
+                if att and att.state == "finalized" and att.completed_at:
+                    status_str = "completed"
+                    correct, total, _, score_pct = score_map.get(att.pk, (0, 0, None, None))
+                elif att and not att.completed_at:
+                    status_str = "in_progress"
+                    correct = total = score_pct = None
+                else:
+                    status_str = "not_started"
+                    correct = total = score_pct = None
+
+                quizzes.append(
+                    {
+                        "kind": "predefined",
+                        "id": str(item.pk),
+                        "quest_id": str(quest.pk),
+                        "assignment_id": None,
+                        "module_id": str(item.module_id),
+                        "name": (item.title or quest.name or "").strip(),
+                        "problem_count": int(problem_counts.get(quest.pk, 0)),
+                        "passing_score_percent": None,
+                        "withdrawn": False,
+                        "status": status_str,
+                        "attempt_id": str(att.pk) if att else None,
+                        "score_correct": correct,
+                        "score_total": total,
+                        "score_percent": score_pct,
+                        "passed": None,
+                        "remedial": None,
+                    }
+                )
+
+            if not quizzes:
+                continue
+
+            term_num = int(topic.term_number or 1)
+            if term_num in term_quiz_counts:
+                term_quiz_counts[term_num] += len(quizzes)
+
+            display_name = (
+                bow.get("display_title") or topic.name or ""
+            ).strip()
+            topics_payload.append(
+                {
+                    "skill_id": str(topic.pk),
+                    "deped_code": topic.deped_code or "",
+                    "topic_name": topic.name,
+                    "display_name": display_name,
+                    "term_number": term_num,
+                    "term_label": TERM_LABELS.get(term_num, f"Term {term_num}"),
+                    "week_label": bow.get("week_label") or "",
+                    "week_start": bow.get("week_start"),
+                    "domain": bow.get("domain") or topic.domain or "",
+                    "is_locked": is_locked,
+                    "lock_reason": avail.get("code"),
+                    "availability": avail,
+                    "quizzes": quizzes,
+                }
+            )
+
+        return Response(
+            {
+                "class_id": str(classroom.pk),
+                "class_name": classroom.name,
+                "grade_level": classroom.grade_level,
+                "terms": [
+                    {
+                        "term_number": t,
+                        "label": TERM_LABELS[t],
+                        "quiz_count": term_quiz_counts.get(t, 0),
+                        "is_locked": bool(getattr(classroom, f"term{t}_locked", False))
+                        or any(
+                            not availability_context.topic_quiz_progress.get(
+                                str(topic.pk), {}
+                            ).get("completes_progression")
+                            and str(topic.pk) not in availability_context.unlocked_topics
+                            for topic in availability_context.topics
+                            if topic.term_number < t
+                        ),
+                    }
+                    for t in (1, 2, 3)
+                ],
+                "total_quizzes": sum(term_quiz_counts.values()),
+                "topics": topics_payload,
             }
         )
 
@@ -412,6 +958,10 @@ class StudentLibraryModuleDetailView(APIView):
         if mod is not None and mod.class_ref_id == classroom.pk and not mod.is_published:
             raise PermissionDenied("This module is not currently published.")
 
+        linked_mod = mod if (mod and mod.class_ref_id == classroom.pk) else None
+        avail = _library_entry_availability(request.user, classroom, entry, linked_mod)
+        require_status(avail)
+
         reading_record = LessonReadingProgress.objects.filter(
             student=request.user,
             package_id=entry["package_id"],
@@ -420,8 +970,9 @@ class StudentLibraryModuleDetailView(APIView):
         return Response(
             _enrich_entry(
                 entry,
-                mod if (mod and mod.class_ref_id == classroom.pk) else None,
+                linked_mod,
                 reading_record,
+                availability=avail,
                 request=request,
                 user=request.user,
                 include_pdf_urls=True,
@@ -457,6 +1008,9 @@ class StudentLibraryPdfLinkView(APIView):
             raise PermissionDenied("This learning material belongs to a different grade level.")
         if mod is not None and mod.class_ref_id == classroom.pk and not mod.is_published:
             raise PermissionDenied("This module is not currently published.")
+
+        linked_mod = mod if (mod and mod.class_ref_id == classroom.pk) else None
+        require_status(_library_entry_availability(request.user, classroom, entry, linked_mod))
 
         pdf = entry["pdf"]
         if not pdf.get("available"):
@@ -516,6 +1070,9 @@ class StudentLibraryReadingProgressView(APIView):
             raise PermissionDenied("This learning material belongs to a different grade level.")
         if mod is not None and mod.class_ref_id == classroom.pk and not mod.is_published:
             raise PermissionDenied("This module is not currently published.")
+
+        linked_mod = mod if (mod and mod.class_ref_id == classroom.pk) else None
+        require_status(_library_entry_availability(request.user, classroom, entry, linked_mod))
 
         pdf = entry["pdf"]
         known_total = int(pdf.get("page_count") or 0)

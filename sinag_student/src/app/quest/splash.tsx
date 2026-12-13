@@ -78,8 +78,16 @@ export default function QuizSplashScreen() {
 
       if (!matchesSession(scope.owner, scope.epoch)) return;
 
-      if (!offline && data?.skill) {
-        router.replace({ pathname: '/quest/topic', params: { skillId: data.skill } } as any);
+      if (!offline && questId) {
+        router.replace({
+          pathname: '/quest/quiz',
+          params: {
+            questId,
+            ...(completionItemId ? { completionItemId } : {}),
+            ...(assignmentId ? { assignmentId } : {}),
+            ...(data?.skill ? { skillId: String(data.skill) } : {}),
+          },
+        } as any);
         return;
       }
 

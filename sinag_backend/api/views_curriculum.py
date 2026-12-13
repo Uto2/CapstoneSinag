@@ -132,12 +132,39 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
         if not run.completed_at:
             raise PermissionDenied({'code': 'review_not_available', 'detail': 'Finish and submit this run before reviewing assessment answers.', 'next_action': 'Return to the run and answer its remaining steps.'})
         observations = {}
-        for row in run.interactions.filter(user=request.user).order_by('timestamp', 'pk'):
-            observations.setdefault(str(row.step_id), row)
+        first_valid = {}
+        valid_steps = {str(s) for s in (run.step_ids or [])}
+        for row in run.interactions.filter(user=request.user).order_by('submission_index', 'timestamp', 'pk'):
+            sid = str(row.step_id)
+            observations.setdefault(sid, row)
+            if row.evidence_exclusion_reason != 'revoked_content' and (not valid_steps or sid in valid_steps):
+                first_valid.setdefault(sid, bool(row.is_correct))
         snapshot, order_status = review_snapshot(run)
+        step_to_problem = {
+            str(row['id']): str(row.get('problem_id') or row['id'])
+            for row in snapshot
+            if row.get('id')
+        }
+        problem_outcomes = {}
+        for sid, ok in first_valid.items():
+            pid = step_to_problem.get(sid, sid)
+            problem_outcomes[pid] = problem_outcomes.get(pid, True) and ok
+        total = len(problem_outcomes)
+        correct = sum(1 for ok in problem_outcomes.values() if ok)
+        score_percent = round((correct / total) * 100.0, 1) if total else None
+        passing_pct = int(getattr(run.quest, 'passing_score_percent', 70) or 70)
+        passed = (score_percent >= passing_pct) if score_percent is not None else None
         return Response({'attempt_id': str(run.pk), 'mode': run.mode, 'state': run.state,
+            'quest_name': run.quest.name,
+            'content_origin': run.quest.content_origin,
+            'score_correct': correct,
+            'score_total': total,
+            'score_percent': score_percent,
+            'passing_score_percent': passing_pct,
+            'passed': passed,
             'content_version': run.content_version, 'order_status': order_status,
             'steps': [{'step_id': row['id'], 'problem_text': row['problem__text'], 'instruction': row['instruction'],
+                'explanation': row.get('problem__explanation') or '',
                 'expected_answer': row.get('expected_display') or None,
                 'student_answer': observations[row['id']].normalized_answer if row['id'] in observations else None,
                 'is_correct': observations[row['id']].is_correct if row['id'] in observations else None,
@@ -146,19 +173,40 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'], url_path='start')
     def start(self, request, pk=None):
         from .completion import start_attempt, attempt_timing, attempt_problems
+        from .remediation import assignment_plan
         attempt = start_attempt(request.user, self.get_object(), request.data.get('completion_item_id'), request.data.get('assignment_id'), practice=request.data.get('practice') is True)
         import uuid
+        remedial_explanation = ''
+        if attempt.assignment_id and attempt.quest.content_origin == 'remediation':
+            plan, _ = assignment_plan(attempt.assignment)
+            remedial_explanation = (plan.explanation or '') if (plan and plan.released_at) else ''
+        if getattr(attempt, '_just_created', False):
+            hints = []
+            failed_topics = []
+            submitted_step_ids = []
+        else:
+            hints = list(attempt.requested_hints.filter(student=request.user).order_by('created_at').values('id', 'step_id', 'hint_text', 'event_id'))
+            interaction_rows = list(attempt.interactions.values_list('step_id', 'is_correct', 'step__skill__name'))
+            failed_topics = list(dict.fromkeys(skill_name for _, is_corr, skill_name in interaction_rows if not is_corr and skill_name))
+            submitted_step_ids = [
+                str(step_id) for step_id, is_corr, _ in interaction_rows
+                if (is_corr if attempt.mode == 'practice' else True)
+            ]
         return Response({'attempt_id': str(attempt.pk), 'content_version': attempt.content_version,
+                         'name': attempt.quest.name,
+                         'delivery_mode': attempt.quest.delivery_mode,
                          'started_at': attempt.started_at.isoformat(),
                          'assignment_id': str(attempt.assignment_id) if attempt.assignment_id else None,
-                         'class_id': str(attempt.class_ref_id), **attempt_timing(attempt),
-                         'hints': list(attempt.requested_hints.filter(student=request.user).order_by('created_at').values('id', 'step_id', 'hint_text', 'event_id')),
+                         'class_id': str(attempt.class_ref_id),
+                         'content_origin': attempt.quest.content_origin,
+                         'passing_score_percent': int(getattr(attempt.quest, 'passing_score_percent', 70) or 70),
+                         'remedial_explanation': remedial_explanation,
+                         **attempt_timing(attempt),
+                         'hints': hints,
                          'event_ids': [str(uuid.uuid4()) for _ in range(max(64, len(attempt.step_ids) * 4))],
-                         'failed_topics': list(attempt.interactions.filter(is_correct=False).values_list('step__skill__name', flat=True).distinct()),
+                         'failed_topics': failed_topics,
                          'problems': attempt_problems(attempt) if attempt.quest.delivery_mode == 'fixed' else None,
-                         'submitted_step_ids': list(
-            str(pk) for pk in (attempt.interactions.filter(is_correct=True) if attempt.mode == 'practice' else attempt.interactions.all()).values_list('step_id', flat=True)
-        )})
+                         'submitted_step_ids': submitted_step_ids})
 
     @action(detail=True, methods=['get'], url_path='run-status')
     def run_status(self, request, pk=None):
@@ -203,19 +251,29 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
         needs_problems = action in ('list', 'retrieve')
         if user.role == 'student':
             enrolled_classes = list(Enrollment.objects.filter(student=user).values_list('enrolled_class_id', flat=True))
-            candidates = QuestLine.objects.filter(
+            student_q = (
                 Q(assignments__class_ref__in=enrolled_classes, assignments__is_active=True)
                 | Q(lesson_items__module__class_ref__in=enrolled_classes)
                 | Q(content_origin='question_bank', assigned_class_id__in=enrolled_classes)
-            ).select_related('skill').distinct()
+            )
+            if action in ('review', 'results', 'attempts', 'victory_stats', 'run_status'):
+                student_q |= Q(
+                    attempts__student=user,
+                    attempts__class_ref_id__in=enrolled_classes,
+                    attempts__state='finalized',
+                )
+            candidates = QuestLine.objects.filter(student_q).select_related('skill').distinct()
             if needs_problems:
                 candidates = candidates.prefetch_related('problems__steps__hints')
             if user.school_id:
-                candidates = candidates.filter(
+                school_q = (
                     Q(assignments__class_ref__teacher__school_id=user.school_id)
                     | Q(lesson_items__module__class_ref__teacher__school_id=user.school_id)
                     | Q(content_origin='question_bank', assigned_class__teacher__school_id=user.school_id)
-                ).distinct()
+                )
+                if action in ('review', 'results', 'attempts', 'victory_stats', 'run_status'):
+                    school_q |= Q(attempts__student=user, attempts__class_ref__teacher__school_id=user.school_id)
+                candidates = candidates.filter(school_q).distinct()
             if action != 'list':
                 return candidates
             allowed = []
@@ -337,7 +395,8 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         queue_item = self.get_object()
         from verification_engine.publication import review_draft
-        return Response(review_draft(request.user, queue_item.pk, 'approved'))
+        edited_payload = request.data.get('content_payload') if isinstance(request.data, dict) else None
+        return Response(review_draft(request.user, queue_item.pk, 'approved', edited_payload=edited_payload))
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
@@ -880,7 +939,7 @@ class MyLessonModulesView(APIView):
 
         classroom = enrollment.enrolled_class
         from .access import require_class_access
-        require_class_access(request.user, classroom)
+        require_class_access(request.user, classroom, enrollment=enrollment)
         from django.db.models import Prefetch
         from .availability import ModuleAvailabilityContext, module_status, prerequisite_status, topic_sequence_status, result as avail_result
         all_modules = list(
@@ -936,6 +995,20 @@ class MyLessonModulesView(APIView):
         if extra_skill_ids:
             for extra_sk in Skill.objects.filter(pk__in=extra_skill_ids):
                 skill_lookup[str(extra_sk.pk)] = extra_sk
+
+        from sinag_core.models import QuestAttempt
+        in_progress_adaptive_skills = {
+            str(sid)
+            for sid in QuestAttempt.objects.filter(
+                student=request.user,
+                class_ref=classroom,
+                state='in_progress',
+                completed_at__isnull=True,
+            )
+            .exclude(quest__content_origin='teacher_quiz')
+            .values_list('quest__skill_id', flat=True)
+            .distinct()
+        }
 
         skills_tree = []
         for sk in grade_skills:
@@ -1004,6 +1077,7 @@ class MyLessonModulesView(APIView):
                 else None
             )
             skill_mastered = sk_id in availability_context.mastered
+            q_prog = availability_context.topic_quiz_progress.get(sk_id, {})
             skills_tree.append({
                 'id': sk_id,
                 'name': sk.name,
@@ -1023,6 +1097,13 @@ class MyLessonModulesView(APIView):
                 'mastery_status': ('not_assessed' if sk_id not in availability_context.mastery_scores
                     else 'mastered' if sk_id in availability_context.mastered else 'learning'),
                 'is_mastered': skill_mastered,
+                'teacher_quiz_completed': q_prog.get('completed_count', 0),
+                'teacher_quiz_total': q_prog.get('assigned_count', 0),
+                'teacher_quiz_progress_pct': q_prog.get('progress_percent', 0),
+                'has_assigned_quizzes': q_prog.get('has_assigned_quizzes', False),
+                'has_in_progress_adaptive': sk_id in in_progress_adaptive_skills,
+                'is_skipped': q_prog.get('is_skipped', False),
+                'empty_message': q_prog.get('empty_message', 'No quizzes assigned yet'),
                 'is_locked': is_locked,
                 'lock_reason': lock_reason,
                 'availability': (
@@ -1039,9 +1120,15 @@ class MyLessonModulesView(APIView):
             'modules': result,
             'skills': skills_tree,
             'terms': [
-                {'term_number': term, 'is_locked': bool(getattr(classroom, f'term{term}_locked')) or any(
-                    str(topic.pk) in availability_context.topic_targets and str(topic.pk) not in availability_context.mastered
-                    for topic in availability_context.topics if topic.term_number < term)}
+                {
+                    'term_number': term,
+                    'is_locked': bool(getattr(classroom, f'term{term}_locked')) or any(
+                        not availability_context.topic_quiz_progress.get(str(topic.pk), {}).get('completes_progression')
+                        and str(topic.pk) not in availability_context.unlocked_topics
+                        for topic in availability_context.topics
+                        if topic.term_number < term
+                    ),
+                }
                 for term in (1, 2, 3)
             ],
         })

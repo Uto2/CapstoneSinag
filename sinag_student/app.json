@@ -2,7 +2,7 @@
   "expo": {
     "name": "SINAG Mobile",
     "slug": "sinag-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/sinag-app-icon.png",
     "scheme": "sinagstudent",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "app.sinagedu.mobile",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#C66A25",
         "foregroundImage": "./assets/images/sinag-adaptive-icon.png"

@@ -15,8 +15,9 @@ import { distinctInstruction } from '../../lib/questionPrompt';
 import SinagDiagram from '../../components/SinagDiagram';
 import { submissionResult } from '../../lib/submissionResult';
 import { apiErrorMessage, feedbackAction } from '../../lib/availability';
-import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer, syncQueue } from '../../lib/offlineSync';
+import { queuedAnswer, queuedAttemptEvents, submitSavedAnswer, submitSavedBatch, syncQueue } from '../../lib/offlineSync';
 import { loadQuestRun, reserveQuestEvent } from '../../lib/offlineLearning';
+import { newSubmissionEvent } from '../../lib/submissionEvent';
 import { cachedCoreGrant } from '../../lib/content/coreOffline';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
 
@@ -29,6 +30,7 @@ export default function QuizScreen() {
   const [remedialExplanation, setRemedialExplanation] = useState('');
   const [showRemedialIntro, setShowRemedialIntro] = useState(false);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const attemptIdRef = useRef<string | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -41,6 +43,7 @@ export default function QuizScreen() {
   const pendingAnswer = useRef<{ key: string; payload: any } | null>(null);
   const pendingHint = useRef<{ stepId: string; eventId: string } | null>(null);
   const bgPipelineRef = useRef<Promise<void>>(Promise.resolve());
+  const bgBatchBufferRef = useRef<{ payload: any; topicName: string }[]>([]);
   const bgFailedTopicsRef = useRef<string[]>([]);
   const bgFatalErrorRef = useRef<string | null>(null);
   const bgHasPendingRef = useRef(false);
@@ -68,8 +71,18 @@ export default function QuizScreen() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
+      // Best-effort flush if the student leaves mid-quiz so buffered answers are durably saved & synced
+      if (bgBatchBufferRef.current.length > 0 && attemptIdRef.current) {
+        const leftover = bgBatchBufferRef.current.splice(0, bgBatchBufferRef.current.length);
+        void submitSavedBatch(
+          api,
+          attemptIdRef.current,
+          leftover.map(item => item.payload),
+          { completionItemId, contentVersion: contentVersion.current },
+        ).catch(() => undefined);
+      }
     };
-  }, []);
+  }, [completionItemId]);
 
   const showFeedback = (title: string, message: string, onContinue?: () => void, label = 'OK') => {
     if (Platform.OS !== 'web') {
@@ -120,8 +133,10 @@ export default function QuizScreen() {
         if (!run.data.attempt_id) throw new Error('Could not start the activity run.');
         if (run.data.state === 'awaiting_validation' || run.data.state === 'submitted') throw new Error('This run is awaiting server validation. Ask your teacher to review it.');
         setAttemptId(run.data.attempt_id);
+        attemptIdRef.current = run.data.attempt_id;
         eventIds.current = run.data.event_ids || [];
         bgPipelineRef.current = Promise.resolve();
+        bgBatchBufferRef.current = [];
         bgFailedTopicsRef.current = [...(run.data.failed_topics || [])];
         bgFatalErrorRef.current = null;
         bgHasPendingRef.current = false;
@@ -169,7 +184,7 @@ export default function QuizScreen() {
           setHint(restoredHint.hint_text); setHintId(restoredHint.id);
           pendingHint.current = { stepId: step.id, eventId: restoredHint.event_id };
         }
-        const queued = step ? await queuedAnswer(run.data.attempt_id, step.id) : null;
+        const queued = step && savedEvents.length > 0 ? await queuedAnswer(run.data.attempt_id, step.id) : null;
         if (!matchesSession(scope.owner, scope.epoch)) return;
         pendingAnswer.current = null;
         if (queued) {
@@ -245,7 +260,7 @@ export default function QuizScreen() {
 
     // Optimistic zero-loading transition for non-final assessment steps:
     // Assessment mode always advances immediately, so we show the next question
-    // instantly while durably queueing & submitting the answer in FIFO order.
+    // instantly and coalesce answers into fast batched server submissions.
     if (!isPractice && !isFinalStep) {
       if (!activeStep?.id || !attemptId) return;
       if (submittedStepIdsRef.current.has(activeStep.id)) return;
@@ -264,15 +279,40 @@ export default function QuizScreen() {
       setSavedStepAnswers(prev => ({ ...prev, [stepId]: stepAnswer }));
       advanceStep(failedTopics);
 
+      // Fast path while online: allocate event_id synchronously in memory with 0 AsyncStorage I/O
+      // so short quizzes (<= 5 items) accumulate in RAM and fire ONE single batch POST on Submit!
+      const fastOnlineEvent =
+        !offlineLoaded && eventIds.current.length > 0
+          ? { ...newSubmissionEvent(eventIds.current), content_version: stepContentVersion }
+          : null;
+
+      if (fastOnlineEvent && bgBatchBufferRef.current.length + 1 < 5) {
+        bgBatchBufferRef.current.push({
+          payload: {
+            step_id: stepId,
+            answer: stepAnswer,
+            used_hint: usedHint,
+            hint_id: stepHintId,
+            completion_item_id: completionItemId,
+            attempt_id: stepAttemptId,
+            ...fastOnlineEvent,
+          },
+          topicName,
+        });
+        return;
+      }
+
       bgPipelineRef.current = bgPipelineRef.current.then(async () => {
         if (!scope.owner || !matchesSession(scope.owner, scope.epoch)) return;
         if (bgFatalErrorRef.current) return;
         try {
-          const event = await reserveQuestEvent(
-            { questId, completionItemId, assignmentId },
-            eventIds.current,
-            stepContentVersion,
-          );
+          const event =
+            fastOnlineEvent ??
+            (await reserveQuestEvent(
+              { questId, completionItemId, assignmentId },
+              eventIds.current,
+              stepContentVersion,
+            ));
           const payload = {
             step_id: stepId,
             answer: stepAnswer,
@@ -282,14 +322,30 @@ export default function QuizScreen() {
             attempt_id: stepAttemptId,
             ...event,
           };
-          const res = await submitSavedAnswer(api, payload);
-          const result = submissionResult(res.data);
-          if (result === 'pending') {
-            bgHasPendingRef.current = true;
-          } else if (result === 'incorrect') {
-            const returnedTopic = res.data.struggle_topic || topicName;
-            if (returnedTopic && !bgFailedTopicsRef.current.includes(returnedTopic)) {
-              bgFailedTopicsRef.current = [...bgFailedTopicsRef.current, returnedTopic];
+          bgBatchBufferRef.current.push({ payload, topicName });
+          // Flush silently every 5 answers on long quizzes to save mid-quiz progress
+          // while keeping short quizzes (<= 5 steps) to 1 single batch HTTP request on Submit!
+          if (bgBatchBufferRef.current.length >= 5) {
+            const chunk = bgBatchBufferRef.current.splice(0, bgBatchBufferRef.current.length);
+            const batchRes = await submitSavedBatch(
+              api,
+              stepAttemptId,
+              chunk.map(item => item.payload),
+              { completionItemId, contentVersion: stepContentVersion },
+            );
+            const result = submissionResult(batchRes.data);
+            if (result === 'pending') {
+              bgHasPendingRef.current = true;
+            } else {
+              for (let i = 0; i < chunk.length; i++) {
+                const itemData = batchRes.results[i];
+                if (itemData && submissionResult(itemData) === 'incorrect') {
+                  const returnedTopic = itemData.struggle_topic || chunk[i].topicName;
+                  if (returnedTopic && !bgFailedTopicsRef.current.includes(returnedTopic)) {
+                    bgFailedTopicsRef.current = [...bgFailedTopicsRef.current, returnedTopic];
+                  }
+                }
+              }
             }
           }
         } catch (error: any) {
@@ -314,7 +370,7 @@ export default function QuizScreen() {
     
     try {
       if (!activeStep?.id || !attemptId) throw new Error('Missing activity run or step');
-      // Wait for any earlier background answers to settle before submitting the final step
+      // Wait for any earlier event reservations / periodic chunk flushes
       if (!isPractice) {
         await bgPipelineRef.current;
         if (bgFatalErrorRef.current) {
@@ -333,13 +389,38 @@ export default function QuizScreen() {
         throw new Error('Retry the previous answer before changing it, or reopen after synchronization.');
       }
       if (!pendingAnswer.current) {
+        const finalEvent =
+          !offlineLoaded && eventIds.current.length > 0
+            ? { ...newSubmissionEvent(eventIds.current), content_version: contentVersion.current }
+            : await reserveQuestEvent({ questId, completionItemId, assignmentId }, eventIds.current, contentVersion.current);
         pendingAnswer.current = { key, payload: {
           step_id: activeStep.id, answer, used_hint: !!hint, hint_id: hintId,
           completion_item_id: completionItemId, attempt_id: attemptId,
-          ...await reserveQuestEvent({ questId, completionItemId, assignmentId }, eventIds.current, contentVersion.current),
+          ...finalEvent,
         } };
       }
-      const res = await submitSavedAnswer(api, pendingAnswer.current.payload);
+
+      let res: { data: any };
+      if (!isPractice && bgBatchBufferRef.current.length > 0) {
+        const buffered = bgBatchBufferRef.current.splice(0, bgBatchBufferRef.current.length);
+        const allPayloads = [...buffered.map(item => item.payload), pendingAnswer.current.payload];
+        const batchRes = await submitSavedBatch(api, attemptId, allPayloads, {
+          completionItemId,
+          contentVersion: contentVersion.current,
+        });
+        for (let i = 0; i < buffered.length; i++) {
+          const itemData = batchRes.results[i];
+          if (itemData && submissionResult(itemData) === 'incorrect') {
+            const topic = itemData.struggle_topic || buffered[i].topicName;
+            if (topic && !bgFailedTopicsRef.current.includes(topic)) {
+              bgFailedTopicsRef.current = [...bgFailedTopicsRef.current, topic];
+            }
+          }
+        }
+        res = { data: batchRes.data };
+      } else {
+        res = await submitSavedAnswer(api, pendingAnswer.current.payload);
+      }
       const result = submissionResult(res.data);
       if (result === 'pending') {
         setPendingValidation(true);

@@ -175,12 +175,46 @@ class Skill(models.Model):
     deped_code = models.CharField(max_length=50, null=True, blank=True, db_column='Skill_DepedCode')
     term_number = models.IntegerField(db_column='Skill_TermNumber')
     grade_level = models.IntegerField(db_column='Skill_GradeLevel')
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='custom_skills',
+        db_column='Skill_SchoolId',
+    )
 
     class Meta:
         db_table = 'SKILLS'
 
     def __str__(self):
         return self.name
+
+
+class SchoolSkillOverride(models.Model):
+    """Per-school customization (rename, remap, or hide/delete) of a shared DepEd Skill."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='skill_overrides')
+    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name='school_overrides')
+    name = models.CharField(max_length=100, null=True, blank=True)
+    deped_code = models.CharField(max_length=50, null=True, blank=True)
+    domain = models.CharField(max_length=80, null=True, blank=True)
+    term_number = models.IntegerField(null=True, blank=True)
+    grade_level = models.IntegerField(null=True, blank=True)
+    is_hidden = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'SCHOOL_SKILL_OVERRIDES'
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'skill'], name='uniq_school_skill_override'),
+        ]
+        indexes = [
+            models.Index(fields=['school', 'is_hidden'], name='sso_school_hidden_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.school_id}:{self.skill_id} ({'hidden' if self.is_hidden else 'override'})"
 
 
 # ==============================================================================
@@ -290,6 +324,8 @@ class LessonReadingProgress(models.Model):
 
 class QuestLine(models.Model):
     def save(self, *args, **kwargs):
+        if self._state.adding:
+            return super().save(*args, **kwargs)
         from django.db import transaction
         from api.core_releases import lock_quests
         with transaction.atomic():
@@ -299,6 +335,17 @@ class QuestLine(models.Model):
                 if any(getattr(old,f.attname)!=getattr(self,f.attname) for f in self._meta.concrete_fields):
                     raise ModelValidationError('Shipped Core Pool quests are immutable. Create a new quest.')
             return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.db import transaction
+        from api.core_releases import lock_quests
+        with transaction.atomic():
+            lock_quests([self.pk])
+            ids = released_problem_ids()
+            if ids and Problem.objects.filter(quest_id=self.pk, pk__in=ids).exists():
+                raise ModelValidationError('Released Core Pool content is immutable; create replacement rows.')
+            with _released_delete_already_guarded():
+                return super().delete(*args, **kwargs)
 
     content_origin = models.CharField(
         max_length=16,
@@ -563,6 +610,19 @@ class ReleasedContentQuerySet(models.QuerySet):
         if ids and self.filter(**{lookup: ids}).exists():
             raise ModelValidationError('Released Core Pool content is immutable.')
         return super().update(**kwargs)
+
+    def delete(self):
+        from django.db import transaction
+        from api.core_releases import lock_content_queryset
+        with transaction.atomic():
+            lock_content_queryset(self)
+            ids = released_problem_ids()
+            if ids:
+                lookup = 'problem_id__in' if self.model.__name__ == 'ScaffoldedStep' else 'pk__in'
+                if self.filter(**{lookup: ids}).exists():
+                    raise ModelValidationError('Released Core Pool content is immutable; create replacement rows.')
+            with _released_delete_already_guarded():
+                return super().delete()
 
     def bulk_create(self, objs, **kwargs):
         from django.db import transaction
@@ -1342,9 +1402,23 @@ class ContentPackRelease(models.Model):
     built_at = models.DateTimeField(auto_now_add=True)
 
 
+from contextlib import contextmanager
+import threading
 from django.db.models.signals import pre_save, pre_delete
 from django.dispatch import receiver
 from django.core.exceptions import ValidationError as ModelValidationError
+
+_RELEASED_DELETE_GUARD = threading.local()
+
+
+@contextmanager
+def _released_delete_already_guarded():
+    depth = getattr(_RELEASED_DELETE_GUARD, 'depth', 0)
+    _RELEASED_DELETE_GUARD.depth = depth + 1
+    try:
+        yield
+    finally:
+        _RELEASED_DELETE_GUARD.depth = depth
 
 
 def released_problem_ids():
@@ -1357,6 +1431,8 @@ def released_problem_ids():
 @receiver(pre_delete, sender=Problem)
 def guard_released_content(sender, instance, signal, **kwargs):
     if kwargs.get('raw'): return
+    if signal is pre_delete and getattr(_RELEASED_DELETE_GUARD, 'depth', 0) > 0:
+        return
     if signal is pre_delete:
         from api.core_releases import lock_instance
         lock_instance(instance)

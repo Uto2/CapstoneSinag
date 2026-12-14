@@ -17,10 +17,12 @@ from .mastery import mastery_state
 def scope(user, skill_id):
     if user.role != 'student':
         raise PermissionDenied('Student account required.')
-    enrollment = Enrollment.objects.filter(student=user).select_related('enrolled_class').order_by('-enrolled_at').first()
+    enrollment = Enrollment.objects.filter(student=user).select_related('enrolled_class__teacher').order_by('-enrolled_at').first()
     if not enrollment:
         raise PermissionDenied('Join a class first.')
     skill = get_object_or_404(Skill, pk=skill_id)
+    from .school_skills import resolve_skill_for_school
+    resolve_skill_for_school(skill, enrollment.enrolled_class.teacher.school_id)
     require_status(learning_status(user, enrollment.enrolled_class, skill))
     return enrollment.enrolled_class, skill
 
@@ -167,7 +169,10 @@ class TopicEntryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, skill_id):
+        from .topic_progression import adaptive_quiz_access_status
+
         classroom, skill = scope(request.user, skill_id)
+        require_status(adaptive_quiz_access_status(request.user, classroom, skill))
         is_mastered = mastered(request.user, skill)
         next_item = None if is_mastered else candidate(request.user, classroom, skill)
         from .mastery_followup import pending_activity
@@ -216,7 +221,10 @@ class TopicEntryView(APIView):
 
     @transaction.atomic
     def post(self, request, skill_id):
+        from .topic_progression import adaptive_quiz_access_status
+
         classroom, skill = scope(request.user, skill_id)
+        require_status(adaptive_quiz_access_status(request.user, classroom, skill))
         if request.data.get('launch') is not True:
             Class.objects.select_for_update().get(pk=classroom.pk)
             SinagUser.objects.select_for_update().get(pk=request.user.pk)
@@ -466,7 +474,7 @@ class TopicDetailView(APIView):
             attempt_score_breakdown,
             compute_remedial_display_state,
         )
-        from .topic_progression import topic_teacher_quiz_progress
+        from .topic_progression import topic_island_empty_status, topic_teacher_quiz_progress
 
         classroom, skill = scope(request.user, skill_id)
         user = request.user
@@ -476,12 +484,20 @@ class TopicDetailView(APIView):
         m_state = mastery_state(mastery_rec)
         weak_kcs = weak_knowledge_components(user, skill)
         q_prog = topic_teacher_quiz_progress(user, classroom, skill)
-        bow = get_skill_curriculum_placement(
-            skill.deped_code,
-            grade_level=skill.grade_level,
-            term_number=skill.term_number,
-            domain=skill.domain or '',
-        )
+        empty_gate = topic_island_empty_status(q_prog)
+        if not empty_gate['available']:
+            has_past_tq = QuestAttempt.objects.filter(
+                student=user,
+                class_ref=classroom,
+                quest__skill=skill,
+                quest__content_origin='teacher_quiz',
+                state='finalized',
+                completed_at__isnull=False,
+            ).exists()
+            if not has_past_tq:
+                require_status(empty_gate)
+        from .school_skills import effective_skill_placement
+        bow = effective_skill_placement(skill)
 
         # 2. Lessons (DepEd reading guides, teacher notes, approved AI lessons)
         published_modules = list(
@@ -667,7 +683,14 @@ class TopicDetailView(APIView):
                 'score_percent': score_pct,
             })
 
-        bank_unseen = unseen_bank_items(user, classroom, skill) if classroom.adaptive_engine_enabled else []
+        from .topic_progression import adaptive_quiz_access_status
+
+        adaptive_gate = adaptive_quiz_access_status(user, classroom, skill, progress=q_prog)
+        bank_unseen = (
+            unseen_bank_items(user, classroom, skill)
+            if (classroom.adaptive_engine_enabled and adaptive_gate['available'])
+            else []
+        )
         bank_quest_id = None
         if bank_unseen:
             bank_quest_id = str(get_or_create_bank_quest(classroom, skill).pk)
@@ -682,6 +705,9 @@ class TopicDetailView(APIView):
                 'deped_code': skill.deped_code or '',
                 'is_locked': False,
                 'lock_reason': None,
+                'adaptive_unlocked': adaptive_gate['available'],
+                'adaptive_lock_reason': adaptive_gate['code'],
+                'adaptive_lock_detail': adaptive_gate['detail'],
                 'topic_mastery': {
                     'p_l': round(float(m_state['p_l']), 4) if m_state['p_l'] is not None else None,
                     'percent': round(float(m_state['p_l']) * 100) if m_state['p_l'] is not None else None,
@@ -704,7 +730,10 @@ class TopicDetailView(APIView):
             'extra_practice': {
                 'predefined_quizzes': predefined_quizzes,
                 'question_bank': {
-                    'available': bool(bank_unseen),
+                    'available': bool(bank_unseen and adaptive_gate['available']),
+                    'locked': not adaptive_gate['available'],
+                    'lock_reason': adaptive_gate['code'],
+                    'lock_detail': adaptive_gate['detail'],
                     'unseen_count': len(bank_unseen),
                     'quest_id': bank_quest_id,
                 },

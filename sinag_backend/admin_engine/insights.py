@@ -66,23 +66,17 @@ def dashboard(user, params, people, problems):
 
 
 def mastery_insights(user, people, params):
-    from sinag_core.curriculum_sequence import get_skill_curriculum_placement, skill_curriculum_sort_key
+    from sinag_core.curriculum_sequence import skill_curriculum_sort_key
+    from api.school_skills import effective_skill_placement, visible_skills_for_school
 
     period = Period(params)
     students = list(people.filter(role='student').select_related('school').order_by('username'))
+    include_all = bool(user.is_superuser and not user.school_id)
     skills = sorted(
-        Skill.objects.all(),
+        visible_skills_for_school(user.school_id, include_all_schools=include_all),
         key=lambda s: (int(s.grade_level or 99), skill_curriculum_sort_key(s)),
     )
-    skill_bow_map = {
-        s.pk: get_skill_curriculum_placement(
-            s.deped_code,
-            grade_level=s.grade_level,
-            term_number=s.term_number,
-            domain=s.domain or '',
-        )
-        for s in skills
-    }
+    skill_bow_map = {s.pk: effective_skill_placement(s) for s in skills}
     runs = list(scoped_runs(user, people.filter(role='student')))
     groups = run_metrics(runs, period)
     current = {(str(row.user_id), str(row.skill_id)): row for row in UserMastery.objects.filter(user__in=students)}

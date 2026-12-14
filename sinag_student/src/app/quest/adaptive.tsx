@@ -19,6 +19,7 @@ import { pendingActivityRoute } from '../../lib/pendingActivity';
 import { subscribeOfflineChanges } from '../../lib/offlineSignals';
 import { loadAdaptiveRun, reserveQuestEvent, saveAdaptiveCheckpoint } from '../../lib/offlineLearning';
 import { submitSavedAnswer, queuedAttemptEvents, syncQueue } from '../../lib/offlineSync';
+import { newSubmissionEvent } from '../../lib/submissionEvent';
 import { sessionScope, matchesSession } from '../../lib/sessionScope';
 import { localGradeStep } from '../../lib/adaptive/localGrader';
 import { AdaptivePack, advancePack } from '../../lib/adaptive/adaptivePack';
@@ -56,6 +57,7 @@ export default function AdaptiveQuest() {
 
   const guard = useRef(false);
   const mounted = useRef(true);
+  const isOfflineRef = useRef(false);
   const owner = useRef(sessionScope());
   const valid = () =>
     mounted.current && !!owner.current.owner && matchesSession(owner.current.owner, owner.current.epoch);
@@ -86,6 +88,7 @@ export default function AdaptiveQuest() {
         return;
       }
 
+      isOfflineRef.current = Boolean(loaded.offline);
       setPack(loaded.pack);
       setRun(loaded.run);
       setPending(
@@ -148,11 +151,21 @@ export default function AdaptiveQuest() {
     setError('');
 
     try {
-
-      const event = await reserveQuestEvent(context, run.event_ids, run.content_version);
+      const canUseFastOnline =
+        !isOfflineRef.current &&
+        run.origin !== 'offline_started' &&
+        Array.isArray(run.event_ids) &&
+        run.event_ids.length > 0;
+      const event = canUseFastOnline
+        ? { ...newSubmissionEvent(run.event_ids), content_version: run.content_version }
+        : await reserveQuestEvent(context, run.event_ids, run.content_version);
       if (!valid()) return;
 
-      const provisional = await localGradeStep(answer, step, pack.mode);
+      // Avoid running 20,000-iteration PBKDF2 local grading on the JS thread when online:
+      // the server grades authoritatively, so only compute local provisional grades if offline.
+      let provisional: boolean | null = isOfflineRef.current
+        ? await localGradeStep(answer, step, pack.mode)
+        : null;
       if (!valid()) return;
 
       const response = await submitSavedAnswer(api, {
@@ -168,6 +181,11 @@ export default function AdaptiveQuest() {
       if (!valid()) return;
 
       if (response.data?.offline) {
+        isOfflineRef.current = true;
+        if (provisional === null) {
+          provisional = await localGradeStep(answer, step, pack.mode);
+          if (!valid()) return;
+        }
         if (provisional !== null) {
           const next = advancePack(pack, step.id, provisional);
           next.state.provisional_event_ids = [...(pack.state.provisional_event_ids || []), event.event_id];

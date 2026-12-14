@@ -38,25 +38,76 @@ def source_context(user, attempt):
     return attempt
 
 
-def skill_evidence(attempt, skill_id, micro_skill_id=None):
-    snapshot = {str(row['id']): row for row in attempt.content_snapshot}
-    rows = sorted(attempt.interactions.all(), key=lambda row: (row.timestamp, str(row.pk)))
+def skill_evidence(attempt, skill_id, micro_skill_id=None, *, prefetched_rows=None, include_evidence=True):
+    snapshot = {str(row['id']): row for row in (attempt.content_snapshot or []) if isinstance(row, dict) and row.get('id')}
+    rows = (
+        sorted(prefetched_rows, key=lambda row: (row.timestamp, str(row.pk)))
+        if prefetched_rows is not None
+        else sorted(attempt.interactions.select_related('step__problem').all(), key=lambda row: (row.timestamp, str(row.pk)))
+    )
     _, confirmed, first, independent, _ = observation_metrics(attempt, rows)
+
     def same_skill(row):
-        return (str(snapshot.get(str(row.step_id), {}).get('skill_id', row.step.skill_id)) == str(skill_id)
+        snap_row = snapshot.get(str(row.step_id))
+        step_skill_id = snap_row['skill_id'] if (snap_row and 'skill_id' in snap_row) else row.step.skill_id
+        return (str(step_skill_id) == str(skill_id)
             and (micro_skill_id is None or row.micro_skill_id == micro_skill_id))
+
     first = [row for row in first if same_skill(row)]
     independent = [row for row in independent if same_skill(row)]
     relevant = [row for row in confirmed if same_skill(row)]
     last_mastery = next((row.mastery_after for row in reversed(relevant) if row.mastery_after is not None), None)
     from .mastery import MASTERY_THRESHOLD
     weak = bool(first) and (any(not row.is_correct for row in first) or (last_mastery is not None and last_mastery < MASTERY_THRESHOLD))
-    evidence = '\n'.join(dict.fromkeys(
-        f"Problem: {snapshot.get(str(row.step_id), {}).get('problem__text', row.step.problem.text)}\n"
-        f"Step: {snapshot.get(str(row.step_id), {}).get('instruction', row.step.instruction)}\n"
-        f"First response was {'correct' if row.is_correct else 'incorrect'}; independent evidence: {row.mastery_eligible is True}."
-        for row in first))
+    if include_evidence:
+        def _problem_text(row):
+            snap_row = snapshot.get(str(row.step_id))
+            return snap_row['problem__text'] if (snap_row and 'problem__text' in snap_row) else row.step.problem.text
+
+        def _step_instruction(row):
+            snap_row = snapshot.get(str(row.step_id))
+            return snap_row['instruction'] if (snap_row and 'instruction' in snap_row) else row.step.instruction
+
+        evidence = '\n'.join(dict.fromkeys(
+            f"Problem: {_problem_text(row)}\n"
+            f"Step: {_step_instruction(row)}\n"
+            f"First response was {'correct' if row.is_correct else 'incorrect'}; independent evidence: {row.mastery_eligible is True}."
+            for row in first))
+    else:
+        evidence = ''
     return {'weak': weak, 'first': accuracy(first), 'independent': accuracy(independent), 'evidence': evidence}
+
+
+def bulk_valid_teacher_attempts(user, attempts):
+    """Return subset of QuestAttempts passing source_context() for a teacher in 1 query."""
+    if getattr(user, 'role', None) != 'teacher' or not attempts:
+        return []
+    eligible = [
+        attempt for attempt in attempts
+        if attempt.class_ref.teacher_id == user.pk
+        and (attempt.mode == 'assessment' or attempt.adaptive_state)
+        and attempt.state == 'finalized'
+        and attempt.completed_at is not None
+    ]
+    if not eligible:
+        return []
+    student_ids = {a.student_id for a in eligible}
+    class_ids = {a.class_ref_id for a in eligible}
+    earliest_enrolled = {}
+    for sid, cid, enrolled_at in Enrollment.objects.filter(
+        student_id__in=student_ids,
+        enrolled_class_id__in=class_ids,
+    ).values_list('student_id', 'enrolled_class_id', 'enrolled_at'):
+        key = (sid, cid)
+        prev = earliest_enrolled.get(key)
+        if prev is None or (enrolled_at is not None and enrolled_at < prev):
+            earliest_enrolled[key] = enrolled_at
+    valid = []
+    for attempt in eligible:
+        enrolled_at = earliest_enrolled.get((attempt.student_id, attempt.class_ref_id))
+        if enrolled_at is not None and attempt.started_at is not None and enrolled_at <= attempt.started_at:
+            valid.append(attempt)
+    return valid
 
 
 def remedial_reason_info(plan):
@@ -84,7 +135,10 @@ def remedial_reason_info(plan):
 
 @transaction.atomic
 def create_plan(user, attempt_id, skill_id):
+    from admin_engine.subscriptions import assert_subscription_writable
     from rest_framework import serializers
+    if getattr(user, 'role', None) == 'teacher':
+        assert_subscription_writable(getattr(user, 'school', None))
     attempt_id = serializers.UUIDField().run_validation(attempt_id)
     skill_id = serializers.UUIDField().run_validation(skill_id)
     attempt = get_object_or_404(QuestAttempt.objects.select_related('student', 'quest', 'class_ref__teacher'), pk=attempt_id)
@@ -143,7 +197,7 @@ def validate_followup_payload(plan, payload, purpose):
     if purpose != 'followup':
         return
     avoided = set(exposed_questions(plan))
-    practice = current_templates(plan)['practice']
+    practice = plan.templates.filter(purpose='practice').order_by('-created_at', '-pk').first()
     if practice:
         avoided.update(payload_problem_texts(practice.content_payload))
     avoided_keys = {question_key(text) for text in avoided if text}
@@ -155,33 +209,106 @@ def validate_followup_payload(plan, payload, purpose):
         raise ValidationError('Follow-up must use new questions, not previously exposed or practice problems.')
 
 
-def plan_data(plan, user):
+def _format_weak_kcs(rows):
+    from .mastery import MASTERY_THRESHOLD, classify_mastery_band
+    items = []
+    for row in rows:
+        band = classify_mastery_band(row.p_l, is_mastered=row.p_l >= MASTERY_THRESHOLD)
+        items.append({
+            'micro_skill_id': str(row.micro_skill_id),
+            'code': row.micro_skill.code,
+            'name': row.micro_skill.name,
+            'p_l': round(float(row.p_l), 4),
+            'observations': int(row.observations or 0),
+            'consecutive_errors': int(row.consecutive_errors or 0),
+            'needs_support': bool(row.p_l < MASTERY_THRESHOLD),
+            **band,
+        })
+    return items
+
+
+def plan_data(plan, user, *, prefetched=None, fast_teacher_list=False):
     from .availability import learning_status
     from .mastery import mastery_state, weak_knowledge_components
     from sinag_core.models import UserMastery
-    source = skill_evidence(plan.source_attempt, plan.skill_id, plan.micro_skill_id)
+
+    interactions_by_attempt = prefetched['interactions_by_attempt'] if prefetched else None
+    source_rows = interactions_by_attempt.get(plan.source_attempt_id, []) if interactions_by_attempt is not None else None
+    source = skill_evidence(
+        plan.source_attempt,
+        plan.skill_id,
+        plan.micro_skill_id,
+        prefetched_rows=source_rows,
+        include_evidence=False,
+    )
     practice, followup = plan.practice_attempt, plan.followup_attempt
-    after = skill_evidence(followup, plan.skill_id, plan.micro_skill_id)['independent'] if followup else accuracy([])
+    if followup:
+        followup_rows = interactions_by_attempt.get(followup.pk, []) if interactions_by_attempt is not None else None
+        after = skill_evidence(
+            followup,
+            plan.skill_id,
+            plan.micro_skill_id,
+            prefetched_rows=followup_rows,
+            include_evidence=False,
+        )['independent']
+    else:
+        after = accuracy([])
     before = source['independent']
     comparable = bool(followup and followup.state == 'finalized' and followup.completed_at
         and after['denominator'] == len(followup.step_ids) and after['denominator'] and before['denominator'])
+
     def assignment_data(assignment):
         if not assignment:
             return None
+        if fast_teacher_list and getattr(user, 'role', None) == 'teacher':
+            return {
+                'id': str(assignment.pk),
+                'quest_id': str(assignment.quest_id),
+                'name': assignment.quest.name,
+                'available': bool(plan.released_at and assignment.is_active),
+                'detail': None,
+                'mode': assignment.mode,
+            }
         status = learning_status(plan.source_attempt.student, assignment.class_ref, plan.skill, assignment=assignment)
         return {'id': str(assignment.pk), 'quest_id': str(assignment.quest_id), 'name': assignment.quest.name,
             'available': status['available'], 'detail': status['detail'], 'mode': assignment.mode}
-    templates = current_templates(plan)
-    student_mastery = UserMastery.objects.filter(user=plan.source_attempt.student, skill=plan.skill).first()
+
+    if prefetched is not None:
+        templates = {
+            'practice': prefetched['templates_by_plan'].get((plan.pk, 'practice')),
+            'followup': prefetched['templates_by_plan'].get((plan.pk, 'followup')),
+        }
+        queue_by_template = prefetched['queue_by_template']
+        student_mastery = prefetched['mastery_by_pair'].get((plan.source_attempt.student_id, plan.skill_id))
+        weak_kcs = prefetched['weak_kcs_by_pair'].get((plan.source_attempt.student_id, plan.skill_id), [])
+    else:
+        templates = current_templates(plan)
+        queue_by_template = {}
+        for value in templates.values():
+            if value is not None:
+                queue_by_template[value.pk] = value.queue_items.order_by('-created_at', '-pk').first()
+        student_mastery = UserMastery.objects.filter(user=plan.source_attempt.student, skill=plan.skill).first()
+        weak_kcs = weak_knowledge_components(plan.source_attempt.student, plan.skill)
+
     m_state = mastery_state(student_mastery)
     meta = plan.generation_metadata if isinstance(plan.generation_metadata, dict) else {}
     reason = remedial_reason_info(plan)
-    weak_kcs = weak_knowledge_components(plan.source_attempt.student, plan.skill)
+    draft_status = {}
+    for key, value in templates.items():
+        q_item = queue_by_template.get(value.pk) if value else None
+        draft_status[key] = q_item.status if q_item else None
     quiz_remedial_display = None
     if plan.origin == 'quiz_failure':
         from .quiz_remediation import compute_remedial_display_state
+        extra_kwargs = {}
+        if prefetched is not None:
+            extra_kwargs['job'] = prefetched['jobs_by_attempt'].get(plan.source_attempt_id)
         quiz_remedial_display = compute_remedial_display_state(
-            plan, student_mastery=student_mastery, weak_kcs=weak_kcs,
+            plan,
+            student_mastery=student_mastery,
+            weak_kcs=weak_kcs,
+            latest_queue_status=draft_status.get('followup'),
+            **extra_kwargs,
         )
     hide_unreleased = (user.role != 'teacher' and not plan.released_at and plan.origin in ('struggle_event', 'quiz_failure'))
     data = {'origin':plan.origin,'micro_skill_name':plan.micro_skill.name if plan.micro_skill_id else None,'micro_skill_id':str(plan.micro_skill_id) if plan.micro_skill_id else None, 'id': str(plan.pk), 'source_attempt_id': str(plan.source_attempt_id),
@@ -228,15 +355,133 @@ def plan_data(plan, user):
         'baseline_independent': before, 'followup_independent': after,
         'comparison_status': 'recorded' if comparable else 'pending' if not followup or not followup.completed_at else 'insufficient_independent_evidence',
         'independent_accuracy_change': after['value'] - before['value'] if comparable else None,
-        'draft_status': {key: (value.queue_items.order_by('-created_at').first().status if value and value.queue_items.exists() else None) for key, value in templates.items()}}
+        'draft_status': draft_status}
     if user.role == 'teacher':
-        data['drafts'] = {key: {'queue_id': str(value.queue_items.order_by('-created_at').first().pk),
-            'payload': value.content_payload, 'generation_metadata': value.generation_metadata,
-            'published_quest_id': str(value.published_quest_id) if value.published_quest_id else None} if value else None for key, value in templates.items()}
+        drafts = {}
+        for key, value in templates.items():
+            q_item = queue_by_template.get(value.pk) if value else None
+            drafts[key] = (
+                {
+                    'queue_id': str(q_item.pk),
+                    'payload': value.content_payload,
+                    'generation_metadata': value.generation_metadata,
+                    'published_quest_id': str(value.published_quest_id) if value.published_quest_id else None,
+                }
+                if value and q_item
+                else None
+            )
+        data['drafts'] = drafts
     return data
 
 
+def plan_data_bulk(plans, user, *, fast_teacher_list=False):
+    """Serialize a list of RemediationPlans in ~6 batched queries instead of N*20."""
+    plans = list(plans)
+    if not plans:
+        return []
+    from sinag_core.models import Interaction, UserMastery, UserMicroSkillMastery
+
+    if getattr(user, 'role', None) == 'teacher':
+        valid_attempt_ids = {a.pk for a in bulk_valid_teacher_attempts(user, [p.source_attempt for p in plans])}
+        valid_plans = [p for p in plans if p.source_attempt_id in valid_attempt_ids]
+    else:
+        valid_plans = []
+        for plan in plans:
+            try:
+                source_context(user, plan.source_attempt)
+            except (PermissionDenied, ValidationError):
+                continue
+            valid_plans.append(plan)
+
+    if not valid_plans:
+        return []
+
+    plan_ids = [p.pk for p in valid_plans]
+    attempt_ids = set()
+    student_ids = set()
+    skill_ids = set()
+    for p in valid_plans:
+        attempt_ids.add(p.source_attempt_id)
+        if p.followup_attempt_id:
+            attempt_ids.add(p.followup_attempt_id)
+        student_ids.add(p.source_attempt.student_id)
+        skill_ids.add(p.skill_id)
+
+    interactions_by_attempt = {}
+    for row in (
+        Interaction.objects.filter(attempt_id__in=attempt_ids)
+        .select_related('step')
+        .order_by('timestamp', 'pk')
+    ):
+        interactions_by_attempt.setdefault(row.attempt_id, []).append(row)
+
+    templates_by_plan = {}
+    template_ids = []
+    for tpl in (
+        LessonTemplate.objects.filter(remediation_id__in=plan_ids, purpose__in=['practice', 'followup'])
+        .order_by('-created_at', '-pk')
+    ):
+        key = (tpl.remediation_id, tpl.purpose)
+        if key not in templates_by_plan:
+            templates_by_plan[key] = tpl
+            template_ids.append(tpl.pk)
+
+    queue_by_template = {}
+    if template_ids:
+        for q_item in (
+            LessonReviewQueue.objects.filter(template_id__in=template_ids)
+            .order_by('-created_at', '-pk')
+        ):
+            if q_item.template_id not in queue_by_template:
+                queue_by_template[q_item.template_id] = q_item
+
+    mastery_by_pair = {
+        (m.user_id, m.skill_id): m
+        for m in UserMastery.objects.filter(user_id__in=student_ids, skill_id__in=skill_ids)
+    }
+
+    kc_rows_by_pair = {}
+    for row in (
+        UserMicroSkillMastery.objects.filter(
+            user_id__in=student_ids,
+            micro_skill__skill_id__in=skill_ids,
+            micro_skill__is_active=True,
+        )
+        .select_related('micro_skill')
+        .order_by('p_l', '-consecutive_errors', 'micro_skill__sort_order', 'micro_skill__code')
+    ):
+        kc_rows_by_pair.setdefault((row.user_id, row.micro_skill.skill_id), []).append(row)
+
+    weak_kcs_by_pair = {pair: _format_weak_kcs(rows) for pair, rows in kc_rows_by_pair.items()}
+
+    quiz_failure_attempt_ids = {p.source_attempt_id for p in valid_plans if p.origin == 'quiz_failure'}
+    jobs_by_attempt = {}
+    if quiz_failure_attempt_ids:
+        from sinag_core.models import AIDraftJob
+        from .quiz_remediation import KIND as QUIZ_REMEDIAL_JOB_KIND
+        for job in AIDraftJob.objects.filter(
+            source_attempt_id__in=quiz_failure_attempt_ids,
+            kind=QUIZ_REMEDIAL_JOB_KIND,
+        ):
+            if job.source_attempt_id not in jobs_by_attempt:
+                jobs_by_attempt[job.source_attempt_id] = job
+
+    prefetched = {
+        'interactions_by_attempt': interactions_by_attempt,
+        'templates_by_plan': templates_by_plan,
+        'queue_by_template': queue_by_template,
+        'mastery_by_pair': mastery_by_pair,
+        'weak_kcs_by_pair': weak_kcs_by_pair,
+        'jobs_by_attempt': jobs_by_attempt,
+    }
+    return [
+        plan_data(plan, user, prefetched=prefetched, fast_teacher_list=fast_teacher_list)
+        for plan in valid_plans
+    ]
+
+
 def generate_drafts(user, plan):
+    from admin_engine.subscriptions import SubscriptionLimitError, assert_subscription_writable
     from rag_engine.utils import generate_quiz_item, generate_remedial_lesson, generation_metadata
     from verification_engine.publication import normalized_payload
     from sinag_core.models import UserMastery
@@ -245,8 +490,12 @@ def generate_drafts(user, plan):
     source_context(user, plan.source_attempt)
     if user.role != 'teacher':
         raise PermissionDenied('Only the class teacher can request assessment drafts.')
+    assert_subscription_writable(getattr(user, 'school', None))
     if plan.released_at:
         return plan
+    if plan.origin == 'quiz_failure':
+        from .quiz_remediation import generate_sync_for_plan
+        return generate_sync_for_plan(user, plan)
     if plan.origin == 'struggle_event':
         from .ai_jobs import request_draft
         from sinag_core.models import StruggleEvent
@@ -368,7 +617,9 @@ def generate_drafts(user, plan):
                 grade_level=plan.skill.grade_level,
                 domain=plan.skill.domain,
             )
-        except Exception:
+        except Exception as err:
+            if isinstance(err, SubscriptionLimitError):
+                raise
             generated_explanation = None
 
     with transaction.atomic():
@@ -395,8 +646,11 @@ def generate_drafts(user, plan):
 
 @transaction.atomic
 def attach_approved_practice(user, plan, template_id):
+    from admin_engine.subscriptions import assert_subscription_writable
     from verification_engine.publication import normalized_payload, review_draft
     from rest_framework import serializers
+    if getattr(user, 'role', None) == 'teacher':
+        assert_subscription_writable(getattr(user, 'school', None))
     template_id = serializers.UUIDField().run_validation(template_id)
     Class.objects.select_for_update().get(pk=plan.source_attempt.class_ref_id)
     plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
@@ -423,12 +677,14 @@ def attach_approved_practice(user, plan, template_id):
 
 @transaction.atomic
 def release_plan(user, plan):
+    from admin_engine.subscriptions import assert_subscription_writable
     from verification_engine.publication import normalized_payload
     Class.objects.select_for_update().get(pk=plan.source_attempt.class_ref_id)
     plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
     source_context(user, plan.source_attempt)
     if user.role != 'teacher':
         raise PermissionDenied('Only the class teacher can release remediation.')
+    assert_subscription_writable(getattr(user, 'school', None))
     if plan.released_at:
         return plan
     templates = current_templates(plan)
@@ -505,12 +761,14 @@ def release_plan(user, plan):
 
 @transaction.atomic
 def submit_plan_drafts(user, plan, payloads):
+    from admin_engine.subscriptions import assert_subscription_writable
     from verification_engine.publication import normalized_payload
     Class.objects.select_for_update().get(pk=plan.source_attempt.class_ref_id)
     plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
     source_context(user, plan.source_attempt)
     if user.role != 'teacher' or plan.released_at:
         raise PermissionDenied('Only the class teacher can add drafts before release.')
+    assert_subscription_writable(getattr(user, 'school', None))
     current = current_templates(plan)
     for purpose in ['practice', 'followup']:
         if purpose not in payloads:
@@ -532,12 +790,21 @@ def submit_plan_drafts(user, plan, payloads):
 def assignment_plan(assignment):
     if not assignment:
         return None, None
-    plan = RemediationPlan.objects.filter(Q(practice_assignment=assignment) | Q(followup_assignment=assignment)).first()
-    return (plan, 'practice' if plan.practice_assignment_id == assignment.pk else 'followup') if plan else (None, None)
+    cached = getattr(assignment, '_cached_plan_tuple', None)
+    if cached is not None:
+        return cached
+    plan = (
+        RemediationPlan.objects.filter(Q(practice_assignment=assignment) | Q(followup_assignment=assignment))
+        .select_related('source_attempt', 'practice_attempt', 'followup_attempt')
+        .first()
+    )
+    res = (plan, 'practice' if plan.practice_assignment_id == assignment.pk else 'followup') if plan else (None, None)
+    assignment._cached_plan_tuple = res
+    return res
 
 
-def bind_run(assignment, attempt):
-    plan, purpose = assignment_plan(assignment)
+def bind_run(assignment, attempt, *, plan_tuple=None):
+    plan, purpose = plan_tuple if plan_tuple is not None else assignment_plan(assignment)
     if not plan:
         return
     field = f'{purpose}_attempt'

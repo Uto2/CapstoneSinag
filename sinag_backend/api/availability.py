@@ -133,6 +133,8 @@ def prerequisite_status(user, classroom, skill, context=None):
         for child in graph.get(pending.pop(), []):
             if child not in required:
                 required.add(child); pending.append(child)
+    if not required:
+        return result()
     mastered = context.mastered if context else {str(pk) for pk in UserMastery.objects.filter(mastered_filter(), user=user, skill_id__in=required).values_list('skill_id', flat=True)}
     if required - mastered:
         return result('prerequisite_not_mastered', 'A prerequisite skill has not yet been mastered.', 'Complete an independent assessment for the prerequisite skill or ask your teacher for access.')
@@ -251,7 +253,19 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
     scope = context.scope if context else class_status(user, classroom)
     if not scope['available']:
         return scope
-    if skill.grade_level != classroom.grade_level:
+    school_id = classroom.teacher.school_id if classroom.teacher_id else user.school_id
+    if skill.school_id is not None and skill.school_id != school_id:
+        return result('school_mismatch', 'This topic belongs to another school.', 'Return to your class curriculum.')
+    override = getattr(skill, '_school_override', None)
+    if override is None and skill.school_id is None and school_id is not None:
+        if not (context and any(t.pk == skill.pk for t in context.topics)):
+            from .school_skills import get_school_override
+            override = get_school_override(skill, school_id)
+    if override is not None and override.is_hidden:
+        return result('topic_unavailable', 'This topic is not part of your school curriculum.', 'Return to your class curriculum.')
+    effective_grade = override.grade_level if (override is not None and override.grade_level is not None) else skill.grade_level
+    effective_term = override.term_number if (override is not None and override.term_number is not None) else skill.term_number
+    if effective_grade != classroom.grade_level:
         return result('wrong_grade', 'This skill does not match your class grade.', 'Ask your teacher for the correct curriculum.')
     if module and not module.is_published:
         return result('unpublished', 'This module is not published.', 'Wait for your teacher to publish it.')
@@ -264,22 +278,28 @@ def learning_status(user, classroom, skill, *, module=None, assignment=None, con
     if assignment:
         if context and hasattr(context, 'assignment_plans'):
             plan, purpose = context.assignment_plans.get(assignment.pk, (None, None))
-        else:
+        elif assignment.target_student_id is not None or getattr(assignment.quest, 'content_origin', None) == 'remediation':
             from .remediation import assignment_plan
             plan, purpose = assignment_plan(assignment)
+        else:
+            plan, purpose = None, None
         if plan and (not plan.released_at or plan.source_attempt.student_id != user.pk):
             return result('unreleased_remediation', 'This remediation has not been released to you.', 'Wait for teacher approval.')
         if plan:
             from .completion import content_version, quest_snapshot
             expected = plan.generation_metadata.get('released_content_versions', {}).get(purpose)
-            if plan.released_by_id != classroom.teacher_id or not expected or content_version(quest_snapshot(assignment.quest)) != expected:
+            cached_snap = getattr(assignment.quest, '_cached_start_snapshot', None)
+            if cached_snap is None:
+                cached_snap = quest_snapshot(assignment.quest, include_review_order=True)
+                assignment.quest._cached_start_snapshot = cached_snap
+            if plan.released_by_id != classroom.teacher_id or not expected or content_version(cached_snap) != expected:
                 return result('remediation_changed', 'This reviewed assignment changed after release.', 'Ask your teacher for a newly reviewed assignment.')
         if plan and purpose == 'followup' and plan.practice_assignment_id and (not plan.practice_attempt_id or not plan.practice_attempt.completed_at):
             return result('practice_incomplete', 'Complete the approved practice before starting the follow-up.', 'Open the practice in your targeted review.')
     if module and not (context.prerequisite_valid(module) if context else module_prerequisite_valid(module)):
         return result('invalid_prerequisite', 'The module prerequisite is invalid.', 'Ask your teacher to repair the learning path.')
     states = []
-    if getattr(classroom, f'term{skill.term_number}_locked', True):
+    if getattr(classroom, f'term{effective_term}_locked', True):
         states.append(result('term_locked', 'Your teacher has not released this term.', 'Wait for the term release or ask your teacher for access.'))
     if module and module.unlock_at and module.unlock_at > timezone.now():
         states.append(result('scheduled_release', 'This module is not released yet.', 'Return after the scheduled release or ask your teacher for access.'))

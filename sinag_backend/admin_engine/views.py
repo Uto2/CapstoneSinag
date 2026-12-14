@@ -630,6 +630,11 @@ class QuestionBankCreateView(APIView):
             skill = Skill.objects.get(id=skill_id)
         except Skill.DoesNotExist:
             return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not request.user.is_superuser:
+            from api.school_skills import is_skill_accessible_to_school
+            school = admin_school(request)
+            if not school or not is_skill_accessible_to_school(skill, school.pk):
+                return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
 
         quest, _ = QuestLine.objects.filter(assigned_class__isnull=True, lesson_items__isnull=True, created_by__isnull=True, is_shared=True).get_or_create(
             skill=skill,
@@ -683,27 +688,30 @@ class QuestionBankDeleteView(APIView):
 
 class AdminSkillListView(APIView):
     """
-    Manage DepEd-aligned Skills/Topics.
+    Manage DepEd-aligned and school-custom Skills/Topics.
     GET /api/v1/admin/skills/
     POST /api/v1/admin/skills/
     """
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        from sinag_core.curriculum_sequence import (
-            get_skill_curriculum_placement,
-            skill_curriculum_sort_key,
-        )
+        from sinag_core.curriculum_sequence import skill_curriculum_sort_key
+        from api.school_skills import effective_skill_placement, visible_skills_for_school
 
-        skills = Skill.objects.all()
+        school = admin_school(request)
+        if not request.user.is_superuser and not school:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=status.HTTP_403_FORBIDDEN)
 
         grade_level = request.query_params.get('grade_level')
-        if grade_level:
-            skills = skills.filter(grade_level=grade_level)
-
         term_number = request.query_params.get('term_number')
-        if term_number:
-            skills = skills.filter(term_number=term_number)
+        include_all = bool(request.user.is_superuser and school is None)
+
+        skills = visible_skills_for_school(
+            school.pk if school else None,
+            grade_level=int(grade_level) if grade_level else None,
+            term_number=int(term_number) if term_number else None,
+            include_all_schools=include_all,
+        )
 
         ordered_skills = sorted(
             skills,
@@ -712,12 +720,7 @@ class AdminSkillListView(APIView):
 
         data = []
         for s in ordered_skills:
-            bow = get_skill_curriculum_placement(
-                s.deped_code,
-                grade_level=s.grade_level,
-                term_number=s.term_number,
-                domain=s.domain or '',
-            )
+            bow = effective_skill_placement(s)
             data.append({
                 'id': str(s.id),
                 'name': s.name,
@@ -729,19 +732,46 @@ class AdminSkillListView(APIView):
                 'week_start': bow['week_start'],
                 'week_end': bow['week_end'],
                 'week_label': bow['week_label'],
+                'is_custom': bool(s.school_id),
+                'is_overridden': bool(getattr(s, '_school_override', None)),
             })
         return Response(data)
 
     def post(self, request):
         try:
+            school = admin_school(request)
+            if not request.user.is_superuser and not school:
+                return Response({'error': 'Your admin account must be assigned to a school.'}, status=status.HTTP_403_FORBIDDEN)
+            name = str(request.data.get('name') or '').strip()
+            if not name:
+                return Response({'error': 'Topic name is required.'}, status=status.HTTP_400_BAD_REQUEST)
+            grade_level = int(request.data.get('grade_level', 7))
+            term_number = int(request.data.get('term_number', 1))
+            if grade_level not in (7, 8, 9, 10):
+                return Response({'error': 'Grade level must be between 7 and 10.'}, status=status.HTTP_400_BAD_REQUEST)
+            if term_number not in (1, 2, 3):
+                return Response({'error': 'Trimester must be 1, 2, or 3.'}, status=status.HTTP_400_BAD_REQUEST)
             skill = Skill.objects.create(
-                name=request.data.get('name'),
-                deped_code=request.data.get('deped_code', ''),
-                domain=str(request.data.get('domain', '')).strip()[:80],
-                term_number=int(request.data.get('term_number', 1)),
-                grade_level=int(request.data.get('grade_level', 7))
+                name=name[:100],
+                deped_code=str(request.data.get('deped_code') or '').strip()[:50],
+                domain=str(request.data.get('domain') or '').strip()[:80],
+                term_number=term_number,
+                grade_level=grade_level,
+                school=school,
             )
-            return Response({'id': str(skill.id), 'name': skill.name, 'message': 'Topic created'}, status=status.HTTP_201_CREATED)
+            return Response(
+                {
+                    'id': str(skill.id),
+                    'name': skill.name,
+                    'deped_code': skill.deped_code,
+                    'domain': skill.domain,
+                    'term_number': skill.term_number,
+                    'grade_level': skill.grade_level,
+                    'is_custom': bool(skill.school_id),
+                    'message': 'Topic created',
+                },
+                status=status.HTTP_201_CREATED,
+            )
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -749,29 +779,87 @@ class AdminSkillListView(APIView):
 class AdminSkillDetailView(APIView):
     """
     Update or delete a Skill/Topic.
+    - School-custom topics are edited/deleted directly (only by their owning school).
+    - Built-in DepEd topics (`school=None`) are editable/deletable per school via
+      SchoolSkillOverride so one school's changes never leak to other schools.
     PATCH /api/v1/admin/skills/<id>/
     DELETE /api/v1/admin/skills/<id>/
     """
     permission_classes = [IsAdmin]
 
     def patch(self, request, skill_id):
+        from sinag_core.models import SchoolSkillOverride
+        school = admin_school(request)
+        if not request.user.is_superuser and not school:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=status.HTTP_403_FORBIDDEN)
         skill = get_object_or_404(Skill, id=skill_id)
+        if skill.school_id is not None and not (request.user.is_superuser and school is None):
+            if school is None or skill.school_id != school.pk:
+                return Response({'error': 'Topic not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        updates = {}
         if 'name' in request.data:
-            skill.name = request.data['name']
+            name = str(request.data.get('name') or '').strip()
+            if not name:
+                return Response({'error': 'Topic name cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+            updates['name'] = name[:100]
         if 'deped_code' in request.data:
-            skill.deped_code = request.data['deped_code']
+            updates['deped_code'] = str(request.data.get('deped_code') or '').strip()[:50]
         if 'domain' in request.data:
             from rest_framework import serializers
-            skill.domain = serializers.CharField(max_length=80, allow_blank=True).run_validation(request.data['domain']).strip()
+            updates['domain'] = serializers.CharField(max_length=80, allow_blank=True).run_validation(request.data['domain']).strip()
         if 'term_number' in request.data:
-            skill.term_number = int(request.data['term_number'])
+            term_number = int(request.data['term_number'])
+            if term_number not in (1, 2, 3):
+                return Response({'error': 'Trimester must be 1, 2, or 3.'}, status=status.HTTP_400_BAD_REQUEST)
+            updates['term_number'] = term_number
         if 'grade_level' in request.data:
-            skill.grade_level = int(request.data['grade_level'])
+            grade_level = int(request.data['grade_level'])
+            if grade_level not in (7, 8, 9, 10):
+                return Response({'error': 'Grade level must be between 7 and 10.'}, status=status.HTTP_400_BAD_REQUEST)
+            updates['grade_level'] = grade_level
+
+        # Global DepEd topic edited by a school admin -> save a school-scoped override
+        if skill.school_id is None and school is not None:
+            ov, _ = SchoolSkillOverride.objects.get_or_create(school=school, skill=skill)
+            for field, val in updates.items():
+                setattr(ov, field, val)
+            ov.is_hidden = False
+            ov.save()
+            return Response({'message': 'Topic updated successfully'})
+
+        for field, val in updates.items():
+            setattr(skill, field, val)
         skill.save()
         return Response({'message': 'Topic updated successfully'})
 
     def delete(self, request, skill_id):
+        from sinag_core.models import ClassSkillPrerequisite, SchoolSkillOverride
+        school = admin_school(request)
+        if not request.user.is_superuser and not school:
+            return Response({'error': 'Your admin account must be assigned to a school.'}, status=status.HTTP_403_FORBIDDEN)
         skill = get_object_or_404(Skill, id=skill_id)
+        if skill.school_id is not None and not (request.user.is_superuser and school is None):
+            if school is None or skill.school_id != school.pk:
+                return Response({'error': 'Topic not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Global DepEd topic deleted by a school admin -> hide ONLY for this school
+        if skill.school_id is None and school is not None:
+            in_use = ClassSkillPrerequisite.objects.filter(
+                class_ref__teacher__school_id=school.pk,
+            ).filter(Q(skill=skill) | Q(required_skill=skill)).exists()
+            if in_use:
+                return Response(
+                    {'error': 'This skill is used by protected learning records or prerequisite rules. Update the dependencies before deleting it.'},
+                    status=409,
+                )
+            SchoolSkillOverride.objects.update_or_create(
+                school=school,
+                skill=skill,
+                defaults={'is_hidden': True},
+            )
+            return Response({'message': 'Topic deleted successfully'})
+
         from django.db.models.deletion import ProtectedError
         try:
             skill.delete()

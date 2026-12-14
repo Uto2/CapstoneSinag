@@ -116,7 +116,7 @@ def weak_knowledge_components(user, skill):
     return items
 
 
-def compute_attempt_assessment_score(attempt):
+def compute_attempt_assessment_score(attempt, *, prefetched_rows=None):
     """Compute first-attempt problem-level score (0.0–1.0) for a finalized attempt."""
     valid_steps = set(str(s) for s in (attempt.step_ids or []))
     step_to_problem = {
@@ -125,9 +125,18 @@ def compute_attempt_assessment_score(attempt):
         if row.get('id')
     }
     first_by_step = {}
-    rows = attempt.interactions.filter(user_id=attempt.student_id).exclude(
-        evidence_exclusion_reason='revoked_content'
-    ).order_by('submission_index', 'timestamp', 'pk')
+    if prefetched_rows is not None:
+        rows = sorted(
+            (
+                r for r in prefetched_rows
+                if r.user_id == attempt.student_id and r.evidence_exclusion_reason != 'revoked_content'
+            ),
+            key=lambda r: (r.submission_index, r.timestamp, str(r.pk)),
+        )
+    else:
+        rows = attempt.interactions.filter(user_id=attempt.student_id).exclude(
+            evidence_exclusion_reason='revoked_content'
+        ).order_by('submission_index', 'timestamp', 'pk')
     for row in rows:
         sid = str(row.step_id)
         if valid_steps and sid not in valid_steps:
@@ -183,7 +192,91 @@ def is_homework_attempt(attempt):
     return False
 
 
-def evaluate_assessment_remediation(user, attempt):
+def calibrate_non_perfect_assessment_mastery(user, attempt, *, mastery=None, mastery_loaded=False, prefetched_rows=None):
+    """Ensure missing questions on a finalized assessment visibly deducts topic mastery.
+
+    Prevents order-dependent BKT rebound (e.g., missing Q1 then getting Q2-Q5 right)
+    from keeping a student at 100% Mastered after a non-perfect assessment.
+    Returns (mastery, calibrated_bool).
+    """
+    if (
+        attempt.mode != 'assessment'
+        or attempt.state != 'finalized'
+        or not attempt.completed_at
+        or is_homework_attempt(attempt)
+        or getattr(attempt, 'terminal_reason', None) in ('fast_track', 'mastered')
+    ):
+        return mastery, False
+    from sinag_core.models import UserMastery
+    from bkt_engine.utils import MAX_BKT_PROBABILITY
+
+    skill = attempt.quest.skill
+    if prefetched_rows is not None:
+        eligible_rows = sorted(
+            (r for r in prefetched_rows if r.user_id == user.pk and r.mastery_eligible is True),
+            key=lambda r: (r.timestamp, str(r.pk)),
+        )
+    else:
+        rows = list(attempt.interactions.filter(user=user).order_by('timestamp', 'pk'))
+        eligible_rows = [r for r in rows if r.mastery_eligible is True]
+    if not eligible_rows:
+        return mastery, False
+
+    step_to_problem = {
+        str(row['id']): str(row.get('problem_id') or row['id'])
+        for row in (attempt.content_snapshot or [])
+        if isinstance(row, dict) and row.get('id')
+    }
+    first_by_step = {}
+    for row in eligible_rows:
+        sid = str(row.step_id)
+        if sid not in first_by_step:
+            first_by_step[sid] = row
+
+    problem_outcomes = {}
+    for sid, row in first_by_step.items():
+        pid = step_to_problem.get(sid, sid)
+        if pid not in problem_outcomes:
+            problem_outcomes[pid] = bool(row.is_correct)
+        else:
+            problem_outcomes[pid] = problem_outcomes[pid] and bool(row.is_correct)
+
+    total = len(problem_outcomes)
+    correct = sum(1 for ok in problem_outcomes.values() if ok)
+    if total == 0 or correct >= total:
+        return mastery, False  # Perfect score (100%): no downward adjustment
+
+    if not mastery_loaded:
+        mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+    if mastery is None:
+        return None, False
+
+    score = correct / float(total)
+    first_before = eligible_rows[0].mastery_before
+    prior_p = min(
+        MAX_BKT_PROBABILITY,
+        float(first_before) if first_before is not None else float(mastery.p_l),
+    )
+    ref_p = min(MAX_BKT_PROBABILITY, max(prior_p, float(mastery.p_l)))
+    weight = float(total) / (float(total) + 5.0)
+    blended_cap = ((1.0 - weight) * ref_p) + (weight * score)
+    max_allowed = min(MASTERY_THRESHOLD - 0.01, blended_cap)
+    target_p = max(0.01, round(min(float(mastery.p_l), max_allowed), 6))
+
+    calibrated = False
+    if target_p < float(mastery.p_l) or (target_p < MASTERY_THRESHOLD and mastery.is_mastered):
+        mastery.p_l = target_p
+        mastery.is_mastered = target_p >= MASTERY_THRESHOLD
+        mastery.save(update_fields=['p_l', 'is_mastered', 'last_updated'])
+        last_row = eligible_rows[-1]
+        if last_row.mastery_after != target_p:
+            last_row.mastery_after = target_p
+            last_row.save(update_fields=['mastery_after'])
+        calibrated = True
+    return mastery, calibrated
+
+
+def evaluate_assessment_remediation(user, attempt, *, prefetched_rows=None):
     """Evaluate remedial trigger on a finalized assessment.
 
     - Teacher Quiz (`content_origin='teacher_quiz'`): triggers a 1-to-1 per-quiz 5-item remedial
@@ -199,6 +292,25 @@ def evaluate_assessment_remediation(user, attempt):
     quest = attempt.quest
     skill = quest.skill
     mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+    mastery, calibrated = calibrate_non_perfect_assessment_mastery(
+        user, attempt, mastery=mastery, mastery_loaded=True, prefetched_rows=prefetched_rows,
+    )
+    calibration_fields = (
+        {
+            'mastery_calibrated': True,
+            'calibrated_p_l': mastery.p_l,
+            'calibrated_is_mastered': mastery.is_mastered,
+        }
+        if calibrated and mastery is not None
+        else {'mastery_calibrated': False}
+    )
+
+    if attempt.mode == 'assessment' and attempt.state == 'finalized' and attempt.completed_at and not is_homework_attempt(attempt) and quest.content_origin == 'teacher_quiz':
+        from .quiz_remediation import trigger_quiz_failure_remediation
+        res = trigger_quiz_failure_remediation(
+            user, attempt, mastery=mastery, prefetched_rows=prefetched_rows,
+        )
+        return {**res, **calibration_fields}
     m_state = mastery_state(mastery)
     default_result = {
         'remediation_triggered': False,
@@ -210,19 +322,22 @@ def evaluate_assessment_remediation(user, attempt):
         'mastery_band': m_state['mastery_band'],
         'mastery_band_label': m_state['mastery_band_label'],
         'remediation_plan_id': None,
+        **calibration_fields,
     }
     if attempt.mode != 'assessment' or attempt.state != 'finalized' or not attempt.completed_at or is_homework_attempt(attempt):
         return default_result
 
-    if quest.content_origin == 'teacher_quiz':
-        from .quiz_remediation import trigger_quiz_failure_remediation
-        return trigger_quiz_failure_remediation(user, attempt)
-
-    score = compute_attempt_assessment_score(attempt)
+    score = compute_attempt_assessment_score(attempt, prefetched_rows=prefetched_rows)
     if score is None:
         return default_result
 
-    linked_plan, linked_purpose = assignment_plan(attempt.assignment) if attempt.assignment_id else (None, None)
+    auth_assignment = getattr(quest, '_authorized_assignment', None)
+    assignment_obj = (
+        auth_assignment
+        if (auth_assignment is not None and auth_assignment.pk == attempt.assignment_id)
+        else (attempt.assignment if attempt.assignment_id else None)
+    )
+    linked_plan, linked_purpose = assignment_plan(assignment_obj) if assignment_obj is not None else (None, None)
     if linked_plan and linked_purpose == 'practice':
         return default_result
 
@@ -245,6 +360,7 @@ def evaluate_assessment_remediation(user, attempt):
             'remediation_triggered': False,
             'assessment_passed': passed,
             'assessment_score': round(float(score), 4),
+            'consecutive_failures': mastery.consecutive_failures if mastery else 0,
             'mastery_band': m_state['mastery_band'],
             'mastery_band_label': m_state['mastery_band_label'],
         }
@@ -258,6 +374,7 @@ def evaluate_assessment_remediation(user, attempt):
         'remediation_triggered': False,
         'assessment_passed': passed,
         'assessment_score': round(float(score), 4),
+        'consecutive_failures': mastery.consecutive_failures if mastery else 0,
         'mastery_band': m_state['mastery_band'],
         'mastery_band_label': m_state['mastery_band_label'],
     }

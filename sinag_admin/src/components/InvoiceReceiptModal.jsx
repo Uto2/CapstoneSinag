@@ -141,7 +141,7 @@ export function printInvoiceReceipt(invoice) {
       </div>
 
       <div class="foot">
-        Issued under the SINAG &#8369;0.00 Pilot Evaluation Waiver (Non-BIR electronic receipt for institutional records).
+        Electronic receipt issued by SINAG for institutional records (Non-BIR).
       </div>
     </div>
   </div>

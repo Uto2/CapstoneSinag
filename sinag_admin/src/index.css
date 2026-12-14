@@ -3044,6 +3044,10 @@ html, body {
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
+.payment-method-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .payment-method-card.selected {
   border-color: var(--accent);
   background: var(--accent-soft);

@@ -212,7 +212,7 @@ export default function TopicDetailScreen() {
     if (!shouldPoll || !skillId) return;
     const timer = setInterval(() => {
       void load(true);
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [shouldPoll, skillId, load]);
 
@@ -463,10 +463,12 @@ export default function TopicDetailScreen() {
                           <Text style={styles.remedialHeading}>Remedial Quiz</Text>
                         </View>
 
-                        {quiz.remedial.status === 'preparing' && (
+                        {(quiz.remedial.status === 'preparing' || quiz.remedial.status === 'awaiting_teacher') && (
                           <View style={styles.remedialRow}>
-                            <ActivityIndicator size="small" color={colors.brand} />
-                            <Text style={styles.remedialStatusText}>Preparing your remedial…</Text>
+                            <MaterialIcons name="hourglass-empty" size={16} color="#6B21A8" />
+                            <Text style={[styles.remedialStatusText, { flex: 1 }]}>
+                              Waiting for teacher approval (you can continue other quizzes)
+                            </Text>
                           </View>
                         )}
 
@@ -487,12 +489,6 @@ export default function TopicDetailScreen() {
                               </TouchableOpacity>
                             )}
                           </View>
-                        )}
-
-                        {quiz.remedial.status === 'awaiting_teacher' && (
-                          <Text style={styles.remedialStatusText}>
-                            Remedial awaiting teacher approval (non-blocking — you can continue other quizzes)
-                          </Text>
                         )}
 
                         {quiz.remedial.status === 'ready' && quiz.remedial.quest_id && quiz.remedial.assignment_id && (

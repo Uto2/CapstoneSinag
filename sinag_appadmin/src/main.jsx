@@ -19,7 +19,9 @@ import {
   BookOpen,
   ArrowRight,
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Sparkles,
   Clock,
   Send,
   X,
@@ -225,6 +227,57 @@ const ONBOARDING_JOURNEY = [
   },
 ];
 
+const PUBLIC_SUBSCRIPTION_PLANS = [
+  {
+    id: 'starter',
+    tierLabel: 'Tier 1',
+    name: 'Starter',
+    tagline: 'For small campuses and starting sections.',
+    price: '₱0',
+    period: '/ school year',
+    recommended: false,
+    cta: 'Get started',
+    highlights: [
+      'Up to 150 active students',
+      'Up to 10 active classes',
+      '150 AI generations / month',
+      'Unlimited teachers & admins',
+    ],
+  },
+  {
+    id: 'standard',
+    tierLabel: 'Tier 2',
+    name: 'Standard',
+    tagline: 'For full Grades 7–10 school rollouts.',
+    price: '₱0',
+    period: '/ school year',
+    recommended: true,
+    cta: 'Get started',
+    highlights: [
+      'Up to 600 active students',
+      'Up to 40 active classes',
+      '1,000 AI generations / month',
+      'Unlimited teachers & admins',
+    ],
+  },
+  {
+    id: 'division',
+    tierLabel: 'Tier 3',
+    name: 'Campus',
+    tagline: 'For large high schools & divisions.',
+    price: '₱0',
+    period: '/ school year',
+    recommended: false,
+    cta: 'Get started',
+    highlights: [
+      'Up to 2,000 active students',
+      'Unlimited active classes',
+      '3,500 AI generations / month',
+      'Unlimited teachers & admins',
+    ],
+  },
+];
+
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
@@ -309,6 +362,55 @@ function AnimatedNumber({ value, suffix = '' }) {
 function App() {
   const [session, setSession] = useState(savedSession);
   const [theme, setTheme] = useState(savedTheme);
+  const [publicPage, setPublicPage] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash === '#plans' ? 'plans' : 'home'
+  );
+
+  useEffect(() => {
+    const syncPublicHash = () => {
+      setPublicPage(window.location.hash === '#plans' ? 'plans' : 'home');
+    };
+    window.addEventListener('hashchange', syncPublicHash);
+    window.addEventListener('popstate', syncPublicHash);
+    return () => {
+      window.removeEventListener('hashchange', syncPublicHash);
+      window.removeEventListener('popstate', syncPublicHash);
+    };
+  }, []);
+
+  function openPlansPage() {
+    setMobileNavOpen(false);
+    setPublicPage('plans');
+    if (window.location.hash !== '#plans') {
+      window.history.pushState(null, '', '#plans');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function navigatePublicSection(hash) {
+    setMobileNavOpen(false);
+    const wasPlans = publicPage === 'plans';
+    if (wasPlans) {
+      setPublicPage('home');
+    }
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    const targetId = hash.replace(/^#/, '');
+    const scrollToTarget = () => {
+      if (!targetId || targetId === 'top') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const el = document.getElementById(targetId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    if (wasPlans) {
+      window.setTimeout(scrollToTarget, 60);
+    } else {
+      scrollToTarget();
+    }
+  }
 
   // Pop-Up Modal states
   const [activePillarModal, setActivePillarModal] = useState(null);
@@ -1035,15 +1137,57 @@ function App() {
               >
                 <img src={sinagLogo} alt="SINAG Logo" className="sinag-brand-image brand-logo-img" />
               </motion.div>
-              <a className="brand" href="#top" onClick={() => setMobileNavOpen(false)}>
+              <a
+                className="brand"
+                href="#top"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigatePublicSection('#top');
+                }}
+              >
                 SINAG
               </a>
             </div>
 
             <nav className="nav-links" aria-label="Showcase Sections">
-              <a className="nav-pill" href="#ecosystem">Features</a>
-              <a className="nav-pill" href="#how-it-works">How it works</a>
-              <a className="nav-pill" href="#for-schools">For schools</a>
+              <a
+                className="nav-pill"
+                href="#ecosystem"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigatePublicSection('#ecosystem');
+                }}
+              >
+                Features
+              </a>
+              <a
+                className="nav-pill"
+                href="#how-it-works"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigatePublicSection('#how-it-works');
+                }}
+              >
+                How it works
+              </a>
+              <a
+                className="nav-pill"
+                href="#for-schools"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigatePublicSection('#for-schools');
+                }}
+              >
+                For schools
+              </a>
+              <button
+                type="button"
+                className={`nav-pill${publicPage === 'plans' ? ' active' : ''}`}
+                aria-current={publicPage === 'plans' ? 'page' : undefined}
+                onClick={openPlansPage}
+              >
+                Plans
+              </button>
             </nav>
 
             <div className="topbar-actions">
@@ -1074,7 +1218,7 @@ function App() {
                   setApplyModalOpen(true);
                 }}
               >
-                <Send size={15} /> Register your school
+                <Send size={15} /> Apply now
               </button>
               <button
                 type="button"
@@ -1098,18 +1242,47 @@ function App() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <a className="mobile-nav-item" href="#ecosystem" onClick={() => setMobileNavOpen(false)}>
+                <a
+                  className="mobile-nav-item"
+                  href="#ecosystem"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePublicSection('#ecosystem');
+                  }}
+                >
                   <span>Features</span>
                   <ArrowRight size={15} />
                 </a>
-                <a className="mobile-nav-item" href="#how-it-works" onClick={() => setMobileNavOpen(false)}>
+                <a
+                  className="mobile-nav-item"
+                  href="#how-it-works"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePublicSection('#how-it-works');
+                  }}
+                >
                   <span>How it works</span>
                   <ArrowRight size={15} />
                 </a>
-                <a className="mobile-nav-item" href="#for-schools" onClick={() => setMobileNavOpen(false)}>
+                <a
+                  className="mobile-nav-item"
+                  href="#for-schools"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigatePublicSection('#for-schools');
+                  }}
+                >
                   <span>For schools</span>
                   <ArrowRight size={15} />
                 </a>
+                <button
+                  type="button"
+                  className={`mobile-nav-item mobile-nav-item-btn${publicPage === 'plans' ? ' active' : ''}`}
+                  onClick={openPlansPage}
+                >
+                  <span>Plans</span>
+                  <ArrowRight size={15} />
+                </button>
                 <div className="mobile-nav-actions">
                   <button
                     type="button"
@@ -1130,13 +1303,107 @@ function App() {
                       setApplyModalOpen(true);
                     }}
                   >
-                    <Send size={15} /> Register your school
+                    <Send size={15} /> Apply now
                   </button>
                 </div>
               </motion.nav>
             )}
           </AnimatePresence>
 
+          {publicPage === 'plans' ? (
+            <motion.main
+              key="public-plans-view"
+              className="plans-page"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+            >
+              <div className="plans-hero">
+                <button
+                  type="button"
+                  className="plans-back-link"
+                  onClick={() => navigatePublicSection('#top')}
+                >
+                  <ArrowLeft size={14} /> Back to overview
+                </button>
+                <span className="hero-kicker">INSTITUTIONAL PLANS</span>
+                <h1 className="plans-hero-title">
+                  Simple plans that <span>scale with your school.</span>
+                </h1>
+                <p className="plans-hero-sub">
+                  Every tier is <strong>₱0 / school year</strong> today — with real enforced quotas, instant mid-year upgrades, and official electronic receipts.
+                </p>
+              </div>
+
+              <section className="plans-tier-grid" aria-label="Subscription tiers">
+                {PUBLIC_SUBSCRIPTION_PLANS.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={`plans-tier-card${plan.recommended ? ' popular' : ''}`}
+                  >
+                    <div className="plans-tier-head">
+                      <div>
+                        <span className="plans-tier-kicker">{plan.tierLabel}</span>
+                        <h2 className="plans-tier-name">{plan.name}</h2>
+                      </div>
+                      {plan.recommended && (
+                        <span className="plans-popular-badge">
+                          <Sparkles size={12} /> Popular
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="plans-tier-tagline">{plan.tagline}</p>
+
+                    <div className="plans-price-row">
+                      <span className="plans-price-val">{plan.price}</span>
+                      <span className="plans-price-period">{plan.period}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`plans-tier-cta${plan.recommended ? '' : ' secondary'}`}
+                      onClick={() => {
+                        setApplySuccess('');
+                        setApplyError('');
+                        setApplyModalOpen(true);
+                      }}
+                    >
+                      <span>{plan.cta}</span>
+                      <ArrowRight size={15} />
+                    </button>
+
+                    <ul className="plans-feature-bullets">
+                      {plan.highlights.map((bullet) => (
+                        <li key={bullet}>
+                          <Check size={15} className="plans-check-icon" />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
+
+              <section className="plans-bottom-cta">
+                <div>
+                  <h3>Ready to activate your school workspace?</h3>
+                  <p>Submit your school application first — once verified, you&rsquo;ll pick your tier and activate your admin workspace in minutes.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApplySuccess('');
+                    setApplyError('');
+                    setApplyModalOpen(true);
+                  }}
+                >
+                  <Send size={15} /> Apply now
+                </button>
+              </section>
+            </motion.main>
+          ) : (
+            <>
           {/* Public introduction and illustrative mastery preview */}
           <section className="hero-section">
             <motion.div
@@ -1164,7 +1431,7 @@ function App() {
                     setApplyModalOpen(true);
                   }}
                 >
-                  <Send size={16} /> Register your school
+                  <Send size={16} /> Apply now
                 </motion.button>
                 <a
                   href={ANDROID_APK_URL}
@@ -1288,7 +1555,7 @@ function App() {
                   setApplyModalOpen(true);
                 }}
               >
-                <Send size={16} /> Register your school
+                <Send size={16} /> Apply now
               </button>
             </div>
             <div className="school-cta-steps" aria-label="School onboarding steps">
@@ -1300,6 +1567,8 @@ function App() {
               ))}
             </div>
           </motion.section>
+            </>
+          )}
 
           <footer>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1426,7 +1695,7 @@ function App() {
                           setApplyModalOpen(true);
                         }}
                       >
-                        <Send size={15} /> Register your school
+                        <Send size={15} /> Apply now
                       </button>
                   </div>
                 </motion.div>
@@ -1501,7 +1770,7 @@ function App() {
                         setApplyModalOpen(true);
                       }}
                     >
-                      Register your school
+                      Apply now
                     </button>
                   </div>
                 </motion.div>
@@ -2594,7 +2863,7 @@ function App() {
                           </td>
                           <td data-label="Subscription Tier">
                             <div style={{ fontWeight: 600, fontSize: 12.5 }}>
-                              {s.subscription?.plan_display || 'Tier 1 · Starter Pilot'}
+                              {s.subscription?.plan_display || 'Tier 1 · Starter'}
                             </div>
                             <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
                               <span
@@ -2843,7 +3112,7 @@ function App() {
                     <div>
                       <h4 style={{ margin: 0, fontSize: 13.5 }}>Institutional Subscription &amp; Quota Controls</h4>
                       <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
-                        All tiers are ₱0.00 (Pilot Evaluation). Quota adjustments enforce immediately on this school.
+                        All tiers are ₱0.00. Quota adjustments enforce immediately on this school.
                       </p>
                     </div>
                     {schoolBillingDetail?.subscription && (
@@ -2937,7 +3206,7 @@ function App() {
                               }));
                             }}
                           >
-                            <option value="starter">Tier 1 · Starter Pilot (150 seats)</option>
+                            <option value="starter">Tier 1 · Starter (150 seats)</option>
                             <option value="standard">Tier 2 · Standard School (600 seats)</option>
                             <option value="division">Tier 3 · Campus / Division (2,000 seats)</option>
                           </select>
@@ -2994,7 +3263,7 @@ function App() {
                           Grant / Override Reference Note
                           <input
                             type="text"
-                            placeholder="e.g. PILOT-EXPANSION or DEFENSE-DEMO"
+                            placeholder="e.g. CAMPUS-EXPANSION or ADMIN-GRANT"
                             value={subEditForm.payment_reference}
                             onChange={(e) => setSubEditForm((prev) => ({ ...prev, payment_reference: e.target.value }))}
                           />

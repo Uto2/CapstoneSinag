@@ -167,7 +167,7 @@ export default function PaymentMethodLogo({ methodId, size = 34 }) {
     );
   }
 
-  // Default: Pilot Evaluation Waiver (SINAG yellow book logo)
+  // Default: SINAG institutional logo
   return (
     <span style={pillBase(size, 6)} aria-hidden="true">
       <img

@@ -109,19 +109,16 @@ def _class_roster_and_skills(classroom):
         set(UserMastery.objects.filter(user__in=students, skill__grade_level=classroom.grade_level).values_list('skill_id', flat=True))
         | set(StruggleEvent.objects.filter(class_ref=classroom, student__in=students, skill__grade_level=classroom.grade_level).values_list('skill_id', flat=True))
     )
+    from .school_skills import effective_skill_placement, is_skill_accessible_to_school, resolve_skill_for_school
+    school_id = classroom.teacher.school_id if classroom.teacher_id else None
     missing_extra_ids = extra_skill_ids - skill_ids
     if missing_extra_ids:
-        skills.extend(Skill.objects.filter(pk__in=missing_extra_ids))
+        for extra_sk in Skill.objects.filter(pk__in=missing_extra_ids):
+            if is_skill_accessible_to_school(extra_sk, school_id):
+                resolve_skill_for_school(extra_sk, school_id)
+                skills.append(extra_sk)
         skills.sort(key=skill_curriculum_sort_key)
-    skill_bow_map = {
-        skill.pk: get_skill_curriculum_placement(
-            skill.deped_code,
-            grade_level=skill.grade_level,
-            term_number=skill.term_number,
-            domain=skill.domain or '',
-        )
-        for skill in skills
-    }
+    skill_bow_map = {skill.pk: effective_skill_placement(skill) for skill in skills}
     return students, skills, skill_bow_map
 
 
@@ -227,7 +224,12 @@ def heatmap_cell_detail(classroom, student_id, skill_id):
         enrolled_class=classroom,
         student_id=student_id,
     )
-    skill = get_object_or_404(Skill, pk=skill_id, grade_level=classroom.grade_level)
+    from .school_skills import resolve_skill_for_school
+    skill = get_object_or_404(Skill, pk=skill_id)
+    resolve_skill_for_school(skill, classroom.teacher.school_id if classroom.teacher_id else None, require_accessible=True)
+    if skill.grade_level != classroom.grade_level:
+        from django.http import Http404
+        raise Http404('Topic not found for this class grade.')
     student = enrollment.student
 
     micro_skills = list(MicroSkill.objects.filter(skill=skill, is_active=True).order_by('sort_order', 'name'))
@@ -446,7 +448,12 @@ def topic_monitoring(classroom, skill_id=None):
 
     selected_skill = None
     if skill_id:
-        selected_skill = get_object_or_404(Skill, pk=skill_id, grade_level=classroom.grade_level)
+        from .school_skills import resolve_skill_for_school
+        selected_skill = get_object_or_404(Skill, pk=skill_id)
+        resolve_skill_for_school(selected_skill, classroom.teacher.school_id if classroom.teacher_id else None, require_accessible=True)
+        if selected_skill.grade_level != classroom.grade_level:
+            from django.http import Http404
+            raise Http404('Topic not found for this class grade.')
     elif skills:
         # Prefer first topic with assigned quizzes, else first topic
         selected_skill = next((sk for sk in skills if quiz_counts.get(str(sk.pk), 0) > 0), skills[0])
@@ -616,12 +623,8 @@ def topic_monitoring(classroom, skill_id=None):
             'full_progress_low_mastery': bool(assigned_total > 0 and completed_count >= assigned_total and not m_state['is_mastered']),
         })
 
-    sel_bow = skill_bow_map.get(selected_skill.pk) or get_skill_curriculum_placement(
-        selected_skill.deped_code,
-        grade_level=selected_skill.grade_level,
-        term_number=selected_skill.term_number,
-        domain=selected_skill.domain or '',
-    )
+    from .school_skills import effective_skill_placement
+    sel_bow = skill_bow_map.get(selected_skill.pk) or effective_skill_placement(selected_skill)
     return {
         'class_id': str(classroom.pk),
         'class_name': classroom.name,

@@ -12,7 +12,12 @@ const API_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig
   Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : undefined);
 
 function isLongRunningAiRequest(url = '') {
-  return /\/rag\/|\/generate-drafts\/|\/question-bank\/generate\/|\/reject\//.test(url);
+  return /\/rag\/|\/generate-drafts\/|\/generate-draft\/|\/question-bank\/generate\/|\/reject\//.test(url);
+}
+
+function isHeavyTeacherWriteRequest(url = '', method = '') {
+  const m = method.toLowerCase();
+  return m !== 'get' && /\/teacher\/quizzes\/|\/topics\/[^/]+\/progression\//.test(url);
 }
 
 const api = axios.create({
@@ -24,6 +29,8 @@ const api = axios.create({
 api.interceptors.request.use(async (config) => {
   if (isLongRunningAiRequest(config.url) && (!config.timeout || config.timeout < AI_REQUEST_TIMEOUT_MS)) {
     config.timeout = AI_REQUEST_TIMEOUT_MS;
+  } else if (isHeavyTeacherWriteRequest(config.url, config.method) && (!config.timeout || config.timeout < 60000)) {
+    config.timeout = 60000;
   }
   const scoped = config as typeof config & { _sessionRefresh?: string | null };
   const session = await SecureStore.getItemAsync('teacher_refresh_token');

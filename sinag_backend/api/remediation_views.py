@@ -1,11 +1,22 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, viewsets, serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from sinag_core.models import RemediationPlan, QuestAttempt, LessonTemplate
-from .remediation import (create_plan, source_context, skill_evidence, plan_data,
-    generate_drafts, release_plan, attach_approved_practice, submit_plan_drafts)
+from sinag_core.models import Interaction, RemediationPlan, QuestAttempt, LessonTemplate, Skill
+from .remediation import (
+    bulk_valid_teacher_attempts,
+    create_plan,
+    source_context,
+    skill_evidence,
+    plan_data,
+    plan_data_bulk,
+    generate_drafts,
+    release_plan,
+    attach_approved_practice,
+    submit_plan_drafts,
+)
 
 
 class RemediationViewSet(viewsets.GenericViewSet):
@@ -13,9 +24,19 @@ class RemediationViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        plans = RemediationPlan.objects.select_related('source_attempt__student', 'source_attempt__class_ref__teacher',
-            'source_attempt__quest', 'skill', 'micro_skill', 'practice_assignment__quest', 'followup_assignment__quest',
-            'practice_attempt', 'followup_attempt').order_by('-created_at')
+        plans = RemediationPlan.objects.select_related(
+            'source_attempt__student',
+            'source_attempt__class_ref__teacher',
+            'source_attempt__quest',
+            'skill',
+            'micro_skill',
+            'practice_assignment__quest',
+            'practice_assignment__class_ref',
+            'followup_assignment__quest',
+            'followup_assignment__class_ref',
+            'practice_attempt',
+            'followup_attempt',
+        ).order_by('-created_at')
         if user.role == 'student':
             return plans.filter(source_attempt__student=user)
         if user.role == 'teacher':
@@ -36,14 +57,13 @@ class RemediationViewSet(viewsets.GenericViewSet):
             plans = plans.filter(source_attempt_id=serializers.UUIDField().run_validation(request.query_params['attempt_id']))
         if request.query_params.get('student_id'):
             plans = plans.filter(source_attempt__student_id=serializers.UUIDField().run_validation(request.query_params['student_id']))
-        result = []
-        for plan in plans[:100]:
-            try:
-                source_context(request.user, plan.source_attempt)
-            except (PermissionDenied, ValidationError):
-                continue
-            result.append(plan_data(plan, request.user))
-        return Response(result)
+        return Response(
+            plan_data_bulk(
+                plans[:100],
+                request.user,
+                fast_teacher_list=(request.user.role == 'teacher'),
+            )
+        )
 
     def retrieve(self, request, pk=None):
         return Response(plan_data(self.checked_plan(), request.user))
@@ -56,27 +76,103 @@ class RemediationViewSet(viewsets.GenericViewSet):
     def candidates(self, request):
         if request.user.role != 'teacher':
             raise PermissionDenied('Only teachers can inspect class assessment evidence.')
-        runs = QuestAttempt.objects.filter(class_ref__teacher=request.user, mode='assessment',
-            state='finalized', completed_at__isnull=False).select_related('student', 'class_ref__teacher', 'quest__skill').order_by('-completed_at')
+        runs = (
+            QuestAttempt.objects.filter(
+                class_ref__teacher=request.user,
+                mode='assessment',
+                state='finalized',
+                completed_at__isnull=False,
+            )
+            .select_related('student', 'class_ref__teacher', 'quest__skill')
+            .order_by('-completed_at')
+        )
         if request.query_params.get('class_id'):
             runs = runs.filter(class_ref_id=serializers.UUIDField().run_validation(request.query_params['class_id']))
         if request.query_params.get('student_id'):
             runs = runs.filter(student_id=serializers.UUIDField().run_validation(request.query_params['student_id']))
+
+        valid_runs = bulk_valid_teacher_attempts(request.user, list(runs[:250]))
+        if not valid_runs:
+            return Response([])
+
+        run_ids = [r.pk for r in valid_runs]
+        student_ids = {r.student_id for r in valid_runs}
+
+        # Batch existing remediation plans for these attempts AND active plans for (student, skill)
+        existing_attempt_skills = {
+            (aid, str(sid))
+            for aid, sid in RemediationPlan.objects.filter(source_attempt_id__in=run_ids)
+            .values_list('source_attempt_id', 'skill_id')
+        }
+        active_student_skills = {
+            (uid, str(sid))
+            for uid, sid in RemediationPlan.objects.filter(
+                source_attempt__student_id__in=student_ids,
+                micro_skill__isnull=True,
+            )
+            .exclude(origin='quiz_failure')
+            .filter(Q(followup_attempt__isnull=True) | Q(followup_attempt__completed_at__isnull=True))
+            .values_list('source_attempt__student_id', 'skill_id')
+        }
+
+        # Batch all interactions for valid runs in 1 query
+        interactions_by_attempt = {}
+        for row in (
+            Interaction.objects.filter(attempt_id__in=run_ids)
+            .select_related('step')
+            .order_by('timestamp', 'pk')
+        ):
+            interactions_by_attempt.setdefault(row.attempt_id, []).append(row)
+
+        pending_rows = []
+        seen_student_skills = set()
+        needed_skill_ids = set()
+        for run in valid_runs:
+            raw_skill_ids = {
+                str(row['skill_id'])
+                for row in (run.content_snapshot or [])
+                if isinstance(row, dict) and row.get('skill_id')
+            } or {str(run.quest.skill_id)}
+            run_interactions = interactions_by_attempt.get(run.pk, [])
+            for skill_id in raw_skill_ids:
+                if (run.student_id, skill_id) in seen_student_skills:
+                    continue
+                if (run.pk, skill_id) in existing_attempt_skills:
+                    continue
+                if (run.student_id, skill_id) in active_student_skills:
+                    continue
+                evidence = skill_evidence(
+                    run,
+                    skill_id,
+                    prefetched_rows=run_interactions,
+                    include_evidence=False,
+                )
+                if evidence['weak']:
+                    seen_student_skills.add((run.student_id, skill_id))
+                    needed_skill_ids.add(skill_id)
+                    pending_rows.append((run, skill_id, evidence['independent']))
+
+        skill_names = {
+            str(pk): name
+            for pk, name in Skill.objects.filter(pk__in=needed_skill_ids).values_list('pk', 'name')
+        }
         results = []
-        for run in runs[:100]:
-            try:
-                source_context(request.user, run)
-            except (PermissionDenied, ValidationError):
+        for run, skill_id, independent in pending_rows:
+            if skill_id not in skill_names:
                 continue
-            skill_ids = {str(row['skill_id']) for row in run.content_snapshot} or {str(run.quest.skill_id)}
-            for skill_id in skill_ids:
-                evidence = skill_evidence(run, skill_id)
-                if evidence['weak'] and not run.remediations.filter(skill_id=skill_id).exists():
-                    from sinag_core.models import Skill
-                    skill = get_object_or_404(Skill, pk=skill_id)
-                    results.append({'attempt_id': str(run.pk), 'skill_id': skill_id, 'skill_name': skill.name,
-                        'student_name': run.student.get_full_name() or run.student.username,
-                        'independent_accuracy': evidence['independent']})
+            results.append({
+                'attempt_id': str(run.pk),
+                'skill_id': skill_id,
+                'skill_name': skill_names[skill_id],
+                'student_id': str(run.student_id),
+                'student_lrn': run.student.student_id_number or '',
+                'student_username': run.student.username,
+                'student_name': run.student.get_full_name() or run.student.username,
+                'class_id': str(run.class_ref_id),
+                'class_name': run.class_ref.name,
+                'completed_at': run.completed_at.isoformat() if run.completed_at else None,
+                'independent_accuracy': independent,
+            })
         return Response(results)
 
     @action(detail=False, methods=['get'], url_path='approved-practice')

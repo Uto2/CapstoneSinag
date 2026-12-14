@@ -189,7 +189,7 @@ export default function VictoryScreen() {
         <Card style={styles.syncNoticeCard}>
           <Feather name="book-open" size={18} color={colors.brand} />
           <Text style={styles.syncNoticeText}>
-            Score below passing ({reviewMeta.passing_score_percent ?? 70}%). Preparing your remedial — check the Quizzes tab for teacher approval.
+            Score below passing ({reviewMeta.passing_score_percent ?? 70}%). Waiting for teacher approval — your remedial quiz will appear in the Quizzes tab once approved.
           </Text>
         </Card>
       )}

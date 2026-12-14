@@ -38,11 +38,11 @@ const FALLBACK_PLANS = [
     id: 'starter',
     tier_label: 'Tier 1',
     name: 'Starter',
-    tagline: 'For small campuses and pilot sections.',
+    tagline: 'For small campuses and starting sections.',
     billing_cycle: '1 School Year',
     price_php: 0,
     price_display: '₱0',
-    pricing_badge: 'Pilot Waiver',
+    pricing_badge: '',
     max_students: 150,
     monthly_ai_limit: 150,
     max_classes: 10,
@@ -62,7 +62,7 @@ const FALLBACK_PLANS = [
     billing_cycle: '1 School Year',
     price_php: 0,
     price_display: '₱0',
-    pricing_badge: 'Pilot Waiver',
+    pricing_badge: '',
     max_students: 600,
     monthly_ai_limit: 1000,
     max_classes: 40,
@@ -82,7 +82,7 @@ const FALLBACK_PLANS = [
     billing_cycle: '1 School Year',
     price_php: 0,
     price_display: '₱0',
-    pricing_badge: 'Pilot Waiver',
+    pricing_badge: '',
     max_students: 2000,
     monthly_ai_limit: 3500,
     max_classes: null,
@@ -98,9 +98,9 @@ const FALLBACK_PLANS = [
 
 const FALLBACK_METHODS = [
   {
-    id: 'pilot_waiver',
-    label: 'Pilot Evaluation Waiver',
-    description: 'Free 1-year institutional evaluation',
+    id: 'card',
+    label: 'Credit / Debit Card',
+    description: 'Visa or Mastercard · ₱0.00 today',
   },
   {
     id: 'simulated_gcash',
@@ -111,11 +111,6 @@ const FALLBACK_METHODS = [
     id: 'maya',
     label: 'Maya',
     description: 'Maya e-wallet · ₱0.00 today',
-  },
-  {
-    id: 'card',
-    label: 'Credit / Debit Card',
-    description: 'Visa or Mastercard · ₱0.00 today',
   },
   {
     id: 'paypal',
@@ -443,7 +438,7 @@ export default function AcceptInvitationPage() {
             </div>
             <h1 className="pricing-hero-title">Choose your school plan</h1>
             <p className="pricing-hero-sub">
-              All plans are <strong>₱0 / school year</strong> during pilot evaluation. Upgrade anytime.
+              All plans are <strong>₱0 / school year</strong>. Upgrade anytime.
             </p>
           </div>
 
@@ -476,7 +471,9 @@ export default function AcceptInvitationPage() {
                     <span className="gemini-price-value">{plan.price_display || '₱0'}</span>
                     <span className="gemini-price-period">/ school year</span>
                   </div>
-                  <div className="gemini-waiver-note">{plan.pricing_badge || 'Pilot Waiver'}</div>
+                  {plan.pricing_badge ? (
+                    <div className="gemini-waiver-note">{plan.pricing_badge}</div>
+                  ) : null}
 
                   <button
                     type="button"
@@ -722,7 +719,7 @@ export default function AcceptInvitationPage() {
 
               <div className="review-total-strip">
                 <div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Total Due Today (Pilot Waiver)</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Total Due Today</div>
                   <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
                     Receipt will be emailed to <strong>{billingEmail}</strong>.
                   </div>

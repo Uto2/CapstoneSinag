@@ -453,7 +453,7 @@ def edit_draft(user, queue_id, payload):
         if template.remediation.origin == 'struggle_event':
             from api.remediation import validate_struggle_payload
             validate_struggle_payload(template.remediation,normalized,template.purpose)
-        if template.remediation.origin == 'quiz_failure':
+        if template.remediation.origin in ('quiz_failure', 'assessment_review'):
             edited_expl = str(payload.get('explanation') or payload.get('concept_refresher') or '').strip()
             if edited_expl:
                 normalized['explanation'] = edited_expl

@@ -454,7 +454,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         )
         excluded_from_homework = remediation_quest_ids | targeted_assignment_quest_ids
 
-        # 1. Class-wide Assigned Homework (target_student IS NULL only, never remedials)
+        # 1. Class-wide Assigned Homework (target_student IS NULL only, never remedials or Teacher Studio quizzes)
         assigned = list(
             QuestLine.objects.filter(
                 assignments__class_ref=classroom,
@@ -462,6 +462,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 assignments__target_student__isnull=True,
             )
             .exclude(pk__in=excluded_from_homework)
+            .exclude(content_origin__in=['teacher_quiz', 'core_pool', 'remediation', 'question_bank'])
             .select_related('skill')
             .annotate(problem_count=Count('problems', distinct=True))
             .distinct()
@@ -595,7 +596,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         for row in remedials_payload:
             row.pop('_sort', None)
 
-        # 3. Reusable Quest Library (sorted by Term -> Week -> Topic -> Title)
+        # 3. Reusable Quest Library (sorted by Term -> Week -> Topic -> Title; never Teacher Studio quizzes)
         available = list(
             QuestLine.objects.filter(
                 lesson_items__isnull=True,
@@ -607,6 +608,7 @@ class ClassroomViewSet(viewsets.ModelViewSet):
                 assignments__target_student__isnull=True,
             )
             .exclude(pk__in=excluded_from_homework)
+            .exclude(content_origin__in=['teacher_quiz', 'core_pool', 'remediation', 'question_bank'])
             .filter(
                 Q(created_by__isnull=True, is_shared=True) | Q(created_by=request.user),
             )
@@ -700,14 +702,17 @@ class ClassroomViewSet(viewsets.ModelViewSet):
         assigned_data = HomeworkSummarySerializer(assigned, many=True, context=context).data
         for q, row in zip(assigned, assigned_data):
             row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+            row['content_origin'] = q.content_origin
 
         available_data = HomeworkSummarySerializer(available, many=True, context=context).data
         for q, row in zip(available, available_data):
             row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+            row['content_origin'] = q.content_origin
 
         extra_data = HomeworkSummarySerializer(extra_module_quizzes, many=True, context=context).data
         for q, row in zip(extra_module_quizzes, extra_data):
             row['is_teacher_quiz'] = q.pk in teacher_ai_ids
+            row['content_origin'] = q.content_origin
 
         module_quizzes = []
         for item in module_activity_items:
@@ -791,18 +796,13 @@ class ClassroomViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='skills')
     def skills(self, request, pk=None):
         classroom = self._teacher_class(request, pk)
-        from sinag_core.curriculum_sequence import get_skill_curriculum_placement
+        from .school_skills import effective_skill_placement
         from .topic_progression import ordered_topics
 
         skills = ordered_topics(classroom)
         data = []
         for s in skills:
-            bow = get_skill_curriculum_placement(
-                s.deped_code,
-                grade_level=s.grade_level,
-                term_number=s.term_number,
-                domain=s.domain or '',
-            )
+            bow = effective_skill_placement(s)
             data.append({
                 'id': str(s.id),
                 'name': s.name,
@@ -1316,14 +1316,16 @@ class MyClassModulesView(APIView):
         teacher_quizzes = []
         seen_quiz_ids = set()
         for quest, payload in zip(accessible, serialized):
-            is_tq = quest.pk in teacher_ai_ids
+            is_studio_tq = quest.content_origin == 'teacher_quiz'
+            is_ai_tpl = quest.pk in teacher_ai_ids
+            payload['content_origin'] = quest.content_origin
             payload['completion_item_id'] = contexts[quest.pk]
             payload['availability'] = statuses[quest.pk]
-            payload['is_teacher_quiz'] = is_tq
-            payload['is_module_quiz'] = bool(contexts[quest.pk] and not payload.get('due_date') and not is_tq)
+            payload['is_teacher_quiz'] = is_studio_tq
+            payload['is_module_quiz'] = bool(contexts[quest.pk] and not payload.get('due_date') and not is_studio_tq)
             if not summary_only and not statuses[quest.pk]['available']:
                 payload['problems'] = []
-            if is_tq:
+            if is_studio_tq or is_ai_tpl:
                 teacher_quizzes.append(dict(payload))
                 seen_quiz_ids.add(quest.pk)
 

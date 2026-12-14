@@ -30,7 +30,12 @@ def context(user,data,lock=False):
     classes=Class.objects.select_for_update() if lock else Class.objects
     classroom=get_object_or_404(classes,pk=class_id,teacher=user)
     skill_id=serializers.UUIDField().run_validation(data.get('skill_id'))
-    skill=get_object_or_404(Skill,pk=skill_id,grade_level=classroom.grade_level)
+    skill=get_object_or_404(Skill,pk=skill_id)
+    from .school_skills import resolve_skill_for_school
+    resolve_skill_for_school(skill, classroom.teacher.school_id if classroom.teacher_id else None, require_accessible=True)
+    if skill.grade_level != classroom.grade_level:
+        from django.http import Http404
+        raise Http404('Topic not found for this class grade.')
     module=None
     if data.get('module_id'):
         mid=serializers.UUIDField().run_validation(data['module_id'])

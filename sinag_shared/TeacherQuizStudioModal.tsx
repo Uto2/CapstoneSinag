@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -118,30 +120,68 @@ export function TeacherQuizStudioModal({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const wasVisibleRef = useRef(false);
+  const loadedQuizIdRef = useRef<string | null>(null);
+  const lastSavedSnapshotRef = useRef<string | null>(null);
+
+  const normalizeProblemsForPayload = (
+    targetSkillId: string,
+    targetName: string,
+    targetPassing: string,
+    targetProblems: TeacherQuizProblemDraft[],
+  ) => ({
+    skill_id: targetSkillId,
+    name: targetName.trim(),
+    passing_score_percent: Math.max(1, Math.min(100, Number(targetPassing) || 70)),
+    problems: targetProblems.map((p) => ({
+      text: p.text.trim(),
+      explanation: p.explanation.trim(),
+      step_type: p.step_type,
+      options: p.step_type === 'multiple_choice' ? p.options.map((o) => o.trim()).filter(Boolean) : [],
+      expected_answer: p.expected_answer.trim(),
+      ...(p.micro_skill_id ? { micro_skill_id: p.micro_skill_id } : {}),
+      ...(p.hints?.length ? { hints: p.hints } : {}),
+    })),
+  });
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      wasVisibleRef.current = false;
+      loadedQuizIdRef.current = null;
+      lastSavedSnapshotRef.current = null;
+      return;
+    }
+    const targetQuizId = initialQuiz?.id ?? null;
+    const justOpened = !wasVisibleRef.current;
+    const switchedQuiz = targetQuizId !== loadedQuizIdRef.current;
+    if (!justOpened && !switchedQuiz) return;
+
+    wasVisibleRef.current = true;
+    loadedQuizIdRef.current = targetQuizId;
     setError('');
     if (initialQuiz) {
+      const nextPassing = String(initialQuiz.passing_score_percent ?? 70);
+      const nextProblems: TeacherQuizProblemDraft[] = initialQuiz.problems?.length
+        ? initialQuiz.problems.map((p) => ({
+            text: p.text || '',
+            explanation: p.explanation || '',
+            step_type: p.step_type === 'text_input' ? 'text_input' : 'multiple_choice',
+            options: p.options?.length ? [...p.options] : ['', '', '', ''],
+            expected_answer: p.expected_answer || '',
+            micro_skill_id: p.micro_skill_id ?? null,
+            hints: p.hints || [],
+          }))
+        : [emptyProblem()];
       setQuizId(initialQuiz.id);
       setHasStartedAttempts(initialQuiz.has_started_attempts);
       setVersionNumber(initialQuiz.version_number);
       setQuizStatus(initialQuiz.quiz_status);
       setSkillId(initialQuiz.skill_id);
       setName(initialQuiz.name);
-      setPassingScore(String(initialQuiz.passing_score_percent ?? 70));
-      setProblems(
-        initialQuiz.problems?.length
-          ? initialQuiz.problems.map((p) => ({
-              text: p.text || '',
-              explanation: p.explanation || '',
-              step_type: p.step_type === 'text_input' ? 'text_input' : 'multiple_choice',
-              options: p.options?.length ? [...p.options] : ['', '', '', ''],
-              expected_answer: p.expected_answer || '',
-              micro_skill_id: p.micro_skill_id ?? null,
-              hints: p.hints || [],
-            }))
-          : [emptyProblem()],
+      setPassingScore(nextPassing);
+      setProblems(nextProblems);
+      lastSavedSnapshotRef.current = JSON.stringify(
+        normalizeProblemsForPayload(initialQuiz.skill_id, initialQuiz.name, nextPassing, nextProblems),
       );
       setSelectedClassIds(
         initialQuiz.assigned_class_ids?.length ? initialQuiz.assigned_class_ids : [classroom.id],
@@ -157,6 +197,7 @@ export function TeacherQuizStudioModal({
       setName('');
       setPassingScore('70');
       setProblems([emptyProblem()]);
+      lastSavedSnapshotRef.current = null;
       setSelectedClassIds([classroom.id]);
       setPublishScope('selected');
       setAiCount('5');
@@ -165,6 +206,12 @@ export function TeacherQuizStudioModal({
       setStep(initialMode === 'ai' ? 'ai_prompt' : 'editor');
     }
   }, [visible, initialQuiz, initialMode, classroom.id, skills]);
+
+  useEffect(() => {
+    if (visible && !skillId && skills.length > 0) {
+      setSkillId(skills[0].id);
+    }
+  }, [visible, skillId, skills]);
 
   const handleGenerateAiDraft = async () => {
     if (!skillId) {
@@ -188,22 +235,26 @@ export function TeacherQuizStudioModal({
         { timeout: AI_REQUEST_TIMEOUT_MS },
       );
       const q = data as TeacherQuizRecord;
+      const nextPassing = String(q.passing_score_percent ?? 70);
+      const nextProblems: TeacherQuizProblemDraft[] = (q.problems || []).map((p) => ({
+        text: p.text || '',
+        explanation: p.explanation || '',
+        step_type: p.step_type === 'text_input' ? 'text_input' : 'multiple_choice',
+        options: p.options?.length ? [...p.options] : ['', '', '', ''],
+        expected_answer: p.expected_answer || '',
+        micro_skill_id: p.micro_skill_id ?? null,
+        hints: p.hints || [],
+      }));
       setQuizId(q.id);
+      loadedQuizIdRef.current = q.id;
       setName(q.name);
-      setPassingScore(String(q.passing_score_percent ?? 70));
+      setPassingScore(nextPassing);
       setVersionNumber(q.version_number);
       setQuizStatus(q.quiz_status);
       setHasStartedAttempts(q.has_started_attempts);
-      setProblems(
-        (q.problems || []).map((p) => ({
-          text: p.text || '',
-          explanation: p.explanation || '',
-          step_type: p.step_type === 'text_input' ? 'text_input' : 'multiple_choice',
-          options: p.options?.length ? [...p.options] : ['', '', '', ''],
-          expected_answer: p.expected_answer || '',
-          micro_skill_id: p.micro_skill_id ?? null,
-          hints: p.hints || [],
-        })),
+      setProblems(nextProblems);
+      lastSavedSnapshotRef.current = JSON.stringify(
+        normalizeProblemsForPayload(q.skill_id || skillId, q.name, nextPassing, nextProblems),
       );
       setStep('editor');
       onSaved();
@@ -214,20 +265,55 @@ export function TeacherQuizStudioModal({
     }
   };
 
-  const buildPayload = () => ({
-    skill_id: skillId,
-    name: name.trim(),
-    passing_score_percent: Math.max(1, Math.min(100, Number(passingScore) || 70)),
-    problems: problems.map((p) => ({
-      text: p.text.trim(),
-      explanation: p.explanation.trim(),
-      step_type: p.step_type,
-      options: p.step_type === 'multiple_choice' ? p.options.map((o) => o.trim()).filter(Boolean) : [],
-      expected_answer: p.expected_answer.trim(),
-      ...(p.micro_skill_id ? { micro_skill_id: p.micro_skill_id } : {}),
-      ...(p.hints?.length ? { hints: p.hints } : {}),
-    })),
-  });
+  const buildPayload = () => normalizeProblemsForPayload(skillId, name, passingScore, problems);
+
+  const validateForPublish = (): string => {
+    if (!skillId) return 'Select a topic before publishing.';
+    if (!name.trim()) return 'Enter a quiz title before publishing.';
+    if (!problems.length) return 'Add at least one question before publishing.';
+    for (let idx = 0; idx < problems.length; idx += 1) {
+      const p = problems[idx];
+      if (!p.text.trim()) return `Question ${idx + 1} needs a prompt.`;
+      if (!p.expected_answer.trim()) return `Question ${idx + 1} needs a correct answer.`;
+      if (p.step_type === 'multiple_choice') {
+        const cleanOpts = p.options.map((o) => o.trim()).filter(Boolean);
+        if (cleanOpts.length < 2) return `Question ${idx + 1} needs at least 2 answer choices.`;
+        if (!cleanOpts.includes(p.expected_answer.trim())) {
+          return `Question ${idx + 1}: tap a choice radio button to mark the correct answer.`;
+        }
+      }
+    }
+    return '';
+  };
+
+  const QUIZ_WRITE_TIMEOUT_MS = 60000;
+
+  const persistDraft = async (
+    createRevision = false,
+    options?: { skipNotify?: boolean },
+  ): Promise<TeacherQuizRecord | null> => {
+    const payload = buildPayload();
+    const snapshot = JSON.stringify(payload);
+    let res;
+    if (!quizId) {
+      res = await api.post('/teacher/quizzes/', payload, { timeout: QUIZ_WRITE_TIMEOUT_MS });
+    } else if (createRevision) {
+      res = await api.post(`/teacher/quizzes/${quizId}/revise/`, payload, { timeout: QUIZ_WRITE_TIMEOUT_MS });
+    } else {
+      res = await api.patch(`/teacher/quizzes/${quizId}/`, payload, { timeout: QUIZ_WRITE_TIMEOUT_MS });
+    }
+    const saved = res.data as TeacherQuizRecord;
+    setQuizId(saved.id);
+    loadedQuizIdRef.current = saved.id;
+    lastSavedSnapshotRef.current = snapshot;
+    setVersionNumber(saved.version_number);
+    setQuizStatus(saved.quiz_status);
+    setHasStartedAttempts(saved.has_started_attempts);
+    if (!options?.skipNotify) {
+      onSaved();
+    }
+    return saved;
+  };
 
   const handleSaveDraft = async (createRevision = false): Promise<TeacherQuizRecord | null> => {
     if (!skillId) {
@@ -241,22 +327,7 @@ export function TeacherQuizStudioModal({
     setBusy(true);
     setError('');
     try {
-      const payload = buildPayload();
-      let res;
-      if (!quizId) {
-        res = await api.post('/teacher/quizzes/', payload);
-      } else if (createRevision) {
-        res = await api.post(`/teacher/quizzes/${quizId}/revise/`, payload);
-      } else {
-        res = await api.patch(`/teacher/quizzes/${quizId}/`, payload);
-      }
-      const saved = res.data as TeacherQuizRecord;
-      setQuizId(saved.id);
-      setVersionNumber(saved.version_number);
-      setQuizStatus(saved.quiz_status);
-      setHasStartedAttempts(saved.has_started_attempts);
-      onSaved();
-      return saved;
+      return await persistDraft(createRevision);
     } catch (e: any) {
       setError(formatTeacherError(e, 'Could not save quiz draft.'));
       return null;
@@ -265,24 +336,40 @@ export function TeacherQuizStudioModal({
     }
   };
 
+  const handleOpenPublishStep = () => {
+    const validationErr = validateForPublish();
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
+    setError('');
+    setStep('publish');
+  };
+
   const handlePublish = async () => {
+    if (busy) return;
+    const validationErr = validateForPublish();
+    if (validationErr) {
+      setError(validationErr);
+      setStep('editor');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       let targetId = quizId;
-      if (!targetId || quizStatus === 'draft' || !hasStartedAttempts) {
-        const saved = await handleSaveDraft(false);
-        if (!saved) {
-          setBusy(false);
-          return;
-        }
+      const currentSnapshot = JSON.stringify(buildPayload());
+      const hasUnsavedChanges = !targetId || currentSnapshot !== lastSavedSnapshotRef.current;
+      if (hasUnsavedChanges && (!targetId || quizStatus === 'draft' || !hasStartedAttempts)) {
+        const saved = await persistDraft(false, { skipNotify: true });
+        if (!saved) return;
         targetId = saved.id;
       }
       const body =
         publishScope === 'all_relevant'
           ? { scope: 'all_relevant' }
           : { scope: 'selected', class_ids: selectedClassIds };
-      await api.post(`/teacher/quizzes/${targetId}/publish/`, body);
+      await api.post(`/teacher/quizzes/${targetId}/publish/`, body, { timeout: QUIZ_WRITE_TIMEOUT_MS });
       onSaved();
       onClose();
     } catch (e: any) {
@@ -304,7 +391,10 @@ export function TeacherQuizStudioModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -361,7 +451,7 @@ export function TeacherQuizStudioModal({
 
               <View style={styles.row2}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Questions (1–15)</Text>
+                  <Text style={styles.label}>Questions (1–20)</Text>
                   <TextInput
                     value={aiCount}
                     onChangeText={setAiCount}
@@ -598,7 +688,7 @@ export function TeacherQuizStudioModal({
                     <Pressable
                       disabled={busy}
                       style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
-                      onPress={() => setStep('publish')}
+                      onPress={handleOpenPublishStep}
                     >
                       <Text style={styles.primaryBtnText}>Publish Quiz…</Text>
                     </Pressable>
@@ -673,7 +763,7 @@ export function TeacherQuizStudioModal({
             </ScrollView>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -682,15 +772,24 @@ export function TeacherQuizManagerPanel({
   api,
   classroom,
   skills,
+  refreshNonce = 0,
+  onPreviewQuiz,
 }: {
   api: TeacherApi;
   classroom: TeacherClassroom;
   skills: SkillOption[];
+  refreshNonce?: number;
+  onPreviewQuiz?: (questId: string, name: string) => void;
 }) {
   const [quizzes, setQuizzes] = useState<TeacherQuizRecord[]>([]);
   const [allClasses, setAllClasses] = useState<TeacherClassroom[]>([classroom]);
   const [skipMap, setSkipMap] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [termFilter, setTermFilter] = useState<'all' | 1 | 2 | 3>('all');
+  const [search, setSearch] = useState('');
+  const [showAllEmptySkills, setShowAllEmptySkills] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalMode, setModalMode] = useState<'manual' | 'ai'>('manual');
   const [editingQuiz, setEditingQuiz] = useState<TeacherQuizRecord | null>(null);
@@ -698,6 +797,7 @@ export function TeacherQuizManagerPanel({
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [quizRes, classesRes, monitorRes] = await Promise.all([
         api.get('/teacher/quizzes/', { params: { grade_level: classroom.grade_level } }),
@@ -714,8 +814,8 @@ export function TeacherQuizManagerPanel({
         nextSkip[t.id] = Boolean(t.skip_in_progression);
       }
       setSkipMap(nextSkip);
-    } catch {
-      // keep existing state
+    } catch (e: any) {
+      setLoadError(formatTeacherError(e, 'Could not load teacher quizzes. Please check the server connection and retry.'));
     } finally {
       setLoading(false);
     }
@@ -723,18 +823,47 @@ export function TeacherQuizManagerPanel({
 
   useEffect(() => {
     void loadAll();
-  }, [loadAll]);
+  }, [loadAll, refreshNonce]);
 
   const handleWithdraw = async (quiz: TeacherQuizRecord) => {
     setBusyId(quiz.id);
     try {
-      await api.post(`/teacher/quizzes/${quiz.id}/withdraw/`, { class_ids: [classroom.id] });
+      await api.post(
+        `/teacher/quizzes/${quiz.id}/withdraw/`,
+        { class_ids: [classroom.id] },
+        { timeout: 60000 },
+      );
       await loadAll();
     } catch (e: any) {
       Alert.alert('Withdraw Failed', formatTeacherError(e, 'Could not withdraw quiz from this class.'));
     } finally {
       setBusyId(null);
     }
+  };
+
+  const handleDeleteDraft = (quiz: TeacherQuizRecord) => {
+    Alert.alert(
+      'Delete draft quiz?',
+      `"${quiz.name}" will be permanently deleted. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Draft',
+          style: 'destructive',
+          onPress: async () => {
+            setBusyId(quiz.id);
+            try {
+              await api.delete(`/teacher/quizzes/${quiz.id}/`, { timeout: 60000 });
+              await loadAll();
+            } catch (e: any) {
+              Alert.alert('Delete Failed', formatTeacherError(e, 'Could not delete draft quiz.'));
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleToggleSkip = async (skillId: string, nextVal: boolean) => {
@@ -750,6 +879,34 @@ export function TeacherQuizManagerPanel({
       setBusyId(null);
     }
   };
+
+  const publishedCount = useMemo(
+    () => quizzes.filter((q) => q.quiz_status === 'published').length,
+    [quizzes],
+  );
+  const draftCount = useMemo(
+    () => quizzes.filter((q) => q.quiz_status === 'draft').length,
+    [quizzes],
+  );
+
+  const filteredQuizzes = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return quizzes
+      .filter((q) => {
+        if (statusFilter === 'published' && q.quiz_status !== 'published') return false;
+        if (statusFilter === 'draft' && q.quiz_status !== 'draft') return false;
+        if (termFilter !== 'all' && Number(q.term_number || 1) !== termFilter) return false;
+        if (!query) return true;
+        return `${q.name} ${q.skill_name} term ${q.term_number || 1} ${q.source_mode}`
+          .toLowerCase()
+          .includes(query);
+      })
+      .sort((a, b) =>
+        (a.term_number || 1) - (b.term_number || 1) ||
+        (a.quiz_status === b.quiz_status ? 0 : a.quiz_status === 'published' ? -1 : 1) ||
+        (a.name || '').localeCompare(b.name || ''),
+      );
+  }, [quizzes, statusFilter, termFilter, search]);
 
   const assignedCountBySkill = useMemo(() => {
     const map: Record<string, number> = {};
@@ -771,7 +928,7 @@ export function TeacherQuizManagerPanel({
       <View style={styles.panelHeader}>
         <View style={{ flex: 1 }}>
           <StudioBadge label="TEACHER QUIZZES · COMPLETION PROGRESSION" tone="primary" icon="quiz" />
-          <Text style={styles.panelTitle}>Teacher Quiz Studio</Text>
+          <Text style={styles.panelTitle}>Teacher Quizzes</Text>
           <Text style={styles.panelSub}>
             Published quizzes count toward topic progress, update BKT mastery, and trigger 5-item remedials on fail.
           </Text>
@@ -802,19 +959,92 @@ export function TeacherQuizManagerPanel({
         </Pressable>
       </View>
 
+      {quizzes.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <View style={styles.chipRow}>
+            {([
+              { id: 'all', label: `All (${quizzes.length})` },
+              { id: 'published', label: `Published (${publishedCount})` },
+              { id: 'draft', label: `Drafts (${draftCount})` },
+            ] as const).map((st) => {
+              const active = statusFilter === st.id;
+              return (
+                <Pressable
+                  key={st.id}
+                  onPress={() => setStatusFilter(st.id)}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{st.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.chipRow}>
+            {([
+              { id: 'all', label: 'All Terms' },
+              { id: 1, label: 'Term 1' },
+              { id: 2, label: 'Term 2' },
+              { id: 3, label: 'Term 3' },
+            ] as const).map((t) => {
+              const active = termFilter === t.id;
+              return (
+                <Pressable
+                  key={String(t.id)}
+                  onPress={() => setTermFilter(t.id)}
+                  style={[styles.miniChip, active && styles.miniChipActive]}
+                >
+                  <Text style={[styles.miniChipText, active && styles.miniChipTextActive]}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.searchRow}>
+            <MaterialIcons name="search" size={17} color={teacherColors.inkSubtle} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search created quizzes by title or topic…"
+              placeholderTextColor={teacherColors.inkSubtle}
+              style={styles.searchInput}
+            />
+            {search.length > 0 && (
+              <Pressable accessibilityLabel="Clear quiz search" onPress={() => setSearch('')}>
+                <MaterialIcons name="close" size={17} color={teacherColors.inkMuted} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
+
+      {!!loadError && (
+        <View style={[styles.errorBox, { margin: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+          <MaterialIcons name="error-outline" size={18} color="#B91C1C" />
+          <Text style={[styles.errorText, { flex: 1 }]}>{loadError}</Text>
+          <Pressable onPress={() => void loadAll()} style={styles.secondaryBtn} accessibilityRole="button">
+            <Text style={styles.secondaryBtnText}>Retry</Text>
+          </Pressable>
+        </View>
+      )}
+
       {loading ? (
         <ActivityIndicator color={teacherColors.primary} style={{ marginVertical: 14 }} />
       ) : quizzes.length === 0 ? (
         <Text style={styles.emptyNote}>
-          No teacher quizzes yet for Grade {classroom.grade_level}. Create one manually or generate an AI draft above.
+          No quizzes created yet for Grade {classroom.grade_level}. Create one manually or generate one with AI above.
+        </Text>
+      ) : filteredQuizzes.length === 0 ? (
+        <Text style={styles.emptyNote}>
+          No matching quizzes. Try clearing your search or switching Status / Term filters.
         </Text>
       ) : (
         <View style={{ gap: 10 }}>
-          {quizzes.map((q) => {
+          {filteredQuizzes.map((q) => {
             const assignedHere = q.assigned_class_ids.includes(classroom.id);
             return (
               <View key={q.id} style={styles.quizRow}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 180 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={styles.quizName}>{q.name}</Text>
                     <StudioBadge
@@ -827,13 +1057,28 @@ export function TeacherQuizManagerPanel({
                       }
                       tone={q.quiz_status === 'draft' ? 'warning' : assignedHere ? 'success' : 'neutral'}
                     />
+                    <StudioBadge label={`Term ${q.term_number || 1}`} tone="neutral" />
+                    <StudioBadge
+                      label={q.source_mode === 'ai' ? 'AI' : 'Manual'}
+                      tone={q.source_mode === 'ai' ? 'primary' : 'neutral'}
+                    />
                   </View>
                   <Text style={styles.quizMeta}>
-                    {q.skill_name} · {q.problem_count} items · Pass {q.passing_score_percent}% ·{' '}
+                    {q.skill_name} · {q.problem_count} {q.problem_count === 1 ? 'item' : 'items'} · Pass {q.passing_score_percent}% ·{' '}
                     {q.assigned_class_ids.length} {q.assigned_class_ids.length === 1 ? 'class' : 'classes'}
                   </Text>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {onPreviewQuiz && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Preview ${q.name}`}
+                      style={styles.previewBtn}
+                      onPress={() => onPreviewQuiz(q.id, q.name)}
+                    >
+                      <MaterialIcons name="visibility" size={16} color={teacherColors.primary} />
+                    </Pressable>
+                  )}
                   <Pressable
                     style={styles.secondaryBtn}
                     onPress={() => {
@@ -846,6 +1091,15 @@ export function TeacherQuizManagerPanel({
                       {q.has_started_attempts && q.quiz_status !== 'draft' ? 'Revise' : 'Edit / Publish'}
                     </Text>
                   </Pressable>
+                  {q.quiz_status === 'draft' && !q.has_started_attempts && (
+                    <Pressable
+                      disabled={busyId === q.id}
+                      style={styles.withdrawBtn}
+                      onPress={() => handleDeleteDraft(q)}
+                    >
+                      <Text style={styles.withdrawBtnText}>Delete</Text>
+                    </Pressable>
+                  )}
                   {assignedHere && (
                     <Pressable
                       disabled={busyId === q.id}
@@ -864,8 +1118,13 @@ export function TeacherQuizManagerPanel({
 
       {emptySkills.length > 0 && (
         <View style={styles.skipBox}>
-          <Text style={styles.skipTitle}>Topics with 0 Assigned Quizzes (Blocking Unless Skipped)</Text>
-          {emptySkills.slice(0, 8).map((sk) => (
+          <Text style={styles.skipTitle}>
+            Topics with 0 Assigned Quizzes ({emptySkills.length} — Blocking Unless Skipped)
+          </Text>
+          <Text style={{ fontSize: 11.5, color: '#92400E', lineHeight: 16 }}>
+            Skip in progression can only be activated on topics with no teacher-assigned quizzes, and automatically turns off once you publish a quiz for that topic.
+          </Text>
+          {(showAllEmptySkills ? emptySkills : emptySkills.slice(0, 8)).map((sk) => (
             <View key={sk.id} style={styles.skipRow}>
               <Text style={styles.skipName} numberOfLines={1}>
                 T{sk.term_number}: {sk.display_name || sk.name}
@@ -880,6 +1139,19 @@ export function TeacherQuizManagerPanel({
               </View>
             </View>
           ))}
+          {emptySkills.length > 8 && (
+            <Pressable
+              onPress={() => setShowAllEmptySkills((v) => !v)}
+              style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+              accessibilityRole="button"
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>
+                {showAllEmptySkills
+                  ? 'Show fewer topics'
+                  : `Show all ${emptySkills.length} topics`}
+              </Text>
+            </Pressable>
+          )}
         </View>
       )}
 
@@ -952,6 +1224,33 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   withdrawBtnText: { color: '#B91C1C', fontWeight: '700', fontSize: 12 },
+  previewBtn: {
+    backgroundColor: teacherColors.primarySoft,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: teacherColors.surfaceSubtle,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: teacherColors.ink,
+    paddingVertical: 0,
+  },
   emptyNote: { fontSize: 13, color: teacherColors.inkMuted, fontStyle: 'italic' },
   quizRow: {
     flexDirection: 'row',

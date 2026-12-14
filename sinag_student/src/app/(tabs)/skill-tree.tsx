@@ -21,7 +21,7 @@ import { studentReads } from '../../lib/serverReads';
 import { useJourneyReady } from '../../../../sinag_shared/journeyMetrics';
 import { useReadRefresh } from '../../../../sinag_shared/useReadRefresh';
 import { Availability, availabilityMessage } from '../../lib/availability';
-import IslandAdventure, { adventureAction } from '../../components/IslandAdventure';
+import IslandAdventure, { adventureAction, isAdaptiveUnlocked } from '../../components/IslandAdventure';
 import { masteryPresentation, MasteryStatus } from '../../lib/masteryPresentation';
 import { LibraryQuizItem, StudentQuizzesLibraryResponse } from '../../lib/pdfLibrary';
 
@@ -97,6 +97,9 @@ type SkillNodeData = {
   teacher_quiz_progress_pct?: number;
   has_assigned_quizzes?: boolean;
   has_in_progress_adaptive?: boolean;
+  adaptive_unlocked?: boolean;
+  adaptive_lock_reason?: string | null;
+  adaptive_lock_detail?: string | null;
   is_skipped?: boolean;
   empty_message?: string;
   is_locked: boolean;
@@ -345,7 +348,10 @@ export default function SkillTreeScreen() {
 
   const playTopic = (topic: EnrichedSkillNode) => {
     const action = adventureAction(topic);
-    if (action === 'LOCKED') { setActiveSkillId(topic.id); return; }
+    if (action === 'LOCKED' || !isAdaptiveUnlocked(topic)) {
+      setActiveSkillId(topic.id);
+      return;
+    }
     router.push({ pathname: '/quest/play', params: { skillId: topic.id } } as any);
   };
 
@@ -451,12 +457,36 @@ export default function SkillTreeScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.lockAlertEyebrow}>HOW TO UNLOCK</Text>
                         <Text style={styles.lockAlertTitle}>
-                          {activeSkill.availability?.code === 'previous_term_not_mastered'
+                          {activeSkill.availability?.code === 'previous_term_incomplete' ||
+                          activeSkill.availability?.code === 'previous_term_not_mastered'
                             ? 'Complete the previous term'
-                            : 'Master the previous topic'}
+                            : activeSkill.availability?.code === 'term_locked'
+                              ? 'Term not yet released'
+                              : activeSkill.availability?.code === 'no_assigned_quizzes'
+                                ? 'No teacher quiz assigned yet'
+                                : activeSkill.availability?.code === 'previous_topic_empty'
+                                  ? 'Waiting on previous topic'
+                                  : 'Complete the previous topic quizzes'}
                         </Text>
                         <Text style={styles.lockAlertBody}>
                           {activeSkill.availability?.detail || availabilityMessage(activeSkill.availability)}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  {!activeSkill.is_locked && activeSkill.adaptive_unlocked === false && (
+                    <View style={styles.lockAlert}>
+                      <View style={styles.lockAlertIcon}>
+                        <MaterialIcons name="lock-clock" size={20} color="#9A3412" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.lockAlertEyebrow}>ADAPTIVE QUIZ LOCKED</Text>
+                        <Text style={styles.lockAlertTitle}>
+                          Reach 100% teacher quiz progress first
+                        </Text>
+                        <Text style={styles.lockAlertBody}>
+                          {activeSkill.adaptive_lock_detail ||
+                            'Answer all teacher-assigned quizzes in this topic to unlock the adaptive quiz.'}
                         </Text>
                       </View>
                     </View>
@@ -684,12 +714,14 @@ export default function SkillTreeScreen() {
                                         <Text style={styles.tqRemedialTitle}>Remedial Quiz</Text>
                                       </View>
 
-                                      {rem.status === 'preparing' ? (
+                                      {rem.status === 'preparing' || rem.status === 'awaiting_teacher' ? (
                                         <View style={styles.tqRemedialRow}>
-                                          <ActivityIndicator size="small" color="#6B21A8" />
-                                          <Text style={styles.tqRemedialStatus}>
-                                            Preparing your remedial…
-                                          </Text>
+                                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                                            <MaterialIcons name="hourglass-empty" size={15} color="#6B21A8" />
+                                            <Text style={styles.tqRemedialStatus}>
+                                              Waiting for teacher approval
+                                            </Text>
+                                          </View>
                                         </View>
                                       ) : rem.status === 'generation_failed' ? (
                                         <View style={styles.tqRemedialRow}>
@@ -708,10 +740,6 @@ export default function SkillTreeScreen() {
                                             </TouchableOpacity>
                                           ) : null}
                                         </View>
-                                      ) : rem.status === 'awaiting_teacher' ? (
-                                        <Text style={styles.tqRemedialStatus}>
-                                          Remedial awaiting teacher approval
-                                        </Text>
                                       ) : rem.status === 'completed' ? (
                                         <View style={styles.tqRemedialRow}>
                                           <Text style={[styles.tqRemedialStatus, { color: '#15803D' }]}>

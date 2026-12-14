@@ -404,6 +404,20 @@ export default function SkillsManagerPage() {
                 </div>
               </div>
 
+              <p
+                style={{
+                  fontSize: '0.8rem',
+                  color: 'var(--text-muted)',
+                  marginTop: 4,
+                  marginBottom: 0,
+                  lineHeight: 1.45,
+                }}
+              >
+                New topics appear right away in Teacher Studio and automatically receive an island
+                on the Student Adventure Map for the selected Grade &amp; Trimester (DepEd code is
+                optional).
+              </p>
+
               <div
                 style={{
                   display: 'flex',

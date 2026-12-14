@@ -661,10 +661,14 @@ function TopicQuizzesCard({
                       <Text style={styles.nestedRemedialHeading}>Remedial Quiz</Text>
                     </View>
 
-                    {rem.status === 'preparing' ? (
+                    {rem.status === 'preparing' || rem.status === 'awaiting_teacher' ? (
                       <View style={styles.nestedRemedialRow}>
-                        <ActivityIndicator size="small" color="#6B21A8" />
-                        <Text style={styles.nestedRemedialStatus}>Preparing your remedial…</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                          <MaterialIcons name="hourglass-empty" size={15} color="#6B21A8" />
+                          <Text style={styles.nestedRemedialStatus}>
+                            Waiting for teacher approval
+                          </Text>
+                        </View>
                       </View>
                     ) : rem.status === 'generation_failed' ? (
                       <View style={styles.nestedRemedialRow}>
@@ -683,10 +687,6 @@ function TopicQuizzesCard({
                           </TouchableOpacity>
                         ) : null}
                       </View>
-                    ) : rem.status === 'awaiting_teacher' ? (
-                      <Text style={styles.nestedRemedialStatus}>
-                        Remedial awaiting teacher approval
-                      </Text>
                     ) : rem.status === 'completed' ? (
                       <View style={styles.nestedRemedialRow}>
                         <Text style={[styles.nestedRemedialStatus, { color: '#15803D' }]}>
@@ -788,6 +788,7 @@ export default function LibraryScreen() {
   const [section, setSection] = useState<'materials' | 'homework' | 'quizzes'>(
     () => (tab === 'homework' ? 'homework' : tab === 'quizzes' ? 'quizzes' : 'materials'),
   );
+  const [quizFilter, setQuizFilter] = useState<'all' | 'teacher' | 'module'>('all');
   const [homework, setHomework] = useState<LibraryHomework[]>(() => {
     const cached = studentReads.peek<{ modules?: LibraryHomework[]; teacher_quizzes?: LibraryHomework[] }>('/classes/my-modules/?summary=1')?.data;
     return (cached?.modules ?? []).filter(
@@ -797,6 +798,10 @@ export default function LibraryScreen() {
   const [quizzesLibrary, setQuizzesLibrary] = useState<StudentQuizzesLibraryResponse | null>(
     () => studentReads.peek<StudentQuizzesLibraryResponse>('/library/quizzes/')?.data ?? null,
   );
+  const [quizzesLoading, setQuizzesLoading] = useState(
+    () => !studentReads.peek<StudentQuizzesLibraryResponse>('/library/quizzes/'),
+  );
+  const [quizzesError, setQuizzesError] = useState('');
   const [retryingRemedialId, setRetryingRemedialId] = useState<string | null>(null);
   const [classModules, setClassModules] = useState<ClassLessonModule[]>(
     () => studentReads.peek<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>('/classes/my-lesson-modules/')?.data?.modules ?? [],
@@ -835,7 +840,9 @@ export default function LibraryScreen() {
     if (cachedClassData?.modules) setClassModules(cachedClassData.modules);
     if (cachedClassData?.skills) setClassSkills(cachedClassData.skills);
     refresh ? setRefreshing(true) : setLoading(!cached && !cachedQuizzes);
+    if (!cachedQuizzes) setQuizzesLoading(true);
     setError('');
+    setQuizzesError('');
     const opts = { force: refresh };
 
     const libraryPromise = readGet<StudentModuleLibraryResponse>('/library/modules/', opts)
@@ -857,8 +864,20 @@ export default function LibraryScreen() {
       .then((res) => {
         if (!current()) return;
         setQuizzesLibrary(res.data);
+        setQuizzesError('');
+        setQuizzesLoading(false);
       })
-      .catch(() => undefined);
+      .catch((e: any) => {
+        if (!current()) return;
+        const msg =
+          e?.response?.data?.error ||
+          e?.response?.data?.detail ||
+          (e?.code === 'ECONNABORTED'
+            ? 'Loading quizzes timed out. Tap Try Again to retry.'
+            : 'Unable to load quizzes right now. Tap Try Again to retry.');
+        setQuizzesError(msg);
+        setQuizzesLoading(false);
+      });
 
     const classModsPromise = readGet<{ modules?: ClassLessonModule[]; skills?: ClassSkillMeta[] }>(
       '/classes/my-lesson-modules/',
@@ -1158,24 +1177,53 @@ export default function LibraryScreen() {
 
   const quizTerms = quizzesLibrary?.terms?.length ? quizzesLibrary.terms : DEFAULT_QUIZ_TERMS;
 
-  const visibleQuizTopics = useMemo(() => {
+  const {
+    visibleQuizTopics,
+    termTeacherQuizCount,
+    termModuleQuizCount,
+  } = useMemo(() => {
     const termTopics = (quizzesLibrary?.topics ?? []).filter((t) => t.term_number === selectedTerm);
+    let teacherCount = 0;
+    let moduleCount = 0;
+    for (const t of termTopics) {
+      for (const qz of t.quizzes) {
+        if (qz.kind === 'teacher_quiz') teacherCount += 1;
+        else moduleCount += 1;
+      }
+    }
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return termTopics;
-    return termTopics
+    const filteredTopics = termTopics
       .map((topic) => {
+        const byKind =
+          quizFilter === 'teacher'
+            ? topic.quizzes.filter((qz) => qz.kind === 'teacher_quiz')
+            : quizFilter === 'module'
+              ? topic.quizzes.filter((qz) => qz.kind !== 'teacher_quiz')
+              : [
+                  ...topic.quizzes.filter((qz) => qz.kind === 'teacher_quiz'),
+                  ...topic.quizzes.filter((qz) => qz.kind !== 'teacher_quiz'),
+                ];
+        if (byKind.length === 0) return null;
+        if (!q) return { ...topic, quizzes: byKind };
         const topicMatch =
           topic.display_name.toLowerCase().includes(q) ||
           topic.topic_name.toLowerCase().includes(q) ||
           (topic.week_label || '').toLowerCase().includes(q);
-        if (topicMatch) return topic;
-        const matchingQuizzes = topic.quizzes.filter((quiz) =>
+        if (topicMatch) return { ...topic, quizzes: byKind };
+        const matchingQuizzes = byKind.filter((quiz) =>
           quiz.name.toLowerCase().includes(q),
         );
         return matchingQuizzes.length > 0 ? { ...topic, quizzes: matchingQuizzes } : null;
       })
       .filter((t): t is LibraryQuizTopic => Boolean(t));
-  }, [quizzesLibrary?.topics, selectedTerm, searchQuery]);
+
+    return {
+      visibleQuizTopics: filteredTopics,
+      termTeacherQuizCount: teacherCount,
+      termModuleQuizCount: moduleCount,
+    };
+  }, [quizzesLibrary?.topics, selectedTerm, searchQuery, quizFilter]);
 
   const hasPendingRemedials = useMemo(() => {
     if (!quizzesLibrary?.topics) return false;
@@ -1194,7 +1242,7 @@ export default function LibraryScreen() {
       void readGet<StudentQuizzesLibraryResponse>('/library/quizzes/', { force: true })
         .then((res) => setQuizzesLibrary(res.data))
         .catch(() => undefined);
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [section, hasPendingRemedials]);
 
@@ -1325,7 +1373,10 @@ export default function LibraryScreen() {
         <TouchableOpacity
           accessibilityRole="tab"
           accessibilityState={{ selected: section === 'quizzes' }}
-          onPress={() => setSection('quizzes')}
+          onPress={() => {
+            setSection('quizzes');
+            void load(true);
+          }}
           style={[styles.sectionTab, section === 'quizzes' && styles.sectionTabActive]}
         >
           <MaterialIcons name="quiz" size={15} color={section === 'quizzes' ? '#FFFFFF' : '#7A304A'} />
@@ -1433,15 +1484,70 @@ export default function LibraryScreen() {
           </View>
 
           {section === 'quizzes' && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3E8FF', borderWidth: 1, borderColor: '#DDD6FE', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 }}>
-              <MaterialIcons name="quiz" size={15} color="#6D28D9" />
-              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#5B21B6' }}>
-                All answered quizzes & remedials contribute to Topic Mastery
-              </Text>
-            </View>
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3E8FF', borderWidth: 1, borderColor: '#DDD6FE', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 }}>
+                <MaterialIcons name="quiz" size={15} color="#6D28D9" />
+                <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#5B21B6' }}>
+                  All answered quizzes & remedials contribute to Topic Mastery
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                {([
+                  { id: 'all', label: `All (${termTeacherQuizCount + termModuleQuizCount})` },
+                  { id: 'teacher', label: `Teacher Quizzes (${termTeacherQuizCount})` },
+                  { id: 'module', label: `Module Quizzes (${termModuleQuizCount})` },
+                ] as const).map((pill) => {
+                  const active = quizFilter === pill.id;
+                  return (
+                    <TouchableOpacity
+                      key={pill.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setQuizFilter(pill.id)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? '#7A304A' : '#E7D5C4',
+                        backgroundColor: active ? '#7A304A' : '#FFFFFF',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '800',
+                          color: active ? '#FFFFFF' : '#6A3F32',
+                        }}
+                      >
+                        {pill.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
           )}
 
-          {(section === 'materials'
+          {section === 'quizzes' && quizzesLoading && !quizzesLibrary ? (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator size="small" color="#7A304A" />
+              <Text style={styles.emptyTitle}>Loading quizzes…</Text>
+            </View>
+          ) : section === 'quizzes' && quizzesError && visibleQuizTopics.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <MaterialIcons name="error-outline" size={40} color="#B91C1C" />
+              <Text style={styles.emptyTitle}>Could not load quizzes</Text>
+              <Text style={styles.emptySub}>{quizzesError}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.retryBtn, { marginTop: 10 }]}
+                onPress={() => void load(true)}
+              >
+                <Text style={styles.retryText}>Try Again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (section === 'materials'
             ? learningFeed.length
             : section === 'quizzes'
               ? visibleQuizTopics.length
@@ -1470,6 +1576,24 @@ export default function LibraryScreen() {
                       ? 'Switch to another term tab above or wait for your teacher to publish quizzes.'
                       : 'Your teacher’s assigned homework quests will appear here.'}
               </Text>
+              {section === 'quizzes' && !searchQuery.trim() && (quizzesLibrary?.total_quizzes ?? 0) > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, justifyContent: 'center' }}>
+                  {quizTerms
+                    .filter((t) => t.quiz_count > 0 && t.term_number !== selectedTerm)
+                    .map((t) => (
+                      <TouchableOpacity
+                        key={t.term_number}
+                        accessibilityRole="button"
+                        onPress={() => setSelectedTerm(t.term_number)}
+                        style={styles.retryBtn}
+                      >
+                        <Text style={styles.retryText}>
+                          Open {t.label} ({t.quiz_count})
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                </View>
+              ) : null}
             </View>
           ) : (
             <View style={styles.cardsWrap}>

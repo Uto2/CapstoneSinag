@@ -42,17 +42,52 @@ def reviewed_exclusion(row, teacher_id):
     return ''
 
 
-def evidence_audit(user, attempt, row, teacher_id, existing_exclusion):
+def evidence_audit(
+    user,
+    attempt,
+    row,
+    teacher_id,
+    existing_exclusion,
+    *,
+    exposed_families_by_skill=None,
+    attempt_eligible_families=None,
+):
     row = row or {}
     meta = row.get('assessment_metadata') or {}
     exclusion = existing_exclusion or reviewed_exclusion(row, teacher_id)
     family = meta.get('family_id') if isinstance(meta, dict) else None
     if not exclusion and family:
+        skill_id = row.get('skill_id')
+        skill_key = str(skill_id)
         # Include unanswered prior exposures. A resumed run is not a new exposure.
-        snapshots = QuestAttempt.objects.filter(student=user, quest__skill_id=row.get('skill_id')).exclude(pk=attempt.pk).values_list('content_snapshot', flat=True)
-        if any(isinstance(step.get('assessment_metadata'), dict) and step['assessment_metadata'].get('family_id') == family
-                and str(step.get('skill_id')) == str(row.get('skill_id')) for snapshot in snapshots for step in snapshot):
+        if exposed_families_by_skill is not None:
+            if skill_key not in exposed_families_by_skill:
+                snapshots = QuestAttempt.objects.filter(
+                    student=user, quest__skill_id=skill_id,
+                ).exclude(pk=attempt.pk).values_list('content_snapshot', flat=True)
+                exposed_families_by_skill[skill_key] = {
+                    step['assessment_metadata'].get('family_id')
+                    for snapshot in snapshots
+                    for step in (snapshot or [])
+                    if isinstance(step.get('assessment_metadata'), dict)
+                    and step['assessment_metadata'].get('family_id')
+                    and str(step.get('skill_id')) == skill_key
+                }
+            already_exposed = family in exposed_families_by_skill[skill_key]
+        else:
+            snapshots = QuestAttempt.objects.filter(student=user, quest__skill_id=skill_id).exclude(pk=attempt.pk).values_list('content_snapshot', flat=True)
+            already_exposed = any(
+                isinstance(step.get('assessment_metadata'), dict)
+                and step['assessment_metadata'].get('family_id') == family
+                and str(step.get('skill_id')) == skill_key
+                for snapshot in snapshots
+                for step in snapshot
+            )
+        if already_exposed:
             exclusion = 'previously_exposed_family'
+        elif attempt_eligible_families is not None:
+            if family in attempt_eligible_families:
+                exclusion = 'repeated_problem_family'
         elif Interaction.objects.filter(user=user, attempt=attempt, mastery_eligible=True,
                 evidence_audit__family_id=family).exists():
             exclusion = 'repeated_problem_family'

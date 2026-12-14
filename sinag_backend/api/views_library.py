@@ -534,8 +534,9 @@ class StudentLibraryQuizzesView(APIView):
             .order_by("assigned_at", "pk")
         ) if skill_ids else []
 
-        # 2. Reuse prefetched Predefined DepEd Quizzes from published class modules (0 extra SQL queries)
+        # 2. Reuse prefetched published module quizzes (teacher AI module quizzes + predefined DepEd quizzes)
         excluded_tq = availability_context.excluded_teacher_quest_ids
+        teacher_module_items = []
         predefined_items = []
         published_mods = sorted(
             (
@@ -550,19 +551,22 @@ class StudentLibraryQuizzesView(APIView):
                 if (
                     item.status == "published"
                     and item.type == "activity"
-                    and not item.ai_generated
                     and item.quest_id
-                    and item.quest_id not in excluded_tq
                     and item.quest
                     and item.quest.content_origin != "teacher_quiz"
                 ):
                     item._cached_skill_id = mod.skill_id
-                    predefined_items.append(item)
+                    if item.ai_generated or item.quest_id in excluded_tq:
+                        teacher_module_items.append(item)
+                    else:
+                        predefined_items.append(item)
 
         # 3. Bulk problem counts for all quizzes in 1 query
-        all_quest_ids = {a.quest_id for a in tq_assignments} | {
-            item.quest_id for item in predefined_items if item.quest_id
-        }
+        all_quest_ids = (
+            {a.quest_id for a in tq_assignments}
+            | {item.quest_id for item in teacher_module_items if item.quest_id}
+            | {item.quest_id for item in predefined_items if item.quest_id}
+        )
         problem_counts = (
             dict(
                 Problem.objects.filter(quest_id__in=all_quest_ids)
@@ -594,7 +598,7 @@ class StudentLibraryQuizzesView(APIView):
             if prev is None or (prev.state != "finalized" and att.state == "finalized"):
                 tq_attempt_by_assignment[att.assignment_id] = att
 
-        predef_item_ids = [item.pk for item in predefined_items]
+        predef_item_ids = [item.pk for item in predefined_items] + [item.pk for item in teacher_module_items]
         predef_attempts = (
             list(
                 QuestAttempt.objects.filter(
@@ -684,22 +688,28 @@ class StudentLibraryQuizzesView(APIView):
                     user=user, skill_id__in={p.skill_id for p in plans}
                 )
             }
+            weak_kcs_by_skill = {}
+            from .mastery import weak_knowledge_components
             for plan in plans:
+                needs_kcs = bool(
+                    plan.released_at
+                    and plan.followup_assignment_id
+                    and not (
+                        plan.followup_attempt
+                        and plan.followup_attempt.state == "finalized"
+                        and plan.followup_attempt.completed_at
+                    )
+                )
+                if needs_kcs and plan.skill_id not in weak_kcs_by_skill:
+                    weak_kcs_by_skill[plan.skill_id] = weak_knowledge_components(user, plan.skill)
                 display = compute_remedial_display_state(
                     plan,
                     student_mastery=mastery_by_skill.get(plan.skill_id),
+                    weak_kcs=weak_kcs_by_skill.get(plan.skill_id, []),
                     job=jobs_by_attempt.get(plan.source_attempt_id),
                     latest_queue_status=queue_status_by_plan.get(plan.pk, ""),
+                    score_breakdown=score_map.get(plan.followup_attempt_id),
                 )
-                if (
-                    display
-                    and display.get("status") == "completed"
-                    and plan.followup_attempt_id in score_map
-                ):
-                    rc, rt, _, rpct = score_map[plan.followup_attempt_id]
-                    display["score_correct"] = rc
-                    display["score_total"] = rt
-                    display["score_percent"] = rpct
                 remedials_by_source_attempt[plan.source_attempt_id] = display
 
         # 6. Group quizzes under their curriculum topic
@@ -707,21 +717,21 @@ class StudentLibraryQuizzesView(APIView):
         for assignment in tq_assignments:
             tq_by_skill.setdefault(assignment.quest.skill_id, []).append(assignment)
 
+        teacher_mod_by_skill = {}
+        for item in teacher_module_items:
+            teacher_mod_by_skill.setdefault(item._cached_skill_id, []).append(item)
+
         predef_by_skill = {}
         for item in predefined_items:
             predef_by_skill.setdefault(item._cached_skill_id, []).append(item)
 
+        from .school_skills import effective_skill_placement
         term_quiz_counts = {1: 0, 2: 0, 3: 0}
         topics_payload = []
         for topic in topics:
             avail = learning_status(user, classroom, topic, context=availability_context)
             is_locked = not avail.get("available", True)
-            bow = get_skill_curriculum_placement(
-                topic.deped_code,
-                grade_level=topic.grade_level,
-                term_number=topic.term_number,
-                domain=topic.domain or "",
-            )
+            bow = effective_skill_placement(topic)
 
             quizzes = []
             # Teacher-made quizzes first (contribute to progression & have per-quiz remedials)
@@ -764,6 +774,41 @@ class StudentLibraryQuizzesView(APIView):
                         "score_percent": score_pct,
                         "passed": passed,
                         "remedial": remedial_obj,
+                    }
+                )
+
+            # Teacher AI module quizzes (published inside a module) right alongside Studio Teacher Quizzes
+            for item in teacher_mod_by_skill.get(topic.pk, []):
+                quest = item.quest
+                att = predef_attempt_by_item.get(item.pk)
+                if att and att.state == "finalized" and att.completed_at:
+                    status_str = "completed"
+                    correct, total, _, score_pct = score_map.get(att.pk, (0, 0, None, None))
+                elif att and not att.completed_at:
+                    status_str = "in_progress"
+                    correct = total = score_pct = None
+                else:
+                    status_str = "not_started"
+                    correct = total = score_pct = None
+
+                quizzes.append(
+                    {
+                        "kind": "teacher_quiz",
+                        "id": str(item.pk),
+                        "quest_id": str(quest.pk),
+                        "assignment_id": None,
+                        "module_id": str(item.module_id),
+                        "name": (item.title or quest.name or "").strip(),
+                        "problem_count": int(problem_counts.get(quest.pk, 0)),
+                        "passing_score_percent": None,
+                        "withdrawn": False,
+                        "status": status_str,
+                        "attempt_id": str(att.pk) if att else None,
+                        "score_correct": correct,
+                        "score_total": total,
+                        "score_percent": score_pct,
+                        "passed": None,
+                        "remedial": None,
                     }
                 )
 
@@ -841,13 +886,19 @@ class StudentLibraryQuizzesView(APIView):
                         "label": TERM_LABELS[t],
                         "quiz_count": term_quiz_counts.get(t, 0),
                         "is_locked": bool(getattr(classroom, f"term{t}_locked", False))
-                        or any(
-                            not availability_context.topic_quiz_progress.get(
-                                str(topic.pk), {}
-                            ).get("completes_progression")
-                            and str(topic.pk) not in availability_context.unlocked_topics
-                            for topic in availability_context.topics
-                            if topic.term_number < t
+                        or (
+                            not any(
+                                str(topic.pk) in availability_context.unlocked_topics
+                                for topic in availability_context.topics
+                                if topic.term_number == t
+                            )
+                            and any(
+                                not availability_context.topic_quiz_progress.get(
+                                    str(topic.pk), {}
+                                ).get("completes_progression")
+                                for topic in availability_context.topics
+                                if topic.term_number < t
+                            )
                         ),
                     }
                     for t in (1, 2, 3)

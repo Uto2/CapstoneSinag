@@ -44,7 +44,7 @@ function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
-  splashOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+  splashOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10 },
 });
 
 export default function RootLayout() {

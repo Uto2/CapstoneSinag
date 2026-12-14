@@ -32,11 +32,11 @@ SUBSCRIPTION_PLANS = [
         'id': SchoolSubscription.TIER_STARTER,
         'tier_label': 'Tier 1',
         'name': 'Starter',
-        'tagline': 'For small campuses and pilot sections.',
+        'tagline': 'For small campuses and starting sections.',
         'billing_cycle': '1 School Year',
         'price_php': 0,
         'price_display': '₱0',
-        'pricing_badge': 'Pilot Waiver',
+        'pricing_badge': '',
         'max_students': 150,
         'monthly_ai_limit': 150,
         'max_classes': 10,
@@ -57,7 +57,7 @@ SUBSCRIPTION_PLANS = [
         'billing_cycle': '1 School Year',
         'price_php': 0,
         'price_display': '₱0',
-        'pricing_badge': 'Pilot Waiver',
+        'pricing_badge': '',
         'max_students': 600,
         'monthly_ai_limit': 1000,
         'max_classes': 40,
@@ -78,7 +78,7 @@ SUBSCRIPTION_PLANS = [
         'billing_cycle': '1 School Year',
         'price_php': 0,
         'price_display': '₱0',
-        'pricing_badge': 'Pilot Waiver',
+        'pricing_badge': '',
         'max_students': 2000,
         'monthly_ai_limit': 3500,
         'max_classes': None,
@@ -97,9 +97,9 @@ PLAN_BY_ID = {p['id']: p for p in SUBSCRIPTION_PLANS}
 
 PAYMENT_METHODS = [
     {
-        'id': 'pilot_waiver',
-        'label': 'Pilot Evaluation Waiver',
-        'description': 'Free 1-year institutional evaluation',
+        'id': 'card',
+        'label': 'Credit / Debit Card',
+        'description': 'Visa or Mastercard · ₱0.00 today',
     },
     {
         'id': 'simulated_gcash',
@@ -110,11 +110,6 @@ PAYMENT_METHODS = [
         'id': 'maya',
         'label': 'Maya',
         'description': 'Maya e-wallet · ₱0.00 today',
-    },
-    {
-        'id': 'card',
-        'label': 'Credit / Debit Card',
-        'description': 'Visa or Mastercard · ₱0.00 today',
     },
     {
         'id': 'paypal',
@@ -130,6 +125,7 @@ PAYMENT_METHODS = [
 
 PAYMENT_METHOD_LABELS = {
     **{m['id']: m['label'] for m in PAYMENT_METHODS},
+    'pilot_waiver': 'Institutional Account',
     'deped_po': 'School Invoice / Purchase Order',
 }
 
@@ -172,7 +168,7 @@ def get_or_create_school_subscription(school: School) -> SchoolSubscription:
             'started_at': now,
             'valid_until': now + timedelta(days=365),
             'grace_days': 30,
-            'payment_method': 'pilot_waiver',
+            'payment_method': 'card',
         },
     )
     return sub
@@ -338,7 +334,7 @@ def activate_or_change_subscription(
     billing_email: str = '',
     billing_address: str = '',
     billing_tin: str = '',
-    payment_method: str = 'pilot_waiver',
+    payment_method: str = 'card',
     payment_reference: str = '',
     custom_max_students=None,
     custom_monthly_ai_limit=None,
@@ -348,9 +344,9 @@ def activate_or_change_subscription(
 ) -> tuple[SchoolSubscription, BillingInvoice]:
     School.objects.select_for_update().get(pk=school.pk)
     plan = get_plan_spec(plan_tier)
-    method = str(payment_method or 'pilot_waiver').strip().lower()
+    method = str(payment_method or 'card').strip().lower()
     if method not in PAYMENT_METHOD_LABELS:
-        method = 'pilot_waiver'
+        method = 'card'
 
     now = timezone.now()
     valid_days_int = max(1, min(int(valid_days or 365), 1825))
@@ -428,7 +424,7 @@ def activate_or_change_subscription(
         subtotal_php=amount,
         discount_php=Decimal('0.00'),
         total_php=amount,
-        pricing_note=f"{plan['pricing_badge']} — Institutional Pilot Subscription",
+        pricing_note='Institutional Subscription (₱0.00)',
         payment_method=method,
         payment_reference=ref_code,
         status='paid',

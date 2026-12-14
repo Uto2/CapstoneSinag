@@ -92,6 +92,7 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None, context=
             raise denied[0]
         raise PermissionDenied('No released activity is available to you for this quest.')
     # Standalone homework is explicit class assignment, never a global UUID grant.
+    quest._has_lesson_items = False
     assignments = quest.assignments.filter(is_active=True, class_ref__enrollments__student=user).select_related('class_ref__teacher')
     if assignment_id:
         try:
@@ -105,9 +106,11 @@ def require_quest_access(user, quest, item_id=None, assignment_id=None, context=
     denied = []
     for assignment in assignments:
         classroom = assignment.class_ref
+        assignment.quest = quest
         try:
             assign_ctx = context if context and context.owner == (user.pk, user.role, user.school_id, classroom.pk) else None
             require_status(learning_status(user, classroom, quest.skill, assignment=assignment, context=assign_ctx))
+            quest._authorized_assignment = assignment
             return classroom
         except PermissionDenied as error:
             denied.append(error)

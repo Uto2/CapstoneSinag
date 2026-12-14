@@ -28,7 +28,10 @@ KIND = 'quiz_remediation'
 REMEDIAL_ITEM_COUNT = 5
 
 
-def attempt_score_breakdown(attempt):
+_UNSET = object()
+
+
+def attempt_score_breakdown(attempt, *, prefetched_rows=None):
     """Return (score_correct, score_total, score_ratio, score_percent) for a finalized attempt."""
     valid_steps = set(str(s) for s in (attempt.step_ids or []))
     step_to_problem = {
@@ -37,9 +40,18 @@ def attempt_score_breakdown(attempt):
         if row.get('id')
     }
     first_by_step = {}
-    rows = attempt.interactions.filter(user_id=attempt.student_id).exclude(
-        evidence_exclusion_reason='revoked_content'
-    ).order_by('submission_index', 'timestamp', 'pk')
+    if prefetched_rows is not None:
+        rows = sorted(
+            (
+                r for r in prefetched_rows
+                if r.user_id == attempt.student_id and r.evidence_exclusion_reason != 'revoked_content'
+            ),
+            key=lambda r: (r.submission_index, r.timestamp, str(r.pk)),
+        )
+    else:
+        rows = attempt.interactions.filter(user_id=attempt.student_id).exclude(
+            evidence_exclusion_reason='revoked_content'
+        ).order_by('submission_index', 'timestamp', 'pk')
     for row in rows:
         sid = str(row.step_id)
         if valid_steps and sid not in valid_steps:
@@ -60,7 +72,7 @@ def attempt_score_breakdown(attempt):
     return correct, total, ratio, round(ratio * 100.0, 1)
 
 
-def trigger_quiz_failure_remediation(user, attempt):
+def trigger_quiz_failure_remediation(user, attempt, *, mastery=_UNSET, prefetched_rows=None):
     """Evaluate a finalized Teacher Quiz attempt against quest.passing_score_percent.
 
     - Passed (score_percent >= passing_score_percent): no remedial triggered.
@@ -70,9 +82,10 @@ def trigger_quiz_failure_remediation(user, attempt):
     quest = attempt.quest
     skill = quest.skill
     passing_pct = int(getattr(quest, 'passing_score_percent', 70) or 70)
-    mastery = UserMastery.objects.filter(user=user, skill=skill).first()
+    if mastery is _UNSET:
+        mastery = UserMastery.objects.filter(user=user, skill=skill).first()
     m_state = mastery_state(mastery)
-    correct, total, ratio, score_percent = attempt_score_breakdown(attempt)
+    correct, total, ratio, score_percent = attempt_score_breakdown(attempt, prefetched_rows=prefetched_rows)
 
     base_result = {
         'remediation_triggered': False,
@@ -83,6 +96,7 @@ def trigger_quiz_failure_remediation(user, attempt):
         'score_percent': score_percent,
         'passing_score_percent': passing_pct,
         'pass_threshold': round(passing_pct / 100.0, 4),
+        'consecutive_failures': m_state['consecutive_failures'],
         'mastery_band': m_state['mastery_band'],
         'mastery_band_label': m_state['mastery_band_label'],
         'remediation_plan_id': None,
@@ -99,6 +113,7 @@ def trigger_quiz_failure_remediation(user, attempt):
         return {
             **base_result,
             'assessment_passed': True,
+            'consecutive_failures': mastery.consecutive_failures if mastery else 0,
         }
 
     # Failed Teacher Quiz -> 1-to-1 RemediationPlan + async 5-item AI draft job
@@ -129,7 +144,7 @@ def trigger_quiz_failure_remediation(user, attempt):
             'generation_metadata': plan_meta,
         },
     )
-    AIDraftJob.objects.get_or_create(
+    job, _ = AIDraftJob.objects.get_or_create(
         source_attempt=attempt,
         kind=KIND,
         defaults={
@@ -141,7 +156,13 @@ def trigger_quiz_failure_remediation(user, attempt):
             },
         },
     )
-    display = compute_remedial_display_state(plan, student_mastery=mastery, weak_kcs=weak_kcs)
+    display = compute_remedial_display_state(
+        plan,
+        student_mastery=mastery,
+        weak_kcs=weak_kcs,
+        job=job,
+        latest_queue_status=None,
+    )
     return {
         **base_result,
         'remediation_triggered': True,
@@ -151,25 +172,28 @@ def trigger_quiz_failure_remediation(user, attempt):
     }
 
 
-def compute_remedial_display_state(plan, *, student_mastery=None, weak_kcs=None, job=None, latest_queue_status=None):
+def compute_remedial_display_state(
+    plan,
+    *,
+    student_mastery=_UNSET,
+    weak_kcs=_UNSET,
+    job=_UNSET,
+    latest_queue_status=_UNSET,
+    score_breakdown=_UNSET,
+):
     """Compute server-authoritative dynamic remedial state for a quiz_failure RemediationPlan.
 
     Unapproved remedials NEVER expose question payloads or assignment IDs to students.
     """
     if plan is None:
         return None
-    student = plan.source_attempt.student
-    skill = plan.skill
-    if student_mastery is None:
-        student_mastery = UserMastery.objects.filter(user=student, skill=skill).first()
-    m_state = mastery_state(student_mastery)
-    if weak_kcs is None:
-        weak_kcs = weak_knowledge_components(student, skill)
-    unresolved_weak = [kc for kc in weak_kcs if kc.get('needs_support')]
 
     followup_attempt = plan.followup_attempt
     if followup_attempt and followup_attempt.state == 'finalized' and followup_attempt.completed_at:
-        correct, total, ratio, pct = attempt_score_breakdown(followup_attempt)
+        if score_breakdown is not _UNSET and score_breakdown is not None:
+            correct, total, ratio, pct = score_breakdown
+        else:
+            correct, total, ratio, pct = attempt_score_breakdown(followup_attempt)
         return {
             'id': str(plan.pk),
             'status': 'completed',
@@ -186,24 +210,45 @@ def compute_remedial_display_state(plan, *, student_mastery=None, weak_kcs=None,
             'can_retry': False,
         }
 
-    if followup_attempt and followup_attempt.state in ('in_progress', 'submitted', 'awaiting_validation') and not followup_attempt.completed_at:
-        return {
-            'id': str(plan.pk),
-            'status': 'in_progress',
-            'item_count': REMEDIAL_ITEM_COUNT,
-            'explanation_available': bool((plan.explanation or '').strip()),
-            'explanation': (plan.explanation or '').strip(),
-            'assignment_id': str(plan.followup_assignment_id) if plan.followup_assignment_id else None,
-            'quest_id': str(plan.followup_assignment.quest_id) if plan.followup_assignment_id else None,
-            'attempt_id': str(followup_attempt.pk),
-            'score_correct': None,
-            'score_total': None,
-            'score_percent': None,
-            'recommended_skill_name': unresolved_weak[0]['name'] if unresolved_weak else None,
-            'can_retry': False,
-        }
+    is_in_progress = bool(
+        followup_attempt
+        and followup_attempt.state in ('in_progress', 'submitted', 'awaiting_validation')
+        and not followup_attempt.completed_at
+    )
+    is_released_active = bool(
+        plan.released_at
+        and plan.followup_assignment_id
+        and plan.followup_assignment
+        and plan.followup_assignment.is_active
+    )
 
-    if plan.released_at and plan.followup_assignment_id and plan.followup_assignment and plan.followup_assignment.is_active:
+    if is_in_progress or is_released_active:
+        student = plan.source_attempt.student
+        skill = plan.skill
+        if weak_kcs is _UNSET:
+            weak_kcs = weak_knowledge_components(student, skill)
+        unresolved_weak = [kc for kc in weak_kcs if kc.get('needs_support')]
+
+        if is_in_progress:
+            return {
+                'id': str(plan.pk),
+                'status': 'in_progress',
+                'item_count': REMEDIAL_ITEM_COUNT,
+                'explanation_available': bool((plan.explanation or '').strip()),
+                'explanation': (plan.explanation or '').strip(),
+                'assignment_id': str(plan.followup_assignment_id) if plan.followup_assignment_id else None,
+                'quest_id': str(plan.followup_assignment.quest_id) if plan.followup_assignment_id else None,
+                'attempt_id': str(followup_attempt.pk),
+                'score_correct': None,
+                'score_total': None,
+                'score_percent': None,
+                'recommended_skill_name': unresolved_weak[0]['name'] if unresolved_weak else None,
+                'can_retry': False,
+            }
+
+        if student_mastery is _UNSET:
+            student_mastery = UserMastery.objects.filter(user=student, skill=skill).first()
+        m_state = mastery_state(student_mastery)
         if not m_state['is_mastered']:
             state_name = 'ready'
             rec_skill = unresolved_weak[0]['name'] if unresolved_weak else None
@@ -230,12 +275,14 @@ def compute_remedial_display_state(plan, *, student_mastery=None, weak_kcs=None,
         }
 
     # Not yet released — never expose quest_id, assignment_id, or question payloads!
-    if latest_queue_status is None:
+    if latest_queue_status is _UNSET:
         tpl = plan.templates.filter(purpose='followup').order_by('-created_at', '-pk').first()
         if tpl:
             q_item = tpl.queue_items.order_by('-created_at', '-pk').first()
             latest_queue_status = q_item.status if q_item else None
-    if job is None:
+        else:
+            latest_queue_status = None
+    if job is _UNSET:
         job = AIDraftJob.objects.filter(source_attempt_id=plan.source_attempt_id, kind=KIND).first()
 
     if latest_queue_status in ('pending', 'in_review'):
@@ -244,7 +291,7 @@ def compute_remedial_display_state(plan, *, student_mastery=None, weak_kcs=None,
     elif job and job.status == 'failed':
         status_name = 'generation_failed'
         can_retry = True
-    elif job and job.status in ('queued', 'running'):
+    elif job and job.status == 'running':
         status_name = 'preparing'
         can_retry = False
     else:
@@ -373,7 +420,10 @@ def generate(job):
             )
             or ''
         ).strip()
-    except Exception:
+    except Exception as err:
+        from admin_engine.subscriptions import SubscriptionLimitError
+        if isinstance(err, SubscriptionLimitError):
+            raise
         explanation = f"Review the key steps for **{skill.name}** before answering the {REMEDIAL_ITEM_COUNT} practice questions below."
 
     payload['explanation'] = explanation
@@ -453,10 +503,102 @@ def store(job, generated, token):
         current.save(update_fields=['status', 'locked_until', 'last_error', 'payload'])
 
 
+def generate_sync_for_plan(user, plan):
+    """Synchronously generate and store a 5-item quiz_failure remedial on teacher request."""
+    from types import SimpleNamespace
+    from admin_engine.subscriptions import assert_subscription_writable
+    from .remediation import source_context, validate_followup_payload
+
+    source_context(user, plan.source_attempt)
+    if user.role != 'teacher':
+        raise PermissionDenied('Only the class teacher can generate remedial drafts.')
+    assert_subscription_writable(getattr(user, 'school', None))
+    if plan.origin != 'quiz_failure':
+        raise ValidationError('This generator only supports quiz failure remedials.')
+    if plan.released_at:
+        return plan
+
+    existing_pending = plan.templates.filter(
+        purpose='followup', queue_items__status__in=['pending', 'in_review']
+    ).first()
+    if existing_pending:
+        return plan
+
+    # Run AI generation OUTSIDE any database transaction/lock.
+    generated = generate(SimpleNamespace(source_attempt_id=plan.source_attempt_id))
+    if generated is None:
+        return plan
+
+    with transaction.atomic():
+        attempt = QuestAttempt.objects.select_related('quest__skill', 'class_ref__teacher', 'student').get(
+            pk=plan.source_attempt_id
+        )
+        Class.objects.select_for_update().get(pk=attempt.class_ref_id)
+        plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
+        if plan.released_at:
+            return plan
+
+        existing_pending = plan.templates.filter(
+            purpose='followup', queue_items__status__in=['pending', 'in_review']
+        ).first()
+        if existing_pending:
+            template = existing_pending
+            queue = existing_pending.queue_items.order_by('-created_at').first()
+        else:
+            payload = generated['payload']
+            validate_followup_payload(plan, payload, 'followup')
+            template = LessonTemplate.objects.create(
+                created_by=user,
+                target_class=attempt.class_ref,
+                skill=attempt.quest.skill,
+                remediation=plan,
+                purpose='followup',
+                tier='low_confidence',
+                content_payload=payload,
+                generation_metadata=generated['metadata'],
+            )
+            queue = LessonReviewQueue.objects.create(
+                template=template,
+                skill=attempt.quest.skill,
+                tier='low_confidence',
+                status='pending',
+            )
+
+        if generated.get('explanation') and not (plan.explanation or '').strip():
+            plan.explanation = generated['explanation']
+            plan.save(update_fields=['explanation'])
+
+        job, _ = AIDraftJob.objects.select_for_update().get_or_create(
+            source_attempt=attempt,
+            kind=KIND,
+            defaults={
+                'requested_by': user,
+                'status': 'succeeded',
+                'payload': {},
+            },
+        )
+        job.status = 'succeeded'
+        job.locked_until = None
+        job.last_error = ''
+        job.payload = {
+            **(job.payload if isinstance(job.payload, dict) else {}),
+            'remediation_plan_id': str(plan.pk),
+            'template_id': str(template.pk),
+            'queue_id': str(queue.pk) if queue else None,
+        }
+        job.save(update_fields=['status', 'locked_until', 'last_error', 'payload'])
+
+    return plan
+
+
 @transaction.atomic
 def release_quiz_failure_plan(user, plan, template):
     """Publish & release a teacher-approved 5-item remedial (single-stage, no practice_assignment)."""
+    from admin_engine.subscriptions import assert_subscription_writable
     from .completion import content_version, quest_snapshot
+
+    if user.role == 'teacher':
+        assert_subscription_writable(getattr(user, 'school', None))
 
     plan = RemediationPlan.objects.select_for_update().get(pk=plan.pk)
     if plan.released_at and plan.followup_assignment_id:

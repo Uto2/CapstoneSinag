@@ -116,7 +116,7 @@ export function validatePaymentDetails(methodId, details) {
     return { ok: true, reference: `${bank} · •••• ${acctDigits.slice(-4)}` };
   }
 
-  return { ok: true, reference: 'SINAG-PILOT-WAIVER' };
+  return { ok: true, reference: 'SINAG-INSTITUTIONAL' };
 }
 
 export default function PaymentMethodSection({
@@ -181,7 +181,7 @@ export default function PaymentMethodSection({
                 <PaymentMethodLogo methodId="card" size={28} />
                 <div>
                   <div className="payment-detail-title">Credit or Debit Card</div>
-                  <div className="payment-detail-sub">₱0.00 charged today under Pilot Waiver</div>
+                  <div className="payment-detail-sub">₱0.00 charged today</div>
                 </div>
               </div>
               <button type="button" className="demo-fill-link" onClick={fillDemoCard}>
@@ -327,7 +327,7 @@ export default function PaymentMethodSection({
                 <PaymentMethodLogo methodId="paypal" size={28} />
                 <div>
                   <div className="payment-detail-title">PayPal Account</div>
-                  <div className="payment-detail-sub">₱0.00 authorized today under Pilot Waiver</div>
+                  <div className="payment-detail-sub">₱0.00 authorized today</div>
                 </div>
               </div>
             </div>
@@ -346,7 +346,7 @@ export default function PaymentMethodSection({
               </div>
             </div>
             <div className="payment-safe-note">
-              <Lock size={12} /> No charge will be billed to your PayPal account during the ₱0.00 Pilot Evaluation.
+              <Lock size={12} /> No charge will be billed to your PayPal account today.
             </div>
           </>
         )}
@@ -408,19 +408,6 @@ export default function PaymentMethodSection({
           </>
         )}
 
-        {selectedMethod === 'pilot_waiver' && (
-          <div className="payment-detail-head" style={{ alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <PaymentMethodLogo methodId="pilot_waiver" size={34} />
-              <div>
-                <div className="payment-detail-title">SINAG Institutional Pilot Waiver</div>
-                <div className="payment-detail-sub">
-                  No card or wallet details required — covered for 1 full school year at ₱0.00.
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

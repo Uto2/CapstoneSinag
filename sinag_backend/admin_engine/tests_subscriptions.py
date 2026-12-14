@@ -136,7 +136,8 @@ class InstitutionalSubscriptionTests(APITestCase):
         )
         self.assertEqual(preview.status_code, 200)
         self.assertEqual(len(preview.data['plans']), 3)
-        self.assertEqual(len(preview.data['payment_methods']), 6)
+        self.assertEqual(len(preview.data['payment_methods']), 5)
+        self.assertNotIn('pilot_waiver', [m['id'] for m in preview.data['payment_methods']])
         self.assertEqual(preview.data['contact_name'], 'Dr. Elena Cruz')
 
         mail.outbox.clear()

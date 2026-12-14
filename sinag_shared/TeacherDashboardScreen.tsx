@@ -86,7 +86,10 @@ export default function TeacherDashboardScreen({
   });
   const [pendingReviews, setPendingReviews] = useState<number>(() => {
     const cachedSummary = readsCache.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
-    return Number(cachedSummary?.total_pending ?? 0);
+    if (!cachedSummary) return 0;
+    return cachedSummary.pending_remedials !== undefined || cachedSummary.pending_quizzes !== undefined || cachedSummary.pending_lessons !== undefined
+      ? Number(cachedSummary.pending_remedials ?? 0) + Number(cachedSummary.pending_quizzes ?? 0) + Number(cachedSummary.pending_lessons ?? 0)
+      : Number(cachedSummary.total_pending ?? 0);
   });
   const [, setReviewCounts] = useState({ quizzes: 0, lessons: 0 });
   const [loading, setLoading] = useState(() => !readsCache.peek('/classes/'));
@@ -161,8 +164,13 @@ export default function TeacherDashboardScreen({
       readGet('/teacher/review-queue/summary/', { params: { counts_only: 1 }, force: quiet, staleTime: 30000 })
         .then((res) => {
           if (request === sequence.current) {
-            setPendingReviews(Number(res.data?.total_pending ?? 0));
-            setReviewCounts({ quizzes: Number(res.data?.pending_quizzes ?? 0), lessons: Number(res.data?.pending_lessons ?? 0) });
+            const d = res.data || {};
+            const count =
+              d.pending_remedials !== undefined || d.pending_quizzes !== undefined || d.pending_lessons !== undefined
+                ? Number(d.pending_remedials ?? 0) + Number(d.pending_quizzes ?? 0) + Number(d.pending_lessons ?? 0)
+                : Number(d.total_pending ?? 0);
+            setPendingReviews(count);
+            setReviewCounts({ quizzes: Number(d.pending_quizzes ?? 0), lessons: Number(d.pending_lessons ?? 0) });
           }
         })
         .catch(() => {});

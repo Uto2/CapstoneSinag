@@ -1,4 +1,7 @@
 import math
+import os
+
+MAX_BKT_PROBABILITY = float(os.getenv('SINAG_BKT_MAX_PROBABILITY', '0.96'))
 
 
 def validate_bkt_parameters(p_l, p_t, p_s, p_g):
@@ -67,12 +70,23 @@ def update_bkt_probability(p_l, p_t, p_s, p_g, is_correct):
     
     return new_probability
 
+def bounded_bkt_update(p_l, p_t, p_s, p_g, is_correct, *, max_prob=MAX_BKT_PROBABILITY):
+    """Apply standard BKT update with an epistemic upper ceiling (default 0.96).
+
+    Prevents probability saturation at 0.99999+ where subsequent incorrect answers
+    cannot meaningfully pull mastery downward.
+    """
+    prior = min(float(p_l), max_prob)
+    updated = update_bkt_probability(prior, p_t, p_s, p_g, is_correct)
+    return min(max_prob, updated)
+
+
 def process_student_interaction(user_mastery, is_correct, *, effective_p_g=None):
     """
     Updates the UserMastery record in the database based on a new interaction.
-    If the probability exceeds 0.95 (95%), marks the skill as mastered.
+    If the probability meets or exceeds the mastery threshold (0.95), marks the skill as mastered.
     """
-    new_prob = update_bkt_probability(
+    new_prob = bounded_bkt_update(
         p_l=user_mastery.p_l,
         p_t=user_mastery.p_t,
         p_s=user_mastery.p_s,

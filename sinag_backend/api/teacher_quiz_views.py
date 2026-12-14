@@ -9,10 +9,12 @@ from rest_framework.views import APIView
 from sinag_core.models import Class, QuestLine, Skill
 from .teacher_quizzes import (
     create_manual_draft,
+    delete_draft_teacher_quiz,
     generate_ai_draft,
     publish_teacher_quiz,
     revise_teacher_quiz,
     serialize_teacher_quiz,
+    serialize_teacher_quizzes_bulk,
     set_topic_skip_progression,
     update_teacher_quiz,
     withdraw_teacher_quiz,
@@ -26,12 +28,14 @@ class TeacherQuizViewSet(viewsets.GenericViewSet):
         user = self.request.user
         if user.role != 'teacher':
             raise PermissionDenied('Only teachers can manage teacher quizzes.')
-        return (
+        qs = (
             QuestLine.objects.filter(created_by=user, content_origin='teacher_quiz')
             .select_related('skill', 'supersedes')
-            .prefetch_related('problems__steps__hints', 'problems__steps__micro_skill')
             .order_by('-pk')
         )
+        if self.action in ('list', 'retrieve'):
+            qs = qs.prefetch_related('problems__steps__hints', 'problems__steps__micro_skill')
+        return qs
 
     def list(self, request):
         qs = self.get_queryset()
@@ -53,7 +57,7 @@ class TeacherQuizViewSet(viewsets.GenericViewSet):
             except (TypeError, ValueError):
                 raise ValidationError({'grade_level': 'grade_level must be an integer.'})
 
-        return Response([serialize_teacher_quiz(q, include_problems=True) for q in qs])
+        return Response(serialize_teacher_quizzes_bulk(list(qs), include_problems=True))
 
     def retrieve(self, request, pk=None):
         quiz = self.get_object()
@@ -69,6 +73,11 @@ class TeacherQuizViewSet(viewsets.GenericViewSet):
         data = serialize_teacher_quiz(updated, include_problems=True)
         data['created_revision'] = created_revision
         return Response(data, status=status.HTTP_201_CREATED if created_revision else status.HTTP_200_OK)
+
+    def destroy(self, request, pk=None):
+        quiz = self.get_object()
+        delete_draft_teacher_quiz(request.user, quiz)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=['post'], url_path='generate-draft')
     def generate_draft(self, request):
@@ -126,6 +135,8 @@ class ClassTopicProgressionView(APIView):
             raise PermissionDenied('Only teachers can update topic progression settings.')
         classroom = get_object_or_404(Class, pk=class_id, teacher=request.user)
         skill = get_object_or_404(Skill, pk=skill_id)
+        from .school_skills import resolve_skill_for_school
+        resolve_skill_for_school(skill, classroom.teacher.school_id, require_accessible=True)
         if 'skip_in_progression' not in request.data:
             raise ValidationError({'skip_in_progression': 'Boolean skip_in_progression is required.'})
         raw = request.data.get('skip_in_progression')

@@ -9,7 +9,6 @@ import {
   ScrollView, Share, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { AI_REQUEST_TIMEOUT_MS, formatCreatedAt, formatRelativeAge, type TeacherClassroom as Classroom, type TeacherApi } from './teacherApi';
-import TeacherTieredPool from './TeacherTieredPool';
 import { ChoiceSheetHostModal, CompactChoiceField, type ChoiceOption } from './MobileChoiceSheet';
 import TeacherInsights from './TeacherInsights';
 import { TeacherQuizManagerPanel } from './TeacherQuizStudioModal';
@@ -42,6 +41,7 @@ type EducationalQuest = {
   skill_week_label?: string;
   skill_week_start?: number | null;
   source_kind?: 'teacher_ai' | 'deped_starter';
+  content_origin?: string;
   is_teacher_quiz?: boolean;
   is_module_quiz?: boolean;
   item_id?: string;
@@ -55,30 +55,6 @@ type EducationalQuest = {
   problem_count?: number;
   problems?: unknown[];
   progress?: any[];
-};
-type RemedialAssignmentItem = {
-  id: string;
-  assignment_id: string;
-  quest_id: string;
-  name: string;
-  skill: string;
-  skill_name: string;
-  skill_display_name?: string;
-  skill_term_number?: number;
-  skill_deped_code?: string;
-  skill_week_label?: string;
-  skill_week_start?: number | null;
-  target_student_id: string;
-  target_student_name: string;
-  remedial_kind: 'practice' | 'followup' | 'mastery_followup';
-  remedial_label: string;
-  remedial_reason_label?: string;
-  requested_by_student?: boolean;
-  status: 'completed' | 'in_progress' | 'overdue' | 'pending';
-  completed_at: string | null;
-  due_date: string | null;
-  assigned_at: string | null;
-  problem_count?: number;
 };
 
 const LESSON_QUICK_CHIPS = [
@@ -127,20 +103,12 @@ export default function TeacherClassWorkspace({
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(workspaceTab(initialTab ?? defaultTab));
   const [assignedQuests, setAssignedQuests] = useState<EducationalQuest[]>([]);
-  const [remedialAssignments, setRemedialAssignments] = useState<RemedialAssignmentItem[]>([]);
   const [availableQuests, setAvailableQuests] = useState<EducationalQuest[]>([]);
-  const [moduleQuizzes, setModuleQuizzes] = useState<EducationalQuest[]>([]);
-  const [teacherQuizzesAssigned, setTeacherQuizzesAssigned] = useState<EducationalQuest[]>([]);
-  const [teacherQuizzesReady, setTeacherQuizzesReady] = useState<EducationalQuest[]>([]);
-  const [quizSourceFilter, setQuizSourceFilter] = useState<'all' | 'module' | 'teacher'>('all');
-  const [expandedQuizGroups, setExpandedQuizGroups] = useState<Set<string>>(() => new Set());
+  const [quizRefreshNonce, setQuizRefreshNonce] = useState(0);
   const [questsLoading, setQuestsLoading] = useState(false);
-  const [homeworkSubTab, setHomeworkSubTab] = useState<'assigned' | 'remedials' | 'library'>('assigned');
+  const [homeworkSubTab, setHomeworkSubTab] = useState<'assigned' | 'library'>('assigned');
   const [homeworkTermFilter, setHomeworkTermFilter] = useState<'all' | 1 | 2 | 3>('all');
   const [homeworkSort, setHomeworkSort] = useState<'due' | 'term' | 'pending'>('due');
-  const [remedialStatusFilter, setRemedialStatusFilter] = useState<'active' | 'completed' | 'all'>('all');
-  const [remedialSort, setRemedialSort] = useState<'topic' | 'student' | 'newest'>('topic');
-  const [librarySourceFilter, setLibrarySourceFilter] = useState<'all' | 'teacher_ai' | 'deped_starter'>('all');
   const [librarySort, setLibrarySort] = useState<'topic' | 'alpha' | 'problems'>('topic');
   const [expandedHwGroups, setExpandedHwGroups] = useState<Set<string>>(() => new Set());
   const [pendingReviewCount, setPendingReviewCount] = useState(0);
@@ -148,19 +116,17 @@ export default function TeacherClassWorkspace({
   const [expandedModuleId, setExpandedModuleId] = useState<string | null>(null);
   const [termFilter, setTermFilter] = useState<'all' | 1 | 2 | 3>('all');
 
-  // Multi-Question AI Quiz Generator State
+  // Multi-Question AI Homework Generator State
   const QUIZ_COUNT_PRESETS = [1, 3, 5, 8, 10, 15, 20] as const;
   const MIN_QUIZ_QUESTIONS = 1;
   const MAX_QUIZ_QUESTIONS = 20;
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [skills, setSkills] = useState<{ id: string; name: string; term_number: number }[]>([]);
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
-  const [quizTargetModule, setQuizTargetModule] = useState<{ id: string; title: string } | null>(null);
   const [quizQuestionCountInput, setQuizQuestionCountInput] = useState<string>('5');
   const [quizFormat, setQuizFormat] = useState<'mixed' | 'multiple_choice' | 'scaffolded'>('multiple_choice');
   const [quizDifficulty, setQuizDifficulty] = useState<'easy' | 'average' | 'challenging'>('average');
   const [quizFocus, setQuizFocus] = useState('');
-  const [tieredDraft,setTieredDraft]=useState(false);
   const [generating, setGenerating] = useState(false);
   const [quizGenError, setQuizGenError] = useState('');
   const [quizGenSuccess, setQuizGenSuccess] = useState<{ title: string; note: string } | null>(null);
@@ -409,18 +375,13 @@ export default function TeacherClassWorkspace({
   useEffect(() => {
     setClassroom(null); setRoster([]); setClassSkills([]); setClassModules([]); setLoading(true);
     setExpandedTopics(new Set()); setExpandedModuleId(null);
-    setSkills([]); setSelectedSkill(null); setQuizTargetModule(null); setTopicChangeNotice('');
-    setQuizFocus(''); setTieredDraft(false); setShowGenerateModal(false);
+    setSkills([]); setSelectedSkill(null); setTopicChangeNotice('');
+    setQuizFocus(''); setShowGenerateModal(false);
     setQuizGenError(''); setQuizGenSuccess(null);
-    setAssignedQuests([]); setRemedialAssignments([]); setAvailableQuests([]); setModuleQuizzes([]); setTeacherQuizzesAssigned([]); setTeacherQuizzesReady([]);
-    setQuizSourceFilter('all');
-    setExpandedQuizGroups(new Set());
+    setAssignedQuests([]); setAvailableQuests([]);
     setHomeworkSubTab('assigned');
     setHomeworkTermFilter('all');
     setHomeworkSort('due');
-    setRemedialStatusFilter('all');
-    setRemedialSort('topic');
-    setLibrarySourceFilter('all');
     setLibrarySort('topic');
     setExpandedHwGroups(new Set());
     setQuestSearch(''); setExpandedQuestIds([]);
@@ -450,6 +411,18 @@ export default function TeacherClassWorkspace({
         ].filter(Boolean).join(' · '),
       }));
   }, [skills, classSkills, classroom?.grade_level]);
+
+  const teacherQuizSkills = useMemo(
+    () =>
+      classSkills.map((sk: any) => ({
+        id: String(sk.id),
+        name: sk.name,
+        display_name: sk.display_name || sk.name,
+        term_number: Number(sk.term_number || 1),
+        grade_level: Number(sk.grade_level || classroom?.grade_level || 7),
+      })),
+    [classSkills, classroom?.grade_level],
+  );
 
   const toggleHwGroup = useCallback((key: string) => {
     setExpandedHwGroups((prev) => {
@@ -507,99 +480,11 @@ export default function TeacherClassWorkspace({
       .map(([term, quests]) => ({ term, quests }));
   }, [filteredAssignedQuests]);
 
-  const activeRemedialCount = useMemo(
-    () => remedialAssignments.filter((r) => r.status !== 'completed').length,
-    [remedialAssignments],
-  );
-
-  const filteredRemedials = useMemo(() => {
-    const q = questSearch.trim().toLowerCase();
-    const statusOrder: Record<string, number> = { in_progress: 0, overdue: 1, pending: 2, completed: 3 };
-    const list = remedialAssignments.filter((r) => {
-      if (homeworkTermFilter !== 'all' && (r.skill_term_number || 1) !== homeworkTermFilter) {
-        return false;
-      }
-      if (remedialStatusFilter === 'active' && r.status === 'completed') return false;
-      if (remedialStatusFilter === 'completed' && r.status !== 'completed') return false;
-      if (!q) return true;
-      return `${r.name} ${r.skill_display_name || r.skill_name} ${r.skill_week_label || ''} ${r.target_student_name} ${r.remedial_label} term ${r.skill_term_number || 1}`
-        .toLowerCase()
-        .includes(q);
-    });
-    return [...list].sort((a, b) => {
-      if (remedialSort === 'newest') {
-        const at = a.assigned_at ? new Date(a.assigned_at).getTime() : 0;
-        const bt = b.assigned_at ? new Date(b.assigned_at).getTime() : 0;
-        return bt - at || (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
-      }
-      if (remedialSort === 'student') {
-        return (
-          (a.target_student_name || '').localeCompare(b.target_student_name || '') ||
-          (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9) ||
-          (a.skill_term_number || 1) - (b.skill_term_number || 1)
-        );
-      }
-      return (
-        (a.skill_term_number || 1) - (b.skill_term_number || 1) ||
-        (a.skill_week_start ?? 999) - (b.skill_week_start ?? 999) ||
-        (a.skill_display_name || a.skill_name || '').localeCompare(b.skill_display_name || b.skill_name || '') ||
-        (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9) ||
-        (a.target_student_name || '').localeCompare(b.target_student_name || '')
-      );
-    });
-  }, [remedialAssignments, homeworkTermFilter, remedialStatusFilter, remedialSort, questSearch]);
-
-  const groupedRemedials = useMemo(() => {
-    if (remedialSort === 'newest') {
-      return [] as Array<{ key: string; title: string; subtitle: string; badge: string; items: RemedialAssignmentItem[] }>;
-    }
-    const map = new Map<string, { key: string; title: string; subtitle: string; sortTerm: number; sortWeek: number; items: RemedialAssignmentItem[] }>();
-    for (const rem of filteredRemedials) {
-      const termNum = rem.skill_term_number || 1;
-      const topic = rem.skill_display_name || rem.skill_name || 'Mathematics';
-      const key = remedialSort === 'student'
-        ? `rem-student:${rem.target_student_id || rem.target_student_name}`
-        : `rem-topic:${termNum}:${rem.skill || topic}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.items.push(rem);
-      } else {
-        map.set(key, {
-          key,
-          title: remedialSort === 'student' ? rem.target_student_name : topic,
-          subtitle:
-            remedialSort === 'student'
-              ? `${Array.from(new Set(filteredRemedials.filter((x) => (x.target_student_id || x.target_student_name) === (rem.target_student_id || rem.target_student_name)).map((x) => `Term ${x.skill_term_number || 1}`))).join(' · ')}`
-              : [`Term ${termNum}`, rem.skill_week_label || null].filter(Boolean).join(' · '),
-          sortTerm: termNum,
-          sortWeek: rem.skill_week_start ?? 999,
-          items: [rem],
-        });
-      }
-    }
-    return Array.from(map.values())
-      .sort((a, b) =>
-        remedialSort === 'student'
-          ? a.title.localeCompare(b.title)
-          : a.sortTerm - b.sortTerm || a.sortWeek - b.sortWeek || a.title.localeCompare(b.title),
-      )
-      .map((g) => {
-        const doneCount = g.items.filter((i) => i.status === 'completed').length;
-        const pendingCount = g.items.length - doneCount;
-        const badge = pendingCount > 0 ? `${pendingCount} active` : `${doneCount} done`;
-        return { key: g.key, title: g.title, subtitle: g.subtitle, badge, items: g.items };
-      });
-  }, [filteredRemedials, remedialSort]);
-
   const filteredAvailableQuests = useMemo(() => {
     const q = questSearch.trim().toLowerCase();
     const list = availableQuests.filter((quest) => {
       if (homeworkTermFilter !== 'all' && (quest.skill_term_number || 1) !== homeworkTermFilter) {
         return false;
-      }
-      if (librarySourceFilter !== 'all') {
-        const src = quest.source_kind || 'deped_starter';
-        if (src !== librarySourceFilter) return false;
       }
       if (!q) return true;
       return `${quest.name} ${quest.skill_display_name || quest.skill_name} ${quest.skill_week_label || ''} term ${quest.skill_term_number || 1}`
@@ -622,7 +507,7 @@ export default function TeacherClassWorkspace({
         a.name.localeCompare(b.name)
       );
     });
-  }, [availableQuests, questSearch, homeworkTermFilter, librarySourceFilter, librarySort]);
+  }, [availableQuests, questSearch, homeworkTermFilter, librarySort]);
 
   const groupedAvailableQuests = useMemo(() => {
     const byTerm = new Map<
@@ -676,7 +561,14 @@ export default function TeacherClassWorkspace({
       ? api.readGet('/teacher/review-queue/summary/', { params: { counts_only: 1 }, staleTime: 30000 })
       : api.get('/teacher/review-queue/summary/', { params: { counts_only: 1 } });
     req
-      .then((res) => setPendingReviewCount(Number(res.data?.total_pending ?? 0)))
+      .then((res) => {
+        const d = res.data || {};
+        const count =
+          d.pending_remedials !== undefined || d.pending_quizzes !== undefined || d.pending_lessons !== undefined
+            ? Number(d.pending_remedials ?? 0) + Number(d.pending_quizzes ?? 0) + Number(d.pending_lessons ?? 0)
+            : Number(d.total_pending ?? 0);
+        setPendingReviewCount(count);
+      })
       .catch(() => {});
   }, [api]);
 
@@ -750,140 +642,41 @@ export default function TeacherClassWorkspace({
         };
       };
 
+      const isCreatedHomework = (q: EducationalQuest): boolean =>
+        q.content_origin !== 'teacher_quiz' &&
+        q.content_origin !== 'core_pool' &&
+        q.content_origin !== 'remediation' &&
+        q.content_origin !== 'question_bank' &&
+        q.source_kind === 'teacher_ai';
+
       const rawAssigned: EducationalQuest[] = (response.data.assigned ?? []).map(enrichQuest);
       const rawAvailable: EducationalQuest[] = (response.data.available ?? []).map(enrichQuest);
-      const rawModuleQuizzes: EducationalQuest[] = Array.isArray(response.data.module_quizzes)
-        ? response.data.module_quizzes.map(enrichQuest)
-        : [];
-      setModuleQuizzes(rawModuleQuizzes);
 
       if (Array.isArray(response.data.remedials)) {
-        setAssignedQuests(rawAssigned);
-        setRemedialAssignments(response.data.remedials);
-        setAvailableQuests(rawAvailable);
-        const tqObj = response.data.teacher_quizzes;
-        if (tqObj && typeof tqObj === 'object') {
-          setTeacherQuizzesAssigned((tqObj.assigned ?? []).map(enrichQuest));
-          setTeacherQuizzesReady((tqObj.ready ?? []).map(enrichQuest));
-        } else {
-          setTeacherQuizzesAssigned(
-            rawAssigned.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
-          );
-          setTeacherQuizzesReady(
-            rawAvailable.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
-          );
-        }
+        setAssignedQuests(rawAssigned.filter(isCreatedHomework));
+        setAvailableQuests(rawAvailable.filter(isCreatedHomework));
       } else {
-        // Fallback for older backend servers (e.g. live Azure before backend deploy):
-        // pull student-targeted BKT remedials & follow-ups out of `assigned` cleanly.
+        // Fallback for older backend servers: exclude student-targeted BKT remedials & non-homework items.
         const plansRes = await api.get(`/remediations/?class_id=${classId}`).catch(() => ({ data: [] }));
         const plans: any[] = Array.isArray(plansRes.data) ? plansRes.data : [];
-        const planByQuestId = new Map<string, { plan: any; kind: 'practice' | 'followup'; label: string }>();
+        const remedialQuestIds = new Set<string>();
         for (const plan of plans) {
-          if (plan?.practice?.quest_id) {
-            planByQuestId.set(String(plan.practice.quest_id), { plan, kind: 'practice', label: 'Remedial Practice' });
-          }
-          if (plan?.followup?.quest_id) {
-            planByQuestId.set(String(plan.followup.quest_id), {
-              plan,
-              kind: 'followup',
-              label: plan.practice ? 'Remedial Follow-up' : 'BKT Remedial',
-            });
-          }
+          if (plan?.practice?.quest_id) remedialQuestIds.add(String(plan.practice.quest_id));
+          if (plan?.followup?.quest_id) remedialQuestIds.add(String(plan.followup.quest_id));
         }
 
-        const hwOnly: EducationalQuest[] = [];
-        const extractedRemedials: RemedialAssignmentItem[] = [];
-        const seenRemQuestIds = new Set<string>();
-
-        for (const q of rawAssigned) {
-          const matchedPlan = planByQuestId.get(String(q.id));
+        const hwOnly = rawAssigned.filter((q) => {
+          if (!isCreatedHomework(q)) return false;
+          if (remedialQuestIds.has(String(q.id))) return false;
           const progressList = Array.isArray(q.progress) ? q.progress : [];
-          // On older backends, AI mastery follow-ups have due_date=null and a single targeted student in progress.
           const looksLikeTargetedFollowup = !q.due_date && progressList.length === 1;
-          if (matchedPlan || looksLikeTargetedFollowup) {
-            seenRemQuestIds.add(String(q.id));
-            const p0 = progressList[0];
-            const remStatus: RemedialAssignmentItem['status'] =
-              p0?.status === 'completed'
-                ? 'completed'
-                : p0?.status === 'overdue'
-                  ? 'overdue'
-                  : 'pending';
-            extractedRemedials.push({
-              id: matchedPlan ? String(matchedPlan.plan[matchedPlan.kind]?.id || q.id) : String(q.id),
-              assignment_id: matchedPlan ? String(matchedPlan.plan[matchedPlan.kind]?.id || q.id) : String(q.id),
-              quest_id: String(q.id),
-              name: q.name,
-              skill: String(q.skill || matchedPlan?.plan?.skill_id || ''),
-              skill_name: q.skill_name,
-              skill_display_name: q.skill_display_name || q.skill_name,
-              skill_term_number: q.skill_term_number || 1,
-              skill_week_label: q.skill_week_label || '',
-              skill_week_start: q.skill_week_start ?? null,
-              target_student_id: String(matchedPlan?.plan?.student_id || p0?.student || ''),
-              target_student_name: matchedPlan?.plan?.student_name || p0?.student_name || 'Targeted Student',
-              remedial_kind: matchedPlan ? matchedPlan.kind : 'mastery_followup',
-              remedial_label: matchedPlan ? matchedPlan.label : 'Additional mastery questions',
-              remedial_reason_label: matchedPlan?.plan?.remedial_reason_label || (!matchedPlan ? 'Additional mastery questions (question bank exhausted)' : undefined),
-              requested_by_student: Boolean(matchedPlan?.plan?.requested_by_student),
-              status: remStatus,
-              completed_at: p0?.completed_at || null,
-              due_date: q.due_date,
-              assigned_at: matchedPlan?.plan?.released_at || null,
-              problem_count: q.problem_count ?? q.problems?.length ?? 0,
-            });
-          } else {
-            hwOnly.push(q);
-          }
-        }
-
-        // Also surface any released RemediationPlan assignments that were excluded from `assigned` on older backends
-        for (const plan of plans) {
-          for (const kind of ['practice', 'followup'] as const) {
-            const asgn = plan?.[kind];
-            if (!asgn?.quest_id || seenRemQuestIds.has(String(asgn.quest_id))) continue;
-            seenRemQuestIds.add(String(asgn.quest_id));
-            const meta = skillById.get(String(plan.skill_id));
-            const isDone = kind === 'followup'
-              ? (plan.state === 'followup_complete' || plan.followup_attempt_state === 'finalized')
-              : plan.practice_attempt_state === 'finalized';
-            extractedRemedials.push({
-              id: String(asgn.id),
-              assignment_id: String(asgn.id),
-              quest_id: String(asgn.quest_id),
-              name: asgn.name || plan.skill_name,
-              skill: String(plan.skill_id || ''),
-              skill_name: plan.skill_name || meta?.name || '',
-              skill_display_name: meta?.display_name || plan.skill_name || '',
-              skill_term_number: meta?.term_number || 1,
-              skill_week_label: meta?.week_label || '',
-              skill_week_start: meta?.week_start ?? null,
-              target_student_id: String(plan.student_id || ''),
-              target_student_name: plan.student_name || 'Targeted Student',
-              remedial_kind: kind,
-              remedial_label: kind === 'practice' ? 'Remedial Practice' : (plan.practice ? 'Remedial Follow-up' : 'Remedial Quiz'),
-              remedial_reason_label: plan.remedial_reason_label || undefined,
-              requested_by_student: Boolean(plan.requested_by_student),
-              status: isDone ? 'completed' : 'pending',
-              completed_at: null,
-              due_date: null,
-              assigned_at: plan.released_at || null,
-              problem_count: 1,
-            });
-          }
-        }
-
-        const availOnly = rawAvailable.filter((q) => !planByQuestId.has(String(q.id)));
+          return !looksLikeTargetedFollowup;
+        });
+        const availOnly = rawAvailable.filter(
+          (q) => isCreatedHomework(q) && !remedialQuestIds.has(String(q.id)),
+        );
         setAssignedQuests(hwOnly);
-        setRemedialAssignments(extractedRemedials);
         setAvailableQuests(availOnly);
-        setTeacherQuizzesAssigned(
-          hwOnly.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
-        );
-        setTeacherQuizzesReady(
-          availOnly.filter((q) => Boolean(q.is_teacher_quiz || q.source_kind === 'teacher_ai')),
-        );
       }
     } catch (error: any) {
       Alert.alert(
@@ -1754,37 +1547,8 @@ export default function TeacherClassWorkspace({
     } catch {}
   };
 
-  const openGenerateQuizForModule = (moduleId: string | null) => {
-    if (!classId) return;
-    const mod = classModules.find((m) => m.id === moduleId);
-    // Teacher-generated AI quizzes belong to Homework / Quest Library (never the BKT Skill Tree).
-    setQuizTargetModule(null);
-    setSelectedSkill(mod ? mod.skill : null);
-    setTopicChangeNotice('');
-    setQuizGenError('');
-    setQuizGenSuccess(null);
-    setTieredDraft(false);
-    setQuizQuestionCountInput('5');
-    setQuizFormat('mixed');
-    setQuizDifficulty('average');
-    setQuizFocus('');
-    setGenerating(false);
-    setShowGenerateModal(true);
-    void ensureSkillsLoaded();
-  };
-
   const openGenerateModal = () => {
     if (!classId) return;
-    if (quizTargetModule) {
-      setQuizTargetModule(null);
-      setSelectedSkill(null);
-      setTieredDraft(false);
-      setQuizQuestionCountInput('5');
-      setQuizFormat('mixed');
-      setQuizDifficulty('average');
-      setQuizFocus('');
-      setTopicChangeNotice('');
-    }
     setQuizGenError('');
     setQuizGenSuccess(null);
     setGenerating(false);
@@ -1795,11 +1559,12 @@ export default function TeacherClassWorkspace({
   useEffect(() => {
     const tab = workspaceTab(initialTab ?? defaultTab);
     setActiveTab(tab);
-    if (tab === 'quests' || tab === 'quizzes') void loadQuests();
+    if (tab === 'quests') void loadQuests();
+    if (tab === 'quizzes') void ensureSkillsLoaded();
   }, [classId, initialTab, defaultTab, loadQuests]);
 
   const generateQuiz = async () => {
-    if ((!selectedSkill && !quizTargetModule) || generating) return;
+    if (!selectedSkill || generating) return;
     if (quizQuestionCount === null) {
       setQuizGenError(quizCountState.error || `Enter a whole number of questions between ${MIN_QUIZ_QUESTIONS} and ${MAX_QUIZ_QUESTIONS}.`);
       return;
@@ -1809,31 +1574,25 @@ export default function TeacherClassWorkspace({
     setQuizGenSuccess(null);
     try {
       await api.post('/rag/generate-quiz/', {
-        skill_id: selectedSkill || undefined,
+        skill_id: selectedSkill,
         class_id: classId,
-        module_id: quizTargetModule?.id || undefined,
         question_count: quizQuestionCount,
         question_format: quizFormat,
         difficulty: quizDifficulty,
         focus_context: quizFocus.trim() || undefined,
       }, { timeout: AI_REQUEST_TIMEOUT_MS });
       setTopicChangeNotice('');
-      if (!quizTargetModule) {
-        setQuizFocus('');
-      }
+      setQuizFocus('');
       refreshReviewSummary();
-      const destinationNote = quizTargetModule
-        ? `Once you approve it in the AI Review Queue, it will publish directly inside "${quizTargetModule.title}".`
-        : 'Review, adjust with AI Co-Pilot, and approve it in your AI Review Queue. Once approved, it appears in your Quizzes tab ready to assign to your class (separate from Skill Tree & BKT mastery).';
       setQuizGenSuccess({
-        title: 'Quiz Draft Sent for Teacher Approval',
-        note: destinationNote,
+        title: 'Homework Draft Sent for Teacher Approval',
+        note: 'Review, adjust with AI Co-Pilot, and approve it in your AI Review Queue. Once approved, it appears in Homework → Ready to Assign for your class (separate from Quizzes & BKT mastery).',
       });
     } catch (error: any) {
       setQuizGenError(
         formatTeacherError(
           error,
-          'AI quiz drafting failed or timed out. Please try again (or try 3 questions).',
+          'AI homework drafting failed or timed out. Please try again (or try 3 questions).',
         ),
       );
     } finally {
@@ -1844,7 +1603,8 @@ export default function TeacherClassWorkspace({
   const selectTab = (tab: WorkspaceTab) => {
     if (tab === 'roster' || tab === 'curriculum' || tab === 'analytics') beginJourney(`teacher.${tab}`);
     setActiveTab(tab);
-    if (tab === 'quests' || tab === 'quizzes') void loadQuests();
+    if (tab === 'quests') void loadQuests();
+    if (tab === 'quizzes') void ensureSkillsLoaded();
   };
 
   const [loadingFiveModuleExpansion, setLoadingFiveModuleExpansion] = useState(false);
@@ -1906,7 +1666,7 @@ export default function TeacherClassWorkspace({
     }
   };
 
-  const unassignQuest = (quest: EducationalQuest) => Alert.alert('Remove homework?', `${quest.name} will return to the available quest library.`, [
+  const unassignQuest = (quest: EducationalQuest) => Alert.alert('Remove homework?', `${quest.name} will return to Ready to Assign.`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: async () => {
       try { await api.post(`/classes/${classId}/unassign-quest/${quest.id}/`); await loadQuests(); }
@@ -2497,7 +2257,7 @@ export default function TeacherClassWorkspace({
                         >
                           <MaterialIcons name="publish" size={16} color={teacherColors.success} />
                           <Text style={{ flex: 1, fontSize: 11.5, fontWeight: '700', color: teacherColors.success, lineHeight: 16 }}>
-                            All items inside are still DRAFT. Tap here to set this module&apos;s lessons &amp; quizzes LIVE.
+                            All items inside are still DRAFT. Tap here to set this module&apos;s content LIVE.
                           </Text>
                         </Pressable>
                       )}
@@ -2513,7 +2273,7 @@ export default function TeacherClassWorkspace({
                         const needsReview =
                           item.status === 'pending_review' ||
                           item.status === 'rejected' ||
-                          (item.type === 'ai_lesson' && item.status === 'draft');
+                          ((item.type === 'ai_lesson' || item.ai_generated) && item.status === 'draft' && !item.reviewed_at);
                         const typeLabel =
                           item.type === 'ai_lesson'
                             ? 'AI Lesson'
@@ -2617,14 +2377,14 @@ export default function TeacherClassWorkspace({
                         );
                       })}
 
-                      {/* Add Lesson or AI Item Button */}
+                      {/* Add Lesson Button */}
                       <Pressable
                         accessibilityRole="button"
                         onPress={() => { setAddItemModuleId(mod.id); setShowAddItem(true); }}
                         style={styles.addItemTrigger}
                       >
                         <MaterialIcons name="add-circle-outline" size={16} color={teacherColors.primary} />
-                        <Text style={styles.addItemTriggerText}>Add lesson or quiz</Text>
+                        <Text style={styles.addItemTriggerText}>Add lesson</Text>
                       </Pressable>
                       </>}
                     </View>
@@ -2644,7 +2404,7 @@ export default function TeacherClassWorkspace({
             <View style={styles.tipCard}>
               <MaterialIcons name="verified-user" size={19} color={teacherColors.primary} />
               <Text style={styles.tipText}>
-                Teacher-in-the-Loop: Every AI-generated lesson, quiz, and Co-Pilot revision stays hidden from students until you approve it.
+                Teacher-in-the-Loop: Every AI-generated lesson and Co-Pilot revision stays hidden from students until you approve it.
               </Text>
             </View>
           }
@@ -2662,7 +2422,7 @@ export default function TeacherClassWorkspace({
             <View style={{ flex: 1 }}>
               <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Homework</Text>
               <Text style={styles.hwSectionSub}>
-                Create & assign class Homework, or track BKT Remedials
+                Generate and assign class homework
               </Text>
             </View>
             <Pressable
@@ -2676,12 +2436,36 @@ export default function TeacherClassWorkspace({
             </Pressable>
           </View>
 
-          {/* 3-Subtab Switcher: Assigned Homework | BKT Remedials | Quest Library */}
+          {pendingReviewCount > 0 && reviewQueueRoute ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(reviewQueueRoute as any)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: teacherColors.aiVioletSoft,
+                borderWidth: 1,
+                borderColor: teacherColors.aiVioletBorder,
+                borderRadius: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 12,
+              }}
+            >
+              <MaterialIcons name="rate-review" size={17} color={teacherColors.aiViolet} />
+              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: teacherColors.aiViolet }}>
+                {pendingReviewCount} pending {pendingReviewCount === 1 ? 'draft' : 'drafts'} awaiting approval in Review Queue
+              </Text>
+              <MaterialIcons name="chevron-right" size={18} color={teacherColors.aiViolet} />
+            </Pressable>
+          ) : null}
+
+          {/* 2-Subtab Switcher: Assigned Homework | Ready to Assign */}
           <View style={styles.hwSubTabRow}>
             {([
-              { id: 'assigned', label: 'Homework', count: assignedQuests.length },
-              { id: 'remedials', label: 'Remedials', count: remedialAssignments.length, highlight: activeRemedialCount > 0 },
-              { id: 'library', label: 'Quest Library', count: availableQuests.length },
+              { id: 'assigned', label: 'Assigned', count: assignedQuests.length },
+              { id: 'library', label: 'Ready to Assign', count: availableQuests.length },
             ] as const).map((sub) => {
               const active = homeworkSubTab === sub.id;
               return (
@@ -2699,14 +2483,12 @@ export default function TeacherClassWorkspace({
                     style={[
                       styles.hwSubTabCount,
                       active && styles.hwSubTabCountActive,
-                      'highlight' in sub && sub.highlight && !active && { backgroundColor: teacherColors.aiVioletSoft },
                     ]}
                   >
                     <Text
                       style={[
                         styles.hwSubTabCountText,
                         active && styles.hwSubTabCountTextActive,
-                        'highlight' in sub && sub.highlight && !active && { color: teacherColors.aiViolet },
                       ]}
                     >
                       {sub.count}
@@ -2750,10 +2532,8 @@ export default function TeacherClassWorkspace({
               onChangeText={setQuestSearch}
               placeholder={
                 homeworkSubTab === 'assigned'
-                  ? 'Search homework by title, topic, or week...'
-                  : homeworkSubTab === 'remedials'
-                    ? 'Search remedials by student, topic, or title...'
-                    : 'Search quest library by title, topic, or week...'
+                  ? 'Search assigned homework by title, topic, or week...'
+                  : 'Search ready homework by title, topic, or week...'
               }
               placeholderTextColor={teacherColors.inkSubtle}
               style={styles.rosterSearchInput}
@@ -2928,18 +2708,24 @@ export default function TeacherClassWorkspace({
                     </Text>
                     <Text style={styles.smallEmptyText}>
                       {assignedQuests.length === 0
-                        ? 'Tap "Generate" above to draft a new AI quiz (approve in Review Queue), or assign an existing quiz from Quest Library.'
+                        ? availableQuests.length > 0
+                          ? `You have ${availableQuests.length} approved homework ${availableQuests.length === 1 ? 'draft' : 'drafts'} in Ready to Assign, or tap "Generate" above to create new homework.`
+                          : 'Tap "Generate" above to draft new AI homework (approve in Review Queue), then assign it from Ready to Assign.'
                         : 'Try clearing your search or switching the Term filter.'}
                     </Text>
                     {assignedQuests.length === 0 && (
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
                         <Pressable onPress={() => setHomeworkSubTab('library')} style={styles.hwEmptySecondaryBtn}>
-                          <MaterialIcons name="auto-stories" size={15} color={teacherColors.primary} />
-                          <Text style={styles.hwEmptySecondaryText}>Open Quest Library</Text>
+                          <MaterialIcons name="assignment-turned-in" size={15} color={teacherColors.primary} />
+                          <Text style={styles.hwEmptySecondaryText}>
+                            {availableQuests.length > 0
+                              ? `Ready to Assign (${availableQuests.length})`
+                              : 'Ready to Assign'}
+                          </Text>
                         </Pressable>
                         <Pressable onPress={openGenerateModal} style={styles.generateButton}>
                           <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
-                          <Text style={styles.generateButtonText}>Generate AI Quiz</Text>
+                          <Text style={styles.generateButtonText}>Generate Homework</Text>
                         </Pressable>
                       </View>
                     )}
@@ -2969,182 +2755,10 @@ export default function TeacherClassWorkspace({
             );
           })()}
 
-          {/* ========== SUB-TAB 2: BKT REMEDIALS & FOLLOW-UPS ========== */}
-          {homeworkSubTab === 'remedials' && (() => {
-            const renderRemedialCard = (rem: RemedialAssignmentItem) => {
-              const topicLabel = rem.skill_display_name || rem.skill_name;
-              const termNum = rem.skill_term_number || 1;
-              const statusTone =
-                rem.status === 'completed'
-                  ? { bg: teacherColors.successSoft, fg: teacherColors.success, label: rem.completed_at ? `Done ${new Date(rem.completed_at).toLocaleDateString()}` : 'Completed' }
-                  : rem.status === 'in_progress'
-                    ? { bg: '#FEF3C7', fg: '#B45309', label: 'In Progress' }
-                    : rem.status === 'overdue'
-                      ? { bg: teacherColors.dangerSoft, fg: teacherColors.danger, label: 'Overdue' }
-                      : { bg: teacherColors.aiVioletSoft, fg: teacherColors.aiViolet, label: 'Pending' };
-              return (
-                <View key={rem.assignment_id} style={[styles.questCard, styles.remedialAssignCard]}>
-                  <View style={[styles.questIcon, { backgroundColor: teacherColors.aiVioletSoft }]}>
-                    <MaterialIcons name="auto-awesome" size={20} color={teacherColors.aiViolet} />
-                  </View>
-                  <View style={styles.questCopy}>
-                    <View style={styles.questTagRow}>
-                      <View style={[styles.questTagPill, styles.questTagRemedial]}>
-                        <Text style={[styles.questTagText, { color: teacherColors.aiViolet }]}>
-                          {rem.remedial_label.toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={[styles.questTagPill, styles.questTagTerm]}>
-                        <Text style={[styles.questTagText, { color: teacherColors.inkSecondary }]}>TERM {termNum}</Text>
-                      </View>
-                      {rem.skill_week_label ? (
-                        <Text style={styles.questWeekText}>{rem.skill_week_label}</Text>
-                      ) : null}
-                    </View>
-                    <Text style={styles.questName}>{rem.name}</Text>
-                    {rem.remedial_reason_label ? (
-                      <Text style={[styles.questMeta, { color: teacherColors.inkSecondary, fontWeight: '700' }]}>
-                        {rem.remedial_reason_label}
-                      </Text>
-                    ) : null}
-                    <Text style={styles.questMeta}>
-                      {topicLabel} {'·'} {rem.problem_count ?? 0} {(rem.problem_count ?? 0) === 1 ? 'problem' : 'problems'}
-                    </Text>
-                    <View style={styles.remedialFooterRow}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
-                        <MaterialIcons name="person" size={14} color={teacherColors.aiViolet} />
-                        <Text style={styles.remedialStudentLabel} numberOfLines={1}>
-                          For: {rem.target_student_name}
-                        </Text>
-                      </View>
-                      <View style={[styles.questTagPill, { backgroundColor: statusTone.bg }]}>
-                        <Text style={[styles.questTagText, { color: statusTone.fg }]}>{statusTone.label}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              );
-            };
-
-            const isSearching = questSearch.trim().length > 0;
-            return (
-              <>
-                <View style={[styles.hwSortBar, { justifyContent: 'space-between' }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                    {([
-                      { id: 'all', label: `All (${remedialAssignments.length})` },
-                      { id: 'active', label: `Active (${activeRemedialCount})` },
-                      { id: 'completed', label: `Done (${remedialAssignments.length - activeRemedialCount})` },
-                    ] as const).map((st) => {
-                      const active = remedialStatusFilter === st.id;
-                      return (
-                        <Pressable
-                          key={st.id}
-                          onPress={() => setRemedialStatusFilter(st.id)}
-                          style={[styles.hwSortChip, active && styles.hwSortChipPurple]}
-                        >
-                          <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextPurple]}>
-                            {st.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push({ pathname: remediationRoute, params: { classId } } as any)}
-                    style={styles.remedialLinkBtn}
-                  >
-                    <MaterialIcons name="healing" size={14} color={teacherColors.aiViolet} />
-                    <Text style={styles.remedialLinkBtnText}>Manage</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.hwSortBar}>
-                  <Text style={styles.hwSortLabel}>GROUP / SORT:</Text>
-                  {([
-                    { id: 'topic', label: 'By Topic' },
-                    { id: 'student', label: 'By Student' },
-                    { id: 'newest', label: 'Newest' },
-                  ] as const).map((opt) => {
-                    const active = remedialSort === opt.id;
-                    return (
-                      <Pressable
-                        key={opt.id}
-                        onPress={() => setRemedialSort(opt.id)}
-                        style={[styles.hwSortChip, active && styles.hwSortChipPurple]}
-                      >
-                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextPurple]}>
-                          {opt.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.hwSectionSub, { marginBottom: 10 }]}>
-                  Student-targeted BKT mastery checks · Updates Skill Tree mastery · Hidden from student Assignments
-                </Text>
-
-                {!filteredRemedials.length && !questsLoading ? (
-                  <View style={[styles.smallEmpty, { backgroundColor: '#FAF5FF', borderColor: '#E9D5FF' }]}>
-                    <MaterialIcons name="healing" size={28} color={teacherColors.aiViolet} />
-                    <Text style={styles.smallEmptyTitle}>
-                      {remedialAssignments.length === 0 ? 'No BKT remedials yet' : 'No matching remedials'}
-                    </Text>
-                    <Text style={styles.smallEmptyText}>
-                      {remedialAssignments.length === 0
-                        ? 'Approved student remedials and BKT follow-up quizzes appear here, organized by Topic or Student.'
-                        : 'Try switching status filter (All / Active / Done) or clearing search.'}
-                    </Text>
-                  </View>
-                ) : remedialSort === 'newest' ? (
-                  filteredRemedials.map(renderRemedialCard)
-                ) : (
-                  groupedRemedials.map((group, idx) => {
-                    // Auto-expand while searching or if there are <= 2 groups; otherwise tap to expand so long lists stay compact.
-                    const isExpanded = isSearching || groupedRemedials.length <= 2
-                      ? !expandedHwGroups.has(`collapse:${group.key}`)
-                      : expandedHwGroups.has(group.key) || (idx === 0 && expandedHwGroups.size === 0);
-                    const toggleKey = isSearching || groupedRemedials.length <= 2 ? `collapse:${group.key}` : group.key;
-                    return (
-                      <View key={group.key} style={{ marginBottom: 10 }}>
-                        <Pressable
-                          onPress={() => toggleHwGroup(toggleKey)}
-                          style={[styles.hwGroupHeader, styles.hwGroupHeaderPurple]}
-                        >
-                          <MaterialIcons
-                            name={remedialSort === 'student' ? 'person' : isExpanded ? 'folder-open' : 'folder'}
-                            size={18}
-                            color={teacherColors.aiViolet}
-                          />
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.hwGroupTitle} numberOfLines={1}>{group.title}</Text>
-                            {!!group.subtitle && (
-                              <Text style={styles.hwGroupSub} numberOfLines={1}>{group.subtitle}</Text>
-                            )}
-                          </View>
-                          <View style={[styles.hwGroupCountPill, { backgroundColor: teacherColors.aiVioletSoft }]}>
-                            <Text style={[styles.hwGroupCountText, { color: teacherColors.aiViolet }]}>
-                              {group.items.length} · {group.badge}
-                            </Text>
-                          </View>
-                          <MaterialIcons name={isExpanded ? 'expand-less' : 'expand-more'} size={20} color={teacherColors.aiViolet} />
-                        </Pressable>
-                        {isExpanded && group.items.map(renderRemedialCard)}
-                      </View>
-                    );
-                  })
-                )}
-              </>
-            );
-          })()}
-
-          {/* ========== SUB-TAB 3: QUEST LIBRARY ========== */}
+          {/* ========== SUB-TAB 2: READY TO ASSIGN HOMEWORK ========== */}
           {homeworkSubTab === 'library' && (() => {
             const renderLibraryCard = (quest: EducationalQuest) => {
               const topicLabel = quest.skill_display_name || quest.skill_name;
-              const isTeacherAI = quest.source_kind === 'teacher_ai';
               const problemCount = quest.problem_count ?? quest.problems?.length ?? 0;
               return (
                 <Pressable
@@ -3152,18 +2766,18 @@ export default function TeacherClassWorkspace({
                   onPress={() => assignQuest(quest)}
                   style={styles.questCard}
                 >
-                  <View style={[styles.questIcon, isTeacherAI ? { backgroundColor: teacherColors.aiVioletSoft } : styles.questIconAvailable]}>
+                  <View style={[styles.questIcon, { backgroundColor: teacherColors.aiVioletSoft }]}>
                     <MaterialIcons
-                      name={isTeacherAI ? 'auto-awesome' : 'auto-stories'}
+                      name="assignment"
                       size={21}
-                      color={isTeacherAI ? teacherColors.aiViolet : teacherColors.accentGoldText}
+                      color={teacherColors.aiViolet}
                     />
                   </View>
                   <View style={styles.questCopy}>
                     <View style={styles.questTagRow}>
-                      <View style={[styles.questTagPill, isTeacherAI ? styles.questTagRemedial : styles.questTagStarter]}>
-                        <Text style={[styles.questTagText, { color: isTeacherAI ? teacherColors.aiViolet : teacherColors.accentGoldText }]}>
-                          {isTeacherAI ? 'TEACHER / AI' : 'DEPED STARTER'}
+                      <View style={[styles.questTagPill, styles.questTagRemedial]}>
+                        <Text style={[styles.questTagText, { color: teacherColors.aiViolet }]}>
+                          READY HOMEWORK
                         </Text>
                       </View>
                       <View style={[styles.questTagPill, styles.questTagTerm]}>
@@ -3204,27 +2818,6 @@ export default function TeacherClassWorkspace({
             return (
               <>
                 <View style={styles.hwSortBar}>
-                  {([
-                    { id: 'all', label: 'All Sources' },
-                    { id: 'teacher_ai', label: 'My AI / Teacher' },
-                    { id: 'deped_starter', label: 'DepEd Starter' },
-                  ] as const).map((src) => {
-                    const active = librarySourceFilter === src.id;
-                    return (
-                      <Pressable
-                        key={src.id}
-                        onPress={() => setLibrarySourceFilter(src.id)}
-                        style={[styles.hwSortChip, active && styles.hwSortChipActive]}
-                      >
-                        <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
-                          {src.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <View style={styles.hwSortBar}>
                   <Text style={styles.hwSortLabel}>SORT:</Text>
                   {([
                     { id: 'topic', label: 'Term & Topic' },
@@ -3247,19 +2840,26 @@ export default function TeacherClassWorkspace({
                 </View>
 
                 <Text style={[styles.hwSectionSub, { marginBottom: 10 }]}>
-                  Reusable Grade {classroom.grade_level} quizzes · Tap any quiz (+ button) to assign as Class Homework, or tap Generate above to create a new one.
+                  Approved homework you created for Grade {classroom.grade_level} · Tap + to assign to this class, or tap Generate above to draft new homework.
                 </Text>
 
                 {!filteredAvailableQuests.length && !questsLoading ? (
                   <View style={styles.smallEmpty}>
+                    <MaterialIcons name="assignment-turned-in" size={28} color={teacherColors.inkSubtle} />
                     <Text style={styles.smallEmptyTitle}>
-                      {availableQuests.length === 0 ? 'No grade-level quests available' : 'No matching quests'}
+                      {availableQuests.length === 0 ? 'No approved homework ready yet' : 'No matching homework'}
                     </Text>
                     <Text style={styles.smallEmptyText}>
                       {availableQuests.length === 0
-                        ? `Tap Generate above to draft a new homework quiz for Grade ${classroom.grade_level}.`
-                        : 'Try clearing your search or switching Term / Source filters.'}
+                        ? `Tap "Generate" above to draft AI homework for Grade ${classroom.grade_level}. Once approved in Review Queue, it appears here ready to assign.`
+                        : 'Try clearing your search or switching the Term filter.'}
                     </Text>
+                    {availableQuests.length === 0 && (
+                      <Pressable onPress={openGenerateModal} style={[styles.generateButton, { marginTop: 12 }]}>
+                        <MaterialIcons name="auto-awesome" size={14} color={teacherColors.aiViolet} />
+                        <Text style={styles.generateButtonText}>Generate Homework</Text>
+                      </Pressable>
+                    )}
                   </View>
                 ) : librarySort !== 'topic' ? (
                   filteredAvailableQuests.map(renderLibraryCard)
@@ -3268,7 +2868,7 @@ export default function TeacherClassWorkspace({
                     <View key={termGroup.term} style={{ marginBottom: 10 }}>
                       <View style={styles.libraryTermDivider}>
                         <Text style={styles.libraryTermDividerText}>
-                          TERM {termGroup.term} · {termGroup.total} {termGroup.total === 1 ? 'QUEST' : 'QUESTS'}
+                          TERM {termGroup.term} · {termGroup.total} {termGroup.total === 1 ? 'HOMEWORK' : 'HOMEWORKS'}
                         </Text>
                       </View>
                       {termGroup.topicGroups.map((tg) => {
@@ -3289,7 +2889,7 @@ export default function TeacherClassWorkspace({
                               </View>
                               <View style={styles.hwGroupCountPill}>
                                 <Text style={styles.hwGroupCountText}>
-                                  {tg.quests.length} {tg.quests.length === 1 ? 'quiz' : 'quizzes'}
+                                  {tg.quests.length} {tg.quests.length === 1 ? 'set' : 'sets'}
                                 </Text>
                               </View>
                               <MaterialIcons
@@ -3313,17 +2913,25 @@ export default function TeacherClassWorkspace({
         </ScrollView>
       )}
 
-      {/* ================= TAB 4: QUIZZES (MODULE & TEACHER QUIZZES BY TERM & TOPIC) ================= */}
+      {/* ================= TAB 4: QUIZZES (TEACHER QUIZZES & PROGRESSION) ================= */}
       {activeTab === 'quizzes' && (
         <ScrollView
           contentContainerStyle={styles.workspaceContent}
-          refreshControl={<RefreshControl refreshing={questsLoading} onRefresh={loadQuests} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={false}
+              onRefresh={() => {
+                setQuizRefreshNonce((n) => n + 1);
+                void ensureSkillsLoaded();
+              }}
+            />
+          }
         >
           <View style={styles.hwTopHeaderRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.workspaceTitle, { marginBottom: 0 }]}>Quizzes</Text>
               <Text style={styles.hwSectionSub}>
-                Teacher Quizzes, Extra Practice &amp; Topic Progression
+                Create, generate, and manage all class quizzes &amp; topic progression
               </Text>
             </View>
           </View>
@@ -3332,478 +2940,11 @@ export default function TeacherClassWorkspace({
             <TeacherQuizManagerPanel
               api={api}
               classroom={classroom}
-              skills={classSkills.map((sk: any) => ({
-                id: String(sk.id),
-                name: sk.name,
-                display_name: sk.display_name || sk.name,
-                term_number: Number(sk.term_number || 1),
-                grade_level: Number(sk.grade_level || classroom.grade_level),
-              }))}
+              skills={teacherQuizSkills}
+              refreshNonce={quizRefreshNonce}
+              onPreviewQuiz={openQuestPreview}
             />
           ) : null}
-
-          {pendingReviewCount > 0 && reviewQueueRoute ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push(reviewQueueRoute as any)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                backgroundColor: teacherColors.aiVioletSoft,
-                borderWidth: 1,
-                borderColor: teacherColors.aiVioletBorder,
-                borderRadius: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                marginBottom: 12,
-              }}
-            >
-              <MaterialIcons name="rate-review" size={17} color={teacherColors.aiViolet} />
-              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: teacherColors.aiViolet }}>
-                {pendingReviewCount} pending {pendingReviewCount === 1 ? 'review' : 'reviews'} awaiting teacher approval
-              </Text>
-              <MaterialIcons name="chevron-right" size={18} color={teacherColors.aiViolet} />
-            </Pressable>
-          ) : null}
-
-          {/* Shared Term Filter Pills */}
-          <View style={[styles.termFilterRow, { marginBottom: 10 }]}>
-            {([
-              { id: 'all', label: 'All Terms' },
-              { id: 1, label: 'Term 1' },
-              { id: 2, label: 'Term 2' },
-              { id: 3, label: 'Term 3' },
-            ] as const).map((t) => {
-              const active = homeworkTermFilter === t.id;
-              return (
-                <Pressable
-                  key={String(t.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setHomeworkTermFilter(t.id)}
-                  style={[styles.termFilterPill, active && styles.termFilterPillActive]}
-                >
-                  <Text style={[styles.termFilterPillText, active && styles.termFilterPillTextActive]}>
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Search Bar */}
-          <View style={styles.search}>
-            <MaterialIcons name="search" size={18} color={teacherColors.inkSubtle} />
-            <TextInput
-              value={questSearch}
-              onChangeText={setQuestSearch}
-              placeholder="Search quizzes, modules, or topics…"
-              placeholderTextColor={teacherColors.inkSubtle}
-              style={styles.searchInput}
-            />
-            {questSearch ? (
-              <Pressable accessibilityLabel="Clear search" onPress={() => setQuestSearch('')}>
-                <MaterialIcons name="close" size={18} color={teacherColors.inkMuted} />
-              </Pressable>
-            ) : null}
-          </View>
-
-          {(() => {
-            // Sync live/draft state from classModules if already loaded so bulk changes in Content reflect immediately.
-            const liveModuleMap = new Map<string, any>();
-            const liveItemMap = new Map<string, { mod: any; item: any }>();
-            for (const mod of classModules) {
-              liveModuleMap.set(String(mod.id), mod);
-              for (const it of (mod.items ?? [])) {
-                if (it.type === 'activity' && (it.quest_id || it.quest)) {
-                  liveItemMap.set(String(it.id), { mod, item: it });
-                }
-              }
-            }
-
-            // Build fallback module quizzes from classModules if backend module_quizzes hasn't loaded or older API is active.
-            const baseModuleQuizzes: EducationalQuest[] =
-              moduleQuizzes.length > 0
-                ? moduleQuizzes.map((mq) => {
-                    const liveEntry = mq.item_id ? liveItemMap.get(String(mq.item_id)) : undefined;
-                    if (!liveEntry) return mq;
-                    const modPub = Boolean(liveEntry.mod.is_published);
-                    const itStatus = liveEntry.item.status;
-                    return {
-                      ...mq,
-                      module_is_published: modPub,
-                      item_status: itStatus,
-                      is_live: modPub && itStatus === 'published',
-                    };
-                  })
-                : classModules.flatMap((mod) => {
-                    const sk = skillMetaById.get(mod.skill);
-                    return (mod.items ?? [])
-                      .filter((it: any) => it.type === 'activity' && Boolean(it.quest_id || it.quest))
-                      .map((it: any): EducationalQuest => {
-                        const qid = String(it.quest_id || it.quest);
-                        const isAi = Boolean(it.ai_generated);
-                        return {
-                          id: qid,
-                          item_id: String(it.id),
-                          module_id: String(mod.id),
-                          module_title: mod.title,
-                          module_is_published: Boolean(mod.is_published),
-                          item_status: it.status,
-                          is_live: Boolean(mod.is_published && it.status === 'published'),
-                          name: it.title || mod.title,
-                          skill: String(mod.skill || ''),
-                          skill_name: sk?.name || mod.skill_name || 'Curriculum Topic',
-                          skill_display_name: sk?.display_name || sk?.name || mod.skill_name || 'Curriculum Topic',
-                          skill_term_number: Number(sk?.term_number ?? mod.skill_term_number ?? 1),
-                          skill_week_label: sk?.week_label || '',
-                          skill_week_start: sk?.week_start ?? null,
-                          source_kind: isAi ? 'teacher_ai' : 'deped_starter',
-                          is_teacher_quiz: isAi,
-                          is_module_quiz: true,
-                          is_assigned: false,
-                          due_date: null,
-                          progress: [],
-                        };
-                      });
-                  });
-
-            // Merge module quizzes + standalone teacher quizzes without duplicating quests already inside modules.
-            const combinedQuizzes: EducationalQuest[] = [];
-            const seenQuestIds = new Set<string>();
-            for (const mq of baseModuleQuizzes) {
-              combinedQuizzes.push(mq);
-              seenQuestIds.add(String(mq.id));
-            }
-            for (const tq of teacherQuizzesAssigned) {
-              if (!seenQuestIds.has(String(tq.id))) {
-                combinedQuizzes.push({ ...tq, is_module_quiz: false, is_assigned: true, is_live: true });
-                seenQuestIds.add(String(tq.id));
-              }
-            }
-            for (const tq of teacherQuizzesReady) {
-              if (!seenQuestIds.has(String(tq.id))) {
-                combinedQuizzes.push({ ...tq, is_module_quiz: false, is_assigned: false, is_live: false });
-                seenQuestIds.add(String(tq.id));
-              }
-            }
-
-            const q = questSearch.trim().toLowerCase();
-            const filteredQuizzes = combinedQuizzes.filter((item) => {
-              if (homeworkTermFilter !== 'all' && Number(item.skill_term_number || 1) !== homeworkTermFilter) {
-                return false;
-              }
-              if (quizSourceFilter === 'module' && !item.is_module_quiz) return false;
-              if (quizSourceFilter === 'teacher' && !item.is_teacher_quiz) return false;
-              if (!q) return true;
-              const hay = `${item.name} ${item.module_title || ''} ${item.skill_display_name || item.skill_name || ''} ${item.skill_week_label || ''} term ${item.skill_term_number || 1}`.toLowerCase();
-              return hay.includes(q);
-            });
-
-            // Group & sort by Term -> Curriculum Topic (week order + topic name) -> Quiz Title
-            const byTerm = new Map<
-              number,
-              Map<string, { key: string; topic: string; weekLabel: string; weekStart: number; quizzes: EducationalQuest[] }>
-            >();
-            for (const quiz of filteredQuizzes) {
-              const term = Number(quiz.skill_term_number || 1);
-              const topic = quiz.skill_display_name || quiz.skill_name || 'Mathematics';
-              const topicKey = `quiz:${term}:${quiz.skill || topic}`;
-              let topics = byTerm.get(term);
-              if (!topics) {
-                topics = new Map();
-                byTerm.set(term, topics);
-              }
-              const existing = topics.get(topicKey);
-              if (existing) {
-                existing.quizzes.push(quiz);
-              } else {
-                topics.set(topicKey, {
-                  key: topicKey,
-                  topic,
-                  weekLabel: quiz.skill_week_label || '',
-                  weekStart: quiz.skill_week_start ?? 999,
-                  quizzes: [quiz],
-                });
-              }
-            }
-
-            const groupedQuizzesByTerm = Array.from(byTerm.entries())
-              .sort((a, b) => a[0] - b[0])
-              .map(([term, topics]) => {
-                const topicGroups = Array.from(topics.values())
-                  .map((g) => ({
-                    ...g,
-                    quizzes: [...g.quizzes].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
-                  }))
-                  .sort((a, b) => a.weekStart - b.weekStart || a.topic.localeCompare(b.topic));
-                const total = topicGroups.reduce((sum, g) => sum + g.quizzes.length, 0);
-                return { term, total, topicGroups };
-              });
-
-            const allTopicKeys = groupedQuizzesByTerm.flatMap((tg) => tg.topicGroups.map((g) => g.key));
-            const allExpanded = allTopicKeys.length > 0 && allTopicKeys.every((k) => expandedQuizGroups.has(k));
-            const isSearching = q.length > 0;
-
-            const toggleQuizTopicGroup = (key: string) => {
-              setExpandedQuizGroups((prev) => {
-                const next = new Set(prev);
-                if (next.has(key)) next.delete(key);
-                else next.add(key);
-                return next;
-              });
-            };
-
-            const renderQuizCard = (quest: EducationalQuest) => {
-              const progress = Array.isArray(quest.progress) ? quest.progress : [];
-              const done = progress.filter((p: any) => p.status === 'completed').length;
-              const total = progress.length || learnerCount;
-              const expanded = expandedQuestIds.includes(quest.id);
-              const isModule = Boolean(quest.is_module_quiz);
-              const isReadyStandalone = !isModule && !quest.is_assigned;
-              const isLive = Boolean(quest.is_live);
-              const sourceLabel = isModule
-                ? (quest.is_teacher_quiz ? 'AI Module Quiz' : 'DepEd Module Quiz')
-                : 'Teacher Quiz';
-
-              if (isReadyStandalone) {
-                return (
-                  <View key={`${quest.id}:${quest.item_id || 'standalone'}`} style={styles.questCard}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                          <Text style={[styles.statusBadgeMini, { color: teacherColors.aiViolet, backgroundColor: teacherColors.aiVioletSoft }]}>
-                            READY
-                          </Text>
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.inkMuted }} numberOfLines={1}>
-                            {sourceLabel}
-                          </Text>
-                        </View>
-                        <Text style={styles.questName}>{quest.name}</Text>
-                        <Text style={{ fontSize: 11.5, color: teacherColors.inkMuted, marginTop: 3 }}>
-                          {quest.problem_count ?? 0} {(quest.problem_count ?? 0) === 1 ? 'problem' : 'problems'}
-                        </Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Preview ${quest.name}`}
-                          onPress={() => openQuestPreview(quest.id, quest.name)}
-                          style={[styles.questRemove, { backgroundColor: teacherColors.primarySoft, borderColor: teacherColors.border }]}
-                        >
-                          <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            setAssignmentMode('assessment');
-                            setQuestToAssign(quest);
-                          }}
-                          style={styles.generatePrimaryCta}
-                        >
-                          <Text style={styles.generatePrimaryCtaText}>Assign</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  </View>
-                );
-              }
-
-              return (
-                <View key={`${quest.id}:${quest.item_id || 'live'}`} style={styles.questCard}>
-                  <Pressable
-                    onPress={() =>
-                      setExpandedQuestIds((prev) =>
-                        prev.includes(quest.id) ? prev.filter((id) => id !== quest.id) : [...prev, quest.id],
-                      )
-                    }
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
-                          <Text
-                            style={[
-                              styles.statusBadgeMini,
-                              isLive ? styles.statusBadgeLive : styles.statusBadgeDraft,
-                            ]}
-                          >
-                            {isLive ? 'LIVE' : 'DRAFT'}
-                          </Text>
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: teacherColors.inkMuted }} numberOfLines={1}>
-                            {sourceLabel}
-                          </Text>
-                        </View>
-                        <Text style={styles.questName}>{quest.name}</Text>
-                        {!!quest.module_title && (
-                          <Text style={{ fontSize: 11, color: teacherColors.inkMuted, marginTop: 2 }} numberOfLines={1}>
-                            Module: {quest.module_title}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        {quest.problem_count != null && (
-                          <View style={styles.hwGroupCountPill}>
-                            <Text style={styles.hwGroupCountText}>{quest.problem_count} Q</Text>
-                          </View>
-                        )}
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Preview ${quest.name}`}
-                          onPress={(e) => {
-                            e.stopPropagation?.();
-                            openQuestPreview(quest.id, quest.name);
-                          }}
-                          style={{ padding: 4 }}
-                        >
-                          <MaterialIcons name="visibility" size={18} color={teacherColors.primary} />
-                        </Pressable>
-                        <MaterialIcons
-                          name={expanded ? 'expand-less' : 'expand-more'}
-                          size={20}
-                          color={teacherColors.inkMuted}
-                        />
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.primary }}>
-                        {done}/{total} submitted
-                      </Text>
-                      <Text style={{ fontSize: 11, color: teacherColors.inkMuted }}>
-                        {quest.due_date
-                          ? `Due ${new Date(quest.due_date).toLocaleDateString()}`
-                          : isModule
-                            ? (isLive ? 'Visible in Content' : 'Hidden (Draft in Content)')
-                            : 'Class Quiz'}
-                      </Text>
-                    </View>
-                  </Pressable>
-                  {expanded && progress.length > 0 && (
-                    <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: teacherColors.borderSubtle, paddingTop: 8, gap: 6 }}>
-                      {progress.map((p: any) => (
-                        <View key={p.id || p.student} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ fontSize: 12, color: teacherColors.ink, fontWeight: '600' }}>
-                            {p.student_name || p.student_username || 'Student'}
-                          </Text>
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '800',
-                              color:
-                                p.status === 'completed'
-                                  ? teacherColors.success
-                                  : p.status === 'overdue'
-                                    ? teacherColors.danger
-                                    : teacherColors.inkMuted,
-                            }}
-                          >
-                            {p.status === 'completed' ? 'Submitted' : p.status === 'overdue' ? 'Overdue' : 'Pending'}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              );
-            };
-
-            return (
-              <>
-                <View style={[styles.hwSortBar, { justifyContent: 'space-between' }]}>
-                  <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                    {([
-                      { id: 'all', label: 'All Quizzes' },
-                      { id: 'module', label: 'Module' },
-                      { id: 'teacher', label: 'Teacher AI' },
-                    ] as const).map((src) => {
-                      const active = quizSourceFilter === src.id;
-                      return (
-                        <Pressable
-                          key={src.id}
-                          onPress={() => setQuizSourceFilter(src.id)}
-                          style={[styles.hwSortChip, active && styles.hwSortChipActive]}
-                        >
-                          <Text style={[styles.hwSortChipText, active && styles.hwSortChipTextActive]}>
-                            {src.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {allTopicKeys.length > 0 && (
-                    <Pressable
-                      onPress={() =>
-                        setExpandedQuizGroups(allExpanded ? new Set() : new Set(allTopicKeys))
-                      }
-                      style={styles.hwSortChip}
-                    >
-                      <Text style={styles.hwSortChipText}>
-                        {allExpanded ? 'Collapse All' : 'Expand All'}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-
-                {!questsLoading && groupedQuizzesByTerm.length === 0 ? (
-                  <View style={styles.smallEmpty}>
-                    <MaterialIcons name="quiz" size={34} color={teacherColors.primary} />
-                    <Text style={styles.smallEmptyTitle}>
-                      {q || homeworkTermFilter !== 'all' || quizSourceFilter !== 'all'
-                        ? 'No matching quizzes'
-                        : 'No quizzes yet'}
-                    </Text>
-                    <Text style={styles.smallEmptyText}>
-                      Quizzes inside your Content modules and approved teacher quizzes will appear here, sorted by term and topic.
-                    </Text>
-                  </View>
-                ) : (
-                  groupedQuizzesByTerm.map((termGroup) => (
-                    <View key={termGroup.term} style={{ marginBottom: 10 }}>
-                      <View style={styles.libraryTermDivider}>
-                        <Text style={styles.libraryTermDividerText}>
-                          TERM {termGroup.term} · {termGroup.total} {termGroup.total === 1 ? 'QUIZ' : 'QUIZZES'}
-                        </Text>
-                      </View>
-                      {termGroup.topicGroups.map((tg) => {
-                        const isExpanded = isSearching || expandedQuizGroups.has(tg.key);
-                        const liveInTopic = tg.quizzes.filter((qz) => qz.is_live).length;
-                        return (
-                          <View key={tg.key} style={{ marginBottom: 8 }}>
-                            <Pressable onPress={() => toggleQuizTopicGroup(tg.key)} style={styles.hwGroupHeader}>
-                              <MaterialIcons
-                                name={isExpanded ? 'folder-open' : 'folder'}
-                                size={17}
-                                color={teacherColors.primary}
-                              />
-                              <View style={{ flex: 1 }}>
-                                <Text style={styles.hwGroupTitle} numberOfLines={2}>{tg.topic}</Text>
-                                <Text style={styles.hwGroupSub} numberOfLines={1}>
-                                  {[tg.weekLabel || null, `${liveInTopic}/${tg.quizzes.length} live`].filter(Boolean).join(' · ')}
-                                </Text>
-                              </View>
-                              <View style={styles.hwGroupCountPill}>
-                                <Text style={styles.hwGroupCountText}>
-                                  {tg.quizzes.length} {tg.quizzes.length === 1 ? 'quiz' : 'quizzes'}
-                                </Text>
-                              </View>
-                              <MaterialIcons
-                                name={isExpanded ? 'expand-less' : 'expand-more'}
-                                size={20}
-                                color={teacherColors.inkMuted}
-                              />
-                            </Pressable>
-                            {isExpanded && tg.quizzes.map(renderQuizCard)}
-                          </View>
-                        );
-                      })}
-                    </View>
-                  ))
-                )}
-              </>
-            );
-          })()}
-
-          {questsLoading && <ActivityIndicator style={styles.questLoader} color={teacherColors.primary} />}
         </ScrollView>
       )}
 
@@ -3977,7 +3118,7 @@ export default function TeacherClassWorkspace({
           <FormSheet style={[styles.sheet, { height: 'auto', paddingBottom: 32 }]}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>Add content</Text>
+                <Text style={styles.sheetTitle}>Add lesson</Text>
               </View>
               <Pressable
                 onPress={() => closeAddItemThen()}
@@ -3998,19 +3139,6 @@ export default function TeacherClassWorkspace({
                 <Text style={styles.addItemSheetOptionTitle}>AI lesson draft</Text>
                 <Text style={styles.addItemSheetOptionSub}>
                   Generate, review, and approve.
-                </Text>
-              </View>
-            </Pressable>
-
-            <Pressable
-              onPress={() => { const mId = addItemModuleId; closeAddItemThen(() => openGenerateQuizForModule(mId)); }}
-              style={styles.addItemSheetOptionAI}
-            >
-              <MaterialIcons name="quiz" size={24} color={teacherColors.aiViolet} />
-              <View style={{ marginLeft: 14, flex: 1 }}>
-                <Text style={styles.addItemSheetOptionTitle}>AI homework quiz draft</Text>
-                <Text style={styles.addItemSheetOptionSub}>
-                  For Homework / Quest Library (separate from Skill Tree & BKT mastery).
                 </Text>
               </View>
             </Pressable>
@@ -4632,7 +3760,7 @@ export default function TeacherClassWorkspace({
         </SheetBackdrop>
       </Modal>
 
-      {/* Multi-Question AI Quiz Generator Modal */}
+      {/* Multi-Question AI Homework Generator Modal */}
       <ChoiceSheetHostModal
         animationType="slide"
         transparent
@@ -4644,11 +3772,9 @@ export default function TeacherClassWorkspace({
           <View style={[styles.sheet, { height: '90%' }]}>
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.sheetTitle}>Generate AI Quiz Draft</Text>
+                <Text style={styles.sheetTitle}>Generate AI Homework Draft</Text>
                 <Text style={styles.sheetSubtitle}>
-                  {quizTargetModule
-                    ? `Target module: "${quizTargetModule.title}" · Publishes only after your approval.`
-                    : 'Enters your AI Review Queue so you can chat with AI, edit, and approve before assigning.'}
+                  Enters your AI Review Queue so you can review, edit, and approve before assigning as class Homework.
                 </Text>
               </View>
               <Pressable
@@ -4694,39 +3820,13 @@ export default function TeacherClassWorkspace({
                 </View>
               )}
 
-              <Text style={styles.configLabel}>STEP 1 · CHOOSE QUIZ GENERATION MODE</Text>
-              <View style={{flexDirection:'row',gap:8,marginBottom:14}}>
-                {[false,true].map(adaptive=>{
-                  const active = tieredDraft === adaptive;
-                  return (
-                    <Pressable
-                      key={String(adaptive)}
-                      accessibilityRole="radio"
-                      accessibilityState={{selected:active}}
-                      onPress={()=>{ setTieredDraft(adaptive); setQuizGenError(''); setQuizGenSuccess(null); }}
-                      style={[styles.choiceChip, active && styles.choiceChipActive]}
-                    >
-                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
-                        {adaptive?'Generate tiered pool':'Fixed quiz'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
               <View style={{ marginBottom: 14 }}>
                 <CompactChoiceField
-                  label="STEP 2 · DEPED CURRICULUM SKILL (TOPIC)"
+                  label="STEP 1 · DEPED CURRICULUM SKILL (TOPIC)"
                   value={selectedSkill}
                   options={skillChoiceOptions}
-                  loading={skillChoiceOptions.length === 0 && !quizTargetModule}
+                  loading={skillChoiceOptions.length === 0}
                   disabled={generating}
-                  locked={Boolean(quizTargetModule)}
-                  lockedNote={
-                    quizTargetModule
-                      ? `Bound to module "${quizTargetModule.title}"`
-                      : undefined
-                  }
                   placeholder={`Choose a Grade ${classroom.grade_level} curriculum topic…`}
                   actionLabel={selectedSkill ? 'Change' : 'Choose topic'}
                   sheetTitle={`Select Grade ${classroom.grade_level} Curriculum Topic`}
@@ -4742,8 +3842,6 @@ export default function TeacherClassWorkspace({
                 />
               </View>
 
-              {tieredDraft&&<TeacherTieredPool key={`${viewerId}:${classId}`} api={api} ownerId={viewerId} classId={classId} skillId={selectedSkill} moduleId={quizTargetModule?.id} onVisualModeInvalidated={(_mode, msg)=>setTopicChangeNotice(msg)} onReview={()=>{refreshReviewSummary();closeGenerateModalThen(()=>{if(reviewQueueRoute)router.push(reviewQueueRoute as any);});}}/>}
-              {!tieredDraft&&<>
               <Text style={styles.configLabel}>NUMBER OF QUESTIONS ({MIN_QUIZ_QUESTIONS}–{MAX_QUIZ_QUESTIONS})</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 {QUIZ_COUNT_PRESETS.map((cnt) => {
@@ -4889,46 +3987,41 @@ export default function TeacherClassWorkspace({
                 style={styles.focusTextarea}
               />
 
-              </>}
               <View style={{ height: 16 }} />
             </ScrollView>
 
-            {!tieredDraft && (
-              <>
-                {!!quizGenError && (
-                  <Text
-                    numberOfLines={2}
-                    style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.danger, marginTop: 6, textAlign: 'center' }}
-                  >
-                    {quizGenError}
-                  </Text>
-                )}
-                <Pressable
-                  disabled={(!selectedSkill && !quizTargetModule) || generating || quizQuestionCount === null}
-                  onPress={generateQuiz}
-                  style={[
-                    styles.confirmButton,
-                    { backgroundColor: teacherColors.aiViolet },
-                    ((!selectedSkill && !quizTargetModule) || generating || quizQuestionCount === null) && styles.disabled,
-                  ]}
-                >
-                  {generating ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                      <Text style={styles.addText}>
-                        GENERATING {quizQuestionCount} {quizQuestionCount === 1 ? 'QUESTION' : 'QUESTIONS'}…
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.addText}>
-                      {quizQuestionCount !== null
-                        ? `GENERATE ${quizQuestionCount}-QUESTION DRAFT`
-                        : `ENTER ${MIN_QUIZ_QUESTIONS}–${MAX_QUIZ_QUESTIONS} QUESTIONS`}
-                    </Text>
-                  )}
-                </Pressable>
-              </>
+            {!!quizGenError && (
+              <Text
+                numberOfLines={2}
+                style={{ fontSize: 11.5, fontWeight: '700', color: teacherColors.danger, marginTop: 6, textAlign: 'center' }}
+              >
+                {quizGenError}
+              </Text>
             )}
+            <Pressable
+              disabled={!selectedSkill || generating || quizQuestionCount === null}
+              onPress={generateQuiz}
+              style={[
+                styles.confirmButton,
+                { backgroundColor: teacherColors.aiViolet },
+                (!selectedSkill || generating || quizQuestionCount === null) && styles.disabled,
+              ]}
+            >
+              {generating ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <Text style={styles.addText}>
+                    GENERATING {quizQuestionCount} {quizQuestionCount === 1 ? 'QUESTION' : 'QUESTIONS'}…
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.addText}>
+                  {quizQuestionCount !== null
+                    ? `GENERATE ${quizQuestionCount}-QUESTION HOMEWORK DRAFT`
+                    : `ENTER ${MIN_QUIZ_QUESTIONS}–${MAX_QUIZ_QUESTIONS} QUESTIONS`}
+                </Text>
+              )}
+            </Pressable>
           </View>
         </SheetBackdrop>
       </ChoiceSheetHostModal>

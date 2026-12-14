@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { AI_REQUEST_TIMEOUT_MS, type TeacherApi } from './teacherApi';
+import { type TeacherApi } from './teacherApi';
 import { formatTeacherError } from './TeacherMarkdownPreview';
 import { SheetBackdrop } from './mobileUI';
 import { teacherColors } from './teacherTheme';
@@ -101,18 +101,12 @@ export default function TeacherQuestionBankPanel({
   const [editAnswer, setEditAnswer] = useState('');
   const [editOptionsText, setEditOptionsText] = useState('');
 
-  // Coverage & Generate Batch state
+  // Coverage Inspector state
   const [showCoverage, setShowCoverage] = useState(false);
   const [classes, setClasses] = useState<{ id: string; name: string; grade_level: number }[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [coverageTopics, setCoverageTopics] = useState<CoverageTopic[]>([]);
   const [coverageLoading, setCoverageLoading] = useState(false);
-
-  const [showGenModal, setShowGenModal] = useState(false);
-  const [genSkillId, setGenSkillId] = useState('');
-  const [genTier, setGenTier] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed');
-  const [genCount, setGenCount] = useState<number>(5);
-  const [genFocus, setGenFocus] = useState('');
 
   const loadClasses = useCallback(async () => {
     try {
@@ -135,27 +129,24 @@ export default function TeacherQuestionBankPanel({
       const res = await api.get('/teacher/question-bank/coverage/', { params: { class_id: classId } });
       const topics: CoverageTopic[] = res.data?.topics ?? [];
       setCoverageTopics(topics);
-      if (topics.length > 0 && !genSkillId) {
-        setGenSkillId(topics[0].skill_id);
-      }
     } catch {
       setCoverageTopics([]);
     } finally {
       setCoverageLoading(false);
     }
-  }, [api, genSkillId]);
+  }, [api]);
 
   useEffect(() => {
-    if ((showCoverage || showGenModal) && classes.length === 0) {
+    if (showCoverage && classes.length === 0) {
       void loadClasses();
     }
-  }, [showCoverage, showGenModal, classes.length, loadClasses]);
+  }, [showCoverage, classes.length, loadClasses]);
 
   useEffect(() => {
-    if ((showCoverage || showGenModal) && selectedClassId) {
+    if (showCoverage && selectedClassId) {
       void loadCoverage(selectedClassId);
     }
-  }, [showCoverage, showGenModal, selectedClassId, loadCoverage]);
+  }, [showCoverage, selectedClassId, loadCoverage]);
 
   const openItem = (item: BankItem) => {
     setSelected(item);
@@ -224,24 +215,19 @@ export default function TeacherQuestionBankPanel({
     }
   };
 
-  const handleRejectItem = async (item: BankItem, regenerate: boolean) => {
+  const handleRejectItem = async (item: BankItem) => {
     if (busy) return;
     setBusy(true);
     onError('');
-    onNotice(regenerate ? 'Discarding item and generating 1 fresh replacement…' : 'Rejecting item…');
+    onNotice('Rejecting item…');
     try {
-      const res = await api.post(
+      await api.post(
         `/teacher/question-bank/${item.id}/reject/`,
-        { regenerate },
-        { timeout: regenerate ? AI_REQUEST_TIMEOUT_MS : 30000 },
+        { regenerate: false },
+        { timeout: 30000 },
       );
-      if (regenerate && res.data?.replacement) {
-        openItem(res.data.replacement);
-        onNotice('Old item rejected and 1 fresh replacement drafted for review.');
-      } else {
-        setSelected(null);
-        onNotice('Item rejected and retained in Rejected history.');
-      }
+      setSelected(null);
+      onNotice('Item rejected and retained in Rejected history.');
       await onReload();
     } catch (e: any) {
       onNotice('');
@@ -268,45 +254,10 @@ export default function TeacherQuestionBankPanel({
     }
   };
 
-  const handleGenerateBatch = async (params: {
-    class_id: string;
-    skill_id: string;
-    tier: 'mixed' | 'easy' | 'medium' | 'hard';
-    count: number;
-    focus_context?: string;
-  }) => {
-    if (busy) return;
-    setBusy(true);
-    onError('');
-    onNotice(`Drafting ${params.count} individual ${params.tier} question bank items…`);
-    try {
-      const res = await api.post('/teacher/question-bank/generate/', params, { timeout: AI_REQUEST_TIMEOUT_MS });
-      setShowGenModal(false);
-      setGenFocus('');
-      onNotice(`Drafted ${res.data?.count ?? params.count} individual bank items ready for per-item approval.`);
-      await onReload();
-      if (selectedClassId) void loadCoverage(selectedClassId);
-    } catch (e: any) {
-      onNotice('');
-      onError(formatTeacherError(e, 'Could not generate bank items.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <ScrollView contentContainerStyle={styles.list}>
-      {/* Top Action Strip: Generate Bank Batch + Coverage Inspector */}
+      {/* Top Action Strip: Coverage Inspector */}
       <View style={styles.actionStrip}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={() => setShowGenModal(true)}
-          style={[styles.genBtn, busy && { opacity: 0.6 }]}
-        >
-          <MaterialIcons name="auto-awesome" size={16} color="#FFF" />
-          <Text style={styles.genBtnText}>+ Generate Bank Items</Text>
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => setShowCoverage((v) => !v)}
@@ -387,24 +338,6 @@ export default function TeacherQuestionBankPanel({
                     </Text>
                   </View>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() =>
-                    void handleGenerateBatch({
-                      class_id: sh.class_id,
-                      skill_id: sh.skill_id,
-                      tier: sh.difficulty_tier === 'any' ? 'mixed' : sh.difficulty_tier,
-                      count: Math.max(5, sh.requested_count || 5),
-                    })
-                  }
-                  style={[styles.refillBtn, busy && { opacity: 0.6 }]}
-                >
-                  <MaterialIcons name="auto-awesome" size={15} color="#FFF" />
-                  <Text style={styles.refillBtnText}>
-                    Generate {Math.max(5, sh.requested_count || 5)} {tierLabel} Bank Items
-                  </Text>
-                </Pressable>
               </View>
             );
           })}
@@ -417,7 +350,7 @@ export default function TeacherQuestionBankPanel({
           <MaterialIcons name="library-books" size={30} color={teacherColors.primary} />
           <Text style={styles.emptyTitle}>No {statusFilter} bank items</Text>
           <Text style={styles.metaText}>
-            Generate a shared batch above — each question is reviewed individually and distributed dynamically across students.
+            Shared question bank items pending review will appear here.
           </Text>
         </View>
       ) : (
@@ -574,10 +507,10 @@ export default function TeacherQuestionBankPanel({
                   </Pressable>
                   <Pressable
                     disabled={busy}
-                    onPress={() => void handleRejectItem(selected, true)}
+                    onPress={() => void handleRejectItem(selected)}
                     style={styles.rejectBtn}
                   >
-                    <Text style={styles.rejectBtnText}>Reject & Replace</Text>
+                    <Text style={styles.rejectBtnText}>Reject</Text>
                   </Pressable>
                   <Pressable
                     disabled={busy}
@@ -598,115 +531,6 @@ export default function TeacherQuestionBankPanel({
               )}
             </View>
           )}
-        </SheetBackdrop>
-      </Modal>
-
-      {/* Generate Bank Batch Modal */}
-      <Modal visible={showGenModal} transparent animationType="fade" onRequestClose={() => { if (!busy) setShowGenModal(false); }}>
-        <SheetBackdrop style={styles.backdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Generate Shared Bank Items</Text>
-              <Pressable disabled={busy} onPress={() => setShowGenModal(false)} style={{ padding: 4 }}>
-                <MaterialIcons name="close" size={22} color={teacherColors.inkSecondary} />
-              </Pressable>
-            </View>
-            <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 10 }}>
-              <Text style={styles.fieldLabel}>Class</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {classes.map((c) => (
-                    <Pressable
-                      key={c.id}
-                      onPress={() => { setSelectedClassId(c.id); setGenSkillId(''); }}
-                      style={[styles.chip, selectedClassId === c.id && styles.chipActive]}
-                    >
-                      <Text style={[styles.chipText, selectedClassId === c.id && styles.chipTextActive]}>
-                        G{c.grade_level} · {c.name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </ScrollView>
-
-              <Text style={styles.fieldLabel}>Topic</Text>
-              <ScrollView style={{ maxHeight: 130 }} nestedScrollEnabled>
-                <View style={{ gap: 6 }}>
-                  {coverageTopics.map((t) => (
-                    <Pressable
-                      key={t.skill_id}
-                      onPress={() => setGenSkillId(t.skill_id)}
-                      style={[styles.topicPickRow, genSkillId === t.skill_id && styles.topicPickRowActive]}
-                    >
-                      <Text style={[styles.topicPickText, genSkillId === t.skill_id && { color: teacherColors.primary }]}>
-                        T{t.term_number} · {t.skill_name}
-                      </Text>
-                      <Text style={styles.metaText}>
-                        E:{t.easy.approved} M:{t.medium.approved} H:{t.hard.approved}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </ScrollView>
-
-              <Text style={styles.fieldLabel}>Difficulty Tier</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {(['mixed', 'easy', 'medium', 'hard'] as const).map((t) => (
-                  <Pressable
-                    key={t}
-                    onPress={() => setGenTier(t)}
-                    style={[styles.chip, genTier === t && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, genTier === t && styles.chipTextActive]}>
-                      {t === 'mixed' ? 'Mixed (E/M/H)' : t.toUpperCase()}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <Text style={styles.fieldLabel}>How Many Individual Items</Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {[3, 5, 6, 9].map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => setGenCount(n)}
-                    style={[styles.chip, genCount === n && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, genCount === n && styles.chipTextActive]}>{n} items</Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <Text style={styles.fieldLabel}>Optional Focus</Text>
-              <TextInput
-                value={genFocus}
-                onChangeText={setGenFocus}
-                placeholder="e.g. Word problems using real Filipino contexts"
-                placeholderTextColor={teacherColors.inkMuted}
-                style={styles.input}
-              />
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy || !selectedClassId || !genSkillId}
-              onPress={() =>
-                void handleGenerateBatch({
-                  class_id: selectedClassId,
-                  skill_id: genSkillId,
-                  tier: genTier,
-                  count: genCount,
-                  focus_context: genFocus.trim(),
-                })
-              }
-              style={[styles.genBtn, { marginTop: 10 }, (busy || !selectedClassId || !genSkillId) && { opacity: 0.5 }]}
-            >
-              {busy ? (
-                <ActivityIndicator color="#FFF" size="small" />
-              ) : (
-                <Text style={styles.genBtnText}>Generate {genCount} Individual Bank Items</Text>
-              )}
-            </Pressable>
-          </View>
         </SheetBackdrop>
       </Modal>
     </ScrollView>

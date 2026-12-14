@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { StudioBadge, StudioProgressBar, teacherCardShadow, teacherColors } from './teacherTheme';
+import { formatTeacherError } from './TeacherMarkdownPreview';
 
 type Api = { get: (url: string, options?: any) => Promise<{ data: any }> };
 
@@ -85,17 +86,20 @@ export default function TeacherTopicMonitoringPanel({
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [data, setData] = useState<TopicMonitoringPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [onlyLowMasteryComplete, setOnlyLowMasteryComplete] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.get(`/classes/${classId}/topic-monitoring/`, {
         params: selectedSkillId ? { skill_id: selectedSkillId } : undefined,
       });
       setData(res.data as TopicMonitoringPayload);
-    } catch {
+    } catch (e: any) {
       setData(null);
+      setError(formatTeacherError(e, 'Could not load topic quiz and mastery monitoring.'));
     } finally {
       setLoading(false);
     }
@@ -164,6 +168,14 @@ export default function TeacherTopicMonitoringPanel({
 
       {loading ? (
         <ActivityIndicator color={teacherColors.primary} style={{ marginVertical: 14 }} />
+      ) : error ? (
+        <View style={styles.errorBox}>
+          <MaterialIcons name="error-outline" size={18} color={teacherColors.danger} />
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable onPress={() => void load()} style={styles.retryBtn} accessibilityRole="button">
+            <Text style={styles.retryBtnText}>Retry</Text>
+          </Pressable>
+        </View>
       ) : !data?.selected_skill ? (
         <Text style={styles.empty}>No topic data available yet.</Text>
       ) : displayedStudents.length === 0 ? (
@@ -306,6 +318,26 @@ const styles = StyleSheet.create({
   alertFilterActive: { backgroundColor: '#B45309', borderColor: '#B45309' },
   alertFilterText: { fontSize: 12, fontWeight: '800', color: '#92400E' },
   empty: { fontSize: 13, color: teacherColors.inkMuted, fontStyle: 'italic' },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  errorText: { flex: 1, fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
+  retryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '800', color: '#B91C1C' },
   studentRow: {
     padding: 12,
     borderRadius: 12,

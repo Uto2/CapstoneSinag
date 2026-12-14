@@ -747,10 +747,12 @@ def serialize_shortage(shortage):
 
 def bank_coverage(classroom, skill=None):
     """Return per-topic Easy/Medium/Hard coverage counts and open shortage requests for a class."""
-    skills_qs = Skill.objects.filter(grade_level=classroom.grade_level).order_by('term_number', 'deped_code', 'name')
+    from .school_skills import visible_skills_for_school
+    school_id = classroom.teacher.school_id if classroom.teacher_id else None
+    skills = visible_skills_for_school(school_id, grade_level=classroom.grade_level)
     if skill is not None:
-        skills_qs = skills_qs.filter(pk=skill.pk)
-    skills = list(skills_qs)
+        skills = [s for s in skills if s.pk == skill.pk]
+    skills.sort(key=lambda s: (s.term_number, s.deped_code or '', s.name or ''))
     skill_ids = [s.pk for s in skills]
     items = list(
         QuestionBankItem.objects.filter(

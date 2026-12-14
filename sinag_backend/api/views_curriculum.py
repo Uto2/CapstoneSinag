@@ -176,10 +176,12 @@ class QuestLineViewSet(viewsets.ReadOnlyModelViewSet):
         from .remediation import assignment_plan
         attempt = start_attempt(request.user, self.get_object(), request.data.get('completion_item_id'), request.data.get('assignment_id'), practice=request.data.get('practice') is True)
         import uuid
-        remedial_explanation = ''
-        if attempt.assignment_id and attempt.quest.content_origin == 'remediation':
-            plan, _ = assignment_plan(attempt.assignment)
-            remedial_explanation = (plan.explanation or '') if (plan and plan.released_at) else ''
+        remedial_explanation = getattr(attempt, '_remedial_explanation', None)
+        if remedial_explanation is None:
+            remedial_explanation = ''
+            if attempt.assignment_id and attempt.quest.content_origin == 'remediation':
+                plan, _ = assignment_plan(attempt.assignment)
+                remedial_explanation = (plan.explanation or '') if (plan and plan.released_at) else ''
         if getattr(attempt, '_just_created', False):
             hints = []
             failed_topics = []
@@ -420,7 +422,7 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('Only teachers can view the review summary.')
         from sinag_core.models import BankShortageRequest, QuestionBankItem, RemediationPlan
         from .question_bank import serialize_bank_item, serialize_shortage
-        from .remediation import plan_data, source_context
+        from .remediation import plan_data_bulk
 
         pending_quizzes = LessonReviewQueue.objects.filter(
             template__created_by=request.user,
@@ -444,7 +446,9 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
                 'skill',
                 'micro_skill',
                 'practice_assignment__quest',
+                'practice_assignment__class_ref',
                 'followup_assignment__quest',
+                'followup_assignment__class_ref',
                 'practice_attempt',
                 'followup_attempt',
             )
@@ -501,16 +505,17 @@ class TeacherReviewQueueViewSet(viewsets.ModelViewSet):
         elif remedial_filter == 'approved':
             filtered_remedials = remedial_base.filter(released_at__isnull=False)
         elif remedial_filter == 'rejected':
-            filtered_remedials = remedial_base.filter(templates__queue_items__status='rejected').distinct()
+            filtered_remedials = remedial_base.filter(
+                released_at__isnull=True,
+                templates__queue_items__status='rejected',
+            ).distinct()
         else:
             filtered_remedials = remedial_base
-        remedial_plans = []
-        for plan in filtered_remedials[:100]:
-            try:
-                source_context(request.user, plan.source_attempt)
-            except (PermissionDenied, APIValidationError):
-                continue
-            remedial_plans.append(plan_data(plan, request.user))
+        remedial_plans = plan_data_bulk(
+            filtered_remedials[:100],
+            request.user,
+            fast_teacher_list=True,
+        )
         bank_filter = request.query_params.get('bank_status', 'pending')
         if bank_filter not in ('pending', 'approved', 'rejected', 'archived', 'all'):
             raise APIValidationError('Select a valid bank_status filter.')
@@ -556,8 +561,10 @@ class LessonModuleViewSet(viewsets.ModelViewSet):
         skill_id = self.request.data.get('skill')
 
         from django.shortcuts import get_object_or_404
+        from .school_skills import resolve_skill_for_school
         classroom = get_object_or_404(Class, id=class_id, teacher=self.request.user)
         skill = get_object_or_404(Skill, id=skill_id)
+        resolve_skill_for_school(skill, classroom.teacher.school_id, require_accessible=True)
         Class.objects.select_for_update().get(pk=classroom.pk)
         prerequisite = serializer.validated_data.get('prerequisite')
         from .progression import validate_module_graph
@@ -848,6 +855,10 @@ class LessonItemViewSet(viewsets.ModelViewSet):
 
         if item.ai_generated or item.type == 'ai_lesson':
             if item.status != 'published':
+                if item.status == 'draft' and item.reviewed_at is not None:
+                    item.status = 'published'
+                    item.save(update_fields=['status'])
+                    return Response({'status': 'success', 'item_status': item.status})
                 raise APIValidationError('Approve this AI lesson through its review action before publication.')
             item.status = 'pending_review'
             item.reviewed_by = None
@@ -1010,15 +1021,11 @@ class MyLessonModulesView(APIView):
             .distinct()
         }
 
+        from .school_skills import effective_skill_placement
         skills_tree = []
         for sk in grade_skills:
             sk_id = str(sk.pk)
-            sk_bow = get_skill_curriculum_placement(
-                sk.deped_code,
-                grade_level=sk.grade_level,
-                term_number=sk.term_number,
-                domain=sk.domain or '',
-            )
+            sk_bow = effective_skill_placement(sk)
             prereq_state = prerequisite_status(request.user, classroom, sk, availability_context)
             term_locked = bool(getattr(classroom, f'term{sk.term_number}_locked', False))
             sequence_state = topic_sequence_status(request.user, classroom, sk, availability_context)
@@ -1078,6 +1085,18 @@ class MyLessonModulesView(APIView):
             )
             skill_mastered = sk_id in availability_context.mastered
             q_prog = availability_context.topic_quiz_progress.get(sk_id, {})
+            from .topic_progression import adaptive_quiz_access_status, topic_island_empty_status
+            empty_topic_state = topic_island_empty_status(q_prog)
+            empty_topic_locked = not empty_topic_state['available']
+            is_locked = term_locked or not prereq_state['available'] or sequence_locked or empty_topic_locked
+            lock_reason = (
+                'term_locked' if term_locked
+                else prereq_state['code'] if not prereq_state['available']
+                else sequence_state['code'] if sequence_locked
+                else empty_topic_state['code'] if empty_topic_locked
+                else None
+            )
+            adaptive_gate = adaptive_quiz_access_status(request.user, classroom, sk, progress=q_prog)
             skills_tree.append({
                 'id': sk_id,
                 'name': sk.name,
@@ -1102,13 +1121,20 @@ class MyLessonModulesView(APIView):
                 'teacher_quiz_progress_pct': q_prog.get('progress_percent', 0),
                 'has_assigned_quizzes': q_prog.get('has_assigned_quizzes', False),
                 'has_in_progress_adaptive': sk_id in in_progress_adaptive_skills,
+                'adaptive_unlocked': adaptive_gate['available'],
+                'adaptive_lock_reason': adaptive_gate['code'],
+                'adaptive_lock_detail': adaptive_gate['detail'],
                 'is_skipped': q_prog.get('is_skipped', False),
                 'empty_message': q_prog.get('empty_message', 'No quizzes assigned yet'),
                 'is_locked': is_locked,
                 'lock_reason': lock_reason,
                 'availability': (
                     avail_result('term_locked', 'Your teacher has not released this term.', 'Wait for the term release or ask your teacher for access.')
-                    if term_locked else prereq_state if not prereq_state['available'] else sequence_state or prereq_state
+                    if term_locked
+                    else prereq_state if not prereq_state['available']
+                    else sequence_state if sequence_locked
+                    else empty_topic_state if empty_topic_locked
+                    else sequence_state or prereq_state
                 ),
             })
 
@@ -1122,11 +1148,17 @@ class MyLessonModulesView(APIView):
             'terms': [
                 {
                     'term_number': term,
-                    'is_locked': bool(getattr(classroom, f'term{term}_locked')) or any(
-                        not availability_context.topic_quiz_progress.get(str(topic.pk), {}).get('completes_progression')
-                        and str(topic.pk) not in availability_context.unlocked_topics
-                        for topic in availability_context.topics
-                        if topic.term_number < term
+                    'is_locked': bool(getattr(classroom, f'term{term}_locked')) or (
+                        not any(
+                            str(topic.pk) in availability_context.unlocked_topics
+                            for topic in availability_context.topics
+                            if topic.term_number == term
+                        )
+                        and any(
+                            not availability_context.topic_quiz_progress.get(str(topic.pk), {}).get('completes_progression')
+                            for topic in availability_context.topics
+                            if topic.term_number < term
+                        )
                     ),
                 }
                 for term in (1, 2, 3)

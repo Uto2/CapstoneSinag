@@ -81,7 +81,7 @@ class SchoolBillingCheckoutView(APIView):
         billing_email = str(request.data.get('billing_email') or request.user.email or '').strip().lower()
         billing_address = str(request.data.get('billing_address') or '').strip()[:255]
         billing_tin = str(request.data.get('billing_tin') or '').strip()[:64]
-        payment_method = str(request.data.get('payment_method') or 'pilot_waiver').strip().lower()
+        payment_method = str(request.data.get('payment_method') or 'card').strip().lower()
         payment_reference = str(request.data.get('payment_reference') or '').strip()[:80]
         requested_tx = str(request.data.get('transaction_type') or '').strip().lower()
 
@@ -262,7 +262,7 @@ class PlatformManageSubscriptionView(APIView):
                 billing_email=current_sub.billing_email,
                 billing_address=current_sub.billing_address,
                 billing_tin=current_sub.billing_tin,
-                payment_method=current_sub.payment_method or 'pilot_waiver',
+                payment_method=current_sub.payment_method or 'card',
                 payment_reference=payment_ref,
                 custom_max_students=custom_max_students,
                 custom_monthly_ai_limit=custom_monthly_ai,

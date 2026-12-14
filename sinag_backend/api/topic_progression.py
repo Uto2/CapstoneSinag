@@ -10,21 +10,30 @@ from sinag_core.models import (
 from sinag_core.curriculum_sequence import skill_curriculum_sort_key
 
 
+LEGACY_TEST_SKILL_NAMES = ('Master Test Skill', 'test 3rd', 'Verify Test Skill')
+
+
 def ordered_topics(classroom):
-    filtered = list(
-        Skill.objects.filter(grade_level=classroom.grade_level)
-        .filter(
-            (Q(deped_code__isnull=False) & ~Q(deped_code=''))
-            | Q(modules__class_ref=classroom)
-            | Q(quests__assignments__class_ref=classroom)
-            | Q(parent_skill__isnull=False)
-            | Q(sub_skills__isnull=False)
-        )
-        .distinct()
+    from .school_skills import visible_skills_for_school
+
+    school_id = classroom.teacher.school_id if classroom.teacher_id else None
+    legacy_filter = Q()
+    for name in LEGACY_TEST_SKILL_NAMES:
+        legacy_filter |= Q(name__iexact=name)
+
+    attached_to_class = (
+        Q(modules__class_ref=classroom)
+        | Q(quests__assignments__class_ref=classroom)
+    )
+    filtered = visible_skills_for_school(
+        school_id,
+        grade_level=classroom.grade_level,
+        extra_filter=(~legacy_filter | attached_to_class),
     )
     if filtered:
         return sorted(filtered, key=skill_curriculum_sort_key)
-    return sorted(Skill.objects.filter(grade_level=classroom.grade_level), key=skill_curriculum_sort_key)
+    fallback = visible_skills_for_school(school_id, grade_level=classroom.grade_level)
+    return sorted(fallback, key=skill_curriculum_sort_key)
 
 
 def previous_topics(topics):
@@ -131,6 +140,65 @@ def topic_teacher_quiz_progress(student, classroom, skill):
             'empty_message': 'No quizzes assigned yet',
         },
     )
+
+
+def topic_island_empty_status(progress):
+    """Lock a topic island when it has 0 active teacher quizzes and Skip in progression is OFF."""
+    from .availability import result as avail_result
+
+    assigned = int((progress or {}).get('assigned_count') or 0)
+    is_skipped = bool((progress or {}).get('is_skipped', False))
+    if assigned <= 0 and not is_skipped:
+        return avail_result(
+            'no_assigned_quizzes',
+            'This topic has no teacher-assigned quiz yet.',
+            'Ask your teacher to assign a quiz or turn on Skip in progression.',
+        )
+    return avail_result()
+
+
+def adaptive_quiz_access_status(student, classroom, skill, *, progress=None):
+    """Gate adaptive / Question Bank quizzes on 100% completion of teacher-assigned quizzes in this topic.
+
+    Requires at least 1 active published teacher-assigned quiz AND 100% completion
+    (completed_count >= assigned_count). Topics with 0 assigned quizzes keep the
+    adaptive quiz locked even if Skip in progression is activated.
+    """
+    from .availability import result as avail_result
+
+    q_prog = progress if progress is not None else topic_teacher_quiz_progress(student, classroom, skill)
+    assigned = int(q_prog.get('assigned_count') or 0)
+    completed = int(q_prog.get('completed_count') or 0)
+    pct = int(q_prog.get('progress_percent') or 0)
+
+    if assigned <= 0:
+        return {
+            **avail_result(
+                'no_teacher_quizzes_assigned',
+                'Adaptive quiz is locked until your teacher assigns quizzes and you reach 100% quiz progress in this topic.',
+                'Wait for your teacher to assign quizzes for this topic.',
+            ),
+            'completed_count': 0,
+            'assigned_count': 0,
+            'progress_percent': 0,
+        }
+    if completed < assigned:
+        return {
+            **avail_result(
+                'teacher_quizzes_incomplete',
+                f'Complete all teacher-assigned quizzes in this topic first ({completed} of {assigned} completed, {pct}%).',
+                'Finish every assigned quiz in this topic to unlock the adaptive quiz.',
+            ),
+            'completed_count': completed,
+            'assigned_count': assigned,
+            'progress_percent': pct,
+        }
+    return {
+        **avail_result(),
+        'completed_count': completed,
+        'assigned_count': assigned,
+        'progress_percent': 100,
+    }
 
 
 def ensure_persistent_unlocks(student, classroom, *, topics=None, progress_map=None):

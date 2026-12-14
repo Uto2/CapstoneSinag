@@ -105,7 +105,8 @@ export default function BillingPage() {
     setCheckoutContact(contact);
     setCheckoutEmail(email);
     setCheckoutAddress(sub?.billing_address || '');
-    setCheckoutMethod(sub?.payment_method || 'card');
+    const validIds = new Set(paymentMethods.map((m) => m.id));
+    setCheckoutMethod(validIds.has(sub?.payment_method) ? sub.payment_method : (paymentMethods[0]?.id || 'card'));
     setCheckoutPayDetails(defaultPaymentDetails({ contactName: contact, email }));
   }
 
@@ -195,7 +196,7 @@ export default function BillingPage() {
                 <AlertTriangle size={18} style={{ flexShrink: 0 }} />
                 <span>
                   {sub.status === 'grace'
-                    ? `Your 1-year subscription ended on ${formatDateLong(sub.valid_until)}. You are in a ${sub.grace_days}-day grace period until ${formatDateLong(sub.grace_until)}. Renew now (₱0.00 Pilot Waiver) to prevent read-only mode.`
+                    ? `Your 1-year subscription ended on ${formatDateLong(sub.valid_until)}. You are in a ${sub.grace_days}-day grace period until ${formatDateLong(sub.grace_until)}. Renew now (₱0.00) to prevent read-only mode.`
                     : sub.status === 'suspended'
                     ? 'Your school subscription is currently suspended by Platform Administration.'
                     : 'Your school subscription has expired past the grace period and is currently read-only. Renew your plan below to re-enable user creation, classes, and AI generation.'}
@@ -255,7 +256,7 @@ export default function BillingPage() {
                     </span>
                     <span>
                       <CreditCard size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                      {sub.price_display} · {sub.pricing_badge}
+                      {sub.price_display} / {sub.billing_cycle || '1 School Year'}
                     </span>
                   </div>
                 </div>
@@ -383,7 +384,7 @@ export default function BillingPage() {
             <div style={{ marginBottom: 14 }}>
               <h3 style={{ fontSize: 17, fontWeight: 800 }}>Choose or Change Plan</h3>
               <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                All plans are ₱0 / school year during pilot evaluation and apply immediately.
+                All plans are ₱0 / school year and apply immediately.
               </p>
             </div>
 
@@ -423,7 +424,9 @@ export default function BillingPage() {
                       <span className="gemini-price-value">{plan.price_display || '₱0'}</span>
                       <span className="gemini-price-period">/ school year</span>
                     </div>
-                    <div className="gemini-waiver-note">{plan.pricing_badge || 'Pilot Waiver'}</div>
+                    {plan.pricing_badge ? (
+                      <div className="gemini-waiver-note">{plan.pricing_badge}</div>
+                    ) : null}
 
                     <button
                       type="button"
@@ -572,7 +575,7 @@ export default function BillingPage() {
                   Confirm {checkoutPlan.tier_label} · {checkoutPlan.name}
                 </h3>
                 <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  Institutional Billing Checkout · ₱0.00 Pilot Evaluation Waiver · 1 School Year
+                  Institutional Billing Checkout · ₱0.00 · 1 School Year
                 </p>
               </div>
               <button

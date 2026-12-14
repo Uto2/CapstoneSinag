@@ -232,10 +232,6 @@ export async function loadQuestRun(api: any, context: QuestContext) {
         timeout: 12000,
       });
       data = detail.data;
-      if (data.content_version !== response.data.content_version) {
-        await invalidateContext(context).catch(() => undefined);
-        throw new Error('Activity version could not be verified. Refresh online.');
-      }
     }
   } catch (error) {
     check(scope);
@@ -249,6 +245,10 @@ export async function loadQuestRun(api: any, context: QuestContext) {
     return { data: row.quest, run, offline: true };
   }
   check(scope);
+  if (data.content_version !== response.data.content_version) {
+    await invalidateContext(context).catch(() => undefined);
+    throw new Error('Activity version could not be verified. Refresh online.');
+  }
   // Sync local download metadata in the background so Question 1 renders immediately.
   void learningDownloads().then(async rows => {
     if (!matchesSession(scope.owner, scope.epoch)) return;
@@ -285,17 +285,45 @@ export async function reserveQuestEvent(context: QuestContext, fallbackIds: stri
   });
   check(scope); return result;
 }
+export async function recordOfflineConfirmations(owner: string, items: { payload: any; response: any }[]) {
+  if (!items.length) return;
+  for (const { payload, response } of items) {
+    if (response?.event_id !== payload?.event_id || typeof response?.is_correct !== 'boolean') {
+      throw new Error('Server confirmation does not match the saved answer.');
+    }
+  }
+  const attemptIds = new Set(items.map(i => i.payload?.attempt_id).filter(Boolean));
+  if (!attemptIds.size) return;
+  const next = (writes.get(owner) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const rows = await read(owner);
+    if (!rows.some(row => attemptIds.has(row.run?.attempt_id))) return;
+    const updated = rows.map(row => {
+      const matching = items.filter(i => i.payload?.attempt_id === row.run?.attempt_id);
+      if (!matching.length) return row;
+      const submitted = new Set<string>(row.run.submitted_step_ids || []);
+      for (const { payload, response } of matching) {
+        if (row.run.mode !== 'practice' || response.is_correct) submitted.add(payload.step_id);
+        if (!response.is_correct) {
+          row.run.failed_topics = [...new Set([...(row.run.failed_topics || []), response.struggle_topic].filter(Boolean))];
+        }
+        if (response.completion?.quest_complete) row.run.state = 'finalized';
+      }
+      row.run.submitted_step_ids = [...submitted];
+      return row;
+    });
+    for (const row of updated) {
+      if (JSON.stringify(row).length * 2 > MAX_BYTES) throw new Error('This activity is too large for device storage. Use it online.');
+    }
+    const serialized = JSON.stringify(updated);
+    if (serialized.length * 2 > STORE_BYTES) throw new Error('Download storage is full. Remove an older download first; saved answers are retained.');
+    await AsyncStorage.setItem(storageKey(owner), serialized);
+    offlineChanged(owner, 'download');
+  });
+  writes.set(owner, next);
+  try { await next; } finally { if (writes.get(owner) === next) writes.delete(owner); }
+}
 export async function recordOfflineConfirmation(owner: string, payload: any, response: any) {
-  if (response?.event_id !== payload?.event_id || typeof response?.is_correct !== 'boolean') throw new Error('Server confirmation does not match the saved answer.');
-  await update(owner, rows => rows.map(row => {
-    if (row.run?.attempt_id !== payload.attempt_id) return row;
-    const submitted = new Set<string>(row.run.submitted_step_ids || []);
-    if (row.run.mode !== 'practice' || response.is_correct) submitted.add(payload.step_id);
-    if (!response.is_correct) row.run.failed_topics = [...new Set([...(row.run.failed_topics || []), response.struggle_topic].filter(Boolean))];
-    row.run.submitted_step_ids = [...submitted];
-    if (response.completion?.quest_complete) row.run.state = 'finalized';
-    return row;
-  }));
+  await recordOfflineConfirmations(owner, [{ payload, response }]);
 }
 export async function invalidateOfflineRun(owner: string, attemptId: string, reason: string) {
   await update(owner, rows => rows.map(row => row.run?.attempt_id === attemptId ? { ...row, invalidReason: reason } : row));

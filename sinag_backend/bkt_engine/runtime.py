@@ -8,7 +8,7 @@ from api.grading import grade_answer, InvalidAnswerPattern
 from api.rewards import post_reward
 from . import adaptive
 from .tiers import DEFAULT_POLICY, WEIGHTED_POLICY, MODEL_VERSION, resolve_parameters
-from .utils import update_bkt_probability
+from .utils import MAX_BKT_PROBABILITY, update_bkt_probability
 
 
 def pool_from_snapshot(snapshot):
@@ -148,7 +148,7 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
     if eligible:
         if mastery is None: mastery = UserMastery.objects.create(user=user, skill_id=row['skill_id'])
         t,sl,g,params = resolve_parameters(mastery, problem['tier'], row['step_type'], row['options'], attempt.evidence_policy_version, hints=hint_count, correct=correct)
-        topic_p = update_bkt_probability(mastery.p_l,t,sl,g,correct)
+        topic_p = min(MAX_BKT_PROBABILITY, update_bkt_probability(min(float(mastery.p_l), MAX_BKT_PROBABILITY),t,sl,g,correct))
     micro = None
     micro_before = None
     micro_params = {}
@@ -156,7 +156,7 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         micro, _ = UserMicroSkillMastery.objects.get_or_create(user=user, micro_skill_id=row['micro_skill_id'])
         micro_before = micro.p_l
         t,sl,g,micro_params = resolve_parameters(micro, problem['tier'], row['step_type'], row['options'], attempt.evidence_policy_version, hints=hint_count, correct=correct, diagnostic=True)
-        micro.p_l=update_bkt_probability(micro.p_l,t,sl,g,correct); micro.observations+=1
+        micro.p_l=min(MAX_BKT_PROBABILITY, update_bkt_probability(min(float(micro.p_l), MAX_BKT_PROBABILITY),t,sl,g,correct)); micro.observations+=1
         micro.consecutive_errors = 0 if correct else micro.consecutive_errors+1
         eligible_window=(micro.recent[-1].get('eligible_window',[]) if micro.recent else [])
         if eligible: eligible_window=(eligible_window+[{'before':before if before is not None else .3,'after':topic_p,'event':str(event_id)}])[-4:]
@@ -222,7 +222,8 @@ def submit(user, step, attempt, classroom, data, event_id, occurred_at, payload_
         from api.remediation import resolve_struggle_followup
         resolve_struggle_followup(user,attempt,micro,eligible and correct and not hints)
     if mastery is not None:
-        mastery.refresh_from_db()
+        if completion.get('mastery_calibrated') or completion.get('quest_complete'):
+            mastery.refresh_from_db()
     else:
         mastery = UserMastery.objects.filter(user=user, skill_id=row['skill_id']).first()
     m_state = mastery_state(mastery)

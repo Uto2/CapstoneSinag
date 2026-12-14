@@ -51,6 +51,7 @@ export default function AdaptivePlayLauncher() {
   const [launching, setLaunching] = useState(true);
   const [entry, setEntry] = useState<TopicLaunchResponse | null>(null);
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [miniLessonOpen, setMiniLessonOpen] = useState(false);
   const [pastOpen, setPastOpen] = useState(false);
   const mountedRef = useRef(true);
@@ -70,6 +71,7 @@ export default function AdaptivePlayLauncher() {
       if (!silent) {
         setLaunching(true);
         setError('');
+        setErrorCode(null);
       }
       try {
         // Single atomic round-trip: checks mastery, opens session, starts run, and preloads questions
@@ -100,6 +102,7 @@ export default function AdaptivePlayLauncher() {
       } catch (err: any) {
         if (!mountedRef.current) return;
         if (!silent) {
+          setErrorCode(err?.response?.data?.code ?? null);
           setError(apiErrorMessage(err, 'Unable to start adaptive questions for this topic.'));
         }
       } finally {
@@ -177,12 +180,35 @@ export default function AdaptivePlayLauncher() {
         {error ? (
           <Card>
             <View style={styles.statusRow}>
-              <MaterialIcons name="error-outline" size={24} color="#B91C1C" />
-              <Text style={styles.statusTitle}>Unable to open topic</Text>
+              <MaterialIcons
+                name={
+                  errorCode === 'teacher_quizzes_incomplete' || errorCode === 'no_teacher_quizzes_assigned'
+                    ? 'lock-outline'
+                    : 'error-outline'
+                }
+                size={24}
+                color={
+                  errorCode === 'teacher_quizzes_incomplete' || errorCode === 'no_teacher_quizzes_assigned'
+                    ? '#B45309'
+                    : '#B91C1C'
+                }
+              />
+              <Text style={styles.statusTitle}>
+                {errorCode === 'teacher_quizzes_incomplete' || errorCode === 'no_teacher_quizzes_assigned'
+                  ? 'Adaptive Quiz Locked'
+                  : 'Unable to open topic'}
+              </Text>
             </View>
             <Text style={styles.statusBody}>{error}</Text>
             <View style={{ marginTop: 12, gap: 8 }}>
-              <ChunkyButton title="Try Again" onPress={() => void launchAdaptive(false)} />
+              {skillId && (errorCode === 'teacher_quizzes_incomplete' || errorCode === 'no_teacher_quizzes_assigned') ? (
+                <ChunkyButton
+                  title="Open Topic Quizzes"
+                  onPress={() => router.replace({ pathname: '/quest/topic', params: { skillId } } as any)}
+                />
+              ) : (
+                <ChunkyButton title="Try Again" onPress={() => void launchAdaptive(false)} />
+              )}
               <ChunkyButton
                 title="Back to Islands"
                 onPress={() => router.replace('/(tabs)/skill-tree')}

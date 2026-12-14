@@ -1,6 +1,6 @@
 import { Image } from 'react-native';
 
-// Uses all 24 island assets currently supplied in assets/images/island.
+// Uses all 30 unique island assets supplied in assets/images/island.
 export const TOPIC_ISLANDS = [
   require('../../assets/images/island/Balooon.png'),
   require('../../assets/images/island/02_magic_academy.png'),
@@ -24,8 +24,14 @@ export const TOPIC_ISLANDS = [
   require('../../assets/images/island/MusicalValley-removebg-preview.png'),
   require('../../assets/images/island/CoastalLightHouse-removebg-preview.png'),
   require('../../assets/images/island/Cheese.jpg'),
-  require('../../assets/images/island/Library-removebg-preview.png'),
+  require('../../assets/images/island/Panda.png'),
   require('../../assets/images/island/Pyramid-removebg-preview.png'),
+  require('../../assets/images/island/13_medieval_fortress.png'),
+  require('../../assets/images/island/18_jungle_swamp.png'),
+  require('../../assets/images/island/05_wizards_tower.png'),
+  require('../../assets/images/island/10_toy_brick_castle.png'),
+  require('../../assets/images/island/29_chessboard_keep.png'),
+  require('../../assets/images/island/30_teapot_cottage.png'),
 ];
 
 const prefetchedUris = new Set<string>();

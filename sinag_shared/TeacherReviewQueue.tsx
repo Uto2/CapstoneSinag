@@ -17,7 +17,6 @@ import { ChoiceSheetHostModal, MobileChoiceSheet, type ChoiceOption } from './Mo
 import { teacherCardShadow, teacherColors } from './teacherTheme';
 import { teacherTabRoute, type TeacherHost } from './teacherNavigation';
 import { TeacherBottomNav } from './ui/TeacherBottomNav';
-import TeacherQuestionBankPanel, { type BankItem, type BankShortage } from './TeacherQuestionBankPanel';
 
 type Step = {
   presentation?: 'direct'|'scaffold'; micro_skill_code?: string|null;
@@ -46,6 +45,7 @@ type ContentPayload = ProblemPayload & {
   schema?: string; per_tier?: number; warnings?: {code:string;problem:number}[];
   quest_name?: string;
   concept_refresher?: string;
+  explanation?: string;
   problems?: ProblemPayload[];
 };
 
@@ -187,6 +187,7 @@ type EditableProblem = {
 
 type EditState = {
   quest_name: string;
+  explanation?: string;
   problems: EditableProblem[];
 };
 
@@ -276,11 +277,11 @@ export default function TeacherReviewQueue({
 }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [contentKind, setContentKind] = useState<'remedials' | 'bank' | 'quizzes' | 'lessons'>(
+  const [contentKind, setContentKind] = useState<'remedials' | 'quizzes' | 'lessons'>(
     params.tab === 'remedials'
       ? 'remedials'
-      : params.tab === 'bank'
-        ? 'bank'
+      : params.tab === 'quizzes'
+        ? 'quizzes'
         : params.tab === 'lessons'
           ? 'lessons'
           : 'remedials',
@@ -288,6 +289,8 @@ export default function TeacherReviewQueue({
   const userPickedTabRef = useRef(Boolean(params.tab));
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedRemedialStudents, setExpandedRemedialStudents] = useState<Record<string, boolean>>({});
 
   const [queue, setQueue] = useState<LessonReview[]>(() => {
     const cached = readsCache?.peek<any>('/teacher/review-queue/', { params: { status: 'pending' } })?.data;
@@ -296,36 +299,27 @@ export default function TeacherReviewQueue({
   const reviewInsets = useSafeAreaInsets();
   const [reviewSelection, setReviewSelection] = useState<{ kind: 'remedials' | 'quizzes' | 'lessons'; id: string } | null>(null);
   const [remedialPlans, setRemedialPlans] = useState<RemedialPlanReview[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
     return cached?.remedial_plans ?? [];
-  });
-  const [bankItems, setBankItems] = useState<BankItem[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
-    return cached?.bank_items ?? [];
-  });
-  const [bankShortages, setBankShortages] = useState<BankShortage[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
-    return cached?.bank_shortages ?? [];
   });
   const [remedialBusy, setRemedialBusy] = useState(false);
   const [lessonItems, setLessonItems] = useState<ModuleLessonItem[]>(() => {
-    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data;
+    const cached = readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data;
     return cached?.lesson_items ?? [];
   });
   const [pendingCounts, setPendingCounts] = useState(() => {
     const cached =
-      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } })?.data ??
+      readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } })?.data ??
       readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { counts_only: 1 } })?.data;
     return {
       remedials: Number(cached?.pending_remedials ?? 0),
-      bank: Number(cached?.pending_bank_items ?? 0) + Number(cached?.open_bank_shortages ?? 0),
       quizzes: Number(cached?.pending_quizzes ?? 0),
       lessons: Number(cached?.pending_lessons ?? 0),
     };
   });
   const [loading, setLoading] = useState(() => {
     const hasQuizzes = Boolean(readsCache?.peek('/teacher/review-queue/', { params: { status: 'pending' } }));
-    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending', bank_status: 'pending' } }));
+    const hasSummary = Boolean(readsCache?.peek('/teacher/review-queue/summary/', { params: { lesson_status: 'pending_review', remedial_status: 'pending' } }));
     return !(hasQuizzes && hasSummary);
   });
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -416,7 +410,11 @@ export default function TeacherReviewQueue({
         };
       }),
     }));
-    return { quest_name: cp?.quest_name || '', problems: mapped };
+    return {
+      quest_name: cp?.quest_name || '',
+      ...(typeof cp?.explanation === 'string' ? { explanation: cp.explanation } : {}),
+      problems: mapped,
+    };
   };
 
   const loadQueue = useCallback(async (force = true) => {
@@ -425,16 +423,13 @@ export default function TeacherReviewQueue({
     const lessonStatusParam =
       statusFilter === 'pending' ? 'pending_review' : statusFilter === 'approved' ? 'published' : 'rejected';
     const cachedQ = !force ? readsCache?.peek<any>('/teacher/review-queue/', { params: { status: statusFilter } })?.data : null;
-    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter } })?.data : null;
+    const cachedS = !force ? readsCache?.peek<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } })?.data : null;
     if (cachedQ && cachedS) {
       setQueue(cachedQ.results ?? cachedQ ?? []);
       setLessonItems(cachedS.lesson_items ?? []);
       setRemedialPlans(cachedS.remedial_plans ?? []);
-      setBankItems(cachedS.bank_items ?? []);
-      setBankShortages(cachedS.bank_shortages ?? []);
       setPendingCounts({
         remedials: Number(cachedS.pending_remedials ?? 0),
-        bank: Number(cachedS.pending_bank_items ?? 0) + Number(cachedS.open_bank_shortages ?? 0),
         quizzes: Number(cachedS.pending_quizzes ?? 0),
         lessons: Number(cachedS.pending_lessons ?? 0),
       });
@@ -448,29 +443,24 @@ export default function TeacherReviewQueue({
           ? readGet<any>('/teacher/review-queue/', { params: { status: statusFilter }, staleTime: 25000, force })
           : api.get('/teacher/review-queue/', { params: { status: statusFilter } }),
         readGet
-          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter }, staleTime: 25000, force })
-          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter, bank_status: statusFilter } }),
+          ? readGet<any>('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter }, staleTime: 25000, force })
+          : api.get('/teacher/review-queue/summary/', { params: { lesson_status: lessonStatusParam, remedial_status: statusFilter } }),
       ]);
       if (loadId !== queueLoad.current) return;
       const nextRemedials = Number(summaryRes.data?.pending_remedials ?? 0);
-      const nextBank = Number(summaryRes.data?.pending_bank_items ?? 0) + Number(summaryRes.data?.open_bank_shortages ?? 0);
       const nextQuizzes = Number(summaryRes.data?.pending_quizzes ?? 0);
       const nextLessons = Number(summaryRes.data?.pending_lessons ?? 0);
       setQueue(quizRes.data.results ?? quizRes.data ?? []);
       setLessonItems(summaryRes.data?.lesson_items ?? []);
       setRemedialPlans(summaryRes.data?.remedial_plans ?? []);
-      setBankItems(summaryRes.data?.bank_items ?? []);
-      setBankShortages(summaryRes.data?.bank_shortages ?? []);
       setPendingCounts({
         remedials: nextRemedials,
-        bank: nextBank,
         quizzes: nextQuizzes,
         lessons: nextLessons,
       });
       if (!userPickedTabRef.current) {
         userPickedTabRef.current = true;
         if (nextRemedials > 0) setContentKind('remedials');
-        else if (nextBank > 0) setContentKind('bank');
         else if (nextQuizzes > 0) setContentKind('quizzes');
         else if (nextLessons > 0) setContentKind('lessons');
       }
@@ -613,12 +603,14 @@ export default function TeacherReviewQueue({
       }),
     }));
     const first = problemsOut[0] || { problem_text: '', steps: [] };
+    const editedExplanation = typeof editState?.explanation === 'string' ? editState.explanation.trim() : '';
     if (editingItem?.template?.remediation && problemsOut.length === 1) {
       const copy: Record<string, unknown> = { ...original };
       delete copy.problems;
       return {
         ...(copy as ContentPayload),
         quest_name: (editState?.quest_name || '').trim(),
+        ...(editedExplanation ? { explanation: editedExplanation } : {}),
         visual_widget_config: first.visual_widget_config,
         problem_text: first.problem_text,
         diagram_type: first.diagram_type,
@@ -630,6 +622,7 @@ export default function TeacherReviewQueue({
     return {
       ...original,
       quest_name: (editState?.quest_name || '').trim(),
+      ...(editedExplanation ? { explanation: editedExplanation } : {}),
       visual_widget_config: first.visual_widget_config,
       problem_text: first.problem_text,
       diagram_type: first.diagram_type,
@@ -1301,12 +1294,21 @@ export default function TeacherReviewQueue({
 
   const handleGenerateRemedialPackage = async (plan: RemedialPlanReview) => {
     if (remedialBusy) return;
+    const isQuizFailure = plan.origin === 'quiz_failure';
     setRemedialBusy(true);
     setErrorText('');
-    setNotice('Generating 3-part remedial package (mini-lesson + guided practice + fresh quiz)…');
+    setNotice(
+      isQuizFailure
+        ? 'Generating 5-item remedial quiz and review explanation…'
+        : 'Generating 3-part remedial package (mini-lesson + guided practice + fresh quiz)…',
+    );
     try {
       await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
-      setNotice('3-part remedial package drafted. Review the recap, guided practice, and fresh quiz below, then approve & release.');
+      setNotice(
+        isQuizFailure
+          ? '5-item remedial draft ready. Review the explanation and questions below, then approve & release.'
+          : '3-part remedial package drafted. Review the recap, guided practice, and fresh quiz below, then approve & release.',
+      );
       await loadQueue(true);
     } catch (error: any) {
       setNotice('');
@@ -1340,12 +1342,10 @@ export default function TeacherReviewQueue({
       for (const qid of queueIdsToReject) {
         await api.post(`/teacher/review-queue/${qid}/reject/`);
       }
-      if (!isQuizFailure) {
-        await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
-      }
+      await api.post(`/remediations/${plan.id}/generate-drafts/`, undefined, { timeout: AI_REQUEST_TIMEOUT_MS });
       setNotice(
         isQuizFailure
-          ? 'Rejected remedial draft — fresh 5-item replacement has been queued.'
+          ? 'Rejected old draft and generated a fresh 5-item remedial for your review.'
           : `Rejected old ${label} and generated a fresh replacement for your review.`,
       );
       await loadQueue(true);
@@ -1458,7 +1458,7 @@ export default function TeacherReviewQueue({
             </View>
           )}
 
-          {!isReleased && !isQuizFailure && needsDrafts && (
+          {!isReleased && needsDrafts && (
             <Pressable
               accessibilityRole="button"
               disabled={remedialBusy}
@@ -1468,10 +1468,18 @@ export default function TeacherReviewQueue({
               {remedialBusy ? (
                 <ActivityIndicator color="#FFF" size="small" />
               ) : (
-                <MaterialIcons name="auto-awesome" size={18} color="#FFF" />
+                <MaterialIcons
+                  name={plan.state === 'generation_failed' ? 'refresh' : 'auto-awesome'}
+                  size={18}
+                  color="#FFF"
+                />
               )}
               <Text style={styles.generateRemedialBtnText}>
-                {remedialBusy ? 'Drafting 3-Part Remedial…' : 'Generate 3-Part Remedial (Recap + Practice + Fresh Quiz)'}
+                {remedialBusy
+                  ? 'Generating Remedial…'
+                  : plan.state === 'generation_failed'
+                    ? 'Retry Generation'
+                    : 'Generate Remedial'}
               </Text>
             </Pressable>
           )}
@@ -1491,7 +1499,35 @@ export default function TeacherReviewQueue({
             const draft = plan.drafts?.[purpose];
             const st = plan.draft_status?.[purpose];
             const probs = draft ? extractProblems(draft.payload) : [];
-            const matchingQueueItem = draft?.queue_id ? queue.find((q) => q.id === draft.queue_id) : undefined;
+            const foundQueueItem = draft?.queue_id ? queue.find((q) => q.id === draft.queue_id) : undefined;
+            const editableQueueItem: LessonReview | undefined = draft?.queue_id
+              ? {
+                  ...(foundQueueItem || {
+                    id: draft.queue_id,
+                    skill: plan.skill_id,
+                    skill_name: plan.skill_name,
+                    tier: 'low_confidence',
+                    created_at: plan.created_at || new Date().toISOString(),
+                    status: (st === 'in_review' ? 'in_review' : 'pending') as LessonReview['status'],
+                  }),
+                  template: {
+                    id: foundQueueItem?.template?.id || draft.queue_id,
+                    target_class: plan.class_id || null,
+                    published_quest: draft.published_quest_id,
+                    remediation: plan.id,
+                    purpose,
+                    generation_metadata: draft.generation_metadata || foundQueueItem?.template?.generation_metadata,
+                    content_payload: {
+                      ...(draft.payload || foundQueueItem?.template?.content_payload || {}),
+                      explanation:
+                        draft.payload?.explanation ||
+                        foundQueueItem?.template?.content_payload?.explanation ||
+                        plan.explanation ||
+                        '',
+                    },
+                  },
+                }
+              : undefined;
             return (
               <View key={purpose} style={styles.remedialPartBox}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
@@ -1525,33 +1561,26 @@ export default function TeacherReviewQueue({
                         ))}
                       </View>
                     ))}
-                    {!isReleased && (st === 'pending' || st === 'in_review') ? (
+                    {!isReleased && (st === 'pending' || st === 'in_review') && editableQueueItem ? (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 }}>
-                        {matchingQueueItem ? (
-                          <Pressable
-                            disabled={remedialBusy}
-                            style={[styles.copilotBtn, remedialBusy && { opacity: 0.5 }]}
-                            onPress={() => closeReviewThen(() => openQuizStudio(matchingQueueItem))}
-                          >
-                            <MaterialIcons name="edit" size={14} color={teacherColors.aiViolet} />
-                            <Text style={styles.copilotBtnText}>Edit {purpose === 'practice' ? 'Practice' : 'Remedial Quiz'}</Text>
-                          </Pressable>
-                        ) : null}
                         <Pressable
-                          accessibilityRole="button"
                           disabled={remedialBusy}
-                          style={[styles.rejectBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }, remedialBusy && { opacity: 0.5 }]}
-                          onPress={() => void handleRejectAndRegenerateRemedial(plan, purpose)}
+                          style={[styles.copilotBtn, remedialBusy && { opacity: 0.5 }]}
+                          onPress={() => closeReviewThen(() => openQuizStudio(editableQueueItem))}
                         >
-                          <MaterialIcons name="refresh" size={14} color={teacherColors.danger} />
-                          <Text style={styles.rejectBtnText}>Reject & Regenerate</Text>
+                          <MaterialIcons name="edit" size={14} color={teacherColors.aiViolet} />
+                          <Text style={styles.copilotBtnText}>
+                            {isQuizFailure ? 'Edit Quiz' : purpose === 'practice' ? 'Edit Practice' : 'Edit Quiz'}
+                          </Text>
                         </Pressable>
                       </View>
                     ) : null}
                   </>
                 ) : (
                   <Text style={styles.metaLine}>
-                    Click “Generate 3-Part Remedial” above to draft {purpose === 'practice' ? 'guided practice' : 'fresh remedial quiz questions'} automatically.
+                    {plan.state === 'generation_failed'
+                      ? 'Previous AI generation failed. Tap “Retry Generation” above to generate fresh questions.'
+                      : 'Tap “Generate Remedial” above to draft the explanation and questions automatically.'}
                   </Text>
                 )}
               </View>
@@ -1572,7 +1601,7 @@ export default function TeacherReviewQueue({
               )
             }
           >
-            <Text style={styles.openClassBtnText}>Full Plan</Text>
+            <Text style={styles.openClassBtnText}>View Details</Text>
           </Pressable>
           <View style={{ flex: 1 }} />
           {!isReleased && ((pracStatus === 'pending' || pracStatus === 'in_review') || (follStatus === 'pending' || follStatus === 'in_review')) ? (
@@ -1582,7 +1611,7 @@ export default function TeacherReviewQueue({
               style={[styles.rejectBtn, remedialBusy && { opacity: 0.6 }]}
               onPress={() => void handleRejectAndRegenerateRemedial(plan)}
             >
-              <Text style={styles.rejectBtnText}>Reject & Regenerate</Text>
+              <Text style={styles.rejectBtnText}>Regenerate</Text>
             </Pressable>
           ) : null}
           {canApproveAndRelease ? (
@@ -1605,41 +1634,107 @@ export default function TeacherReviewQueue({
 
   const sortedRemedials = useMemo(() => {
     const dir = sortOrder === 'newest' ? -1 : 1;
-    return [...remedialPlans].sort((a, b) => {
-      const ta = parseIsoDate(a.created_at || undefined)?.getTime() ?? 0;
-      const tb = parseIsoDate(b.created_at || undefined)?.getTime() ?? 0;
-      return (ta - tb) * dir;
-    });
-  }, [remedialPlans, sortOrder]);
+    const q = searchQuery.trim().toLowerCase();
+    return [...remedialPlans]
+      .filter((a) => {
+        if (!q) return true;
+        return (
+          (a.student_name || '').toLowerCase().includes(q) ||
+          (a.student_lrn || '').toLowerCase().includes(q) ||
+          (a.student_username || '').toLowerCase().includes(q) ||
+          (a.skill_name || '').toLowerCase().includes(q) ||
+          (a.parent_quiz_name || '').toLowerCase().includes(q) ||
+          (a.class_name || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const ta = parseIsoDate(a.created_at || undefined)?.getTime() ?? 0;
+        const tb = parseIsoDate(b.created_at || undefined)?.getTime() ?? 0;
+        return (ta - tb) * dir;
+      });
+  }, [remedialPlans, sortOrder, searchQuery]);
+
+  const groupedRemedials = useMemo(() => {
+    type StudentRemedialGroup = {
+      studentKey: string;
+      studentTag: string;
+      className: string;
+      plans: RemedialPlanReview[];
+      pendingCount: number;
+      releasedCount: number;
+    };
+    const map = new Map<string, StudentRemedialGroup>();
+    for (const plan of sortedRemedials) {
+      const studentKey =
+        plan.student_id ||
+        `${(plan.student_name || '').trim().toLowerCase()}|${(plan.student_lrn || '').trim().toLowerCase()}`;
+      let group = map.get(studentKey);
+      if (!group) {
+        group = {
+          studentKey,
+          studentTag: formatStudentLrn(plan.student_lrn, plan.student_name, plan.student_username),
+          className: plan.class_name || '',
+          plans: [],
+          pendingCount: 0,
+          releasedCount: 0,
+        };
+        map.set(studentKey, group);
+      } else if (!group.className && plan.class_name) {
+        group.className = plan.class_name;
+      }
+      group.plans.push(plan);
+      if (plan.released_at) group.releasedCount += 1;
+      else group.pendingCount += 1;
+    }
+    return [...map.values()];
+  }, [sortedRemedials]);
 
   const sortedQueue = useMemo(() => {
     const dir = sortOrder === 'newest' ? -1 : 1;
+    const q = searchQuery.trim().toLowerCase();
     return [...queue]
       .filter((item) => !item.template?.remediation)
+      .filter((item) => {
+        if (!q) return true;
+        const name = item.template?.content_payload?.quest_name || '';
+        return (
+          name.toLowerCase().includes(q) ||
+          (item.skill_name || '').toLowerCase().includes(q)
+        );
+      })
       .sort((a, b) => {
         const ta = parseIsoDate(a.created_at || a.template?.created_at)?.getTime() ?? 0;
         const tb = parseIsoDate(b.created_at || b.template?.created_at)?.getTime() ?? 0;
         return (ta - tb) * dir;
       });
-  }, [queue, sortOrder]);
+  }, [queue, sortOrder, searchQuery]);
 
   const sortedLessonItems = useMemo(() => {
     const dir = sortOrder === 'newest' ? -1 : 1;
-    return [...lessonItems].sort((a, b) => {
-      const ta = parseIsoDate(a.created_at)?.getTime() ?? 0;
-      const tb = parseIsoDate(b.created_at)?.getTime() ?? 0;
-      return (ta - tb) * dir;
-    });
-  }, [lessonItems, sortOrder]);
+    const q = searchQuery.trim().toLowerCase();
+    return [...lessonItems]
+      .filter((item) => {
+        if (!q) return true;
+        return (
+          (item.title || '').toLowerCase().includes(q) ||
+          (item.skill_name || '').toLowerCase().includes(q) ||
+          (item.module_title || '').toLowerCase().includes(q) ||
+          (item.class_name || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const ta = parseIsoDate(a.created_at)?.getTime() ?? 0;
+        const tb = parseIsoDate(b.created_at)?.getTime() ?? 0;
+        return (ta - tb) * dir;
+      });
+  }, [lessonItems, sortOrder, searchQuery]);
 
   const displayedCount =
     contentKind === 'remedials'
       ? sortedRemedials.length
-      : contentKind === 'bank'
-        ? bankItems.length
-        : contentKind === 'quizzes'
-          ? sortedQueue.length
-          : sortedLessonItems.length;
+      : contentKind === 'quizzes'
+        ? sortedQueue.length
+        : sortedLessonItems.length;
   const selectedRemedial = reviewSelection?.kind === 'remedials' ? remedialPlans.find(item => item.id === reviewSelection.id) : undefined;
   const selectedQuiz = reviewSelection?.kind === 'quizzes' ? queue.find(item => item.id === reviewSelection.id) : undefined;
   const selectedLesson = reviewSelection?.kind === 'lessons' ? lessonItems.find(item => item.id === reviewSelection.id) : undefined;
@@ -1665,7 +1760,7 @@ export default function TeacherReviewQueue({
           <Text style={styles.headerTitle}>Review</Text>
         </View>
         <Pressable
-          onPress={() => { setLoading(true); void loadQueue(); }}
+          onPress={() => void loadQueue(true)}
           style={styles.refreshBtn}
           accessibilityRole="button"
           accessibilityLabel="Refresh review queue"
@@ -1708,29 +1803,13 @@ export default function TeacherReviewQueue({
           </Pressable>
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={{ selected: contentKind === 'bank' }}
-            onPress={() => { userPickedTabRef.current = true; setContentKind('bank'); }}
-            style={[styles.kindTab, contentKind === 'bank' && styles.kindTabActive]}
-          >
-            <MaterialIcons name="library-books" size={15} color={contentKind === 'bank' ? teacherColors.primary : teacherColors.inkMuted} />
-            <Text style={[styles.kindTabText, contentKind === 'bank' && styles.kindTabTextActive]}>
-              Bank
-            </Text>
-            {pendingCounts.bank > 0 && (
-              <View style={[styles.kindBadge, contentKind === 'bank' && styles.kindBadgeActive]}>
-                <Text style={styles.kindBadgeText}>{pendingCounts.bank}</Text>
-              </View>
-            )}
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
             accessibilityState={{ selected: contentKind === 'quizzes' }}
             onPress={() => { userPickedTabRef.current = true; setContentKind('quizzes'); }}
             style={[styles.kindTab, contentKind === 'quizzes' && styles.kindTabActive]}
           >
-            <MaterialIcons name="quiz" size={15} color={contentKind === 'quizzes' ? teacherColors.primary : teacherColors.inkMuted} />
+            <MaterialIcons name="assignment" size={15} color={contentKind === 'quizzes' ? teacherColors.primary : teacherColors.inkMuted} />
             <Text style={[styles.kindTabText, contentKind === 'quizzes' && styles.kindTabTextActive]}>
-              Quizzes
+              Homework
             </Text>
             {pendingCounts.quizzes > 0 && (
               <View style={[styles.kindBadge, contentKind === 'quizzes' && styles.kindBadgeActive]}>
@@ -1792,17 +1871,51 @@ export default function TeacherReviewQueue({
         })}
       </View>
 
+      {/* Clean Search Input */}
+      <View style={styles.reviewSearchWrap}>
+        <View style={styles.reviewSearchBox}>
+          <MaterialIcons name="search" size={17} color={teacherColors.inkMuted} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={
+              contentKind === 'remedials'
+                ? 'Search student, LRN, or topic...'
+                : contentKind === 'quizzes'
+                  ? 'Search homework or topic...'
+                  : 'Search lesson, topic, or class...'
+            }
+            placeholderTextColor={teacherColors.inkMuted}
+            style={styles.reviewSearchInput}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setSearchQuery('')}
+              style={{ padding: 2 }}
+            >
+              <MaterialIcons name="close" size={16} color={teacherColors.inkMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
       {/* Count & Newest/Oldest Sort Bar */}
       <View style={styles.sortMetaRow}>
         <Text style={styles.sortMetaCount}>
-          {displayedCount}{' '}
           {contentKind === 'remedials'
-            ? displayedCount === 1 ? 'remedial review' : 'remedial reviews'
-            : contentKind === 'bank'
-              ? displayedCount === 1 ? 'bank item' : 'bank items'
-              : contentKind === 'quizzes'
-                ? displayedCount === 1 ? 'quiz draft' : 'quiz drafts'
-                : displayedCount === 1 ? 'lesson draft' : 'lesson drafts'}
+            ? `${groupedRemedials.length} ${groupedRemedials.length === 1 ? 'student' : 'students'} · ${displayedCount} ${displayedCount === 1 ? 'remedial' : 'remedials'}`
+            : `${displayedCount} ${
+                contentKind === 'quizzes'
+                  ? displayedCount === 1
+                    ? 'homework draft'
+                    : 'homework drafts'
+                  : displayedCount === 1
+                    ? 'lesson draft'
+                    : 'lesson drafts'
+              }`}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -1821,52 +1934,150 @@ export default function TeacherReviewQueue({
         <ActivityIndicator size="large" color={teacherColors.primary} style={styles.loader} />
       ) : contentKind === 'remedials' ? (
         <FlatList
-          data={sortedRemedials}
-          keyExtractor={(i) => i.id}
-          renderItem={({ item }) => {
-            const studentTag = formatStudentLrn(item.student_lrn, item.student_name, item.student_username);
-            const isReleased = Boolean(item.released_at);
-            const hasBothDrafts = Boolean(item.drafts?.practice && item.drafts?.followup);
+          data={groupedRemedials}
+          keyExtractor={(group) => group.studentKey}
+          renderItem={({ item: group }) => {
+            const allReleased = group.pendingCount === 0 && group.releasedCount > 0;
+            const isExpanded = Boolean(expandedRemedialStudents[group.studentKey]);
+            const visiblePlans = isExpanded ? group.plans : group.plans.slice(0, 3);
+            const hiddenCount = group.plans.length - visiblePlans.length;
+
             return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Review remedial for ${studentTag}`}
-                onPress={() => setReviewSelection({ kind: 'remedials', id: item.id })}
-                style={({ pressed }) => [
-                  styles.remedialReviewRow,
-                  isReleased && styles.remedialReviewRowReleased,
-                  pressed && { opacity: 0.78 },
+              <View
+                style={[
+                  styles.remedialStudentCard,
+                  allReleased && styles.remedialStudentCardReleased,
                 ]}
               >
-                <View style={[styles.remedialRowIcon, isReleased && { backgroundColor: teacherColors.successSoft }]}>
-                  <MaterialIcons
-                    name={isReleased ? 'check-circle' : 'warning-amber'}
-                    size={21}
-                    color={isReleased ? teacherColors.success : '#B91C1C'}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <View style={[styles.remedialStatusBadge, isReleased && styles.remedialStatusBadgeDone]}>
-                      <Text style={[styles.remedialStatusBadgeText, isReleased && { color: teacherColors.success }]}>
-                        {isReleased ? 'RELEASED' : 'REMEDIAL REQUIRED · AWAITING APPROVAL'}
-                      </Text>
-                    </View>
+                {/* Student Header */}
+                <View style={styles.remedialStudentHeader}>
+                  <View
+                    style={[
+                      styles.remedialRowIcon,
+                      allReleased && { backgroundColor: teacherColors.successSoft },
+                    ]}
+                  >
+                    <MaterialIcons
+                      name={allReleased ? 'check-circle' : 'person'}
+                      size={20}
+                      color={allReleased ? teacherColors.success : '#B91C1C'}
+                    />
                   </View>
-                  <Text style={styles.remedialRowHeadline} numberOfLines={2}>
-                    {studentTag} {isReleased ? '— Remedial Released' : 'is awaiting teacher approval'}
-                  </Text>
-                  <Text style={styles.remedialRowReason} numberOfLines={1}>
-                    {item.remedial_reason_label || 'Remedial required — 3 consecutive failures'}
-                  </Text>
-                  <Text style={styles.reviewSummarySubtitle} numberOfLines={1}>
-                    {item.skill_name}
-                    {item.class_name ? ` · ${item.class_name}` : ''}
-                    {!isReleased ? ` · ${hasBothDrafts ? '3-part draft ready to approve' : 'Needs AI draft'}` : ''}
-                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.remedialRowHeadline} numberOfLines={1}>
+                      {group.studentTag}
+                    </Text>
+                    <Text style={styles.reviewSummarySubtitle} numberOfLines={1}>
+                      {group.className ? `${group.className} · ` : ''}
+                      {allReleased
+                        ? `${group.releasedCount} ${group.releasedCount === 1 ? 'remedial' : 'remedials'} released`
+                        : `${group.pendingCount} awaiting approval${group.releasedCount > 0 ? ` · ${group.releasedCount} released` : ''}`}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.remedialStatusBadge,
+                      allReleased && styles.remedialStatusBadgeDone,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.remedialStatusBadgeText,
+                        allReleased && { color: teacherColors.success },
+                      ]}
+                    >
+                      {group.plans.length} {group.plans.length === 1 ? 'TOPIC' : 'TOPICS'}
+                    </Text>
+                  </View>
                 </View>
-                <MaterialIcons name="chevron-right" size={22} color={isReleased ? teacherColors.inkMuted : '#B91C1C'} />
-              </Pressable>
+
+                {/* Combined Topic Rows inside One Student Card */}
+                <View style={styles.remedialStudentTopics}>
+                  {visiblePlans.map((item, idx) => {
+                    const isReleased = Boolean(item.released_at);
+                    const isQuizFailure = item.origin === 'quiz_failure';
+                    const hasReadyDraft = isQuizFailure
+                      ? Boolean(item.drafts?.followup && item.draft_status?.followup !== 'rejected')
+                      : Boolean(
+                          item.drafts?.practice &&
+                            item.drafts?.followup &&
+                            item.draft_status?.practice !== 'rejected' &&
+                            item.draft_status?.followup !== 'rejected',
+                        );
+                    const draftSummaryText = isReleased
+                      ? 'Released to student'
+                      : hasReadyDraft
+                        ? isQuizFailure
+                          ? '5-item draft ready'
+                          : 'Draft ready to approve'
+                        : item.state === 'generation_failed'
+                          ? 'Generation failed — tap to retry'
+                          : 'Needs AI draft';
+                    return (
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Review ${item.skill_name} remedial for ${group.studentTag}`}
+                        onPress={() => setReviewSelection({ kind: 'remedials', id: item.id })}
+                        style={({ pressed }) => [
+                          styles.remedialTopicSubRow,
+                          idx > 0 && styles.remedialTopicSubRowBorder,
+                          pressed && { opacity: 0.72 },
+                        ]}
+                      >
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text style={styles.remedialTopicTitle} numberOfLines={1}>
+                            {item.skill_name}
+                          </Text>
+                          <Text style={styles.remedialRowReason} numberOfLines={1}>
+                            {isQuizFailure && item.parent_quiz_name
+                              ? `${item.parent_quiz_name}${item.score_correct != null && item.score_total != null ? ` · ${item.score_correct}/${item.score_total} (${Math.round(item.score_percent ?? 0)}%)` : ''}`
+                              : item.remedial_reason_label || 'Remedial required'}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.remedialTopicStatusLine,
+                              { color: isReleased ? teacherColors.success : hasReadyDraft ? teacherColors.warning : '#B91C1C' },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {draftSummaryText}
+                          </Text>
+                        </View>
+                        <MaterialIcons
+                          name="chevron-right"
+                          size={20}
+                          color={isReleased ? teacherColors.inkMuted : '#B91C1C'}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {group.plans.length > 3 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      setExpandedRemedialStudents((prev) => ({
+                        ...prev,
+                        [group.studentKey]: !prev[group.studentKey],
+                      }))
+                    }
+                    style={styles.remedialExpandBtn}
+                  >
+                    <Text style={styles.remedialExpandText}>
+                      {isExpanded
+                        ? 'Show fewer topics'
+                        : `Show ${hiddenCount} more ${hiddenCount === 1 ? 'topic' : 'topics'}`}
+                    </Text>
+                    <MaterialIcons
+                      name={isExpanded ? 'expand-less' : 'expand-more'}
+                      size={16}
+                      color={teacherColors.primary}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
             );
           }}
           contentContainerStyle={styles.list}
@@ -1883,16 +2094,6 @@ export default function TeacherReviewQueue({
               </Text>
             </View>
           }
-        />
-      ) : contentKind === 'bank' ? (
-        <TeacherQuestionBankPanel
-          api={api}
-          items={bankItems}
-          shortages={bankShortages}
-          statusFilter={statusFilter}
-          onReload={() => loadQueue(true)}
-          onNotice={setNotice}
-          onError={setErrorText}
         />
       ) : contentKind === 'quizzes' ? (
         <FlatList
@@ -2090,6 +2291,21 @@ export default function TeacherReviewQueue({
                 placeholder="e.g. Percentage Increase & Decrease Check"
                 placeholderTextColor="#9AA4B2"
               />
+
+              {Boolean(editingItem?.template?.remediation) && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={styles.inputLabel}>Review Explanation / Mini-Lesson (shown before Question 1)</Text>
+                  <TextInput
+                    style={[styles.textInput, { minHeight: 88, backgroundColor: '#FFF' }]}
+                    multiline
+                    textAlignVertical="top"
+                    value={editState?.explanation || ''}
+                    onChangeText={(t) => editState && setEditState({ ...editState, explanation: t })}
+                    placeholder="Optional short concept recap for the student..."
+                    placeholderTextColor="#9AA4B2"
+                  />
+                </View>
+              )}
 
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAdvancedEditor }} onPress={() => setShowAdvancedEditor(value => !value)} style={styles.editorDisclosure}><Text style={styles.reviewSummaryTitle}>Advanced settings</Text><MaterialIcons name={showAdvancedEditor ? 'expand-less' : 'expand-more'} size={22} color={teacherColors.primary} /></Pressable>
               {showAdvancedEditor && editingItem?.template?.generation_metadata?.tiered_pool && (
@@ -2703,7 +2919,7 @@ export default function TeacherReviewQueue({
 
       <TeacherBottomNav
         activeTab="review"
-        pendingReviewCount={pendingCounts.remedials + pendingCounts.bank + pendingCounts.quizzes + pendingCounts.lessons}
+        pendingReviewCount={pendingCounts.remedials + pendingCounts.quizzes + pendingCounts.lessons}
         host={host}
       />
     </SafeAreaView>
@@ -2740,6 +2956,64 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
     color: '#991B1B',
+  },
+  remedialStudentCard: {
+    backgroundColor: '#FFFBFB',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    padding: 13,
+    gap: 10,
+    ...teacherCardShadow,
+  },
+  remedialStudentCardReleased: {
+    backgroundColor: teacherColors.surface,
+    borderColor: teacherColors.border,
+  },
+  remedialStudentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  remedialStudentTopics: {
+    backgroundColor: teacherColors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    overflow: 'hidden',
+  },
+  remedialTopicSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+  },
+  remedialTopicSubRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: teacherColors.border,
+  },
+  remedialTopicTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: teacherColors.ink,
+  },
+  remedialTopicStatusLine: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  remedialExpandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 2,
+  },
+  remedialExpandText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: teacherColors.primary,
   },
   remedialReviewRow: {
     flexDirection: 'row',
@@ -3012,6 +3286,27 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 6,
     gap: 8,
+  },
+  reviewSearchWrap: {
+    paddingHorizontal: 18,
+    paddingBottom: 8,
+  },
+  reviewSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: teacherColors.surface,
+    borderWidth: 1,
+    borderColor: teacherColors.border,
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    minHeight: 38,
+  },
+  reviewSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: teacherColors.ink,
+    paddingVertical: 6,
   },
   sortMetaRow: {
     flexDirection: 'row',

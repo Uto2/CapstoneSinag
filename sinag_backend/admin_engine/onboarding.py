@@ -270,7 +270,7 @@ class AcceptAdminInvitationView(APIView):
                 default_address = ', '.join(part for part in (division, region) if part)
                 billing_address = str(request.data.get('billing_address') or default_address).strip()[:255]
                 billing_tin = str(request.data.get('billing_tin') or '').strip()[:64]
-                payment_method = str(request.data.get('payment_method') or 'pilot_waiver').strip().lower()
+                payment_method = str(request.data.get('payment_method') or 'card').strip().lower()
                 payment_reference = str(request.data.get('payment_reference') or '').strip()[:80]
 
                 school = School.objects.create(name=invitation.school_name, school_code=code, region=region, division=division)

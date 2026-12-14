@@ -42,7 +42,7 @@ export default function Remediation() {
     if (topic?.status !== 'awaiting_teacher') return;
     const timer = setInterval(() => {
       void load(true);
-    }, 5000);
+    }, 15000);
     return () => clearInterval(timer);
   }, [topic?.status, load]);
 
